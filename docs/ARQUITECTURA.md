@@ -140,3 +140,27 @@ Core ← Tests (y el resto según lo que se pruebe)
   (4 bits bajos a cero, por debajo de 0xF000), atendidas en `WM_SYSCOMMAND`. Vía provisional para
   dar equivalente con ratón a los atajos hasta que existan los Comandos.
 
+### Etapa 03A — Editor I: ventana principal y paneles
+- **Editor Win32 propio, sin `FWindow`**: el editor necesita menú, controles comunes y
+  `IsDialogMessage` (Tab entre controles); `FWindow` es la ventana del juego (F11, Raw Input). El
+  bucle del editor: `PreTranslateMessage` (atajos globales) → `IsDialogMessageW` → despacho →
+  `TrackFocus` (panel activo según el foco). COM STA inicializado en `wWinMain`.
+- **Modelo de distribución puro** (`Editor/Private/Layout/EditorLayout.h`): 5 zonas (fila superior
+  Izquierda|Centro|Derecha, inferior Abajo|AbajoDerecha), paneles como pestañas, 4 separadores que
+  dimensionan cada uno UNA zona (valor en DIP). La zona vacía se colapsa y su espacio va a la
+  flexible de su fila. `ResizeZone` traduce "agrandar este panel" al separador y signo adecuados.
+  Struct reflejado → JSON en `/Saved/Config/EditorLayout.json`. Tests compila `EditorLayout.cpp`
+  directamente (el Editor es un exe): incluye `Editor/Private/Layout`.
+- **Paneles**: `FEditorPanel` (ventana contenedora `WS_EX_CONTROLPARENT` + `FAccessibleWindowRoot`)
+  con fábrica `CreateEditorPanel`; reciben `FEditorContext` (fuente, escala, layout, sink de
+  registro, `SetStatus`) y no conocen la ventana principal. Pestañas y paneles son hermanos (sin
+  ventana por zona) para no añadir niveles al árbol UIA; el orden Z se rehace en `UpdateZOrder` para
+  que el orden de Tab siga el visual.
+- **AccessibilityKit**: `FAccessibleSplitter` (control propio: proveedor simple + RangeValue con
+  `ProviderOptions_UseComThreading`; pide valores con `OnValueRequested` y el dueño responde con
+  `SetRange`, así ratón, teclado y UIA comparten límites) y `AccessibleControls.h` (anotación
+  dinámica `IAccPropServices` para nombrar controles comunes, también por hijo MSAA).
+- **Output Log**: `FMemoryLogSink` sondeado por revisión cada 250 ms (sin `PostMessage` desde el hilo
+  que registra); el panel añade solo lo nuevo por `SequenceNumber`.
+- **Textos con formato**: `Faro::Editor::FormatText(FText, args…)` usa `std::vformat` sobre la
+  traducción y, si la traducción trae marcadores erróneos, devuelve el texto sin formatear.

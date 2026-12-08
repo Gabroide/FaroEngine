@@ -38,7 +38,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <!-- API pública de los módulos de los que depende (directos y transitivos). -->
-      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)Editor\Private\Layout;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -48,6 +48,9 @@
     <ClInclude Include="Private\TestFramework.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Private\EditorLayoutTests.cpp" />
+    <!-- Lógica pura del editor: se compila aquí porque el Editor es un .exe y no se puede enlazar. -->
+    <ClCompile Include="..\Editor\Private\Layout\EditorLayout.cpp" />
     <ClCompile Include="Private\InputTests.cpp" />
     <ClCompile Include="Private\JobSystemTests.cpp" />
     <ClCompile Include="Private\LogTests.cpp" />

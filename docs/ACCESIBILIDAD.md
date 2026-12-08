@@ -12,6 +12,11 @@ lector de pantalla y limitaciones conocidas.
 | F3 / doble toque palanca izq. | Alternar mantener o conmutar (también en el menú de sistema) | Runtime (demo 02B) |
 | F4 / doble toque palanca der. | Restablecer asignaciones (también en el menú de sistema) | Runtime (demo 02B) |
 | Escape / botón B | Cancelar la captura de remapeo | Runtime, durante el remapeo |
+| F6 / Mayús+F6 | Panel siguiente / anterior (incluye la barra de herramientas; también en Ver) | Editor |
+| Ctrl+Tab / Ctrl+Mayús+Tab | Pestaña siguiente / anterior de la zona activa (también en Ver) | Editor |
+| Alt+Mayús+Flechas | Ensanchar, estrechar, alargar o acortar el panel activo (Ver > Tamaño del panel activo) | Editor |
+| Flechas, Re Pág, Av Pág, Inicio, Fin | Mover el separador enfocado | Editor, sobre un separador |
+| Mayús+F10 / clic derecho | Mover u ocultar el panel de esa pestaña | Editor, sobre una pestaña de zona |
 
 ## Comportamiento por etapa
 (cada etapa añade aquí su sección)
@@ -122,6 +127,49 @@ lector de pantalla y limitaciones conocidas.
   secundaria (Inspeccionar) y en teclas que no comparte con otra acción.
 - El estado conmutado (Agacharse) se conserva al cambiar de ventana, a propósito.
 
+### Etapa 03A — Editor I: ventana principal y paneles
+- **Solo controles nativos** (Common Controls v6): menú, barra de herramientas, barra de estado,
+  pestañas, TreeView, ListView, Edit, ComboBox y botones. Cada uno tiene nombre accesible (etiqueta
+  visible delante + anotación dinámica `IAccPropServices`); comprobado con MSAA: ningún control
+  enfocable sin nombre.
+- **Paneles con nombre y descripción UIA** (World Outliner, Viewport, Detalles, Content Browser,
+  Output Log): al entrar en uno, el lector puede anunciar el panel además del control.
+- **Panel activo visible**: marco de 3 px con el color de resaltado del sistema (1 px gris si no está
+  activo: cambia el grosor, no solo el color). La barra de estado dice "Panel activo: …".
+- **Separador accesible** (`AccessibilityKit::FAccessibleSplitter`): enfocable con Tab, se mueve con
+  flechas/Re Pág/Av Pág/Inicio/Fin o arrastrando (Esc cancela el arrastre). Proveedor UIA de rol
+  control deslizante, tipo localizado "separador ajustable", patrón RangeValue (valor en DIP,
+  modificable por el lector) y evento de cambio de valor. Nombre según lo que dimensiona ("Ancho de
+  World Outliner"). Foco: la franja entera (6 DIP) en color de resaltado.
+- **Redimensionar sin ratón**: Alt+Mayús+flechas actúa sobre el panel activo sin saber qué separador
+  hay; anuncia el nuevo tamaño ("World Outliner: ancho 296") o por qué no se puede (límite, sin borde).
+- **Anclaje por zonas**: cinco zonas con pestañas; mover/ocultar desde Ver o desde el menú contextual
+  de la pestaña (ratón o Mayús+F10). Se anuncia cada cambio. Ocultar el panel enfocado lleva el foco a
+  otro panel (nunca se pierde). El orden de Tab se rehace al mover paneles para seguir el visual.
+- **Distribución persistente** en `Saved/Config/EditorLayout.json` (JSON legible, enums por nombre):
+  tamaños, paneles, pestañas y ventana. "Restablecer distribución" en Ver y en la barra.
+- **Output Log**: EDIT de solo lectura (se lee como documento con las flechas), filtro de texto y de
+  nivel. Al llegar mensajes no se mueve el cursor ni el desplazamiento si el usuario está leyendo más
+  arriba; si está al final, lo sigue. Los errores nuevos se anuncian ("2 errores nuevos…").
+- **Órdenes futuras** (Guardar, Reproducir…) ya están en menús y barra; al usarlas anuncian que
+  llegarán en una etapa posterior, en vez de estar ocultas.
+- Fuente del sistema (`lfMessageFont`) a los PPP del monitor; se rehace con `WM_DPICHANGED` y
+  `WM_SETTINGCHANGE`, y `WM_SYSCOLORCHANGE`/`WM_THEMECHANGED` se reenvían a los controles (alto
+  contraste en vivo). Todos los colores propios son colores de sistema.
+- Al volver a la ventana (Alt+Tab) el foco regresa al control donde estaba.
+- **Cambios de distribución con un solo cambio de foco**: al cambiar de pestaña, mover u ocultar un
+  panel, el foco pasa al destino antes de ocultar el anterior (el lector habla una vez). Las
+  pestañas solo se reconstruyen si cambia su lista (sus elementos UIA no se recrean al cambiar).
+- **Barra de herramientas en el orden de Tab** (y en F6); Intro/Espacio no se repiten al mantenerlos.
+  Cada botón tiene su descripción como texto de ayuda accesible (no solo en la información sobre
+  herramientas). Pestañas y barra pintan un marco de 3 px de resaltado alrededor del elemento enfocado.
+- **Atajos mostrados en los menús funcionan** (Ctrl+N/O/S/Z/Y, Ctrl+Mayús+P): por ahora anuncian que
+  la orden llegará más adelante. En un cuadro de texto, Ctrl+Z/Y siguen siendo del cuadro.
+- **Tamaño del texto de Windows** aplicado: la fuente del sistema se multiplica por el factor de
+  Accesibilidad > Tamaño del texto y se rehace al cambiarlo.
+- **Output Log sin ruido**: como mucho un anuncio de errores cada 3 s (se agrupan), solo de los que el
+  filtro deja ver, con singular/plural, y nunca mientras se escribe en el filtro.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -140,3 +188,9 @@ lector de pantalla y limitaciones conocidas.
   registrados. Nombres de teclas, de acciones y mensajes del Runtime aún son `FString`, no `FText`.
   Los anuncios no tienen niveles de verbosidad (pendiente desde 02A). Letras por código virtual
   (carácter de la distribución), no por posición física: en AZERTY, WASD no queda en su sitio.
+- Etapa 03A: los atajos del editor (F6, Ctrl+Tab, Alt+Mayús+flechas) aún no son Comandos registrados
+  ni están en una paleta (03B). Anclaje por zonas fijas: sin paneles flotantes ni arrastrar pestañas
+  (mover se hace con menú). Outliner y Details están vacíos (no hay mundo). Por MSAA el separador se
+  ve como "cliente" (su rol rico solo está en UIA) y su valor es un número en DIP sin unidad. Mover,
+  mostrar o restablecer anuncian el resultado además del foco nuevo (dos mensajes seguidos). Sin
+  niveles de verbosidad en los anuncios (pendiente desde 02A).

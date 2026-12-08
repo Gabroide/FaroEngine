@@ -43,10 +43,14 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Public\AccessibilityKitModule.h" />
+    <ClInclude Include="Public\AccessibleControls.h" />
+    <ClInclude Include="Public\AccessibleSplitter.h" />
     <ClInclude Include="Public\AccessibleWindowRoot.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\AccessibilityKitModule.cpp" />
+    <ClCompile Include="Private\AccessibleControls.cpp" />
+    <ClCompile Include="Private\AccessibleSplitter.cpp" />
     <ClCompile Include="Private\AccessibleWindowRoot.cpp" />
   </ItemGroup>
   <ItemGroup>

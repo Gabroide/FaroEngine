@@ -1,0 +1,80 @@
+// EditorPanel.h — clase base de los paneles del editor (World Outliner, Details…).
+//
+// Cada panel es una ventana hija contenedora (WS_EX_CONTROLPARENT, para que Tab recorra sus
+// controles) con:
+//  - Un elemento UIA raíz (FAccessibleWindowRoot) con el nombre y la descripción del panel: al
+//    entrar con F6, el lector anuncia "World Outliner, panel".
+//  - Un marco de 3 px con el color de resaltado del sistema cuando contiene el foco (panel
+//    activo). Se ve sin depender del foco fino de cada control y respeta alto contraste.
+//  - Memoria del último control enfocado, para volver a él al regresar con F6.
+#pragma once
+
+#include <memory>
+
+#include "AccessibleWindowRoot.h"
+#include "EditorContext.h"
+#include "Layout/EditorLayout.h"
+
+namespace Faro::Editor
+{
+    class FEditorPanel
+    {
+    public:
+        FEditorPanel(EEditorPanelId InId, FEditorContext& InContext) : Id(InId), Context(InContext) {}
+        virtual ~FEditorPanel();
+
+        FEditorPanel(const FEditorPanel&) = delete;
+        FEditorPanel& operator=(const FEditorPanel&) = delete;
+
+        bool Create(HWND Parent);
+        [[nodiscard]] HWND GetHandle() const noexcept { return Hwnd; }
+        [[nodiscard]] EEditorPanelId GetId() const noexcept { return Id; }
+        [[nodiscard]] FText GetDisplayName() const { return GetPanelDisplayName(Id); }
+
+        void SetActive(bool bActive);
+        [[nodiscard]] bool IsActive() const noexcept { return bIsActive; }
+
+        // Pone el foco en el último control usado del panel o, si no hay, en el primero.
+        void FocusContent();
+        void RememberFocus(HWND Focused);
+        [[nodiscard]] bool Contains(HWND Window) const;
+
+        // Tras cambiar fuente o DPI: aplica la fuente a los hijos y recoloca.
+        virtual void ApplyFont();
+        void Relayout();
+
+        // Ventana procedimiento: reenvía aquí.
+        LRESULT HandleMessage(UINT Message, WPARAM WParam, LPARAM LParam);
+
+    protected:
+        virtual void OnCreate() = 0;
+        // Inner: área útil del panel (sin el marco), en píxeles.
+        virtual void OnLayout(const RECT& Inner) = 0;
+        // Mensajes propios (WM_COMMAND, WM_NOTIFY, WM_TIMER…). bHandled = true si se atendió.
+        virtual LRESULT OnMessage(UINT Message, WPARAM WParam, LPARAM LParam, bool& bHandled);
+        [[nodiscard]] virtual FText GetDescription() const = 0;
+
+        // Crea un control hijo con nombre accesible (anotación dinámica) y la fuente actual.
+        HWND CreateChild(const wchar_t* ClassName, DWORD Style, DWORD ExStyle, int ControlId, const FString& AccessibleName,
+                         const FString& Text = FString());
+        // Etiqueta visible. Se crea justo antes del control que describe: los lectores la usan
+        // como nombre si el control no tiene uno, y el orden de Tab la salta (no es WS_TABSTOP).
+        HWND CreateLabel(const FString& Text);
+
+        [[nodiscard]] int Px(float Dip) const { return Context.Px(Dip); }
+        // Alto de una línea de texto con la fuente actual, más un margen.
+        [[nodiscard]] int GetLineHeight() const;
+
+        EEditorPanelId Id;
+        FEditorContext& Context;
+        HWND Hwnd = nullptr;
+
+    private:
+        std::unique_ptr<AccessibilityKit::FAccessibleWindowRoot> AccessibleRoot;
+        HWND LastFocus = nullptr;
+        bool bIsActive = false;
+    };
+
+    // Fábrica de los cinco paneles (definida en EditorPanels.cpp).
+    [[nodiscard]] std::unique_ptr<FEditorPanel> CreateEditorPanel(EEditorPanelId Id, FEditorContext& Context);
+}

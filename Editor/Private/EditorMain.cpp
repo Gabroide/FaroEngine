@@ -1,74 +1,80 @@
 ﻿// EditorMain.cpp — punto de entrada del editor de Faro.
 //
-// Etapa 00: solo abre una ventana vacía con título. Aun así ya cumple lo básico de
-// accesibilidad que da Windows gratis a una ventana estándar:
-//  - El título es el nombre que NVDA, JAWS y Narrador leen al recibir el foco.
-//  - El fondo usa el color de sistema COLOR_WINDOW, que respeta el modo de alto contraste.
-//  - El manifiesto (Editor.manifest) declara DPI Per-Monitor v2 y Common Controls v6.
+// Prepara los servicios que necesita la interfaz (COM para UI Automation y anotaciones,
+// controles comunes, traducciones, sistema de archivos virtual y registro en memoria para el
+// Output Log), crea la ventana principal y ejecuta el bucle de mensajes.
+//
+// El bucle usa IsDialogMessage aunque la ventana no sea un diálogo: así Tab y Mayús+Tab
+// recorren los controles de los paneles igual que en cualquier diálogo de Windows. Antes se dan
+// los atajos globales del editor (F6, Ctrl+Tab, Alt+Mayús+flechas) y después se comprueba si el
+// foco cambió de panel.
 #include <windows.h>
 
+#include <commctrl.h>
+#include <objbase.h>
+
+#include "AccessibleControls.h"
+#include "EditorContext.h"
+#include "EditorMainWindow.h"
 #include "FaroBuild.h"
+#include "FileSystem/VirtualFileSystem.h"
+#include "Paths.h"
+#include "String/TextLocalization.h"
 
-namespace
+#pragma comment(lib, "comctl32.lib")
+
+FARO_DEFINE_LOG_CATEGORY(LogEditor, Log);
+
+int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int ShowCommand)
 {
-    constexpr wchar_t WindowClassName[] = L"FaroEditorMainWindow";
+    using namespace Faro;
 
-    LRESULT CALLBACK MainWindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam)
+    // STA: los controles comunes y los proveedores UIA de ventana lo esperan.
+    const HRESULT ComResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
+    INITCOMMONCONTROLSEX Controls = {};
+    Controls.dwSize = sizeof(Controls);
+    Controls.dwICC = ICC_BAR_CLASSES | ICC_TAB_CLASSES | ICC_TREEVIEW_CLASSES | ICC_LISTVIEW_CLASSES |
+                     ICC_STANDARD_CLASSES | ICC_WIN95_CLASSES;
+    InitCommonControlsEx(&Controls);
+
+    // El sink se registra lo primero para que el Output Log muestre también el arranque.
+    FMemoryLogSink LogSink;
+    FLog::AddSink(LogSink);
+
+    FTextLocalization::LoadCulturesFromDirectory(FPaths::FindEngineContentDir() / L"Localization");
+    FVirtualFileSystem& FileSystem = FVirtualFileSystem::Get();
+    if (!FileSystem.IsMounted("/Saved"))
     {
-        switch (Message)
+        FileSystem.Mount("/Saved", FPaths::GetExecutableDir() / L"Saved");
+    }
+    FARO_LOG(LogEditor, Log, "Faro Editor ({}) arrancando.", FARO_CONFIG_NAME);
+
+    int ExitCode = 1;
+    {
+        Editor::FEditorMainWindow MainWindow(LogSink);
+        if (MainWindow.Create(ShowCommand))
         {
-        case WM_DPICHANGED:
-        {
-            // Per-Monitor v2: al pasar a un monitor con otra escala, Windows propone un
-            // rectángulo ya escalado. Usarlo mantiene el tamaño físico y evita texto borroso.
-            const RECT* Suggested = reinterpret_cast<const RECT*>(LParam);
-            SetWindowPos(Window, nullptr, Suggested->left, Suggested->top,
-                         Suggested->right - Suggested->left, Suggested->bottom - Suggested->top,
-                         SWP_NOZORDER | SWP_NOACTIVATE);
-            return 0;
-        }
-        case WM_DESTROY:
-            PostQuitMessage(0);
-            return 0;
-        default:
-            return DefWindowProcW(Window, Message, WParam, LParam);
+            MSG Message = {};
+            while (GetMessageW(&Message, nullptr, 0, 0) > 0)
+            {
+                if (!MainWindow.PreTranslateMessage(Message) &&
+                    (MainWindow.GetHandle() == nullptr || !IsDialogMessageW(MainWindow.GetHandle(), &Message)))
+                {
+                    TranslateMessage(&Message);
+                    DispatchMessageW(&Message);
+                }
+                MainWindow.TrackFocus();
+            }
+            ExitCode = static_cast<int>(Message.wParam);
         }
     }
-}
 
-int WINAPI wWinMain(_In_ HINSTANCE Instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int ShowCommand)
-{
-    WNDCLASSEXW WindowClass = {};
-    WindowClass.cbSize = sizeof(WindowClass);
-    WindowClass.lpfnWndProc = MainWindowProc;
-    WindowClass.hInstance = Instance;
-    WindowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    WindowClass.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-    // COLOR_WINDOW + 1 es la convención Win32 para "usa el pincel del color de sistema".
-    WindowClass.hbrBackground = reinterpret_cast<HBRUSH>(static_cast<INT_PTR>(COLOR_WINDOW + 1));
-    WindowClass.lpszClassName = WindowClassName;
-    if (RegisterClassExW(&WindowClass) == 0)
+    FLog::RemoveSink(LogSink);
+    AccessibilityKit::ShutdownAccessibleControls();
+    if (SUCCEEDED(ComResult))
     {
-        return 1;
+        CoUninitialize();
     }
-
-    // Título sin símbolos raros: se lee en voz alta tal cual.
-    HWND MainWindow = CreateWindowExW(0, WindowClassName, L"Faro Editor", WS_OVERLAPPEDWINDOW,
-                                      CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
-                                      nullptr, nullptr, Instance, nullptr);
-    if (MainWindow == nullptr)
-    {
-        return 1;
-    }
-
-    ShowWindow(MainWindow, ShowCommand);
-    UpdateWindow(MainWindow);
-
-    MSG Message = {};
-    while (GetMessageW(&Message, nullptr, 0, 0) > 0)
-    {
-        TranslateMessage(&Message);
-        DispatchMessageW(&Message);
-    }
-    return static_cast<int>(Message.wParam);
+    return ExitCode;
 }

@@ -38,7 +38,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <!-- API pública de los módulos de los que depende (directos y transitivos). -->
-      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)Scripting\Public;$(FaroRoot)AccessibilityKit\Public;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)Scripting\Public;$(FaroRoot)AccessibilityKit\Public;$(ProjectDir)Private;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -52,6 +52,19 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\EditorMain.cpp" />
+    <ClCompile Include="Private\EditorMainWindow.cpp" />
+    <ClCompile Include="Private\Layout\EditorLayout.cpp" />
+    <ClCompile Include="Private\Panels\EditorPanel.cpp" />
+    <ClCompile Include="Private\Panels\ViewportPanel.cpp" />
+    <ClCompile Include="Private\Panels\OutlinerPanel.cpp" />
+    <ClCompile Include="Private\Panels\ContentBrowserPanel.cpp" />
+    <ClCompile Include="Private\Panels\OutputLogPanel.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Private\EditorContext.h" />
+    <ClInclude Include="Private\EditorMainWindow.h" />
+    <ClInclude Include="Private\Layout\EditorLayout.h" />
+    <ClInclude Include="Private\Panels\EditorPanel.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.vcxproj">
