@@ -43,9 +43,18 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Public\PlatformModule.h" />
+    <ClInclude Include="Public\FrameTimer.h" />
+    <ClInclude Include="Public\PlatformLog.h" />
+    <ClInclude Include="Public\PlatformTime.h" />
+    <ClInclude Include="Public\SystemSettings.h" />
+    <ClInclude Include="Public\Window.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\PlatformModule.cpp" />
+    <ClCompile Include="Private\FrameTimer.cpp" />
+    <ClCompile Include="Private\PlatformTime.cpp" />
+    <ClCompile Include="Private\SystemSettings.cpp" />
+    <ClCompile Include="Private\Window.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.vcxproj">

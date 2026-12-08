@@ -105,3 +105,26 @@ Core ← Tests (y el resto según lo que se pruebe)
   el BOM), creando carpetas al escribir.
 - **Limitaciones**: sin polimorfismo (se guarda el tipo estático); sin punteros ni referencias a
   objetos; un valor de enumeración sin nombre no se puede guardar en binario.
+
+### Etapa 02A — Plataforma I: ventana, tiempo y bucle
+- **Delegados** (`Core/Public/Delegate.h`): `TMulticastDelegate<Args...>` con `Add` → `FDelegateHandle`,
+  `Remove`, `Broadcast` (sobre una copia: se puede dar de baja durante el aviso). Solo hilo principal.
+- **Job system** (`Core/Public/Async/JobSystem.h`): cola única protegida por un `mutex`, N hilos
+  (núcleos − 1). Cada trabajo cuenta sus requisitos pendientes más una "guarda" que se retira al
+  final de `Schedule`, y guarda la lista de dependientes que encola al terminar. `Wait` ejecuta
+  trabajos de la cola mientras espera (no hay bloqueo mutuo al esperar dentro de un trabajo).
+  `ParallelFor` por lotes. El destructor termina lo ya encolado. Global en `FJobSystem::Get()`.
+- **Tiempo** (`Platform`): `FPlatformTime` (QPC; `SleepPrecise` con temporizador de alta resolución
+  + espera activa de 1 ms). `FFrameTimer` es lógica pura (recibe la hora): delta con tope
+  (0,25 s), acumulador de paso fijo (60 Hz, máx. 8 pasos por fotograma; el exceso se descarta),
+  `GetFixedAlpha` para interpolar y `GetTimeToWait` para el limitador de FPS.
+- **Ventana** (`Platform/Public/Window.h`): `FWindow` (Win32, sin `<windows.h>` en la cabecera).
+  Eventos `OnResized`, `OnDpiChanged`, `OnFullscreenChanged`, `OnPaint` (redibujo durante el bucle
+  modal de redimensionado), `OnClosed`. Cerrarla publica `WM_QUIT`. Categoría `LogPlatform`.
+- **Bucle** (`Engine/Public/EngineLoop.h`): `FEngineLoop::RunFrame` = mensajes → PreTick →
+  FixedTick ×N → Tick → PostTick → Render(alpha) → limitador. Sin Render ni CPU con la ventana
+  minimizada. Tests enlaza ahora también con Platform.
+- **UIA mínima** (`AccessibilityKit`): `FAccessibleWindowRoot` (proveedor `IRawElementProviderSimple`
+  sobre el anfitrión del HWND, Name + HelpText/FullDescription, `Announce`). Se conecta a cualquier
+  ventana con `FWindow::SetMessageHook`; así Platform no depende de AccessibilityKit.
+

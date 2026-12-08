@@ -43,8 +43,13 @@
     <Link>
       <SubSystem>Console</SubSystem>
     </Link>
+    <Manifest>
+      <!-- DPI Per-Monitor v2, Common Controls v6 y UTF-8 (ver el propio archivo). -->
+      <AdditionalManifestFiles>Private\Runtime.manifest;%(AdditionalManifestFiles)</AdditionalManifestFiles>
+    </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <None Include="Private\Runtime.manifest" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\RuntimeMain.cpp" />

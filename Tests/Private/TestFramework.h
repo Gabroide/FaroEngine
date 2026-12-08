@@ -45,6 +45,7 @@ namespace Faro::Tests
     // --- Descripción legible de valores, para los mensajes de fallo ---------------------------
 
     inline std::string Describe(float Value) { return std::format("{:g}", Value); }
+    inline std::string Describe(double Value) { return std::format("{:g}", Value); }
     inline std::string Describe(const FVector2& V) { return std::format("X {:g}, Y {:g}", V.X, V.Y); }
     inline std::string Describe(const FVector3& V) { return std::format("X {:g}, Y {:g}, Z {:g}", V.X, V.Y, V.Z); }
     inline std::string Describe(const FVector4& V)
@@ -88,7 +89,10 @@ namespace Faro::Tests
         bool bEqual = false;
         if constexpr (std::is_floating_point_v<T>)
         {
-            bEqual = FMath::IsNearlyEqual(Actual, Expected, Tolerance);
+            // Se compara en el tipo del valor (float o double): convertir un double a float
+            // perdería precisión y además provoca un aviso.
+            const T Difference = Actual > Expected ? Actual - Expected : Expected - Actual;
+            bEqual = Difference <= static_cast<T>(Tolerance);
         }
         else
         {

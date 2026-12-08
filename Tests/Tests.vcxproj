@@ -38,7 +38,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <!-- API pública de los módulos de los que depende (directos y transitivos). -->
-      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -48,6 +48,7 @@
     <ClInclude Include="Private\TestFramework.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Private\JobSystemTests.cpp" />
     <ClCompile Include="Private\LogTests.cpp" />
     <ClCompile Include="Private\MathTests.cpp" />
     <ClCompile Include="Private\MemoryTests.cpp" />
@@ -55,12 +56,16 @@
     <ClCompile Include="Private\SerializationTests.cpp" />
     <ClCompile Include="Private\StringTests.cpp" />
     <ClCompile Include="Private\TextTests.cpp" />
+    <ClCompile Include="Private\TimeTests.cpp" />
     <ClCompile Include="Private\TestFramework.cpp" />
     <ClCompile Include="Private\TestsMain.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.vcxproj">
       <Project>{F4A70001-0000-4000-8000-000000000001}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Platform\Platform.vcxproj">
+      <Project>{F4A70002-0000-4000-8000-000000000002}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

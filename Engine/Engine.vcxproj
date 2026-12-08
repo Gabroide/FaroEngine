@@ -43,9 +43,11 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Public\EngineModule.h" />
+    <ClInclude Include="Public\EngineLoop.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\EngineModule.cpp" />
+    <ClCompile Include="Private\EngineLoop.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Renderer\Renderer.vcxproj">

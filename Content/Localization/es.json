@@ -24,5 +24,8 @@
     "ResultadoTipo": "El valor no es del tipo que se esperaba.",
     "ResultadoArgumentos": "El número de argumentos no es el que espera la función.",
     "ResultadoSoloLectura": "La propiedad es de solo lectura."
+  },
+  "Plataforma": {
+    "MenuPantallaCompleta": "&Pantalla completa\tF11"
   }
 }

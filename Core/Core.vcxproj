@@ -38,6 +38,8 @@
   <ItemGroup>
     <ClInclude Include="Public\Assert.h" />
     <ClInclude Include="Public\CoreModule.h" />
+    <ClInclude Include="Public\Delegate.h" />
+    <ClInclude Include="Public\Async\JobSystem.h" />
     <ClInclude Include="Public\CoreTypes.h" />
     <ClInclude Include="Public\FaroBuild.h" />
     <ClInclude Include="Public\LinearAllocator.h" />
@@ -81,6 +83,7 @@
   <ItemGroup>
     <ClCompile Include="Private\Assert.cpp" />
     <ClCompile Include="Private\CoreModule.cpp" />
+    <ClCompile Include="Private\Async\JobSystem.cpp" />
     <ClCompile Include="Private\LinearAllocator.cpp" />
     <ClCompile Include="Private\Log.cpp" />
     <ClCompile Include="Private\Memory.cpp" />

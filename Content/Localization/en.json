@@ -24,5 +24,8 @@
     "ResultadoTipo": "The value is not of the expected type.",
     "ResultadoArgumentos": "The number of arguments is not what the function expects.",
     "ResultadoSoloLectura": "The property is read-only."
+  },
+  "Plataforma": {
+    "MenuPantallaCompleta": "&Full screen\tF11"
   }
 }
