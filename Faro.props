@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Faro.props — hoja de propiedades compartida por TODOS los proyectos de la solución.
+
+  Por qué existe: así cada .vcxproj solo describe lo que le es propio (tipo, archivos y
+  dependencias) y las reglas comunes (estándar, avisos, rutas de salida, macros de
+  configuración) viven en un único sitio. Cambiar una regla aquí la cambia en todo el motor.
+
+  Se importa en el grupo "PropertySheets", es decir, DESPUÉS de Microsoft.Cpp.props: así
+  nuestros valores sustituyen a los predeterminados de Visual Studio en vez de ser pisados por ellos.
+-->
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="FaroRutas">
+    <!-- Raíz del repositorio = carpeta de este archivo. No usamos $(SolutionDir) porque no
+         existe cuando se compila un .vcxproj suelto (por ejemplo, desde la línea de órdenes). -->
+    <FaroRoot>$(MSBuildThisFileDirectory)</FaroRoot>
+    <!-- Todos los binarios juntos: los .exe encuentran sus .dll futuras sin copiar nada. -->
+    <OutDir>$(FaroRoot)Binaries\$(Platform)\$(Configuration)\</OutDir>
+    <!-- Intermedios separados por proyecto para que dos proyectos nunca compartan .obj ni .pdb. -->
+    <IntDir>$(FaroRoot)Intermediate\$(Platform)\$(Configuration)\$(ProjectName)\</IntDir>
+  </PropertyGroup>
+
+  <!-- Reglas comunes a las tres configuraciones. -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <!-- /permissive- : conformidad estricta con el estándar (sin extensiones antiguas de MSVC). -->
+      <ConformanceMode>true</ConformanceMode>
+      <!-- /W4 + avisos como errores: un aviso ignorado hoy es un fallo difícil de encontrar mañana. -->
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <!-- Las cabeceras de terceros y del SDK (<...>) se tratan como externas y no rompen la compilación. -->
+      <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
+      <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <!-- /utf-8: el código fuente y los literales son UTF-8 (comentarios en español con tildes).
+           /Zc:preprocessor: preprocesador conforme al estándar (necesario para __VA_OPT__ en las macros
+           de registro y aserciones). -->
+      <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
+      <!-- Cada módulo ve su propia API pública y su parte privada. Las cabeceras de otros
+           módulos se añaden en cada .vcxproj, solo para sus dependencias declaradas. -->
+      <AdditionalIncludeDirectories>$(ProjectDir)Public;$(ProjectDir)Private;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- UNICODE: toda la API Win32 en UTF-16 (necesario para lectores de pantalla y acentos).
+           NOMINMAX evita que windows.h defina min/max como macros. -->
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <!-- Símbolos también en Release: imprescindibles para analizar volcados de fallos. -->
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <TreatLinkerWarningAsErrors>true</TreatLinkerWarningAsErrors>
+    </Link>
+    <Lib>
+      <TreatLibWarningAsErrors>true</TreatLibWarningAsErrors>
+    </Lib>
+  </ItemDefinitionGroup>
+
+  <!-- Debug: sin optimizar, comprobaciones máximas. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <PreprocessorDefinitions>FARO_DEBUG=1;_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <!-- Development: optimizado pero con check()/ensure() y herramientas de editor activas.
+       Es la configuración de trabajo diario (por eso es la predeterminada de tools\build.cmd). -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Development'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <PreprocessorDefinitions>FARO_DEVELOPMENT=1;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <!-- Release: lo que se distribuye. Optimización completa y eliminación de código no usado. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <PreprocessorDefinitions>FARO_RELEASE=1;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

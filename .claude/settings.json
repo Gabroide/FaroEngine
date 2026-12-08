@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tools/build.cmd:*)",
+      "Bash(tools/test.cmd:*)",
+      "Bash(cmd /c tools\\build.cmd:*)",
+      "Bash(cmd /c tools\\test.cmd:*)"
+    ],
+    "deny": [
+      "Read(./Binaries/**)",
+      "Read(./Intermediate/**)",
+      "Read(./.vs/**)",
+      "Read(./Saved/**)",
+      "Read(./**/*.pdb)",
+      "Read(./**/*.obj)",
+      "Read(./**/*.fasset)"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "Categorias": {
+    "Salud": "Health",
+    "General": "General",
+    "Movimiento": "Movement",
+    "Estadisticas": "Stats"
+  },
+  "Reflexion": {
+    "TipoBool": "yes or no",
+    "TipoEntero": "whole number",
+    "TipoDecimal": "decimal number",
+    "TipoCadena": "text",
+    "TipoNombre": "name",
+    "TipoTexto": "translatable text",
+    "TipoVector": "vector",
+    "TipoRotacion": "rotation",
+    "TipoColor": "color",
+    "TipoEnumeracion": "list of options",
+    "TipoEstructura": "group of values",
+    "Parametro": "Parameter",
+    "ResultadoOk": "Done.",
+    "ResultadoAjustado": "The value was out of the allowed range and has been set to the limit.",
+    "ResultadoNoEncontrado": "There is no property or function with that name.",
+    "ResultadoTipo": "The value is not of the expected type.",
+    "ResultadoArgumentos": "The number of arguments is not what the function expects.",
+    "ResultadoSoloLectura": "The property is read-only."
+  }
+}

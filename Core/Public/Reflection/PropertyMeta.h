@@ -1,0 +1,105 @@
+// PropertyMeta.h — metadatos de propiedades y funciones reflejadas.
+//
+// Los metadatos existen sobre todo por accesibilidad: el editor los usa para que un lector de
+// pantalla diga "Vida máxima, 100 puntos, mínimo 0, máximo 500" en lugar de "MaxHealth, 100".
+//  - DisplayName: nombre legible y traducible. Si falta, se deriva del identificador
+//    ("MaxHealth" → "Max Health") y se busca en las tablas con el nombre de la clase como
+//    espacio de nombres, así se puede traducir sin tocar el código.
+//  - Tooltip: descripción larga (se expone como HelpText por UI Automation).
+//  - Units: unidades en palabras completas ("centímetros", no "cm"): un lector de pantalla
+//    lee mal las abreviaturas.
+//  - Min, Max, Step: rango y paso para los controles numéricos (RangeValue en UIA).
+//
+// Se escriben encadenados dentro de FARO_PROPERTY:
+//   FARO_PROPERTY("Salud", float, MaxHealth, .Units(FARO_TEXT("Unidades", "Puntos", "puntos")).Range(0, 500).Step(10))
+#pragma once
+
+#include <initializer_list>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "String/Name.h"
+#include "String/Text.h"
+
+namespace Faro
+{
+    struct FPropertyMeta
+    {
+        FText DisplayNameText;
+        FText TooltipText;
+        FText UnitsText;
+        std::optional<double> MinValue;
+        std::optional<double> MaxValue;
+        std::optional<double> StepValue;
+        bool bReadOnly = false;
+
+        // Constructores encadenables (estilo "builder").
+        FPropertyMeta& DisplayName(FText Text)
+        {
+            DisplayNameText = std::move(Text);
+            return *this;
+        }
+        FPropertyMeta& Tooltip(FText Text)
+        {
+            TooltipText = std::move(Text);
+            return *this;
+        }
+        FPropertyMeta& Units(FText Text)
+        {
+            UnitsText = std::move(Text);
+            return *this;
+        }
+        FPropertyMeta& Min(double Value)
+        {
+            MinValue = Value;
+            return *this;
+        }
+        FPropertyMeta& Max(double Value)
+        {
+            MaxValue = Value;
+            return *this;
+        }
+        FPropertyMeta& Range(double InMin, double InMax)
+        {
+            MinValue = InMin;
+            MaxValue = InMax;
+            return *this;
+        }
+        FPropertyMeta& Step(double Value)
+        {
+            StepValue = Value;
+            return *this;
+        }
+        // Visible en el editor pero no editable (SetValue lo rechaza).
+        FPropertyMeta& ReadOnly()
+        {
+            bReadOnly = true;
+            return *this;
+        }
+    };
+
+    struct FFunctionMeta
+    {
+        FText DisplayNameText;
+        FText TooltipText;
+        // Nombres de los parámetros (C++ no los conserva en el tipo de la función).
+        std::vector<FName> ParameterNames;
+
+        FFunctionMeta& DisplayName(FText Text)
+        {
+            DisplayNameText = std::move(Text);
+            return *this;
+        }
+        FFunctionMeta& Tooltip(FText Text)
+        {
+            TooltipText = std::move(Text);
+            return *this;
+        }
+        FFunctionMeta& Params(std::initializer_list<const char*> Names)
+        {
+            ParameterNames.assign(Names.begin(), Names.end());
+            return *this;
+        }
+    };
+}

@@ -1,0 +1,9 @@
+Binaries/
+Intermediate/
+Saved/
+.vs/
+*.user
+*.pdb
+*.ilk
+*.obj
+.claude/settings.local.json

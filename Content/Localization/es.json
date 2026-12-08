@@ -1,0 +1,28 @@
+{
+  "Categorias": {
+    "Salud": "Salud",
+    "General": "General",
+    "Movimiento": "Movimiento",
+    "Estadisticas": "Estadísticas"
+  },
+  "Reflexion": {
+    "TipoBool": "sí o no",
+    "TipoEntero": "número entero",
+    "TipoDecimal": "número decimal",
+    "TipoCadena": "texto",
+    "TipoNombre": "nombre",
+    "TipoTexto": "texto traducible",
+    "TipoVector": "vector",
+    "TipoRotacion": "rotación",
+    "TipoColor": "color",
+    "TipoEnumeracion": "lista de opciones",
+    "TipoEstructura": "grupo de valores",
+    "Parametro": "Parámetro",
+    "ResultadoOk": "Hecho.",
+    "ResultadoAjustado": "El valor estaba fuera del rango permitido y se ha ajustado al límite.",
+    "ResultadoNoEncontrado": "No existe ninguna propiedad ni función con ese nombre.",
+    "ResultadoTipo": "El valor no es del tipo que se esperaba.",
+    "ResultadoArgumentos": "El número de argumentos no es el que espera la función.",
+    "ResultadoSoloLectura": "La propiedad es de solo lectura."
+  }
+}

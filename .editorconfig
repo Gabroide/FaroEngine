@@ -1,0 +1,36 @@
+# .editorconfig — formato común para cualquier editor (Visual Studio lo aplica de serie).
+# Coherente con docs/CONVENCIONES.md.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Fuentes C/C++: UTF-8 con BOM para que cualquier herramienta de Windows detecte bien las tildes
+# de los comentarios (el compilador usa /utf-8 de todos modos).
+[*.{h,hpp,inl,c,cpp}]
+charset = utf-8-bom
+cpp_indent_braces = false
+cpp_new_line_before_open_brace_namespace = new_line
+cpp_new_line_before_open_brace_type = new_line
+cpp_new_line_before_open_brace_function = new_line
+cpp_new_line_before_open_brace_block = new_line
+cpp_new_line_before_else = true
+cpp_space_pointer_reference_alignment = left
+
+# Proyectos y soluciones de MSBuild: sangría de 2, como los genera Visual Studio.
+[*.{vcxproj,props,targets,filters,manifest,xml}]
+indent_size = 2
+
+[*.sln]
+indent_style = tab
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{cmd,bat}]
+end_of_line = crlf
