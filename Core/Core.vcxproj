@@ -59,6 +59,12 @@
     <ClInclude Include="Public\String\Name.h" />
     <ClInclude Include="Public\String\Text.h" />
     <ClInclude Include="Public\String\TextLocalization.h" />
+    <ClInclude Include="Public\Containers\Array.h" />
+    <ClInclude Include="Public\FileSystem\VirtualFileSystem.h" />
+    <ClInclude Include="Public\Serialization\BinarySerializer.h" />
+    <ClInclude Include="Public\Serialization\JsonSerializer.h" />
+    <ClInclude Include="Public\Serialization\MemoryArchive.h" />
+    <ClInclude Include="Public\Serialization\Serialization.h" />
     <ClInclude Include="Public\Json\Json.h" />
     <ClInclude Include="Private\String\Utf.h" />
     <ClInclude Include="Public\Reflection\Enum.h" />
@@ -89,6 +95,9 @@
     <ClCompile Include="Private\String\Text.cpp" />
     <ClCompile Include="Private\String\TextLocalization.cpp" />
     <ClCompile Include="Private\String\Utf.cpp" />
+    <ClCompile Include="Private\FileSystem\VirtualFileSystem.cpp" />
+    <ClCompile Include="Private\Serialization\BinarySerializer.cpp" />
+    <ClCompile Include="Private\Serialization\JsonSerializer.cpp" />
     <ClCompile Include="Private\Json\Json.cpp" />
     <ClCompile Include="Private\Reflection\Enum.cpp" />
     <ClCompile Include="Private\Reflection\ObjectRef.cpp" />

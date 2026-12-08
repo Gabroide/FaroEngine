@@ -4,7 +4,7 @@
 > si crece, resume las etapas antiguas en una línea cada una.
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **01C**.
+Ninguna en curso. Siguiente: **02A**.
 
 ## Etapas completadas
 - **00** — Solución, convenciones y documentación base. 11 proyectos, `Faro.props`, `.editorconfig`,
@@ -13,6 +13,8 @@ Ninguna en curso. Siguiente: **01C**.
   matemáticas y mini framework de pruebas. 27 pruebas pasan en las tres configuraciones.
 - **01B** — Core II: FString (UTF-8), FName, FText con tablas JSON (es, en), lector JSON, reflexión
   sin generador (clases, structs, enums, propiedades con metadatos, funciones). 44 pruebas pasan.
+- **01C** — Core III: TArray reflejado, serializador JSON legible y binario versionado (etiquetado),
+  sistema de archivos virtual (/Game, /Engine). 50 pruebas pasan en las tres configuraciones.
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes, rutas `Binaries/` e `Intermediate/`), `.editorconfig`.
@@ -21,15 +23,18 @@ Ninguna en curso. Siguiente: **01C**.
   `PoolAllocator.h` (plantilla, solo cabecera), `Math/*.h` (`FaroMath.h` las incluye todas).
 - Core/Public: `Paths.h`, `String/FaroString.h`, `String/Name.h`, `String/Text.h`,
   `String/TextLocalization.h`, `Json/Json.h`, `Reflection/*.h` (`Reflection.h` las incluye todas;
-  macros en `ReflectionMacros.h`).
+  macros en `ReflectionMacros.h`), `Containers/Array.h`, `Serialization/Serialization.h` (incluye
+  `JsonSerializer.h`, `BinarySerializer.h`; además `MemoryArchive.h`), `FileSystem/VirtualFileSystem.h`.
 - Core/Private: `Assert.cpp`, `Log.cpp`, `Memory.cpp`, `LinearAllocator.cpp`, `Math/*.cpp`, `Paths.cpp`,
-  `String/*.cpp` (+ `Utf.h/.cpp` internos), `Json/Json.cpp`, `Reflection/*.cpp`.
+  `String/*.cpp` (+ `Utf.h/.cpp` internos), `Json/Json.cpp`, `Reflection/*.cpp`,
+  `Serialization/JsonSerializer.cpp` (define `LogSerialization`), `Serialization/BinarySerializer.cpp`,
+  `FileSystem/VirtualFileSystem.cpp`.
 - Content: `Content/Localization/es.json`, `en.json`.
 - Editor: `Editor/Private/EditorMain.cpp`, `Editor/Private/Editor.manifest` (Per-Monitor v2, Common Controls v6, UTF-8).
 - Runtime: `Runtime/Private/RuntimeMain.cpp`.
 - Tests/Private: `TestsMain.cpp` (`--quiet`, `--leak`, filtro), `TestFramework.h/.cpp`,
   `MathTests.cpp`, `MemoryTests.cpp`, `LogTests.cpp`, `StringTests.cpp` (+JSON), `TextTests.cpp`,
-  `ReflectionTests.cpp` (clases de ejemplo de uso de las macros).
+  `ReflectionTests.cpp` (clases de ejemplo de uso de las macros), `SerializationTests.cpp` (+VFS).
 
 ## APIs públicas relevantes
 - `FARO_DEBUG` / `FARO_DEVELOPMENT` / `FARO_RELEASE` (siempre definidas, 0 o 1) y `FARO_CONFIG_NAME`.
@@ -54,6 +59,14 @@ Ninguna en curso. Siguiente: **01C**.
   `StaticEnum<T>()`, `FProperty` (`GetValue/SetValue`, `GetDisplayName`), `FFunction::Invoke`,
   `FPropertyMeta` (DisplayName, Tooltip, Units, Min, Max, Range, Step, ReadOnly), `FValue`,
   `EReflectionResult` + `GetResultDescription`, `FObjectRef::From(obj)`, `FReflectionRegistry`.
+- `TArray<T>` (= `std::vector`), `TIsTArray`. Propiedades `EPropertyType::Array`: `GetInner()`,
+  `GetArrayNum/ResizeArray/GetArrayElementPtr`. `FProperty::LoadValue` (ignora ReadOnly).
+- `FJsonValue::MakeBool/Number/String/Array/Object`, `Add`, `ToString(bPretty)`.
+- `FJsonSerializer::ToString/FromString<T>`, `StructToJson/JsonToStruct`. `FBinarySerializer::Save/Load`
+  (`ContentVersion`, `FormatVersion`, magia `FARB`). `FMemoryWriter/FMemoryReader`.
+  `Serialization::GetPropertyContainer`. Errores como frases con la ruta (`Items[1].Count`).
+- `FVirtualFileSystem::Get()` (monta /Engine), `Mount/Unmount/IsMounted/Resolve/Exists`,
+  `ReadFile/ReadTextFile/WriteFile/WriteTextFile`.
 
 ## Decisiones de diseño
 - Toolset v145 (Visual Studio 2026), Windows SDK 10.0 (el último instalado).
@@ -70,11 +83,17 @@ Ninguna en curso. Siguiente: **01C**.
 - Texto UTF-8; UTF-16 solo en la frontera Win32. Idioma por defecto "es" (textos fuente en español).
 - Reflexión por `__COUNTER__` + sobrecargas `FaroMember(TMemberIndex<N>)`; acceso con punteros a
   miembro y ajuste de puntero por herencia. Detalle y límites en `ARQUITECTURA.md`.
+- Serialización: enums por nombre; binario con campos etiquetados (nombre, tipo, tamaño) para
+  tolerar cambios de esquema; campos ausentes conservan valor, desconocidos se ignoran con aviso.
+- Rutas virtuales UTF-8 que empiezan por el punto de montaje; se rechazan `..` y `:`.
 
 ## Deuda técnica / pendientes
 - El registro sigue usando `std::string` internamente (acepta `FString`/`FName`/`FText` en el formato).
 - `FARO_IMPLEMENT_*` dentro de una `.lib` no se ejecuta si nadie referencia ese `.obj`.
-- Reflexión: sin serialización ni GC; structs no pueden ser parámetro/retorno de funciones reflejadas.
+- Reflexión: sin GC; structs y listas no pueden ser parámetro/retorno de funciones reflejadas.
+- Serialización: sin polimorfismo (tipo estático) ni referencias a objetos; `TArray<bool>` no
+  reflejable; errores en `FString` español, no `FText`; enum sin nombre no se guarda en binario.
+- `/Game` aún no lo monta nadie (llegará con los proyectos). `TArray` no pasa por `FMemory`.
 - `Tests.exe` aún no crea `FFileLogSink`; ningún ejecutable escribe archivo de registro todavía.
 - `FTransform` con escala no uniforme y rotación no compone ni invierte exactamente (no hay cizalla).
 - `FLinearAllocator` y `TPoolAllocator` no son seguros entre hilos (uno por hilo o por fotograma).

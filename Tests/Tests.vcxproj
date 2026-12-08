@@ -52,6 +52,7 @@
     <ClCompile Include="Private\MathTests.cpp" />
     <ClCompile Include="Private\MemoryTests.cpp" />
     <ClCompile Include="Private\ReflectionTests.cpp" />
+    <ClCompile Include="Private\SerializationTests.cpp" />
     <ClCompile Include="Private\StringTests.cpp" />
     <ClCompile Include="Private\TextTests.cpp" />
     <ClCompile Include="Private\TestFramework.cpp" />

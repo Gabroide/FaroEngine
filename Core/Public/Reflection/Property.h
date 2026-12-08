@@ -5,6 +5,8 @@
 // la variable de cualquier instancia de su clase a través de FValue.
 #pragma once
 
+#include <memory>
+
 #include "CoreTypes.h"
 #include "Reflection/PropertyMeta.h"
 #include "Reflection/Value.h"
@@ -38,6 +40,15 @@ namespace Faro
     // "bIsVisible" → "Is Visible" (sin la b de los booleanos, como en Unreal).
     [[nodiscard]] FString MakeDisplayNameFromIdentifier(std::string_view Identifier, bool bIsBool);
 
+    // Operaciones de una lista (TArray) vistas sin conocer el tipo de sus elementos. Las rellena
+    // la plantilla de FARO_PROPERTY; para cualquier otro tipo quedan a nullptr.
+    struct FArrayOps
+    {
+        int32 (*Num)(const void* Array) = nullptr;
+        void (*Resize)(void* Array, int32 NewNum) = nullptr;
+        void* (*GetElement)(void* Array, int32 Index) = nullptr;
+    };
+
     class FProperty
     {
     public:
@@ -45,7 +56,8 @@ namespace Faro
         using FAccessFunction = void* (*)(void* Container);
 
         FProperty(FName InName, FName InCategory, EPropertyType InType, FAccessFunction InAccess, FPropertyMeta InMeta,
-                  const UStruct* InStructType, const UEnum* InEnumType, uint8 InEnumSize, bool bInEnumSigned);
+                  const UStruct* InStructType, const UEnum* InEnumType, uint8 InEnumSize, bool bInEnumSigned,
+                  FArrayOps InArrayOps = {}, std::shared_ptr<const FProperty> InInner = nullptr);
 
         [[nodiscard]] FName GetName() const noexcept { return Name; }
         [[nodiscard]] FName GetCategory() const noexcept { return Category; }
@@ -57,6 +69,19 @@ namespace Faro
         [[nodiscard]] const FPropertyMeta& GetMeta() const noexcept { return Meta; }
         [[nodiscard]] bool IsReadOnly() const noexcept { return Meta.bReadOnly; }
 
+        // --- Listas (solo si GetType() == Array) -------------------------------------------
+        // Propiedad de los elementos: su "contenedor" es la dirección del propio elemento, así
+        // que se usa con GetArrayElementPtr: Inner->GetValue(GetArrayElementPtr(Lista, 2)).
+        [[nodiscard]] const FProperty* GetInner() const noexcept { return Inner.get(); }
+        // ArrayPtr es la dirección de la lista (GetValuePtr del objeto dueño).
+        [[nodiscard]] int32 GetArrayNum(const void* ArrayPtr) const { return ArrayOps.Num(ArrayPtr); }
+        void ResizeArray(void* ArrayPtr, int32 NewNum) const { ArrayOps.Resize(ArrayPtr, NewNum); }
+        [[nodiscard]] void* GetArrayElementPtr(void* ArrayPtr, int32 Index) const { return ArrayOps.GetElement(ArrayPtr, Index); }
+        [[nodiscard]] const void* GetArrayElementPtr(const void* ArrayPtr, int32 Index) const
+        {
+            return ArrayOps.GetElement(const_cast<void*>(ArrayPtr), Index);
+        }
+
         [[nodiscard]] FText GetDisplayName() const;
         [[nodiscard]] FText GetCategoryDisplayName() const;
         [[nodiscard]] const FText& GetTooltip() const noexcept { return Meta.TooltipText; }
@@ -65,13 +90,18 @@ namespace Faro
         [[nodiscard]] void* GetValuePtr(void* Container) const { return Access(Container); }
         [[nodiscard]] const void* GetValuePtr(const void* Container) const { return Access(const_cast<void*>(Container)); }
 
-        // Structs devuelven monostate: se navega a ellos con GetValuePtr + GetStructType.
+        // Structs y listas devuelven monostate: se navega a ellos con GetValuePtr + GetStructType.
         [[nodiscard]] FValue GetValue(const void* Container) const;
         // Comprueba el tipo, respeta ReadOnly y ajusta los números a Min/Max.
         EReflectionResult SetValue(void* Container, const FValue& Value) const;
+        // Igual que SetValue pero sin mirar ReadOnly: lo usa la serialización, porque "solo
+        // lectura" significa "no editable a mano", no "imposible de cargar desde disco".
+        EReflectionResult LoadValue(void* Container, const FValue& Value) const;
 
     private:
         friend class UStruct;
+
+        EReflectionResult WriteValue(void* Container, const FValue& Value) const;
 
         FName Name;
         FName Category;
@@ -83,5 +113,8 @@ namespace Faro
         const UEnum* EnumType = nullptr;
         uint8 EnumSize = 0; // sizeof del tipo base de la enumeración (1, 2, 4 u 8).
         bool bEnumSigned = false;
+        FArrayOps ArrayOps;
+        // shared_ptr y no unique_ptr: UStruct guarda las FProperty por valor y las copia.
+        std::shared_ptr<const FProperty> Inner;
     };
 }

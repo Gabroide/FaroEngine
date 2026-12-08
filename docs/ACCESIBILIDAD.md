@@ -43,6 +43,13 @@ lector de pantalla y limitaciones conocidas.
   aplica en el núcleo, así cualquier herramienta (también el scripting) lo respeta y lo comunica.
 - Los errores de JSON son frases con línea y columna en palabras.
 
+### Etapa 01C — Core III: serialización y sistema de archivos (sin interfaz)
+- Los archivos JSON guardados son legibles en voz alta: un campo por línea, sangría constante,
+  enumeraciones por nombre ("Fire", no "-1") y nombres de propiedad tal cual en el código.
+- Los errores de carga (JSON y binario) son frases completas que nombran la propiedad y lo que se
+  esperaba con el nombre de tipo legible: "La propiedad Items[1].Count esperaba un valor de tipo número entero.",
+  "El archivo contiene un FSerItem pero se esperaba un USerCharacter."
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -50,3 +57,5 @@ lector de pantalla y limitaciones conocidas.
   panel Output Log accesible (con anuncios) llegará con el editor.
 - Etapa 01B: sin interfaz ni atajos nuevos. Los nombres derivados del identificador están en
   inglés hasta que se traduzcan en las tablas (espacio de nombres = nombre de la clase).
+- Etapa 01C: sin interfaz ni atajos nuevos. Los mensajes de error de serialización aún son
+  `FString` en español, no `FText` traducible.

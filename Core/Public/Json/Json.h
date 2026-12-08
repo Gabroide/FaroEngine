@@ -1,9 +1,9 @@
-// Json.h — lector de JSON mínimo (árbol de valores en memoria).
+// Json.h — lector y escritor de JSON mínimo (árbol de valores en memoria).
 //
-// Por qué propio: de momento solo lo necesitan las tablas de localización, y un lector JSON
-// completo cabe en unos cientos de líneas. Así evitamos una dependencia de terceros antes de
-// necesitarla de verdad (la serialización llegará en otra etapa y podrá reutilizarlo o
-// sustituirlo). Solo lee; no escribe.
+// Por qué propio: un JSON completo cabe en unos cientos de líneas y así no dependemos de
+// terceros. Lo usan las tablas de localización y el serializador JSON (Serialization/).
+// La escritura sangra con 4 espacios y conserva el orden de los campos: los archivos guardados
+// se pueden leer y comparar (diff) cómodamente, también con un lector de pantalla.
 //
 // Los errores se describen con una frase en español con línea y columna, legible en voz alta:
 // "Error de JSON en la línea 3, columna 7: se esperaba una coma o el cierre del objeto."
@@ -31,6 +31,21 @@ namespace Faro
     {
     public:
         FJsonValue() = default;
+
+        // --- Construcción (para escribir) -------------------------------------------------
+        [[nodiscard]] static FJsonValue MakeNull() { return FJsonValue(); }
+        [[nodiscard]] static FJsonValue MakeBool(bool bValue);
+        [[nodiscard]] static FJsonValue MakeNumber(double Value);
+        [[nodiscard]] static FJsonValue MakeString(FString Value);
+        [[nodiscard]] static FJsonValue MakeArray();
+        [[nodiscard]] static FJsonValue MakeObject();
+        // Añade un elemento a una lista. Devuelve el elemento añadido para seguir rellenándolo.
+        FJsonValue& Add(FJsonValue Child);
+        // Añade un campo a un objeto (no comprueba duplicados: el orden es el de las llamadas).
+        FJsonValue& Add(FString Key, FJsonValue Child);
+
+        // Texto JSON. bPretty: saltos de línea y sangría de 4 espacios; si no, en una línea.
+        [[nodiscard]] FString ToString(bool bPretty = true) const;
 
         // Analiza un documento completo. Devuelve false y rellena OutError si no es válido.
         [[nodiscard]] static bool Parse(std::string_view Text, FJsonValue& OutValue, FString* OutError = nullptr);

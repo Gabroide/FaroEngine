@@ -80,3 +80,28 @@ Core ← Tests (y el resto según lo que se pruebe)
   de espacio de nombres y con literales enteros; el tipo de `FARO_PROPERTY` sin comas (usar `using`).
   En una `.lib`, un `.obj` que nadie referencia no se enlaza y su `FARO_IMPLEMENT_*` no se ejecuta:
   se resolverá con la inicialización de módulos.
+
+### Etapa 01C — Core III: serialización y sistema de archivos
+- **`TArray<T>`** (`Containers/Array.h`) es un alias de `std::vector`. La reflexión lo admite como
+  `EPropertyType::Array`: la `FProperty` guarda `FArrayOps` (Num, Resize, GetElement, sin tipo) y
+  una propiedad **interior** compartida (`GetInner()`) cuyo acceso es la identidad. Así un elemento
+  se lee, escribe y serializa con el mismo código que una variable suelta, y las listas de listas
+  salen por recursión. `TArray<bool>` no se admite (`std::vector<bool>` no tiene direcciones).
+- **`FProperty::LoadValue`**: como `SetValue` pero sin `ReadOnly` (solo lectura = no editable a
+  mano, no "imposible de cargar"). Sigue validando tipos, enumeraciones y rangos.
+- **JSON** (`Serialization/JsonSerializer.h`): `FJsonValue` ahora también se construye y se escribe
+  (sangría de 4 espacios, orden de declaración, `to_chars` para que los números se relean
+  idénticos). Raíz con `$Type`; enumeraciones por nombre; vectores, rotadores y colores como
+  listas; `FText` como cadena (invariante) u objeto `{Namespace, Key, Source}`; `int64` mayores de
+  2^53 como cadena. Campos ausentes conservan el valor; campos desconocidos se ignoran con aviso
+  en `LogSerialization`; un tipo incorrecto detiene la carga con la ruta (`Items[1].Count`).
+- **Binario** (`Serialization/BinarySerializer.h`): cabecera `FARB` + `FormatVersion` (del motor) +
+  `ContentVersion` (de quien guarda) + `$Type`. Cada campo lleva nombre, tipo y tamaño, así se
+  saltan los campos que ya no existen y se detectan archivos dañados. `FMemoryReader` nunca lee
+  fuera del búfer: un archivo truncado falla limpio. Little-endian nativo (solo x64).
+- **VFS** (`FileSystem/VirtualFileSystem.h`): `Mount("/Game", carpeta)`; `Get()` monta `/Engine` en
+  `Content/`. El punto de montaje no distingue mayúsculas; se acepta `\`; se rechazan `..` y `:`
+  para que ninguna ruta virtual salga de su carpeta. Lectura/escritura binaria y de texto (quita
+  el BOM), creando carpetas al escribir.
+- **Limitaciones**: sin polimorfismo (se guarda el tipo estático); sin punteros ni referencias a
+  objetos; un valor de enumeración sin nombre no se puede guardar en binario.

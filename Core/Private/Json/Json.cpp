@@ -2,8 +2,11 @@
 #include "Json/Json.h"
 
 #include <charconv>
+#include <cmath>
+#include <format>
 #include <string>
 
+#include "Assert.h"
 #include "String/Utf.h"
 
 namespace Faro
@@ -383,5 +386,179 @@ namespace Faro
             }
         }
         return nullptr;
+    }
+
+    FJsonValue FJsonValue::MakeBool(bool bValue)
+    {
+        FJsonValue Value;
+        Value.Type = EJsonType::Bool;
+        Value.BoolValue = bValue;
+        return Value;
+    }
+
+    FJsonValue FJsonValue::MakeNumber(double Number)
+    {
+        FJsonValue Value;
+        Value.Type = EJsonType::Number;
+        Value.NumberValue = Number;
+        return Value;
+    }
+
+    FJsonValue FJsonValue::MakeString(FString Text)
+    {
+        FJsonValue Value;
+        Value.Type = EJsonType::String;
+        Value.StringValue = std::move(Text);
+        return Value;
+    }
+
+    FJsonValue FJsonValue::MakeArray()
+    {
+        FJsonValue Value;
+        Value.Type = EJsonType::Array;
+        return Value;
+    }
+
+    FJsonValue FJsonValue::MakeObject()
+    {
+        FJsonValue Value;
+        Value.Type = EJsonType::Object;
+        return Value;
+    }
+
+    FJsonValue& FJsonValue::Add(FJsonValue Child)
+    {
+        checkf(Type == EJsonType::Array, "FJsonValue::Add sin clave solo vale para listas.");
+        Children.push_back(std::move(Child));
+        return Children.back();
+    }
+
+    FJsonValue& FJsonValue::Add(FString Key, FJsonValue Child)
+    {
+        checkf(Type == EJsonType::Object, "FJsonValue::Add con clave solo vale para objetos.");
+        Keys.push_back(std::move(Key));
+        Children.push_back(std::move(Child));
+        return Children.back();
+    }
+
+    namespace
+    {
+        void WriteEscapedString(std::string& Out, std::string_view Text)
+        {
+            Out.push_back('"');
+            for (const char Character : Text)
+            {
+                switch (Character)
+                {
+                case '"':
+                    Out += "\\\"";
+                    break;
+                case '\\':
+                    Out += "\\\\";
+                    break;
+                case '\n':
+                    Out += "\\n";
+                    break;
+                case '\r':
+                    Out += "\\r";
+                    break;
+                case '\t':
+                    Out += "\\t";
+                    break;
+                default:
+                    // El resto de caracteres de control se escapan como \u00XX. Los bytes UTF-8
+                    // (>= 0x80) se copian tal cual: el archivo sigue siendo legible en español.
+                    if (static_cast<unsigned char>(Character) < 0x20)
+                    {
+                        Out += std::format("\\u{:04x}", static_cast<unsigned>(Character));
+                    }
+                    else
+                    {
+                        Out.push_back(Character);
+                    }
+                    break;
+                }
+            }
+            Out.push_back('"');
+        }
+
+        void WriteNumber(std::string& Out, double Number)
+        {
+            // JSON no admite infinito ni NaN: se escriben como null (el lector usará el valor
+            // por defecto). to_chars da la representación más corta que se relee idéntica.
+            if (!std::isfinite(Number))
+            {
+                Out += "null";
+                return;
+            }
+            char Buffer[32];
+            const std::to_chars_result Result = std::to_chars(Buffer, Buffer + sizeof(Buffer), Number);
+            Out.append(Buffer, Result.ptr);
+        }
+
+        void WriteIndent(std::string& Out, bool bPretty, int32 Depth)
+        {
+            if (bPretty)
+            {
+                Out.push_back('\n');
+                Out.append(static_cast<size_t>(Depth) * 4, ' ');
+            }
+        }
+    }
+
+    static void WriteJsonValue(std::string& Out, const FJsonValue& Value, bool bPretty, int32 Depth)
+    {
+        switch (Value.GetType())
+        {
+        case EJsonType::Null:
+            Out += "null";
+            break;
+        case EJsonType::Bool:
+            Out += Value.AsBool() ? "true" : "false";
+            break;
+        case EJsonType::Number:
+            WriteNumber(Out, Value.AsNumber());
+            break;
+        case EJsonType::String:
+            WriteEscapedString(Out, Value.AsString().View());
+            break;
+        case EJsonType::Array:
+        case EJsonType::Object:
+        {
+            const bool bObject = Value.IsObject();
+            Out.push_back(bObject ? '{' : '[');
+            for (int32 Index = 0; Index < Value.Num(); ++Index)
+            {
+                if (Index > 0)
+                {
+                    Out.push_back(',');
+                }
+                WriteIndent(Out, bPretty, Depth + 1);
+                if (bObject)
+                {
+                    WriteEscapedString(Out, Value.GetKey(Index).View());
+                    Out += bPretty ? ": " : ":";
+                }
+                WriteJsonValue(Out, Value.GetChild(Index), bPretty, Depth + 1);
+            }
+            if (Value.Num() > 0)
+            {
+                WriteIndent(Out, bPretty, Depth);
+            }
+            Out.push_back(bObject ? '}' : ']');
+            break;
+        }
+        }
+    }
+
+    FString FJsonValue::ToString(bool bPretty) const
+    {
+        std::string Out;
+        WriteJsonValue(Out, *this, bPretty, 0);
+        if (bPretty)
+        {
+            Out.push_back('\n');
+        }
+        return FString(std::move(Out));
     }
 }

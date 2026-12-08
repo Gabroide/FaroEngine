@@ -116,7 +116,8 @@ namespace Faro::Reflection
     template <typename T>
     inline constexpr bool bIsSupportedParameter =
         (!std::is_reference_v<T> || std::is_const_v<std::remove_reference_t<T>>) &&
-        GetPropertyType<std::remove_cvref_t<T>>() != EPropertyType::Struct;
+        GetPropertyType<std::remove_cvref_t<T>>() != EPropertyType::Struct &&
+        GetPropertyType<std::remove_cvref_t<T>>() != EPropertyType::Array;
 
     // --- Propiedades --------------------------------------------------------------------------
 
@@ -129,29 +130,73 @@ namespace Faro::Reflection
         return &(static_cast<FClass*>(Container)->*Member);
     }
 
+    // Acceso de los elementos de una lista: el "contenedor" que recibe ya es el elemento.
+    inline void* AccessSelf(void* Container) { return Container; }
+
+    // Operaciones de lista para un TArray concreto, vistas a través de void*.
+    template <typename TArrayType>
+    int32 ArrayNum(const void* Array)
+    {
+        return static_cast<int32>(static_cast<const TArrayType*>(Array)->size());
+    }
+    template <typename TArrayType>
+    void ArrayResize(void* Array, int32 NewNum)
+    {
+        static_cast<TArrayType*>(Array)->resize(static_cast<size_t>(NewNum));
+    }
+    template <typename TArrayType>
+    void* ArrayElement(void* Array, int32 Index)
+    {
+        return static_cast<TArrayType*>(Array)->data() + Index;
+    }
+
+    // Construye la FProperty de un tipo cualquiera. Las listas se describen con una propiedad
+    // "interior" (la de sus elementos) cuyo acceso es la identidad: así leer, escribir o
+    // serializar un elemento usa exactamente el mismo código que una variable suelta, y las
+    // listas de listas funcionan por recursión.
+    template <typename FValueType>
+    [[nodiscard]] FProperty MakePropertyOfType(const char* Name, const char* Category, FProperty::FAccessFunction Access,
+                                               FPropertyMeta Meta)
+    {
+        constexpr EPropertyType Type = GetPropertyType<FValueType>();
+
+        if constexpr (Type == EPropertyType::Array)
+        {
+            using FElement = typename TIsTArray<FValueType>::ElementType;
+            static_assert(!std::is_same_v<FElement, bool>,
+                          "TArray<bool> no se puede reflejar (std::vector<bool> no tiene direcciones de elementos).");
+            static_assert(!std::is_const_v<FElement>, "FARO_PROPERTY no admite elementos const.");
+            auto Inner = std::make_shared<const FProperty>(MakePropertyOfType<FElement>(Name, Category, &AccessSelf, Meta));
+            const FArrayOps Ops{&ArrayNum<FValueType>, &ArrayResize<FValueType>, &ArrayElement<FValueType>};
+            return FProperty(Name, Category, Type, Access, std::move(Meta), nullptr, nullptr, 0, false, Ops,
+                             std::move(Inner));
+        }
+        else
+        {
+            const UStruct* StructType = nullptr;
+            const UEnum* EnumType = nullptr;
+            uint8 EnumSize = 0;
+            bool bEnumSigned = false;
+            if constexpr (Type == EPropertyType::Struct)
+            {
+                StructType = &FValueType::StaticStruct();
+            }
+            else if constexpr (Type == EPropertyType::Enum)
+            {
+                EnumType = &FaroStaticEnum(FValueType{});
+                EnumSize = static_cast<uint8>(sizeof(FValueType));
+                bEnumSigned = std::is_signed_v<std::underlying_type_t<FValueType>>;
+            }
+            return FProperty(Name, Category, Type, Access, std::move(Meta), StructType, EnumType, EnumSize, bEnumSigned);
+        }
+    }
+
     template <auto Member>
     [[nodiscard]] FProperty MakeProperty(const char* Name, const char* Category, FPropertyMeta Meta)
     {
         using FValueType = typename TMemberPointerTraits<decltype(Member)>::Value;
         static_assert(!std::is_const_v<FValueType>, "FARO_PROPERTY no admite variables const.");
-        constexpr EPropertyType Type = GetPropertyType<FValueType>();
-
-        const UStruct* StructType = nullptr;
-        const UEnum* EnumType = nullptr;
-        uint8 EnumSize = 0;
-        bool bEnumSigned = false;
-        if constexpr (Type == EPropertyType::Struct)
-        {
-            StructType = &FValueType::StaticStruct();
-        }
-        else if constexpr (Type == EPropertyType::Enum)
-        {
-            EnumType = &FaroStaticEnum(FValueType{});
-            EnumSize = static_cast<uint8>(sizeof(FValueType));
-            bEnumSigned = std::is_signed_v<std::underlying_type_t<FValueType>>;
-        }
-        return FProperty(Name, Category, Type, &AccessMember<Member>, std::move(Meta), StructType, EnumType, EnumSize,
-                         bEnumSigned);
+        return MakePropertyOfType<FValueType>(Name, Category, &AccessMember<Member>, std::move(Meta));
     }
 
     // --- Funciones ----------------------------------------------------------------------------

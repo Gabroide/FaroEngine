@@ -34,6 +34,8 @@ namespace Faro
             return FARO_TEXT("Reflexion", "TipoEnumeracion", "lista de opciones");
         case EPropertyType::Struct:
             return FARO_TEXT("Reflexion", "TipoEstructura", "grupo de valores");
+        case EPropertyType::Array:
+            return FARO_TEXT("Reflexion", "TipoLista", "lista");
         }
         return {};
     }

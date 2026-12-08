@@ -6,7 +6,8 @@
 //
 // Tipos admitidos: bool, int32, int64, float, double, FString, FName, FText, FVector3, FRotator,
 // FLinearColor, enumeraciones FARO_ENUM (viajan dentro de FValue como int64) y structs FARO_STRUCT
-// (no caben en FValue: se accede a sus campos con su propio UStruct).
+// (no caben en FValue: se accede a sus campos con su propio UStruct) y TArray de cualquiera de
+// ellos (tampoco caben: se recorren con las operaciones de lista de FProperty).
 #pragma once
 
 #include <concepts>
@@ -14,6 +15,7 @@
 #include <utility>
 #include <variant>
 
+#include "Containers/Array.h"
 #include "CoreTypes.h"
 #include "Math/Color.h"
 #include "Math/Rotator.h"
@@ -42,6 +44,7 @@ namespace Faro
         LinearColor,
         Enum,
         Struct,
+        Array,
     };
 
     // std::monostate = "sin valor" (una función void, un struct, una propiedad no encontrada).
@@ -96,6 +99,10 @@ namespace Faro
             else if constexpr (CReflectedStruct<T>)
             {
                 return EPropertyType::Struct;
+            }
+            else if constexpr (TIsTArray<T>::value)
+            {
+                return EPropertyType::Array;
             }
             else
             {

@@ -69,7 +69,8 @@ namespace Faro
     }
 
     FProperty::FProperty(FName InName, FName InCategory, EPropertyType InType, FAccessFunction InAccess, FPropertyMeta InMeta,
-                         const UStruct* InStructType, const UEnum* InEnumType, uint8 InEnumSize, bool bInEnumSigned)
+                         const UStruct* InStructType, const UEnum* InEnumType, uint8 InEnumSize, bool bInEnumSigned,
+                         FArrayOps InArrayOps, std::shared_ptr<const FProperty> InInner)
         : Name(InName)
         , Category(InCategory)
         , Type(InType)
@@ -79,6 +80,8 @@ namespace Faro
         , EnumType(InEnumType)
         , EnumSize(InEnumSize)
         , bEnumSigned(bInEnumSigned)
+        , ArrayOps(InArrayOps)
+        , Inner(std::move(InInner))
     {
     }
 
@@ -199,6 +202,7 @@ namespace Faro
         case EPropertyType::Enum:
             return FValue(ReadEnumValue(Address, EnumSize, bEnumSigned));
         case EPropertyType::Struct:
+        case EPropertyType::Array:
             return FValue();
         }
         return FValue();
@@ -210,6 +214,16 @@ namespace Faro
         {
             return EReflectionResult::ReadOnly;
         }
+        return WriteValue(Container, Value);
+    }
+
+    EReflectionResult FProperty::LoadValue(void* Container, const FValue& Value) const
+    {
+        return WriteValue(Container, Value);
+    }
+
+    EReflectionResult FProperty::WriteValue(void* Container, const FValue& Value) const
+    {
         void* const Address = GetValuePtr(Container);
         switch (Type)
         {
@@ -248,6 +262,7 @@ namespace Faro
             return EReflectionResult::Ok;
         }
         case EPropertyType::Struct:
+        case EPropertyType::Array:
             return EReflectionResult::TypeMismatch;
         }
         return EReflectionResult::TypeMismatch;
