@@ -164,3 +164,18 @@ Core ← Tests (y el resto según lo que se pruebe)
   que registra); el panel añade solo lo nuevo por `SequenceNumber`.
 - **Textos con formato**: `Faro::Editor::FormatText(FText, args…)` usa `std::vformat` sobre la
   traducción y, si la traducción trae marcadores erróneos, devuelve el texto sin formatear.
+
+### Etapa 03B — Editor II: comandos y atajos
+- **Registro de Comandos como única fuente** (`Editor/Private/Commands/EditorCommands.h`): lógica pura sin
+  ventanas, que Tests compila directamente. Cada `FCommandInfo` lleva `Execute`/`CanExecute`/`IsChecked`
+  como `std::function`; los menús son `FMenuDefinition` con elementos Comando/Submenú/Separador. El editor
+  traduce índice ↔ id Win32 (`41000 + índice`), así menú, barra y paleta llaman al mismo `ExecuteCommand`.
+- **Atajos**: `FKeyChord` = VK + modificadores. Se resuelven en `PreTranslateMessage` con
+  `FindByChord(contexto activo, ¿cuadro de texto?)`, antes de `IsDialogMessage`. Los nativos (Alt+F4,
+  Mayús+F10) no se interceptan: Windows o el control los convierten en `WM_SYSCOMMAND`/`WM_CONTEXTMENU`.
+- **Archivo de atajos**: struct reflejado `FShortcutSettings` en `/Saved/Config/EditorShortcuts.json`, en
+  texto invariante. `ApplySettings` devuelve los problemas como frases (registro, anuncio, F1); un
+  conflicto deja sin atajo al comando que cambió el usuario, nunca a uno predeterminado.
+- **Diálogos modales propios** (paleta, visor de texto) en vez de plantillas `DIALOG`: ventanas creadas en
+  código con fuente y DPI del editor, bucle propio con `IsDialogMessage`, dueño desactivado y
+  `FAccessibleWindowRoot` para anunciar.

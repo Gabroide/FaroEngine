@@ -16,7 +16,13 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+Tab / Ctrl+Mayús+Tab | Pestaña siguiente / anterior de la zona activa (también en Ver) | Editor |
 | Alt+Mayús+Flechas | Ensanchar, estrechar, alargar o acortar el panel activo (Ver > Tamaño del panel activo) | Editor |
 | Flechas, Re Pág, Av Pág, Inicio, Fin | Mover el separador enfocado | Editor, sobre un separador |
-| Mayús+F10 / clic derecho | Mover u ocultar el panel de esa pestaña | Editor, sobre una pestaña de zona |
+| Mayús+F10 / tecla Aplicación / clic derecho | Menú contextual del panel o pestaña (mover, ocultar, tamaño, paleta) | Editor, sobre una pestaña o un panel |
+| Ctrl+Mayús+P | Paleta de comandos (Herramientas > Paleta) | Editor |
+| Ctrl+1 … Ctrl+5 | Ir al Viewport, World Outliner, Detalles, Content Browser u Output Log (Ver > Ir al panel) | Editor |
+| Esc | Volver al viewport (salvo lista desplegada o edición de etiqueta) | Editor |
+| F1 | Lista de atajos y avisos del archivo de atajos | Editor |
+| Ctrl+N / Ctrl+O / Ctrl+S | Nuevo nivel / Abrir nivel / Guardar (aún "no disponible") | Editor |
+| Ctrl+Z / Ctrl+Y | Deshacer / Rehacer (en un cuadro de texto actúan sobre el texto) | Editor |
 
 ## Comportamiento por etapa
 (cada etapa añade aquí su sección)
@@ -170,6 +176,34 @@ lector de pantalla y limitaciones conocidas.
 - **Output Log sin ruido**: como mucho un anuncio de errores cada 3 s (se agrupan), solo de los que el
   filtro deja ver, con singular/plural, y nunca mientras se escribe en el filtro.
 
+### Etapa 03B — Editor II: comandos, atajos, paleta y navegación
+- **Una única fuente**: toda orden del editor es un Comando (`FCommandRegistry`) con id, nombre, descripción,
+  atajo, contexto, habilitado y marcado. Barra de menús, menú contextual de los paneles, barra de
+  herramientas, atajos, paleta y ayuda F1 se generan desde él: no hay orden solo de menú ni atajo oculto.
+- **Menús**: el atajo vigente va tras un tabulador (Windows lo alinea y los lectores lo leen como atajo).
+  Al abrir cada menú se calcula su estado: las órdenes que no se pueden ejecutar salen desactivadas
+  (los lectores dicen "no disponible") y las opciones activas, marcadas. Letras de acceso sin repetir.
+- **Paleta de comandos** (Ctrl+Mayús+P o Herramientas > Paleta): búsqueda difusa sin tildes ni mayúsculas,
+  también por ruta de menú ("mover izq") y por atajo ("f6"). Etiquetas visibles y nombres accesibles;
+  las flechas eligen sin salir del cuadro y la orden elegida se anuncia; el número de resultados se
+  muestra y se anuncia 450 ms después de la última tecla (no tapa el eco de escritura). Ratón: clic y
+  Ejecutar, o doble clic. Esc, Cancelar y el botón de cerrar salen siempre; el foco vuelve a donde estaba
+  antes de ejecutar.
+- **Navegación**: F6/Mayús+F6 entre paneles, Ctrl+1..5 a cada panel (lo muestra si estaba oculto), Esc vuelve
+  al viewport (salvo si cierra una lista desplegada o cancela el cambio de nombre en una lista o un árbol).
+- **Menús contextuales**: Mayús+F10 y la tecla Aplicación los resuelve el control con el foco; si no tiene
+  menú propio, sube al panel y se muestra el menú "Panel" (mover, ocultar, tamaño, paleta). Sobre una
+  pestaña, ese panel pasa a ser el activo. Igual con clic derecho. También en Ver > Menú contextual.
+- **Atajos configurables** en `Saved/Config/EditorShortcuts.json` (lista completa al primer arranque).
+  Se rechazan con aviso los atajos reservados (Tab, Intro, flechas, letras sin Ctrl/Alt, F10, Mayús+F10,
+  Aplicación, Alt+letra de los menús, Alt+F4…) y los de órdenes nativas. Un **conflicto** se detecta, se anuncia al iniciar, se
+  registra en el Output Log y se lista en F1; el atajo se quita de la orden que cambió el usuario.
+- Mantener una tecla solo repite F6, Ctrl+Tab y redimensionar; en cuadros de texto Ctrl+Z/Y son del cuadro.
+- **Ayuda F1** en una ventana con texto de solo lectura desplazable (flechas, copiar), sin trampa de Tab;
+  Esc, Intro o Cerrar la cierran. La paleta no anuncia el recuento al abrirse (no pisa al lector) y cada
+  orden se lee con el nombre y "no disponible" primero. Los botones de la barra de herramientas toman el
+  estado desactivado/marcado de su comando. Mayús+F10 donde no hay menú lo dice en vez de callar.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -188,9 +222,11 @@ lector de pantalla y limitaciones conocidas.
   registrados. Nombres de teclas, de acciones y mensajes del Runtime aún son `FString`, no `FText`.
   Los anuncios no tienen niveles de verbosidad (pendiente desde 02A). Letras por código virtual
   (carácter de la distribución), no por posición física: en AZERTY, WASD no queda en su sitio.
-- Etapa 03A: los atajos del editor (F6, Ctrl+Tab, Alt+Mayús+flechas) aún no son Comandos registrados
-  ni están en una paleta (03B). Anclaje por zonas fijas: sin paneles flotantes ni arrastrar pestañas
+- Etapa 03A: anclaje por zonas fijas: sin paneles flotantes ni arrastrar pestañas
   (mover se hace con menú). Outliner y Details están vacíos (no hay mundo). Por MSAA el separador se
   ve como "cliente" (su rol rico solo está en UIA) y su valor es un número en DIP sin unidad. Mover,
   mostrar o restablecer anuncian el resultado además del foco nuevo (dos mensajes seguidos). Sin
   niveles de verbosidad en los anuncios (pendiente desde 02A).
+- Etapa 03B: los atajos se cambian editando el JSON (sin interfaz de remapeo; se lee al iniciar). Las
+  descripciones generadas por panel o zona no cambian de idioma en vivo. Esc fuera de los casos citados siempre lleva al viewport, también desde el filtro del
+  Output Log. Atajos solo con contexto global por ahora (el modelo admite contexto por panel).

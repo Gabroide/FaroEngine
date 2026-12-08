@@ -1,13 +1,14 @@
 // EditorMainWindow.h — ventana principal del editor: menú, barra de herramientas, barra de
 // estado y las cinco zonas de anclaje con sus paneles y separadores.
 //
-// Teclado (todo tiene también vía con ratón, y viceversa):
+// Toda acción es un Comando del registro (Commands): la barra de menús, el menú contextual de
+// los paneles, la barra de herramientas, los atajos y la paleta (Ctrl+Mayús+P) salen de él.
+// Los atajos se pueden cambiar en Saved/Config/EditorShortcuts.json; F1 los lista todos.
 //  - F6 / Mayús+F6: siguiente / anterior panel (barra de herramientas incluida).
+//  - Ctrl+1..5: ir a un panel (lo muestra si estaba oculto). Esc: volver al viewport.
 //  - Ctrl+Tab / Ctrl+Mayús+Tab: siguiente / anterior pestaña de la zona activa.
-//  - Alt+Mayús+flechas: ensanchar/estrechar (derecha/izquierda) y alargar/acortar (arriba/abajo)
-//    el panel activo. Con ratón: arrastrar los separadores, o menú Ver > Tamaño del panel.
-//  - Mayús+F10 o tecla de menú sobre una pestaña: mover u ocultar ese panel.
-// Hasta la etapa 03B (Comandos) estos atajos se tratan aquí directamente.
+//  - Alt+Mayús+flechas: ensanchar/estrechar y alargar/acortar el panel activo.
+//  - Mayús+F10 o tecla Aplicación: menú contextual del control o, si no tiene, del panel.
 #pragma once
 
 #include <memory>
@@ -15,6 +16,7 @@
 
 #include "AccessibleSplitter.h"
 #include "AccessibleWindowRoot.h"
+#include "Commands/EditorCommands.h"
 #include "EditorContext.h"
 #include "Layout/EditorLayout.h"
 #include "Panels/EditorPanel.h"
@@ -43,7 +45,17 @@ namespace Faro::Editor
     private:
         // Creación.
         void CreateMenuBar();
+        // Comandos (EditorCommandSetup.cpp).
+        void RegisterCommands();
+        void LoadShortcuts();
+        [[nodiscard]] HMENU BuildMenu(FName Menu, bool bPopup) const;
+        void ExecuteCommand(int32 Index);
+        void OpenCommandPalette();
+        void ShowPopupMenu(FName Menu, POINT Screen);
+        [[nodiscard]] FName GetActiveContext() const;
         void CreateToolbar();
+        // Activa, desactiva o marca los botones según el estado de su comando.
+        void UpdateToolbarState();
         void CreateStatusBar();
         void CreateZonesAndPanels();
         void UpdateFont();
@@ -71,22 +83,26 @@ namespace Faro::Editor
         void MovePanel(EEditorPanelId Panel, EDockZone Zone);
         void SetPanelVisible(EEditorPanelId Panel, bool bVisible);
         void ResetLayout();
+        void GoToPanel(EEditorPanelId Panel);
+        void HideActivePanel();
         void PressToolbarHotItem();
-        [[nodiscard]] bool HandleShortcut(const MSG& Message, bool bShift, bool bControl);
 
         // Mensajes.
         void OnCommand(int CommandId);
         LRESULT OnNotify(const NMHDR* Header);
-        void OnTabContextMenu(HWND Tab, LPARAM LParam);
+        // Mayús+F10, tecla Aplicación o clic derecho sobre una pestaña o un panel.
+        void OnContextMenu(HWND Source, LPARAM LParam);
         void OnInitMenuPopup(HMENU Menu);
         void SetStatus(const FString& Text, bool bAnnounce);
         void ShowShortcutsHelp();
-        void ReportNotAvailable(const FText& What);
+        void ReportNotAvailable(const FString& What);
+
+        // Identificador Win32 (menú y barra de herramientas) = base + índice del comando.
+        static constexpr int CommandIdBase = 41000;
 
         HWND Hwnd = nullptr;
         HWND Toolbar = nullptr;
         HWND StatusBar = nullptr;
-        HMENU ViewMenu = nullptr;
         HFONT Font = nullptr;
         HWND ZoneTabs[DockZoneCount] = {};
         TArray<EEditorPanelId> ZoneTabPanels[DockZoneCount]; // lo que muestra cada control de pestañas
@@ -94,6 +110,8 @@ namespace Faro::Editor
         std::unique_ptr<FEditorPanel> Panels[EditorPanelCount];
         std::unique_ptr<AccessibilityKit::FAccessibleWindowRoot> AccessibleRoot;
 
+        FCommandRegistry Commands;
+        TArray<FString> ShortcutProblems; // avisos al cargar los atajos (se repiten en la ayuda F1)
         FEditorLayout Layout;
         FEditorContext Context;
         EDockZone ActiveZone = EDockZone::Center;

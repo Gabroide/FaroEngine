@@ -27,38 +27,6 @@ namespace Faro::Editor
         constexpr int FirstTabId = 20;      // + zona
         constexpr int FirstSplitterId = 30; // + separador
 
-        // Identificadores de órdenes. Empiezan lejos de IDOK/IDCANCEL (1 y 2), que IsDialogMessage
-        // envía al pulsar Intro o Esc en un control que no los usa.
-        enum ECommand : int
-        {
-            CmdNewLevel = 40001,
-            CmdOpenLevel,
-            CmdSave,
-            CmdExit,
-            CmdUndo,
-            CmdRedo,
-            CmdPreferences,
-            CmdAddActor,
-            CmdBuildAll,
-            CmdPlay,
-            CmdCommandPalette,
-            CmdShortcuts,
-            CmdAbout,
-            CmdNextPanel,
-            CmdPreviousPanel,
-            CmdNextTab,
-            CmdPreviousTab,
-            CmdResetLayout,
-            CmdWiden,
-            CmdNarrow,
-            CmdTaller,
-            CmdShorter,
-            CmdTogglePanelFirst = 40100, // + panel
-            CmdMoveActiveFirst = 40120,  // + zona
-            CmdTabHide = 40140,
-            CmdTabMoveFirst = 40150, // + zona
-        };
-
         constexpr int ZoneIndex(EDockZone Zone) { return static_cast<int>(Zone); }
         constexpr int PanelIndex(EEditorPanelId Panel) { return static_cast<int>(Panel); }
 
@@ -156,43 +124,58 @@ namespace Faro::Editor
             return DefSubclassProc(Window, Message, WParam, LParam);
         }
 
-        void AppendItem(HMENU Menu, int Id, const FText& Label)
-        {
-            AppendMenuW(Menu, MF_STRING, static_cast<UINT_PTR>(Id), Label.ToString().ToWide().c_str());
-        }
-
-        void AppendSubmenu(HMENU Menu, HMENU Submenu, const FText& Label)
-        {
-            AppendMenuW(Menu, MF_POPUP, reinterpret_cast<UINT_PTR>(Submenu), Label.ToString().ToWide().c_str());
-        }
-
-        // Textos de la barra de herramientas: etiqueta visible + descripción (información sobre
-        // herramientas y texto de ayuda para lectores).
+        // Botones de la barra de herramientas: orden del registro + etiqueta corta visible. La
+        // descripción y el atajo salen del propio comando (una única fuente).
         struct FToolbarEntry
         {
-            int Command;
+            FName Command; // None = separador
             FText Label;
-            FText Tooltip;
         };
 
         std::vector<FToolbarEntry> GetToolbarEntries()
         {
             return {
-                {CmdSave, FARO_TEXT("Editor", "TbGuardar", "Guardar"),
-                 FARO_TEXT("Editor", "TbGuardarAyuda", "Guarda el nivel actual (Ctrl+S).")},
-                {CmdUndo, FARO_TEXT("Editor", "TbDeshacer", "Deshacer"),
-                 FARO_TEXT("Editor", "TbDeshacerAyuda", "Deshace el último cambio (Ctrl+Z).")},
-                {CmdRedo, FARO_TEXT("Editor", "TbRehacer", "Rehacer"),
-                 FARO_TEXT("Editor", "TbRehacerAyuda", "Rehace el último cambio deshecho (Ctrl+Y).")},
-                {0, FText(), FText()},
-                {CmdPlay, FARO_TEXT("Editor", "TbReproducir", "Reproducir"),
-                 FARO_TEXT("Editor", "TbReproducirAyuda", "Prueba el nivel dentro del editor.")},
-                {CmdBuildAll, FARO_TEXT("Editor", "TbConstruir", "Construir"),
-                 FARO_TEXT("Editor", "TbConstruirAyuda", "Construye iluminación, navegación y scripts.")},
-                {0, FText(), FText()},
-                {CmdResetLayout, FARO_TEXT("Editor", "TbRestablecer", "Restablecer distribución"),
-                 FARO_TEXT("Editor", "TbRestablecerAyuda", "Vuelve a colocar los paneles como al instalar el editor.")},
+                {"Archivo.Guardar", FARO_TEXT("Editor", "TbGuardar", "Guardar")},
+                {"Editar.Deshacer", FARO_TEXT("Editor", "TbDeshacer", "Deshacer")},
+                {"Editar.Rehacer", FARO_TEXT("Editor", "TbRehacer", "Rehacer")},
+                {FName(), FText()},
+                {"Construir.Reproducir", FARO_TEXT("Editor", "TbReproducir", "Reproducir")},
+                {"Construir.Todo", FARO_TEXT("Editor", "TbConstruir", "Construir")},
+                {FName(), FText()},
+                {"Ver.Restablecer", FARO_TEXT("Editor", "TbRestablecer", "Restablecer distribución")},
             };
+        }
+
+        bool HasClass(HWND Window, const wchar_t* ClassName)
+        {
+            wchar_t Name[64] = {};
+            return Window != nullptr && GetClassNameW(Window, Name, 64) > 0 && lstrcmpiW(Name, ClassName) == 0;
+        }
+
+        // Cuadro de texto (también el de un cuadro combinado editable): ahí Ctrl+Z/Ctrl+Y son
+        // del propio cuadro.
+        bool IsTextInput(HWND Window)
+        {
+            return HasClass(Window, L"Edit") || HasClass(Window, L"RichEdit20W") || HasClass(Window, L"RICHEDIT50W");
+        }
+
+        // Casos en que Esc pertenece al control: cerrar la lista desplegada de un cuadro
+        // combinado o cancelar la edición del nombre de un elemento de una lista o un árbol.
+        bool ShouldLeaveKeyToControl(const FKeyChord& Chord, HWND Window)
+        {
+            if (Chord.Key != VK_ESCAPE || Chord.Modifiers != 0 || Window == nullptr)
+            {
+                return false;
+            }
+            HWND Parent = GetParent(Window);
+            for (HWND Candidate : {Window, Parent})
+            {
+                if (HasClass(Candidate, WC_COMBOBOXW) && SendMessageW(Candidate, CB_GETDROPPEDSTATE, 0, 0) != 0)
+                {
+                    return true;
+                }
+            }
+            return HasClass(Window, L"Edit") && (HasClass(Parent, WC_LISTVIEWW) || HasClass(Parent, WC_TREEVIEWW));
         }
     }
 
@@ -268,6 +251,8 @@ namespace Faro::Editor
 
         Context.DpiScale = static_cast<float>(GetDpiForWindow(Hwnd)) / 96.0f;
         UpdateFont();
+        RegisterCommands();
+        LoadShortcuts();
         CreateMenuBar();
         CreateToolbar();
         CreateStatusBar();
@@ -280,7 +265,17 @@ namespace Faro::Editor
         UpdateWindow(Hwnd);
 
         FocusPanel(EEditorPanelId::Viewport);
-        SetStatus(FARO_TEXT("Editor", "EstadoListo", "Listo. F6 recorre los paneles; Ayuda > Atajos de teclado.").ToString(), false);
+        SetStatus(FARO_TEXT("Editor", "EstadoListo",
+                            "Listo. F6 recorre los paneles, Ctrl+Mayús+P abre la paleta de comandos y F1 muestra los atajos.")
+                      .ToString(),
+                  false);
+        if (!ShortcutProblems.empty())
+        {
+            // Conflictos o errores en el archivo de atajos: se dicen al empezar, no en silencio.
+            SetStatus(FormatText(FARO_TEXT("Editor", "AtajosConAvisos", "Atajos de teclado con {} avisos (F1 los muestra). {}"),
+                                 ShortcutProblems.size(), ShortcutProblems.front()),
+                      true);
+        }
         FARO_LOG(LogEditor, Log, "Editor iniciado con {} paneles.", EditorPanelCount);
         return true;
     }
@@ -342,71 +337,8 @@ namespace Faro::Editor
 
     void FEditorMainWindow::CreateMenuBar()
     {
-        HMENU Bar = CreateMenu();
-
-        HMENU File = CreatePopupMenu();
-        AppendItem(File, CmdNewLevel, FARO_TEXT("Editor", "MenuNuevoNivel", "&Nuevo nivel\tCtrl+N"));
-        AppendItem(File, CmdOpenLevel, FARO_TEXT("Editor", "MenuAbrirNivel", "&Abrir nivel...\tCtrl+O"));
-        AppendItem(File, CmdSave, FARO_TEXT("Editor", "MenuGuardar", "&Guardar\tCtrl+S"));
-        AppendMenuW(File, MF_SEPARATOR, 0, nullptr);
-        AppendItem(File, CmdExit, FARO_TEXT("Editor", "MenuSalir", "&Salir\tAlt+F4"));
-        AppendSubmenu(Bar, File, FARO_TEXT("Editor", "MenuArchivo", "&Archivo"));
-
-        HMENU Edit = CreatePopupMenu();
-        AppendItem(Edit, CmdUndo, FARO_TEXT("Editor", "MenuDeshacer", "&Deshacer\tCtrl+Z"));
-        AppendItem(Edit, CmdRedo, FARO_TEXT("Editor", "MenuRehacer", "&Rehacer\tCtrl+Y"));
-        AppendMenuW(Edit, MF_SEPARATOR, 0, nullptr);
-        AppendItem(Edit, CmdPreferences, FARO_TEXT("Editor", "MenuPreferencias", "&Preferencias..."));
-        AppendSubmenu(Bar, Edit, FARO_TEXT("Editor", "MenuEditar", "&Editar"));
-
-        ViewMenu = CreatePopupMenu();
-        for (int Index = 0; Index < EditorPanelCount; ++Index)
-        {
-            AppendMenuW(ViewMenu, MF_STRING, static_cast<UINT_PTR>(CmdTogglePanelFirst + Index),
-                        GetPanelDisplayName(static_cast<EEditorPanelId>(Index)).ToString().ToWide().c_str());
-        }
-        AppendMenuW(ViewMenu, MF_SEPARATOR, 0, nullptr);
-        HMENU Move = CreatePopupMenu();
-        for (int Index = 0; Index < DockZoneCount; ++Index)
-        {
-            AppendMenuW(Move, MF_STRING, static_cast<UINT_PTR>(CmdMoveActiveFirst + Index),
-                        GetZoneDisplayName(static_cast<EDockZone>(Index)).ToString().ToWide().c_str());
-        }
-        AppendSubmenu(ViewMenu, Move, FARO_TEXT("Editor", "MenuMoverPanel", "&Mover panel activo a"));
-        HMENU Size = CreatePopupMenu();
-        AppendItem(Size, CmdWiden, FARO_TEXT("Editor", "MenuEnsanchar", "&Ensanchar\tAlt+Mayús+Flecha derecha"));
-        AppendItem(Size, CmdNarrow, FARO_TEXT("Editor", "MenuEstrechar", "E&strechar\tAlt+Mayús+Flecha izquierda"));
-        AppendItem(Size, CmdTaller, FARO_TEXT("Editor", "MenuAlargar", "&Alargar\tAlt+Mayús+Flecha arriba"));
-        AppendItem(Size, CmdShorter, FARO_TEXT("Editor", "MenuAcortar", "A&cortar\tAlt+Mayús+Flecha abajo"));
-        AppendSubmenu(ViewMenu, Size, FARO_TEXT("Editor", "MenuTamanoPanel", "&Tamaño del panel activo"));
-        AppendMenuW(ViewMenu, MF_SEPARATOR, 0, nullptr);
-        AppendItem(ViewMenu, CmdNextPanel, FARO_TEXT("Editor", "MenuPanelSiguiente", "Panel &siguiente\tF6"));
-        AppendItem(ViewMenu, CmdPreviousPanel, FARO_TEXT("Editor", "MenuPanelAnterior", "Panel &anterior\tMayús+F6"));
-        AppendItem(ViewMenu, CmdNextTab, FARO_TEXT("Editor", "MenuPestanaSiguiente", "Pestaña siguiente\tCtrl+Tab"));
-        AppendItem(ViewMenu, CmdPreviousTab, FARO_TEXT("Editor", "MenuPestanaAnterior", "Pestaña anterior\tCtrl+Mayús+Tab"));
-        AppendMenuW(ViewMenu, MF_SEPARATOR, 0, nullptr);
-        AppendItem(ViewMenu, CmdResetLayout, FARO_TEXT("Editor", "MenuRestablecer", "&Restablecer distribución"));
-        AppendSubmenu(Bar, ViewMenu, FARO_TEXT("Editor", "MenuVer", "&Ver"));
-
-        HMENU Actors = CreatePopupMenu();
-        AppendItem(Actors, CmdAddActor, FARO_TEXT("Editor", "MenuAnadirActor", "&Añadir actor vacío"));
-        AppendSubmenu(Bar, Actors, FARO_TEXT("Editor", "MenuActores", "Ac&tores"));
-
-        HMENU Build = CreatePopupMenu();
-        AppendItem(Build, CmdBuildAll, FARO_TEXT("Editor", "MenuConstruirTodo", "&Construir todo"));
-        AppendItem(Build, CmdPlay, FARO_TEXT("Editor", "MenuReproducir", "&Reproducir en el editor"));
-        AppendSubmenu(Bar, Build, FARO_TEXT("Editor", "MenuConstruir", "&Construir"));
-
-        HMENU Tools = CreatePopupMenu();
-        AppendItem(Tools, CmdCommandPalette, FARO_TEXT("Editor", "MenuPaleta", "&Paleta de comandos...\tCtrl+Mayús+P"));
-        AppendSubmenu(Bar, Tools, FARO_TEXT("Editor", "MenuHerramientas", "&Herramientas"));
-
-        HMENU Help = CreatePopupMenu();
-        AppendItem(Help, CmdShortcuts, FARO_TEXT("Editor", "MenuAtajos", "&Atajos de teclado"));
-        AppendItem(Help, CmdAbout, FARO_TEXT("Editor", "MenuAcercaDe", "A&cerca de Faro Editor"));
-        AppendSubmenu(Bar, Help, FARO_TEXT("Editor", "MenuAyuda", "A&yuda"));
-
-        SetMenu(Hwnd, Bar);
+        // La barra de menús se genera entera desde el registro de comandos.
+        SetMenu(Hwnd, BuildMenu(FCommandRegistry::RootMenu, false));
     }
 
     void FEditorMainWindow::CreateToolbar()
@@ -429,7 +361,8 @@ namespace Faro::Editor
         for (const FToolbarEntry& Entry : Entries)
         {
             TBBUTTON Button = {};
-            if (Entry.Command == 0)
+            const int32 Index = Entry.Command.IsNone() ? INDEX_NONE : Commands.FindIndex(Entry.Command);
+            if (Index == INDEX_NONE)
             {
                 Button.fsStyle = BTNS_SEP;
             }
@@ -437,7 +370,7 @@ namespace Faro::Editor
             {
                 Labels.push_back(Entry.Label.ToString().ToWide());
                 Button.iBitmap = I_IMAGENONE;
-                Button.idCommand = Entry.Command;
+                Button.idCommand = CommandIdBase + Index;
                 Button.fsState = TBSTATE_ENABLED;
                 Button.fsStyle = BTNS_BUTTON | BTNS_AUTOSIZE | BTNS_SHOWTEXT;
                 Button.iString = reinterpret_cast<INT_PTR>(Labels.back().c_str());
@@ -451,12 +384,45 @@ namespace Faro::Editor
         // N = botón N, contando separadores).
         for (size_t Index = 0; Index < Entries.size(); ++Index)
         {
-            if (Entries[Index].Command != 0)
+            const int32 Command = Entries[Index].Command.IsNone() ? INDEX_NONE : Commands.FindIndex(Entries[Index].Command);
+            if (Command != INDEX_NONE)
             {
-                AccessibilityKit::SetAccessibleHelpText(Toolbar, Entries[Index].Tooltip.ToString(), static_cast<int32>(Index + 1));
+                AccessibilityKit::SetAccessibleHelpText(Toolbar, Commands.GetTooltip(Command), static_cast<int32>(Index + 1));
             }
         }
         SetWindowSubclass(Toolbar, FocusFrameSubclassProc, 1, 0);
+        UpdateToolbarState();
+    }
+
+    void FEditorMainWindow::UpdateToolbarState()
+    {
+        // Mismo estado que los menús: un botón cuya orden no se puede ejecutar sale desactivado
+        // (los lectores dicen "no disponible") y uno conmutado, pulsado.
+        if (Toolbar == nullptr)
+        {
+            return;
+        }
+        const int Count = static_cast<int>(SendMessageW(Toolbar, TB_BUTTONCOUNT, 0, 0));
+        for (int Position = 0; Position < Count; ++Position)
+        {
+            TBBUTTON Button = {};
+            SendMessageW(Toolbar, TB_GETBUTTON, static_cast<WPARAM>(Position), reinterpret_cast<LPARAM>(&Button));
+            const int32 Index = Button.idCommand - CommandIdBase;
+            if ((Button.fsStyle & BTNS_SEP) != 0 || Index < 0 || Index >= Commands.Num())
+            {
+                continue;
+            }
+            const bool bEnabled = Commands.IsEnabled(Index);
+            const bool bChecked = Commands.IsChecked(Index);
+            if (((Button.fsState & TBSTATE_ENABLED) != 0) != bEnabled)
+            {
+                SendMessageW(Toolbar, TB_ENABLEBUTTON, static_cast<WPARAM>(Button.idCommand), MAKELPARAM(bEnabled ? TRUE : FALSE, 0));
+            }
+            if (((Button.fsState & TBSTATE_CHECKED) != 0) != bChecked)
+            {
+                SendMessageW(Toolbar, TB_CHECKBUTTON, static_cast<WPARAM>(Button.idCommand), MAKELPARAM(bChecked ? TRUE : FALSE, 0));
+            }
+        }
     }
 
     void FEditorMainWindow::CreateStatusBar()
@@ -1038,78 +1004,41 @@ namespace Faro::Editor
             }
         }
 
-        if (Message.message == WM_KEYDOWN && HandleShortcut(Message, bShift, bControl))
+        // Atajos del registro de comandos. Con Alt pulsado las teclas llegan como WM_SYSKEYDOWN.
+        if (Message.message == WM_KEYDOWN || Message.message == WM_SYSKEYDOWN)
         {
+            const UINT Key = static_cast<UINT>(Message.wParam);
+            const bool bModifierKey = Key == VK_SHIFT || Key == VK_CONTROL || Key == VK_MENU || Key == VK_LWIN || Key == VK_RWIN;
+            if (!bModifierKey)
+            {
+                FKeyChord Chord;
+                Chord.Key = static_cast<uint16>(Key);
+                Chord.Modifiers = static_cast<uint8>((bControl ? FKeyChord::Control : 0) | (bShift ? FKeyChord::Shift : 0) |
+                                                     (GetKeyState(VK_MENU) < 0 ? FKeyChord::Alt : 0));
+                const int32 Index = Commands.FindByChord(Chord, GetActiveContext(), IsTextInput(Message.hwnd));
+                if (Index != INDEX_NONE && !ShouldLeaveKeyToControl(Chord, Message.hwnd))
+                {
+                    // Mantener la tecla solo repite las órdenes que lo admiten (F6, tamaño);
+                    // en las demás se consume la repetición para que no llegue al control.
+                    if (!bRepeat || Commands.Get(Index).bAllowRepeat)
+                    {
+                        ExecuteCommand(Index);
+                    }
+                    return true;
+                }
+            }
+        }
+
+        if (Message.message == WM_KEYDOWN && Message.hwnd == Toolbar && (Message.wParam == VK_RETURN || Message.wParam == VK_SPACE))
+        {
+            // Mantener la tecla no repite la orden (y se consume: el control no la duplica).
+            if (!bRepeat)
+            {
+                PressToolbarHotItem();
+            }
             return true;
         }
-
-        if (Message.message == WM_KEYDOWN)
-        {
-            if (Message.wParam == VK_F6 && !bControl)
-            {
-                CyclePanels(!bShift);
-                return true;
-            }
-            if (Message.wParam == VK_TAB && bControl)
-            {
-                CycleTabs(!bShift);
-                return true;
-            }
-            if (Message.hwnd == Toolbar && (Message.wParam == VK_RETURN || Message.wParam == VK_SPACE))
-            {
-                // Mantener la tecla no repite la orden (y se consume: el control no la duplica).
-                if (!bRepeat)
-                {
-                    PressToolbarHotItem();
-                }
-                return true;
-            }
-        }
-        // Con Alt pulsado las teclas llegan como WM_SYSKEYDOWN.
-        if (Message.message == WM_SYSKEYDOWN && bShift)
-        {
-            switch (Message.wParam)
-            {
-            case VK_RIGHT: ResizeActivePanel(true, ResizeStepDip); return true;
-            case VK_LEFT: ResizeActivePanel(true, -ResizeStepDip); return true;
-            case VK_UP: ResizeActivePanel(false, ResizeStepDip); return true;
-            case VK_DOWN: ResizeActivePanel(false, -ResizeStepDip); return true;
-            default: break;
-            }
-        }
         return false;
-    }
-
-    bool FEditorMainWindow::HandleShortcut(const MSG& Message, bool bShift, bool bControl)
-    {
-        // Atajos que los menús ya muestran. Hasta 03B (Comandos) se resuelven aquí; las órdenes
-        // aún sin implementar responden "no disponible" en vez de callar.
-        if (!bControl || (Message.lParam & (1 << 30)) != 0)
-        {
-            return false;
-        }
-        // En un cuadro de texto, Ctrl+Z/Ctrl+Y son del propio cuadro (deshacer lo escrito).
-        wchar_t ClassName[32] = {};
-        GetClassNameW(Message.hwnd, ClassName, 32);
-        const bool bInEdit = lstrcmpiW(ClassName, L"Edit") == 0;
-
-        int Command = 0;
-        switch (Message.wParam)
-        {
-        case 'N': Command = bShift ? 0 : CmdNewLevel; break;
-        case 'O': Command = bShift ? 0 : CmdOpenLevel; break;
-        case 'S': Command = bShift ? 0 : CmdSave; break;
-        case 'Z': Command = (bShift || bInEdit) ? 0 : CmdUndo; break;
-        case 'Y': Command = (bShift || bInEdit) ? 0 : CmdRedo; break;
-        case 'P': Command = bShift ? CmdCommandPalette : 0; break;
-        default: break;
-        }
-        if (Command == 0)
-        {
-            return false;
-        }
-        OnCommand(Command);
-        return true;
     }
 
     void FEditorMainWindow::TrackFocus()
@@ -1120,6 +1049,7 @@ namespace Faro::Editor
             return;
         }
         LastTrackedFocus = Focus;
+        UpdateToolbarState(); // el panel activo puede cambiar qué órdenes están disponibles
         if (Focus == nullptr || (Focus != Hwnd && !IsChild(Hwnd, Focus)))
         {
             return; // otra ventana (un menú, un cuadro de mensaje)
@@ -1178,7 +1108,7 @@ namespace Faro::Editor
         }
     }
 
-    void FEditorMainWindow::ReportNotAvailable(const FText& What)
+    void FEditorMainWindow::ReportNotAvailable(const FString& What)
     {
         // Las órdenes de etapas futuras ya están en menús y barra (para que la estructura sea la
         // definitiva), pero dicen claramente que aún no hacen nada.
@@ -1187,69 +1117,13 @@ namespace Faro::Editor
                   true);
     }
 
-    void FEditorMainWindow::ShowShortcutsHelp()
-    {
-        const FString Text = FARO_TEXT(
-            "Editor", "TextoAtajos",
-            "F6 / Mayús+F6: panel siguiente / anterior (incluye la barra de herramientas).\n"
-            "Tab / Mayús+Tab: control siguiente / anterior.\n"
-            "Ctrl+Tab / Ctrl+Mayús+Tab: pestaña siguiente / anterior de la zona activa.\n"
-            "Alt+Mayús+Flecha derecha / izquierda: ensanchar / estrechar el panel activo.\n"
-            "Alt+Mayús+Flecha arriba / abajo: alargar / acortar el panel activo.\n"
-            "Sobre un separador: flechas, Re Pág, Av Pág, Inicio y Fin para moverlo.\n"
-            "Mayús+F10 sobre una pestaña: mover u ocultar ese panel.\n"
-            "Alt o F10: barra de menús. La distribución se guarda al cerrar.")
-                                 .ToString();
-        const FString Title = FARO_TEXT("Editor", "TituloAtajos", "Atajos de teclado").ToString();
-        MessageBoxW(Hwnd, Text.ToWide().c_str(), Title.ToWide().c_str(), MB_OK | MB_ICONINFORMATION);
-    }
-
     void FEditorMainWindow::OnCommand(int CommandId)
     {
-        if (CommandId >= CmdTogglePanelFirst && CommandId < CmdTogglePanelFirst + EditorPanelCount)
+        // Menú (barra o contextual) y barra de herramientas usan base + índice del comando.
+        const int32 Index = CommandId - CommandIdBase;
+        if (Index >= 0 && Index < Commands.Num())
         {
-            const auto Panel = static_cast<EEditorPanelId>(CommandId - CmdTogglePanelFirst);
-            const FPanelPlacement* Placement = Layout.Find(Panel);
-            SetPanelVisible(Panel, Placement == nullptr || !Placement->bVisible);
-            return;
-        }
-        if (CommandId >= CmdMoveActiveFirst && CommandId < CmdMoveActiveFirst + DockZoneCount)
-        {
-            MoveActivePanel(static_cast<EDockZone>(CommandId - CmdMoveActiveFirst));
-            return;
-        }
-
-        switch (CommandId)
-        {
-        case CmdExit: PostMessageW(Hwnd, WM_CLOSE, 0, 0); break;
-        case CmdNextPanel: CyclePanels(true); break;
-        case CmdPreviousPanel: CyclePanels(false); break;
-        case CmdNextTab: CycleTabs(true); break;
-        case CmdPreviousTab: CycleTabs(false); break;
-        case CmdResetLayout: ResetLayout(); break;
-        case CmdWiden: ResizeActivePanel(true, ResizeStepDip); break;
-        case CmdNarrow: ResizeActivePanel(true, -ResizeStepDip); break;
-        case CmdTaller: ResizeActivePanel(false, ResizeStepDip); break;
-        case CmdShorter: ResizeActivePanel(false, -ResizeStepDip); break;
-        case CmdShortcuts: ShowShortcutsHelp(); break;
-        case CmdAbout:
-        {
-            const FString Text = FARO_TEXT("Editor", "TextoAcercaDe", "Faro Editor: editor accesible del motor Faro.").ToString();
-            const FString Title = FARO_TEXT("Editor", "MenuAcercaDeTitulo", "Acerca de Faro Editor").ToString();
-            MessageBoxW(Hwnd, Text.ToWide().c_str(), Title.ToWide().c_str(), MB_OK | MB_ICONINFORMATION);
-            break;
-        }
-        case CmdNewLevel: ReportNotAvailable(FARO_TEXT("Editor", "OrdenNuevoNivel", "Nuevo nivel")); break;
-        case CmdOpenLevel: ReportNotAvailable(FARO_TEXT("Editor", "OrdenAbrirNivel", "Abrir nivel")); break;
-        case CmdSave: ReportNotAvailable(FARO_TEXT("Editor", "TbGuardar", "Guardar")); break;
-        case CmdUndo: ReportNotAvailable(FARO_TEXT("Editor", "TbDeshacer", "Deshacer")); break;
-        case CmdRedo: ReportNotAvailable(FARO_TEXT("Editor", "TbRehacer", "Rehacer")); break;
-        case CmdPreferences: ReportNotAvailable(FARO_TEXT("Editor", "OrdenPreferencias", "Preferencias")); break;
-        case CmdAddActor: ReportNotAvailable(FARO_TEXT("Editor", "OrdenAnadirActor", "Añadir actor vacío")); break;
-        case CmdBuildAll: ReportNotAvailable(FARO_TEXT("Editor", "TbConstruir", "Construir")); break;
-        case CmdPlay: ReportNotAvailable(FARO_TEXT("Editor", "TbReproducir", "Reproducir")); break;
-        case CmdCommandPalette: ReportNotAvailable(FARO_TEXT("Editor", "OrdenPaleta", "Paleta de comandos")); break;
-        default: break;
+            ExecuteCommand(Index);
         }
     }
 
@@ -1263,13 +1137,11 @@ namespace Faro::Editor
         if (Header->hwndFrom == Toolbar && Header->code == TBN_GETINFOTIPW)
         {
             auto* Tip = reinterpret_cast<NMTBGETINFOTIPW*>(const_cast<NMHDR*>(Header));
-            for (const FToolbarEntry& Entry : GetToolbarEntries())
+            const int32 Index = Tip->iItem - CommandIdBase;
+            if (Index >= 0 && Index < Commands.Num())
             {
-                if (Entry.Command == Tip->iItem && Entry.Command != 0)
-                {
-                    const std::wstring Text = Entry.Tooltip.ToString().ToWide();
-                    lstrcpynW(Tip->pszText, Text.c_str(), Tip->cchTextMax);
-                }
+                const std::wstring Text = Commands.GetTooltip(Index).ToWide();
+                lstrcpynW(Tip->pszText, Text.c_str(), Tip->cchTextMax);
             }
             return 0;
         }
@@ -1291,90 +1163,78 @@ namespace Faro::Editor
         return 0;
     }
 
-    void FEditorMainWindow::OnTabContextMenu(HWND Tab, LPARAM LParam)
+    void FEditorMainWindow::OnContextMenu(HWND Source, LPARAM LParam)
     {
+        // Llega aquí lo que ningún control atendió: pestañas, fondo de los paneles y controles
+        // sin menú propio. Se muestra el menú "Panel" del registro sobre el panel de origen.
+        const bool bKeyboard = GET_X_LPARAM(LParam) == -1 && GET_Y_LPARAM(LParam) == -1;
+        POINT Screen = {GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
+
         int Zone = -1;
         for (int Index = 0; Index < DockZoneCount; ++Index)
         {
-            Zone = ZoneTabs[Index] == Tab ? Index : Zone;
+            Zone = ZoneTabs[Index] == Source ? Index : Zone;
         }
-        if (Zone < 0)
+        if (Zone >= 0)
         {
-            return;
-        }
-
-        // Ratón: la pestaña bajo el cursor. Teclado (Mayús+F10, LParam = -1): la seleccionada.
-        POINT Screen = {GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
-        int TabIndex = static_cast<int>(SendMessageW(Tab, TCM_GETCURSEL, 0, 0));
-        if (GET_X_LPARAM(LParam) == -1 && GET_Y_LPARAM(LParam) == -1)
-        {
-            RECT ItemRect = {};
-            SendMessageW(Tab, TCM_GETITEMRECT, static_cast<WPARAM>(std::max(TabIndex, 0)), reinterpret_cast<LPARAM>(&ItemRect));
-            Screen = {ItemRect.left, ItemRect.bottom};
-            ClientToScreen(Tab, &Screen);
+            // Pestaña: ratón = la que está bajo el cursor; teclado = la seleccionada. Esa
+            // pestaña pasa a ser el panel activo, y el menú actúa sobre él.
+            HWND Tab = Source;
+            int TabIndex = static_cast<int>(SendMessageW(Tab, TCM_GETCURSEL, 0, 0));
+            if (!bKeyboard)
+            {
+                TCHITTESTINFO Hit = {};
+                Hit.pt = Screen;
+                ScreenToClient(Tab, &Hit.pt);
+                const int HitIndex = static_cast<int>(SendMessageW(Tab, TCM_HITTEST, 0, reinterpret_cast<LPARAM>(&Hit)));
+                TabIndex = HitIndex >= 0 ? HitIndex : TabIndex;
+            }
+            const TArray<EEditorPanelId> Visible = Layout.GetVisiblePanels(static_cast<EDockZone>(Zone));
+            if (TabIndex < 0 || static_cast<size_t>(TabIndex) >= Visible.size())
+            {
+                return;
+            }
+            const EEditorPanelId Panel = Visible[static_cast<size_t>(TabIndex)];
+            ActiveZone = static_cast<EDockZone>(Zone);
+            if (const FPanelPlacement* Placement = Layout.Find(Panel); Placement != nullptr && !Placement->bSelected)
+            {
+                Layout.SelectPanel(Panel);
+                ApplyLayout();
+            }
+            if (bKeyboard)
+            {
+                RECT ItemRect = {};
+                SendMessageW(Tab, TCM_GETITEMRECT, static_cast<WPARAM>(std::max(TabIndex, 0)), reinterpret_cast<LPARAM>(&ItemRect));
+                Screen = {ItemRect.left, ItemRect.bottom};
+                ClientToScreen(Tab, &Screen);
+            }
         }
         else
         {
-            TCHITTESTINFO Hit = {};
-            Hit.pt = Screen;
-            ScreenToClient(Tab, &Hit.pt);
-            const int HitIndex = static_cast<int>(SendMessageW(Tab, TCM_HITTEST, 0, reinterpret_cast<LPARAM>(&Hit)));
-            TabIndex = HitIndex >= 0 ? HitIndex : TabIndex;
-        }
-        const TArray<EEditorPanelId> Visible = Layout.GetVisiblePanels(static_cast<EDockZone>(Zone));
-        if (TabIndex < 0 || static_cast<size_t>(TabIndex) >= Visible.size())
-        {
-            return;
-        }
-        const EEditorPanelId Panel = Visible[static_cast<size_t>(TabIndex)];
-
-        HMENU Menu = CreatePopupMenu();
-        HMENU Move = CreatePopupMenu();
-        for (int Index = 0; Index < DockZoneCount; ++Index)
-        {
-            const UINT Flags = MF_STRING | (Index == Zone ? (MF_CHECKED | MF_GRAYED) : 0);
-            AppendMenuW(Move, Flags, static_cast<UINT_PTR>(CmdTabMoveFirst + Index),
-                        GetZoneDisplayName(static_cast<EDockZone>(Index)).ToString().ToWide().c_str());
-        }
-        AppendSubmenu(Menu, Move, FARO_TEXT("Editor", "MenuMoverA", "&Mover a"));
-        AppendItem(Menu, CmdTabHide, FARO_TEXT("Editor", "MenuOcultarPanel", "&Ocultar panel"));
-
-        const int Chosen = TrackPopupMenu(Menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, Screen.x, Screen.y, 0, Hwnd, nullptr);
-        DestroyMenu(Menu); // destruye también el submenú
-        if (Chosen == CmdTabHide)
-        {
-            SetPanelVisible(Panel, false);
-        }
-        else if (Chosen >= CmdTabMoveFirst && Chosen < CmdTabMoveFirst + DockZoneCount)
-        {
-            MovePanel(Panel, static_cast<EDockZone>(Chosen - CmdTabMoveFirst));
-        }
-    }
-
-    void FEditorMainWindow::OnInitMenuPopup(HMENU Menu)
-    {
-        if (Menu == ViewMenu)
-        {
-            // Marcas de verificación: qué paneles están visibles (los lectores dicen "marcado").
-            for (int Index = 0; Index < EditorPanelCount; ++Index)
+            const FEditorPanel* Owner = nullptr;
+            for (const auto& Panel : Panels)
             {
-                const FPanelPlacement* Placement = Layout.Find(static_cast<EEditorPanelId>(Index));
-                CheckMenuItem(ViewMenu, static_cast<UINT>(CmdTogglePanelFirst + Index),
-                              MF_BYCOMMAND | ((Placement != nullptr && Placement->bVisible) ? MF_CHECKED : MF_UNCHECKED));
+                Owner = (Panel && Panel->Contains(Source)) ? Panel.get() : Owner;
             }
-            return;
-        }
-        // Submenú "Mover panel activo a": la zona actual aparece marcada y desactivada.
-        for (int Index = 0; Index < DockZoneCount; ++Index)
-        {
-            const UINT Id = static_cast<UINT>(CmdMoveActiveFirst + Index);
-            if (GetMenuState(Menu, Id, MF_BYCOMMAND) != static_cast<UINT>(-1))
+            if (Owner == nullptr)
             {
-                const bool bCurrent = ZoneIndex(ActiveZone) == Index;
-                CheckMenuItem(Menu, Id, MF_BYCOMMAND | (bCurrent ? MF_CHECKED : MF_UNCHECKED));
-                EnableMenuItem(Menu, Id, MF_BYCOMMAND | (bCurrent ? MF_GRAYED : MF_ENABLED));
+                // Barra de herramientas, de estado o separador: no hay menú, pero se dice; si no,
+                // parecería que Mayús+F10 o la tecla Aplicación no funcionan.
+                SetStatus(FARO_TEXT("Editor", "SinMenuContextual", "Este elemento no tiene menú contextual.").ToString(), true);
+                return;
+            }
+            if (const FPanelPlacement* Placement = Layout.Find(Owner->GetId()))
+            {
+                ActiveZone = Placement->Zone;
+            }
+            if (bKeyboard)
+            {
+                RECT Rect = {};
+                GetWindowRect(Source, &Rect);
+                Screen = {Rect.left + Context.Px(8.0f), Rect.top + Context.Px(8.0f)};
             }
         }
+        ShowPopupMenu("Panel", Screen);
     }
 
     LRESULT FEditorMainWindow::HandleMessage(UINT Message, WPARAM WParam, LPARAM LParam)
@@ -1445,7 +1305,7 @@ namespace Faro::Editor
         case WM_NOTIFY:
             return OnNotify(reinterpret_cast<const NMHDR*>(LParam));
         case WM_CONTEXTMENU:
-            OnTabContextMenu(reinterpret_cast<HWND>(WParam), LParam);
+            OnContextMenu(reinterpret_cast<HWND>(WParam), LParam);
             return 0;
         case WM_INITMENUPOPUP:
             OnInitMenuPopup(reinterpret_cast<HMENU>(WParam));

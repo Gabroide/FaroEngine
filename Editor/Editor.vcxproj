@@ -53,6 +53,10 @@
   <ItemGroup>
     <ClCompile Include="Private\EditorMain.cpp" />
     <ClCompile Include="Private\EditorMainWindow.cpp" />
+    <ClCompile Include="Private\EditorCommandSetup.cpp" />
+    <ClCompile Include="Private\Commands\EditorCommands.cpp" />
+    <ClCompile Include="Private\Commands\CommandPalette.cpp" />
+    <ClCompile Include="Private\Dialogs\TextViewerDialog.cpp" />
     <ClCompile Include="Private\Layout\EditorLayout.cpp" />
     <ClCompile Include="Private\Panels\EditorPanel.cpp" />
     <ClCompile Include="Private\Panels\ViewportPanel.cpp" />
@@ -63,6 +67,9 @@
   <ItemGroup>
     <ClInclude Include="Private\EditorContext.h" />
     <ClInclude Include="Private\EditorMainWindow.h" />
+    <ClInclude Include="Private\Commands\EditorCommands.h" />
+    <ClInclude Include="Private\Commands\CommandPalette.h" />
+    <ClInclude Include="Private\Dialogs\TextViewerDialog.h" />
     <ClInclude Include="Private\Layout\EditorLayout.h" />
     <ClInclude Include="Private\Panels\EditorPanel.h" />
   </ItemGroup>
