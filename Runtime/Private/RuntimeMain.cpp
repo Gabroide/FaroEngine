@@ -9,6 +9,9 @@
 // F11, Alt+Intro o el menú de sistema (Alt+Espacio) alternan la pantalla completa.
 // Los cambios se anuncian al lector de pantalla (notificaciones UIA), se escriben en la consola
 // y se resumen en el título. El texto del panel es la descripción UIA de la ventana (NVDA+Tab).
+//
+// Etapa 02B: demostración de la entrada (InputDemo.h). Las acciones activas se muestran en el
+// título y en el panel, y se escriben en la consola; el remapeo se guarda y sobrevive al reinicio.
 #include <windows.h>
 
 #include <algorithm>
@@ -16,6 +19,7 @@
 #include <string>
 
 #include "EngineLoop.h"
+#include "InputDemo.h"
 #include "FaroBuild.h"
 #include "Log.h"
 #include "Paths.h"
@@ -34,7 +38,10 @@ namespace
     class FStatusPanel
     {
     public:
-        explicit FStatusPanel(FWindow& InWindow, FEngineLoop& InLoop) : Window(InWindow), Loop(InLoop) {}
+        FStatusPanel(FWindow& InWindow, FEngineLoop& InLoop, const FInputDemo& InInput)
+            : Window(InWindow), Loop(InLoop), Input(InInput)
+        {
+        }
         ~FStatusPanel()
         {
             if (Font != nullptr)
@@ -149,25 +156,30 @@ namespace
     public:
         // Mismo texto en pantalla y en la descripción UIA: lo que se ve es lo que se oye.
         // Lo más importante va primero, por si la ventana es tan pequeña que se recorta el final.
-        FString BuildStatusText(const FSystemAccessibilitySettings& Settings) const
+        // La descripción UIA no lleva los FPS: cambiarían cada segundo y el lector de pantalla
+        // recibiría un cambio de descripción continuo sin información útil.
+        FString BuildStatusText(const FSystemAccessibilitySettings& Settings, bool bIncludeFps = true) const
         {
+            const FString Fps = bIncludeFps ? FString::Printf("Fotogramas por segundo: {:.0f}.\n", Loop.GetAverageFps()) : FString();
             return FString::Printf(
                 "Faro Runtime ({})\n"
                 "Sistema: {}\n"
                 "Barra de actividad: {}.\n"
                 "Ventana: {} por {} píxeles, {} PPP ({} %){}.\n"
-                "Fotogramas por segundo: {:.0f}.\n\n"
+                "{}\n"
+                "{}\n\n"
                 "F11 o Alt+Intro: pantalla completa. Alt+Espacio: menú de la ventana.",
                 FARO_CONFIG_NAME, FSystemSettings::Describe(Settings),
                 Settings.bReduceMotion ? "quieta (animaciones reducidas)" : "en movimiento", Window.GetClientWidth(),
                 Window.GetClientHeight(), Window.GetDpi(), static_cast<int32>(Window.GetDpiScale() * 100.0f + 0.5f),
-                Window.IsFullscreen() ? ", pantalla completa" : "", Loop.GetAverageFps());
+                Window.IsFullscreen() ? ", pantalla completa" : "", Fps, Input.BuildStatusText());
         }
 
     private:
 
         FWindow& Window;
         FEngineLoop& Loop;
+        const FInputDemo& Input;
         HFONT Font = nullptr;
         double Phase = 0.0;
         double PreviousPhase = 0.0;
@@ -180,10 +192,12 @@ namespace
 
     // El título resume el estado: los lectores de pantalla lo leen al enfocar la ventana (NVDA+T).
     // Sin raya larga: algunos lectores la leen en voz alta ("guion largo").
-    void UpdateTitle(FWindow& Window, AccessibilityKit::FAccessibleWindowRoot& Accessible)
+    // La acción activa va primero: es lo que cambia y lo que interesa oír.
+    void UpdateTitle(FWindow& Window, AccessibilityKit::FAccessibleWindowRoot& Accessible, const FInputDemo& Input)
     {
         const FSystemAccessibilitySettings& Settings = FSystemSettings::Get().GetAccessibility();
-        const FString Title = FString::Printf("Faro Runtime: escala {} %, texto {} %{}{}{}", ToPercent(Window.GetDpiScale()),
+        const FString Title = FString::Printf("Faro Runtime: acción {}; escala {} %, texto {} %{}{}{}", Input.DescribeActiveActions(),
+                                              ToPercent(Window.GetDpiScale()),
                                               ToPercent(Settings.TextScale), Settings.bHighContrast ? ", alto contraste" : "",
                                               Settings.bReduceMotion ? ", animaciones reducidas" : "",
                                               Window.IsFullscreen() ? ", pantalla completa" : "");
@@ -215,13 +229,30 @@ int main()
     FEngineLoop Loop(TimerSettings);
     Loop.SetWindow(&Window);
 
-    FStatusPanel Panel(Window, Loop);
+    FInputDemo Input;
+    FStatusPanel Panel(Window, Loop, Input);
     AccessibilityKit::FAccessibleWindowRoot Accessible(Window.GetNativeHandle());
     Window.SetMessageHook([&Accessible](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
         return Accessible.HandleMessage(Message, WParam, LParam, OutResult);
     });
-    auto RefreshDescription = [&] { Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility())); };
-    UpdateTitle(Window, Accessible);
+    auto RefreshDescription = [&] { Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility(), false)); };
+    // Los mensajes de la entrada (remapeo, mandos, opciones) se anuncian con prioridad "lo más
+    // reciente": si llegan dos seguidos, el lector dice solo el último y no se acumulan.
+    if (!Input.Initialize(Window, [&](const FString& Message) {
+            RefreshDescription();
+            Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Entrada");
+        }))
+    {
+        FARO_LOG(LogRuntime, Error, "La entrada no se pudo iniciar: solo funcionarán los atajos de la ventana.");
+    }
+    Input.OnActiveActionsChanged.Add([&] {
+        UpdateTitle(Window, Accessible, Input);
+        RefreshDescription();
+        FARO_LOG(LogRuntime, Log, "Acción activa: {}.", Input.DescribeActiveActions());
+    });
+    // La entrada se lee al principio del fotograma, antes de la lógica del juego.
+    Loop.OnPreTick.Add([&Input](double) { Input.Tick(); });
+    UpdateTitle(Window, Accessible, Input);
     RefreshDescription();
     FARO_LOG(LogRuntime, Log, "Preferencias del sistema al arrancar: {}",
              FSystemSettings::Describe(FSystemSettings::Get().GetAccessibility()));
@@ -231,27 +262,20 @@ int main()
     // Durante el arrastre del borde el bucle está detenido (bucle modal de Windows): WM_PAINT
     // permite seguir dibujando.
     Window.OnPaint.Add([&Panel] { Panel.Render(1.0); });
-    // La descripción (con los FPS) se actualiza una vez por segundo: no hace falta más.
-    double SecondsSinceDescription = 0.0;
-    Loop.OnPostTick.Add([&](double Delta) {
-        SecondsSinceDescription += Delta;
-        if (SecondsSinceDescription >= 1.0)
-        {
-            SecondsSinceDescription = 0.0;
-            RefreshDescription();
-        }
-    });
+    // La descripción solo se actualiza cuando cambia algo de lo que dice (tamaño, escala,
+    // preferencias, acciones o ajustes de entrada), nunca por tiempo.
+    Window.OnResized.Add([&](int32, int32) { RefreshDescription(); });
 
     // Cada cambio relevante se anuncia una sola vez, con una frase completa.
     Window.OnDpiChanged.Add([&](uint32 Dpi) {
         Panel.InvalidateFont();
-        UpdateTitle(Window, Accessible);
+        UpdateTitle(Window, Accessible, Input);
         RefreshDescription();
         Accessible.Announce(FString::Printf("Escala de la ventana: {} % ({} PPP).", ToPercent(Window.GetDpiScale()), Dpi),
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Escala");
     });
     Window.OnFullscreenChanged.Add([&](bool bFullscreen) {
-        UpdateTitle(Window, Accessible);
+        UpdateTitle(Window, Accessible, Input);
         RefreshDescription();
         Accessible.Announce(bFullscreen ? "Pantalla completa activada." : "Pantalla completa desactivada.",
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.PantallaCompleta");
@@ -259,7 +283,7 @@ int main()
     const FDelegateHandle SettingsHandle = FSystemSettings::Get().OnChanged.Add(
         [&](const FSystemAccessibilitySettings&, const FSystemAccessibilitySettings& New) {
             Panel.InvalidateFont();
-            UpdateTitle(Window, Accessible);
+            UpdateTitle(Window, Accessible, Input);
             RefreshDescription();
             Accessible.Announce(FString::Printf("Preferencias del sistema: {}", FSystemSettings::Describe(New)),
                                 AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Sistema");
@@ -269,6 +293,7 @@ int main()
     FARO_LOG(LogRuntime, Log, "Runtime cerrado tras {} fotogramas.", Frames);
 
     FSystemSettings::Get().OnChanged.Remove(SettingsHandle);
+    Input.Shutdown();
     Window.SetMessageHook(nullptr);
     FLog::RemoveSink(ConsoleSink);
     return 0;

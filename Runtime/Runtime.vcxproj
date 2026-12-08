@@ -53,6 +53,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\RuntimeMain.cpp" />
+    <ClCompile Include="Private\InputDemo.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Private\InputDemo.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.vcxproj">

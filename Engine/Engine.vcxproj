@@ -44,10 +44,12 @@
   <ItemGroup>
     <ClInclude Include="Public\EngineModule.h" />
     <ClInclude Include="Public\EngineLoop.h" />
+    <ClInclude Include="Public\Input\InputMapping.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\EngineModule.cpp" />
     <ClCompile Include="Private\EngineLoop.cpp" />
+    <ClCompile Include="Private\Input\InputMapping.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Renderer\Renderer.vcxproj">

@@ -232,6 +232,29 @@ namespace Faro
         OnFullscreenChanged.Broadcast(bFullscreen);
     }
 
+    bool FWindow::AddSystemMenuCommand(const FString& Label, std::function<void()> Callback)
+    {
+        HMENU SystemMenu = Handle != nullptr ? GetSystemMenu(static_cast<HWND>(Handle), FALSE) : nullptr;
+        if (SystemMenu == nullptr || !Callback)
+        {
+            return false;
+        }
+        // Los identificadores del menú de sistema deben tener a cero los 4 bits bajos (Windows
+        // los usa internamente) y quedar por debajo de 0xF000 (órdenes SC_* del sistema).
+        const uint32 Id = static_cast<uint32>(IdmToggleFullscreen) + 0x10u * static_cast<uint32>(SystemMenuCommands.size() + 1);
+        if (Id >= 0xF000u)
+        {
+            return false;
+        }
+        const std::wstring WideLabel = Label.ToWide();
+        if (!AppendMenuW(SystemMenu, MF_STRING, Id, WideLabel.c_str()))
+        {
+            return false;
+        }
+        SystemMenuCommands.push_back({Id, std::move(Callback)});
+        return true;
+    }
+
     void FWindow::AddSystemMenuItems()
     {
         HMENU SystemMenu = GetSystemMenu(static_cast<HWND>(Handle), FALSE);
@@ -261,6 +284,7 @@ namespace Faro
             Handle = NativeHandle;
         }
         HWND Hwnd = static_cast<HWND>(NativeHandle);
+        OnMessage.Broadcast(Message, WParam, LParam);
         if (MessageHook)
         {
             intptr_t HookResult = 0;
@@ -382,6 +406,14 @@ namespace Faro
             {
                 ToggleFullscreen();
                 return 0;
+            }
+            for (const FSystemMenuCommand& Command : SystemMenuCommands)
+            {
+                if ((WParam & 0xFFF0) == Command.Id)
+                {
+                    Command.Callback();
+                    return 0;
+                }
             }
             break;
 

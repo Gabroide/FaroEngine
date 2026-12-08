@@ -11,11 +11,12 @@
 // Accesibilidad: la pantalla completa se alterna con F11 o Alt+Intro, y también desde el menú
 // de sistema de la ventana (Alt+Espacio o clic en el icono): así se puede hacer con teclado,
 // con ratón y con lector de pantalla, que lee los menús de sistema sin ayuda adicional.
-// La entrada general del juego llega en una etapa posterior; aquí solo se tratan estos atajos
-// propios de la ventana.
+// La entrada del juego la lee FInputDevice (InputDevice.h) a través de OnMessage; aquí solo se
+// tratan estos atajos propios de la ventana.
 #pragma once
 
 #include <functional>
+#include <vector>
 
 #include "Delegate.h"
 #include "String/FaroString.h"
@@ -77,12 +78,21 @@ namespace Faro
         TMulticastDelegate<bool /*bFullscreen*/> OnFullscreenChanged;
         TMulticastDelegate<> OnPaint;
         TMulticastDelegate<> OnClosed;
+        // Observa cada mensaje (sin poder consumirlo) antes que la ventana. Lo usa FInputDevice
+        // para leer la entrada sin que la ventana tenga que saber nada de ella.
+        TMulticastDelegate<uint32 /*Message*/, uintptr_t /*WParam*/, intptr_t /*LParam*/> OnMessage;
 
         // Gancho que ve cada mensaje antes que la ventana. Si devuelve true, el mensaje queda
         // atendido con OutResult. Sirve para que AccessibilityKit responda a WM_GETOBJECT (UI
         // Automation) sin que Platform dependa de él.
         using FMessageHook = std::function<bool(uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult)>;
         void SetMessageHook(FMessageHook Hook) { MessageHook = std::move(Hook); }
+
+        // Añade una orden al menú de sistema de la ventana (clic en el icono o Alt+Espacio).
+        // Así una acción que solo tenía atajo de teclado también se puede hacer con el ratón, y
+        // los lectores de pantalla leen el menú sin ayuda adicional. Hasta que exista el sistema
+        // de Comandos, es la vía para cumplir "todo con teclado y todo con ratón".
+        bool AddSystemMenuCommand(const FString& Label, std::function<void()> Callback);
 
         // Uso interno: el procedimiento de ventana (en Window.cpp) reenvía aquí cada mensaje.
         // Es público solo para no exponer tipos de <windows.h> en esta cabecera.
@@ -93,6 +103,12 @@ namespace Faro
         void AddSystemMenuItems();
 
         FMessageHook MessageHook;
+        struct FSystemMenuCommand
+        {
+            uint32 Id = 0;
+            std::function<void()> Callback;
+        };
+        std::vector<FSystemMenuCommand> SystemMenuCommands;
         void* Handle = nullptr; // HWND; void* para no arrastrar <windows.h> a quien incluya esto
         FString Title;
         int32 ClientWidth = 0;

@@ -4,20 +4,17 @@
 > si crece, resume las etapas antiguas en una línea cada una.
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **02B**.
+Ninguna en curso. Siguiente: **03A**.
 
 ## Etapas completadas
-- **00** — Solución, convenciones y documentación base. 11 proyectos, `Faro.props`, `.editorconfig`,
-  Editor (ventana vacía), Runtime y Tests (`--quiet`, "0 pruebas"). Compila limpio en Debug, Development y Release.
-- **01A** — Core I: tipos, aserciones, registro con sinks, memoria (fugas en Debug, lineal, pool),
-  matemáticas y mini framework de pruebas. 27 pruebas pasan en las tres configuraciones.
-- **01B** — Core II: FString (UTF-8), FName, FText con tablas JSON (es, en), lector JSON, reflexión
-  sin generador (clases, structs, enums, propiedades con metadatos, funciones). 44 pruebas pasan.
-- **01C** — Core III: TArray reflejado, serializador JSON legible y binario versionado (etiquetado),
-  sistema de archivos virtual (/Game, /Engine). 50 pruebas pasan en las tres configuraciones.
-- **02A** — Plataforma I: ventana Win32 (DPI PMv2, pantalla completa sin bordes), preferencias de
-  accesibilidad en vivo, reloj/paso fijo/limitador, bucle PreTick-Tick-PostTick-Render, job system,
-  delegados y proveedor UIA mínimo de ventana con anuncios. 69 pruebas pasan en las tres configuraciones.
+- **00** — Solución (11 proyectos), `Faro.props`, convenciones y documentación base.
+- **01A** — Core I: tipos, aserciones, registro, memoria, matemáticas y framework de pruebas.
+- **01B** — Core II: FString, FName, FText (JSON es/en), lector JSON y reflexión sin generador.
+- **01C** — Core III: TArray reflejado, serialización JSON y binaria versionada, VFS.
+- **02A** — Plataforma I: ventana Win32 PMv2, preferencias de accesibilidad en vivo, bucle, job system, UIA mínima.
+- **02B** — Plataforma II: teclado y ratón por Raw Input + `WM_CHAR`, XInput en caliente, Input Mapping
+  (acciones, contextos con prioridad, modificadores, doble toque), remapeo persistido en JSON y opciones
+  accesibles (mantener→conmutar, repetición, tolerancia de doble clic). 79 pruebas pasan en las tres.
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes, rutas `Binaries/` e `Intermediate/`), `.editorconfig`.
@@ -38,11 +35,15 @@ Ninguna en curso. Siguiente: **02B**.
 - Engine/Public: `EngineLoop.h`. AccessibilityKit/Public: `AccessibleWindowRoot.h`.
 - Content: `Content/Localization/es.json`, `en.json` (espacio `Plataforma`).
 - Editor: `Editor/Private/EditorMain.cpp`, `Editor/Private/Editor.manifest` (Per-Monitor v2, Common Controls v6, UTF-8).
-- Runtime: `Runtime/Private/RuntimeMain.cpp` (ventana + bucle + panel GDI provisional), `Runtime.manifest`.
+- Platform/Public: `InputKeys.h` (`FKey`, `EKeys`), `InputState.h`, `InputDevice.h`.
+- Engine/Public: `Input/InputMapping.h` (categoría `LogInput`, definida en `InputMapping.cpp`).
+- Runtime: `Runtime/Private/RuntimeMain.cpp` (ventana + bucle + panel GDI provisional), `Runtime.manifest`,
+  `InputDemo.h/.cpp` (demo de entrada; ajustes en `Saved/Config/Input.json` junto al exe).
 - Tests/Private: `TestsMain.cpp` (`--quiet`, `--leak`, filtro), `TestFramework.h/.cpp`,
   `MathTests.cpp`, `MemoryTests.cpp`, `LogTests.cpp`, `StringTests.cpp` (+JSON), `TextTests.cpp`,
   `ReflectionTests.cpp` (clases de ejemplo de uso de las macros), `SerializationTests.cpp` (+VFS),
-  `JobSystemTests.cpp` (+delegados), `TimeTests.cpp` (+SystemSettings). Tests enlaza Core y Platform.
+  `JobSystemTests.cpp` (+delegados), `TimeTests.cpp` (+SystemSettings), `InputTests.cpp`.
+  Tests enlaza Core, Platform y Engine.
 
 ## APIs públicas relevantes
 - `FARO_DEBUG` / `FARO_DEVELOPMENT` / `FARO_RELEASE` (siempre definidas, 0 o 1) y `FARO_CONFIG_NAME`.
@@ -86,6 +87,16 @@ Ninguna en curso. Siguiente: **02B**.
 - `FEngineLoop` (`RunFrame/Run/RequestExit`, eventos `OnPreTick/OnFixedTick/OnTick/OnPostTick/OnRender`).
 - `AccessibilityKit::FAccessibleWindowRoot` (`SetName`, `SetDescription`, `Announce(texto, prioridad)`,
   `HandleMessage`).
+- `FWindow::OnMessage` (observa sin consumir), `FWindow::AddSystemMenuCommand(etiqueta, función)`.
+- `FKey` (`GetName` estable, `GetDisplayName` en español, `FromName`, `IsAxis`, `IsRelative`, `GetDevice`),
+  `EKeys::*` (`Letter`, `Digit`, `Function`). `FInputState` (`GetValue`, `IsDown`, `WasPressed`,
+  `GetEvents`, `GetTypedText`, `SetButton/SetAxis/AddRelative`, `ReleaseAll`, `EndFrame`).
+  `FInputDevice` (`Attach`, `Poll`, `EndFrame`, `OnGamepadConnectionChanged`, `OnFocusChanged`).
+- `FInputMapper` (`AddAction`, `FindAction`, `AddContext(ctx, prioridad)`, `Update(estado, ahora)`,
+  `Remap(ctx, acción, ranura, tecla)`, `ResetRemaps`, `GetOptions`, `Save/LoadSettings(ruta virtual)`).
+  `FInputAction` (`OnStarted/OnTriggered/OnCompleted`, `bAllowToggle`, `bRepeat`), `FInputMappingContext::Map`,
+  `FInputModifiers` (DeadZone, Scale, bInvert, bToYAxis), `EInputTrigger` (Down, DoubleTap),
+  `FInputUserSettings`/`FInputAccessibilityOptions`/`FInputRemap` (reflejados).
 
 ## Decisiones de diseño
 - Toolset v145 (Visual Studio 2026), Windows SDK 10.0 (el último instalado).
@@ -109,6 +120,11 @@ Ninguna en curso. Siguiente: **02B**.
 - `FFrameTimer` es lógica pura (recibe la hora) para poder probarlo; paso fijo 60 Hz, tope 8 pasos,
   delta máx. 0,25 s. Pantalla completa siempre sin bordes (no exclusiva) por compatibilidad con lectores.
 - Platform no depende de AccessibilityKit: la UIA entra por `FWindow::SetMessageHook`.
+- Entrada: dispositivos y estado en Platform; Input Mapping en Engine. Raw Input sin `RIDEV_NOLEGACY`
+  (atajos del sistema y de lectores intactos). Repetición propia del motor (se ignora la del SO).
+  Sin zona muerta en el dispositivo (la pone cada asignación). Mandos combinados (copiloto).
+  Remapeos guardados por (contexto, acción, ranura) con nombre de tecla estable; volver a la tecla
+  de diseño borra el remapeo. Contexto que consume veda sus teclas a los de menor prioridad.
 
 ## Deuda técnica / pendientes
 - El registro sigue usando `std::string` internamente (acepta `FString`/`FName`/`FText` en el formato).
@@ -123,7 +139,11 @@ Ninguna en curso. Siguiente: **02B**.
 - El título del editor es un literal: pasarlo a `FText` (ya existe).
 - Sin archivos `.vcxproj.filters`: en el explorador de soluciones los archivos se ven sin carpetas.
 - Editor aún no usa ningún módulo. El panel del Runtime es GDI provisional (hasta el Renderer).
-- F11/Alt+Intro son atajos de `FWindow`, no Comandos registrados (llegarán con la entrada).
+- F11/Alt+Intro y F2/F3/F4 del Runtime no son Comandos registrados (F2-F4 están en el menú de sistema).
+- Entrada: sin UI de remapeo (12D); nombres de teclas/acciones y mensajes en `FString`, no `FText`;
+  letras por VK (no posición física: AZERTY); `FInputMapper` busca acciones linealmente; sin
+  acordes (Ctrl+tecla) ni pulsación larga; un solo jugador (sin asignar mandos a jugadores).
+- El Runtime no se ha probado aún a mano con teclado/ratón/mando ni lectores de pantalla (02B).
 - `Announce` sin niveles de verbosidad ni cola propia; UIA de ventana con un único elemento.
 - Textos del panel, título del Runtime y `FSystemSettings::Describe` aún no son `FText`.
 - `TMulticastDelegate` no es seguro entre hilos. Job system sin prioridades ni robo de trabajo.

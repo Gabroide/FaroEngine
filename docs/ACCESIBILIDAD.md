@@ -8,6 +8,10 @@ lector de pantalla y limitaciones conocidas.
 | Atajo | Comando | Contexto |
 |---|---|---|
 | F11 / Alt+Intro | Alternar pantalla completa (también en el menú de sistema, Alt+Espacio) | Ventana del motor (`FWindow`) |
+| F2 / botón Vista | Remapear Saltar (también en el menú de sistema) | Runtime (demo 02B) |
+| F3 / doble toque palanca izq. | Alternar mantener o conmutar (también en el menú de sistema) | Runtime (demo 02B) |
+| F4 / doble toque palanca der. | Restablecer asignaciones (también en el menú de sistema) | Runtime (demo 02B) |
+| Escape / botón B | Cancelar la captura de remapeo | Runtime, durante el remapeo |
 
 ## Comportamiento por etapa
 (cada etapa añade aquí su sección)
@@ -78,6 +82,46 @@ lector de pantalla y limitaciones conocidas.
   activar la ventana (`WM_ACTIVATE`), porque Windows no siempre avisa del cambio de tamaño de texto.
 - Con la ventana minimizada el bucle no dibuja y duerme 50 ms por vuelta.
 
+### Etapa 02B — Plataforma II: entrada e Input Mapping
+- **Acciones, no teclas**: el juego consulta acciones con nombre (`FInputAction`); qué las produce lo
+  deciden los contextos (`FInputMappingContext`). Cada acción admite varias asignaciones a la vez
+  (teclado, ratón y mando), así se puede jugar con un solo dispositivo o mezclándolos.
+- **Remapeo en tiempo de ejecución** (`FInputMapper::Remap`) guardado en JSON legible
+  (`Saved/Config/Input.json`), editable a mano con cualquier editor accesible. Las teclas se guardan
+  por nombre estable (`SpaceBar`, `Gamepad_A`), independiente del idioma y de la distribución.
+  Cada tecla tiene además un nombre legible en español para anunciarlo (`FKey::GetDisplayName`).
+- **Mantener → conmutar** (`bHoldToToggle`): las acciones con `bAllowToggle` se activan y desactivan
+  con pulsaciones sucesivas, sin mantener nada pulsado.
+- **Repetición propia del motor** (`RepeatDelay`, `RepeatInterval`) para acciones con `bRepeat`; se
+  ignora la repetición automática de Windows para que mande la preferencia del jugador.
+- **Tolerancia de doble toque** en tiempo (`DoubleClickTime`) y distancia (`DoubleClickDistance`, solo
+  ratón), para temblor o movilidad reducida. Un triple toque no da dos dobles.
+- **Zona muerta, inversión y escala por asignación**: el mando no aplica zona muerta fija; la decide
+  cada asignación (y en 12D, el jugador).
+- **Pulsaciones brevísimas no se pierden**: una pulsación y liberación entre dos fotogramas (típica de
+  conmutadores) activa la acción un fotograma.
+- **Raw Input sin `RIDEV_NOLEGACY`**: siguen llegando `WM_KEYDOWN`/`WM_CHAR`, así funcionan F11, Alt+F4,
+  menús y atajos de los lectores de pantalla. El texto llega por `WM_CHAR` (teclas muertas e IME).
+- Al perder el foco se sueltan todas las teclas (sin teclas atascadas tras Alt+Tab o al pasar el
+  control al lector) y no se lee el mando. Varios mandos se combinan (modo copiloto).
+- **Runtime (demostración)**: las acciones activas van al principio del título y del panel (y de su
+  descripción UIA) y se escriben en la consola. Título y descripción se actualizan como mucho 4 veces
+  por segundo, y la descripción UIA ya no lleva los FPS ni se refresca por tiempo (sin ruido continuo
+  en el lector). Se anuncian (prioridad "lo más reciente") la conexión y desconexión de mandos, el
+  remapeo, el cambio de mantener/conmutar y el restablecimiento.
+- **Órdenes con teclado, ratón y mando**: remapear Saltar (F2 o botón Vista), mantener/conmutar (F3 o
+  doble toque de la palanca izquierda) y restablecer (F4 o doble toque de la palanca derecha) están
+  también en el menú de la ventana (`FWindow::AddSystemMenuCommand`: clic en el icono o Alt+Espacio).
+- **Captura de remapeo segura**: rechaza con anuncio las teclas reservadas (Tab, Alt, Windows, menú,
+  F11), las del contexto de sistema, ejes y rueda, y las que ya usa otra acción ("ya la usa
+  Disparar"), y sigue esperando. Escape o B cancelan; se cancela sola a los 10 s o al perder el foco
+  (el clic para recuperarlo no se asigna). La tecla nueva sustituye a la del mismo dispositivo.
+  Si `Remap` falla, se anuncia.
+- **Asignaciones por defecto sin conflictos**: ninguna acción usa modificadores solos (Control calla
+  a NVDA); las acciones frecuentes son de una pulsación y el doble toque solo se usa en una acción
+  secundaria (Inspeccionar) y en teclas que no comparte con otra acción.
+- El estado conmutado (Agacharse) se conserva al cambiar de ventana, a propósito.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -91,3 +135,8 @@ lector de pantalla y limitaciones conocidas.
   no hay controles todavía). `Announce` es por ventana y sin niveles de verbosidad. Los atajos
   F11/Alt+Intro son de la ventana, no Comandos registrados (llegarán con la entrada). Los textos del
   panel, del título y de `FSystemSettings::Describe` aún no son `FText`.
+- Etapa 02B: sin UI de remapeo (etapa 12D); en el Runtime solo se remapea Saltar y la ayuda del
+  panel es fija (salvo Saltar). F2/F3/F4 son entradas del menú de sistema, aún no Comandos
+  registrados. Nombres de teclas, de acciones y mensajes del Runtime aún son `FString`, no `FText`.
+  Los anuncios no tienen niveles de verbosidad (pendiente desde 02A). Letras por código virtual
+  (carácter de la distribución), no por posición física: en AZERTY, WASD no queda en su sitio.

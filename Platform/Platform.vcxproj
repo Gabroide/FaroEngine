@@ -48,6 +48,9 @@
     <ClInclude Include="Public\PlatformTime.h" />
     <ClInclude Include="Public\SystemSettings.h" />
     <ClInclude Include="Public\Window.h" />
+    <ClInclude Include="Public\InputKeys.h" />
+    <ClInclude Include="Public\InputState.h" />
+    <ClInclude Include="Public\InputDevice.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\PlatformModule.cpp" />
@@ -55,6 +58,9 @@
     <ClCompile Include="Private\PlatformTime.cpp" />
     <ClCompile Include="Private\SystemSettings.cpp" />
     <ClCompile Include="Private\Window.cpp" />
+    <ClCompile Include="Private\InputKeys.cpp" />
+    <ClCompile Include="Private\InputState.cpp" />
+    <ClCompile Include="Private\InputDevice.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.vcxproj">

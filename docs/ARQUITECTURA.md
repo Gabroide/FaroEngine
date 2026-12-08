@@ -127,4 +127,16 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **UIA mínima** (`AccessibilityKit`): `FAccessibleWindowRoot` (proveedor `IRawElementProviderSimple`
   sobre el anfitrión del HWND, Name + HelpText/FullDescription, `Announce`). Se conecta a cualquier
   ventana con `FWindow::SetMessageHook`; así Platform no depende de AccessibilityKit.
+- **Entrada** (Platform): `FKey` (16 bits: VK de teclado, 0x01xx ratón, 0x02xx mando), `FInputState`
+  (lógica pura: valores, eventos del fotograma, texto, ejes relativos), `FInputDevice` (Raw Input,
+  `WM_CHAR`, XInput con sondeo de huecos vacíos cada 1 s). Escucha la ventana con `FWindow::OnMessage`
+  (observa sin consumir; el `MessageHook` único sigue siendo de la UIA).
+- **Input Mapping** (Engine, `Engine/Public/Input/InputMapping.h`): `FInputAction`, `FInputMappingContext`,
+  `FInputMapper` (pila por prioridad; a igual prioridad, el último añadido encima; un contexto que
+  consume veda sus teclas a los de debajo). Orden por fotograma: `Poll` → `Update` → `EndFrame`.
+  Ajustes del jugador (`FInputUserSettings`: remapeos por contexto/acción/ranura + opciones) se
+  serializan por reflexión. Tests enlaza también con Engine.
+- **Menú de sistema** (`FWindow::AddSystemMenuCommand`): órdenes con identificadores 0x0020, 0x0030…
+  (4 bits bajos a cero, por debajo de 0xF000), atendidas en `WM_SYSCOMMAND`. Vía provisional para
+  dar equivalente con ratón a los atajos hasta que existan los Comandos.
 
