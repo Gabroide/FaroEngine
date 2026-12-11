@@ -4,23 +4,16 @@
 > si crece, resume las etapas antiguas en una línea cada una.
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **03C**.
+Ninguna en curso. Siguiente: **04A**.
 
 ## Etapas completadas
-- **00** — Solución (11 proyectos), `Faro.props`, convenciones y documentación base.
-- **01A** — Core I: tipos, aserciones, registro, memoria, matemáticas y framework de pruebas.
-- **01B** — Core II: FString, FName, FText (JSON es/en), lector JSON y reflexión sin generador.
-- **01C** — Core III: TArray reflejado, serialización JSON y binaria versionada, VFS.
-- **02A** — Plataforma I: ventana Win32 PMv2, preferencias de accesibilidad en vivo, bucle, job system, UIA mínima.
-- **02B** — Plataforma II: Raw Input, XInput, Input Mapping con contextos, remapeo y opciones accesibles.
-- **03A** — Editor I: ventana Win32 con menú, barra de herramientas y de estado; 5 paneles en zonas con
-  pestañas (Viewport, World Outliner, Detalles, Content Browser, Output Log); separadores accesibles
-  (UIA RangeValue); F6, Ctrl+Tab, Alt+Mayús+flechas; distribución guardada en JSON. 89 pruebas pasan
-  en las tres configuraciones. Revisión a11y hecha; pendiente prueba manual con lectores y FastPass.
-- **03B** — Editor II: registro central de Comandos (menús, barra, atajos, paleta y ayuda F1 salen de él),
-  atajos en `Saved/Config/EditorShortcuts.json` con conflictos detectados y anunciados, paleta
-  Ctrl+Mayús+P con búsqueda difusa, Ctrl+1..5, Esc al viewport, Mayús+F10/Aplicación, visor de texto F1.
-  100 pruebas pasan en las tres configuraciones. Revisión a11y hecha (Medias corregidas).
+- **00–01C** — Solución y `Faro.props`; Core: tipos, registro, memoria, matemáticas, pruebas, cadenas, FText, JSON, reflexión, serialización, VFS.
+- **02A–02B** — Plataforma: ventana PMv2, ajustes de accesibilidad en vivo, bucle, job system, UIA mínima, Raw Input, XInput, Input Mapping.
+- **03A** — Editor I: ventana Win32, menú, barras, 5 paneles en zonas con pestañas, separadores UIA, F6, distribución JSON.
+- **03B** — Editor II: registro de Comandos (menús, barra, atajos, paleta Ctrl+Mayús+P), atajos JSON con conflictos.
+- **03C** — Editor III: anuncios con verbosidad, señales e historial (Ctrl+Mayús+H); Preferencias (Ctrl+Coma); F1
+  contextual y Ctrl+F1 atajos; tabla de atajos exportada por el editor. 110 pruebas pasan en las tres configs.
+  Revisión a11y hecha (Altas y Medias corregidas).
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes, rutas `Binaries/` e `Intermediate/`), `.editorconfig`.
@@ -33,19 +26,23 @@ Ninguna en curso. Siguiente: **03C**.
 - Platform/Public: `Window.h`, `SystemSettings.h`, `PlatformTime.h`, `FrameTimer.h`, `PlatformLog.h` (`LogPlatform`),
   `InputKeys.h` (`FKey`, `EKeys`), `InputState.h`, `InputDevice.h`.
 - Engine/Public: `EngineLoop.h`, `Input/InputMapping.h` (`LogInput`).
-- AccessibilityKit/Public: `AccessibleWindowRoot.h`, `AccessibleSplitter.h`, `AccessibleControls.h`.
+- AccessibilityKit/Public: `AccessibleWindowRoot.h`, `AccessibleSplitter.h`, `AccessibleControls.h`, `Announcer.h`
+  (Private: `Announcer.cpp` puro, `AnnounceOutput.cpp` UIA + sonido).
 - Content: `Content/Localization/es.json`, `en.json` (espacios `Plataforma`, `Editor`, `Accesibilidad`…).
 - Editor/Private: `EditorMain.cpp` (bucle; define `LogEditor`), `EditorContext.h` (`FEditorContext`,
   `FormatText`), `EditorMainWindow.h/.cpp`, `Layout/EditorLayout.h/.cpp` (modelo puro), `Panels/EditorPanel.h/.cpp`
   (base + fábrica), `Panels/{Viewport,Outliner(+Details),ContentBrowser,OutputLog}Panel.cpp`, `Editor.manifest`.
   Distribución en `Saved/Config/EditorLayout.json` junto al exe. `EditorCommandSetup.cpp` (registro de
   órdenes y menús, F1, paleta), `Commands/EditorCommands.h/.cpp` (lógica pura), `Commands/CommandPalette`,
-  `Dialogs/TextViewerDialog`.
+  `Dialogs/TextViewerDialog`, `Dialogs/PreferencesDialog`, `Preferences/EditorPreferences` (puro) y
+  `Preferences/EditorTheme` (Win32). Preferencias en `Saved/Config/EditorAccessibility.json`.
+  `Editor.exe --exportar-atajos <archivo.md>` escribe la tabla de atajos sin abrir ventana.
 - Runtime: `RuntimeMain.cpp` (ventana + bucle + panel GDI provisional), `Runtime.manifest`, `InputDemo.h/.cpp`
   (ajustes en `Saved/Config/Input.json`).
 - Tests/Private: `TestsMain.cpp` (`--quiet`, `--leak`, filtro), `TestFramework.h/.cpp`, `*Tests.cpp` (Math, Memory,
-  Log, String, Text, Reflection, Serialization, JobSystem, Time, Input, EditorLayout, EditorCommands). Tests
-  enlaza Core, Platform y Engine, y compila `EditorLayout.cpp` y `Commands/EditorCommands.cpp` directamente.
+  Log, String, Text, Reflection, Serialization, JobSystem, Time, Input, EditorLayout, EditorCommands, Announcer,
+  EditorPreferences). Tests enlaza Core, Platform y Engine, y compila directamente `EditorLayout.cpp`,
+  `EditorCommands.cpp`, `EditorPreferences.cpp` y `AccessibilityKit/Private/Announcer.cpp`.
 
 ## APIs públicas relevantes
 - `FARO_DEBUG` / `FARO_DEVELOPMENT` / `FARO_RELEASE` (siempre definidas, 0 o 1) y `FARO_CONFIG_NAME`.
@@ -81,7 +78,11 @@ Ninguna en curso. Siguiente: **03C**.
 - `AccessibilityKit::FAccessibleWindowRoot` (`SetName`, `SetDescription`, `Announce(texto, prioridad, actividad)`,
   `HandleMessage`). `FAccessibleSplitter` (`Create(FSplitterDesc)`, `SetName`, `SetHelpText`, `SetInverted`,
   `SetSteps`, `SetRange(min, max, valor)`, `OnValueRequested`). `SetAccessibleName(hwnd, nombre)`,
-  `SetAccessibleHelpText(hwnd, texto[, hijo])`, `ClearAccessibleProperties`, `ShutdownAccessibleControls`.
+  `SetAccessibleHelpText(hwnd, texto[, hijo])`, `SetContextHelp/GetContextHelp` (ayuda F1 sin descripción UIA),
+  `ClearAccessibleProperties`, `ShutdownAccessibleControls`. Anuncios: `Announce(FAnnounceRequest[, raíz])` y
+  `Announce(texto, prioridad, importancia)`, `SetAnnounceTarget`, `PlayCue`; `FAnnounceRequest` (Text, Detail,
+  `EAnnounceImportance` Essential/Normal/Detail, Priority, `EAnnounceCue`, ActivityId, bRecord);
+  `FAnnouncer::Get` (`SetVerbosity` con `EVerbosity` reflejado, `SetSoundsEnabled`, `Process`, `GetHistory`).
 - Editor (privado): `FEditorLayout` (reflejado; `MakeDefault`, `Sanitize`, `MovePanel`, `SetPanelVisible`,
   `SelectPanel`, `ComputeGeometry`, `ResizeZone`), `EDockZone`, `EEditorPanelId`, `ESplitterId`,
   `FEditorPanel` (`OnCreate/OnLayout/OnMessage/GetDescription`, `CreateChild`, `CreateLabel`),
@@ -90,19 +91,17 @@ Ninguna en curso. Siguiente: **03C**.
   DefaultChord, Context, bAllowRepeat, bTextInputPassThrough, bNativeChord, Execute, CanExecute, IsChecked),
   `FCommandRegistry` (`Register`, menús `AddMenu/AddMenuCommand/AddSubmenu`, `FindByChord`, `Execute`,
   `FindConflicts`, `ApplySettings` → `FShortcutReport`, `MakeSettings`, `Search`, `GetDisplayPath`,
-  `GetTooltip`), `FuzzyMatchScore`, `RunCommandPalette`, `ShowTextViewer`.
+  `GetTooltip`, `GetTopMenuName`, `DescribeShortcuts(EShortcutListFormat)`), `FuzzyMatchScore`, `RunCommandPalette`,
+  `ShowTextViewer`. `FEditorContext::Announce`. `FEditorPreferences` (`Sanitize`, `ShouldReduceMotion`),
+  `EEditorColorScheme`, `GetSchemePalette`, `ResolveColorScheme`; `Theme::` (`Apply`, `GetColor/GetBrush`,
+  `GetFocusThickness`, `ApplyToWindowTree`, `HandleCtlColor`, `DrawFocusFrame`); `RunPreferencesDialog`.
 
 ## Decisiones de diseño
-- Toolset v145 (VS 2026), Windows SDK 10.0. 8 módulos como bibliotecas estáticas; GUID fijos (`F4A7000N-…`).
-- `Faro.props` en PropertySheets tras `Microsoft.Cpp.props`; `PlatformToolset`, `ConfigurationType` y
-  `CharacterSet` en cada `.vcxproj`. Rutas de cabeceras: solo los `Public/` de dependencias declaradas.
-- `/utf-8`, `/Zc:preprocessor`, `UNICODE`, `WIN32_LEAN_AND_MEAN`, `NOMINMAX`; cabeceras `<...>` externas;
-  avisos como errores también en enlazador y bibliotecario.
-- Namespace `Faro::<Modulo>` para funciones libres; tipos de Core en `Faro::`; tipos enteros globales.
-- Checks en Debug y Development; seguimiento de memoria solo en Debug.
-- Ejes X delante, Y derecha, Z arriba; cm; grados; matrices por filas con vectores fila.
-- Registro como frases en español legibles en voz alta. Texto UTF-8; UTF-16 solo en la frontera Win32.
-  Idioma por defecto "es".
+- Toolset v145, SDK 10.0; 8 bibliotecas estáticas, GUID fijos; `Faro.props` tras `Microsoft.Cpp.props`; solo
+  `Public/` de dependencias declaradas. `/utf-8`, `/Zc:preprocessor`, `UNICODE`, avisos como errores también al enlazar.
+- `Faro::<Modulo>` para funciones libres; checks en Debug/Development; memoria rastreada solo en Debug.
+- Ejes X delante, Y derecha, Z arriba; cm; grados; matrices por filas. Registro en frases legibles en voz
+  alta; UTF-8 (UTF-16 solo en la frontera Win32); idioma por defecto "es".
 - Reflexión por `__COUNTER__` + sobrecargas `FaroMember(TMemberIndex<N>)` (ver `ARQUITECTURA.md`).
 - Serialización: enums por nombre; binario con campos etiquetados; ausentes conservan valor.
 - Rutas virtuales UTF-8 que empiezan por el punto de montaje; se rechazan `..` y `:`.
@@ -111,17 +110,16 @@ Ninguna en curso. Siguiente: **03C**.
 - Platform no depende de AccessibilityKit: la UIA entra por `FWindow::SetMessageHook`.
 - Entrada: dispositivos en Platform, Input Mapping en Engine; Raw Input sin `RIDEV_NOLEGACY`; repetición
   propia; zona muerta por asignación; remapeos por (contexto, acción, ranura).
-- Editor: Win32 propio (no `FWindow`), bucle `PreTranslateMessage` → `IsDialogMessageW` → despacho →
-  `TrackFocus`. Pestañas y paneles hermanos (sin ventana por zona); orden Z = orden de Tab visual.
-  Los cambios de distribución mueven el foco al destino antes de ocultar el origen. Controles comunes
-  nombrados con anotación dinámica + etiqueta visible previa. Separador propio con RangeValue; ratón,
-  teclado y UIA comparten límites (`OnValueRequested` → `SetRange`). Fuente = `lfMessageFont` a los PPP
-  del monitor × tamaño de texto de Windows. Output Log sondea `FMemoryLogSink` cada 250 ms.
-- Comandos (03B): id Win32 = 41000 + índice; estado de menú en `WM_INITMENUPOPUP` y de barra en
-  `TrackFocus`. Atajos en JSON invariante ("Ctrl+Shift+P"), en pantalla localizados. Conflicto con el
-  archivo: pierde el atajo el comando que cambió el usuario. Alt+letra, Tab, flechas, F10 reservados;
-  Alt+F4 y Mayús+F10 nativos (se muestran, no se interceptan). Diálogos modales propios con bucle
-  `IsDialogMessage` y dueño desactivado.
+- Editor: Win32 propio, bucle `PreTranslateMessage` → `IsDialogMessageW` → despacho → `TrackFocus`; orden Z =
+  orden de Tab; el foco pasa al destino antes de ocultar el origen; controles nombrados con anotación dinámica;
+  separador con RangeValue; fuente = `lfMessageFont` × tamaño de texto × preferencia; Output Log sondea cada 250 ms.
+- Comandos (03B): id Win32 = 41000 + índice; atajos JSON invariantes, localizados en pantalla; conflicto: pierde
+  el comando que cambió el usuario; Alt+F4 y Mayús+F10 nativos. Diálogos modales propios con `IsDialogMessage`.
+- Anuncios (03C): decisión pura (`FAnnouncer::Process`) separada de la salida UIA; el historial guarda también lo
+  callado. Mínima = solo esenciales. Ventanas modales anuncian por su raíz. Señales = `MessageBeep` del sistema.
+- Preferencias (03C): alto contraste de Windows siempre manda sobre el esquema; tema = estado de proceso
+  (`Theme::`); pestañas y barra conservan aspecto y resaltado del sistema. F1 = ayuda contextual, Ctrl+F1 =
+  lista; atajos v2 con migración (no reescribe si el archivo trae problemas).
 
 ## Deuda técnica / pendientes
 - El registro sigue usando `std::string` internamente (acepta `FString`/`FName`/`FText` en el formato).
@@ -137,14 +135,14 @@ Ninguna en curso. Siguiente: **03C**.
 - F11/Alt+Intro y F2/F3/F4 del Runtime no son Comandos registrados (F2-F4 están en el menú de sistema).
 - Entrada: sin UI de remapeo (12D); nombres de teclas/acciones en `FString`, no `FText`; letras por VK
   (AZERTY); sin acordes ni pulsación larga; un solo jugador.
-- `Announce` sin niveles de verbosidad ni cola propia. Textos del Runtime y `Describe` aún no son `FText`.
-- Editor (03A/03B): órdenes de etapas futuras responden "no disponible".
-  Sin paneles flotantes ni arrastrar pestañas. Outliner y Details vacíos (no hay mundo). Content Browser lee
-  `/Engine` del disco en el hilo de UI. El idioma no cambia en vivo (textos fijados al crear).
-  Mover/mostrar/restablecer anuncian además del foco (dos mensajes). Separador: valor en DIP sin unidad.
-  Pendiente: prueba manual con NVDA/JAWS/Narrador, Accessibility Insights FastPass, alto contraste y DPI
-  mixto; comprobar que Alt+Mayús no choca con el cambio de idioma de entrada.
-- Editor (03B): remapeo solo editando el JSON (sin UI); descripciones no cambian de idioma en vivo; solo
-  contexto Global en uso; recuento de la paleta sin región viva; paleta sin `WM_DPICHANGED`; aviso de orden no
-  disponible tras cerrar la paleta; marco de foco pintado encima (parpadeo); posible exceso de anuncios al
-  mantener F6/Alt+Mayús+flechas. Pendiente prueba manual con lectores, solo ratón y DPI mixto.
+- El Runtime aún no usa `FAnnouncer` (sin verbosidad). Textos del Runtime y `Describe` aún no son `FText`.
+- Editor (03A/03B): órdenes futuras "no disponible"; sin paneles flotantes ni arrastrar pestañas; Content Browser
+  lee del disco en el hilo de UI; idioma no cambia en vivo; remapeo solo editando el JSON; solo contexto Global;
+  paleta y visor sin `WM_DPICHANGED`; marco de foco pintado dentro del elemento y guiado por hot item (ratón);
+  posible exceso de anuncios al mantener F6/Alt+Mayús+flechas; comprobar Alt+Mayús vs. cambio de idioma.
+- Editor (03C): esquema oscuro parcial (menús, botones, combos, pestañas y barra siguen a Windows; casillas sin
+  tema en oscuro); "reducir animaciones" sin animaciones que reducir; preferencias sin desplazamiento a 200 % +
+  texto grande y con la fuente del editor al cambiar de monitor; `WM_SETTINGCHANGE` rehace la fuente siempre,
+  no anuncia el cambio de alto contraste ni actualiza el diálogo abierto; Cancelar tras Aplicar no se anuncia;
+  "Ctrl+5" fijo en el aviso de errores; señales sin límite de frecuencia; historial con la hora delante.
+- Pendiente (03A–03C): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto.

@@ -15,7 +15,12 @@ namespace Faro::AccessibilityKit
     bool SetAccessibleName(void* Hwnd, const FString& Name);
     // Texto de ayuda (NVDA lo lee con la descripción; Narrador tras una pausa). ChildId 0 es el
     // propio control; 1..N, sus elementos MSAA (p. ej. el botón N de una barra de herramientas).
+    // Con ChildId 0 el texto se guarda además como ayuda contextual (GetContextHelp).
     bool SetAccessibleHelpText(void* Hwnd, const FString& HelpText, int32 ChildId = 0);
+    // Ayuda contextual (la que muestra F1) SIN exponerla como descripción UIA: así el lector no
+    // la repite cada vez que el control recibe el foco, pero está a una tecla. Vacío = quitarla.
+    void SetContextHelp(void* Hwnd, const FString& HelpText);
+    [[nodiscard]] FString GetContextHelp(void* Hwnd);
     // Quita las anotaciones; conviene llamarla antes de destruir el control.
     void ClearAccessibleProperties(void* Hwnd);
     // Libera el servicio COM del hilo. Llamar antes de CoUninitialize (si no, se liberaría al

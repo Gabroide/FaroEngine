@@ -1,0 +1,83 @@
+// EditorPreferences.h — preferencias de accesibilidad del editor (modelo puro, sin HWND).
+//
+// Se guardan en Saved/Config/EditorAccessibility.json junto al ejecutable. Este archivo solo
+// depende de Core y de los tipos de AccessibilityKit, así que Tests lo compila directamente
+// (comprueba límites, guardado y el contraste de las paletas).
+//
+// Prioridades (de mayor a menor):
+//  1. Alto contraste de Windows: si está activo, MANDAN sus colores, se elija el esquema que se
+//     elija. Quien lo activa lo necesita; un tema propio encima lo anularía.
+//  2. Lo elegido aquí (esquema claro u oscuro, fuente, foco…).
+//  3. Lo que diga Windows (esquema "Del sistema", "Seguir a Windows" en animaciones).
+#pragma once
+
+#include "Announcer.h"
+#include "Math/Color.h"
+#include "Reflection/Reflection.h"
+#include "String/FaroString.h"
+
+namespace Faro::Editor
+{
+    // System = colores de Windows (los de siempre de los controles comunes).
+    FARO_ENUM(EEditorColorScheme, uint8, System, Light, Dark);
+    FARO_ENUM(EReduceMotionMode, uint8, FollowSystem, Always, Never);
+
+    // Límites de los valores (también los ofrece el diálogo de preferencias).
+    inline constexpr int32 MinFontScalePercent = 100;
+    inline constexpr int32 MaxFontScalePercent = 200;
+    inline constexpr int32 FontScaleStepPercent = 25;
+    // 3 px a 100 % es el mínimo de CLAUDE.md (foco visible de al menos 3 px).
+    inline constexpr int32 MinFocusThicknessDip = 3;
+    inline constexpr int32 MaxFocusThicknessDip = 8;
+
+    struct FEditorPreferences
+    {
+        FARO_STRUCT(FEditorPreferences)
+        FARO_PROPERTY("Accesibilidad", int32, Version) = 1;
+        // Cuánto hablan los anuncios (los que se callan siguen en el historial, Ctrl+Mayús+H).
+        FARO_PROPERTY("Accesibilidad", AccessibilityKit::EVerbosity, Verbosity) = AccessibilityKit::EVerbosity::Normal;
+        // Familia de la fuente del editor; vacía = la fuente de mensajes de Windows.
+        FARO_PROPERTY("Accesibilidad", FString, FontFace);
+        // Tamaño sobre el de Windows (que ya incluye su "Tamaño del texto"), en %.
+        FARO_PROPERTY("Accesibilidad", int32, FontScalePercent) = 100;
+        // Grosor del marco de foco en DIP (se multiplica por la escala del monitor).
+        FARO_PROPERTY("Accesibilidad", int32, FocusThickness) = MinFocusThicknessDip;
+        // Señales sonoras de los anuncios (sonidos del sistema).
+        FARO_PROPERTY("Accesibilidad", bool, bUiSounds) = true;
+        FARO_PROPERTY("Accesibilidad", EReduceMotionMode, ReduceMotion) = EReduceMotionMode::FollowSystem;
+        FARO_PROPERTY("Accesibilidad", EEditorColorScheme, ColorScheme) = EEditorColorScheme::System;
+
+        // Lleva los valores a sus límites (un archivo editado a mano puede traer cualquier cosa).
+        // Devuelve true si cambió algo.
+        bool Sanitize();
+        // Resuelve "seguir a Windows" con lo que diga el sistema.
+        [[nodiscard]] bool ShouldReduceMotion(bool bSystemReduceMotion) const noexcept;
+    };
+
+    // Colores con nombre que usa el editor para lo que pinta él mismo.
+    enum class EThemeColor : uint8
+    {
+        Window,        // fondo de listas, árboles y cuadros de texto
+        WindowText,
+        Face,          // fondo de paneles y diálogos
+        FaceText,
+        Highlight,     // marco de foco, panel activo, selección
+        HighlightText, // texto sobre Highlight
+        Border,        // bordes de panel inactivo
+        Count,
+    };
+    inline constexpr int32 ThemeColorCount = static_cast<int32>(EThemeColor::Count);
+
+    struct FThemePalette
+    {
+        FColor Colors[ThemeColorCount];
+        [[nodiscard]] const FColor& Get(EThemeColor Color) const { return Colors[static_cast<int32>(Color)]; }
+    };
+
+    // Paleta fija del esquema claro u oscuro. Cumple WCAG: texto ≥ 4,5:1 sobre su fondo y
+    // resaltado/bordes ≥ 3:1 sobre los fondos (lo comprueba Tests). Para System no hay paleta.
+    [[nodiscard]] const FThemePalette* GetSchemePalette(EEditorColorScheme Scheme);
+
+    // Esquema efectivo: con alto contraste de Windows siempre System.
+    [[nodiscard]] EEditorColorScheme ResolveColorScheme(EEditorColorScheme Preferred, bool bSystemHighContrast) noexcept;
+}

@@ -8,9 +8,14 @@
 
 #include <windows.h>
 
+#include <commctrl.h>
+
+#include <format>
 #include <string>
 
+#include "AccessibleControls.h"
 #include "Commands/CommandPalette.h"
+#include "Dialogs/PreferencesDialog.h"
 #include "Dialogs/TextViewerDialog.h"
 #include "FileSystem/VirtualFileSystem.h"
 #include "Serialization/Serialization.h"
@@ -102,8 +107,10 @@ namespace Faro::Editor
         Commands.AddMenuSeparator("Editar");
         Add("Editar", {.Id = "Editar.Preferencias",
                        .Label = FARO_TEXT("Editor", "MenuPreferencias", "&Preferencias..."),
-                       .Description = FARO_TEXT("Editor", "DescPreferencias", "Abre las preferencias del editor."),
-                       .Execute = NotYet("Editar.Preferencias")});
+                       .Description = FARO_TEXT("Editor", "DescPreferencias",
+                                                "Abre las preferencias de accesibilidad: verbosidad, fuente, foco, sonidos, animaciones y colores."),
+                       .DefaultChord = Chord(VK_OEM_COMMA, Ctrl),
+                       .Execute = [this] { OpenPreferences(); }});
 
         // --- Ver -----------------------------------------------------------------------
         AddMenu(Root, "Ver", FARO_TEXT("Editor", "MenuVer", "&Ver"));
@@ -283,11 +290,24 @@ namespace Faro::Editor
                              .Execute = [this] { OpenCommandPalette(); }});
 
         AddMenu(Root, "Ayuda", FARO_TEXT("Editor", "MenuAyuda", "A&yuda"));
+        Add("Ayuda", {.Id = "Ayuda.Contextual",
+                      .Label = FARO_TEXT("Editor", "MenuAyudaContextual", "Ayuda del &elemento con el foco"),
+                      .Description = FARO_TEXT("Editor", "DescAyudaContextual",
+                                               "Explica el control o panel con el foco y los atajos que sirven ahí."),
+                      .DefaultChord = Chord(VK_F1),
+                      .Execute = [this] { ShowContextHelp(); }});
         Add("Ayuda", {.Id = "Ayuda.Atajos",
                       .Label = FARO_TEXT("Editor", "MenuAtajos", "&Atajos de teclado"),
                       .Description = FARO_TEXT("Editor", "DescAtajos", "Muestra todos los atajos de teclado y los avisos del archivo de atajos."),
-                      .DefaultChord = Chord(VK_F1),
+                      .DefaultChord = Chord(VK_F1, Ctrl),
                       .Execute = [this] { ShowShortcutsHelp(); }});
+        Add("Ayuda", {.Id = "Ayuda.Historial",
+                      .Label = FARO_TEXT("Editor", "MenuHistorial", "&Historial de anuncios"),
+                      .Description = FARO_TEXT("Editor", "DescHistorial",
+                                               "Muestra los últimos anuncios del editor, también los que la verbosidad calló."),
+                      .DefaultChord = Chord('H', Ctrl | Shift),
+                      .Execute = [this] { ShowAnnouncementHistory(); }});
+        Commands.AddMenuSeparator("Ayuda");
         Add("Ayuda", {.Id = "Ayuda.AcercaDe",
                       .Label = FARO_TEXT("Editor", "MenuAcercaDe", "A&cerca de Faro Editor"),
                       .Description = FARO_TEXT("Editor", "DescAcercaDe", "Muestra la versión y el propósito del editor."),
@@ -334,7 +354,27 @@ namespace Faro::Editor
         }
         else
         {
+            // Migración de la versión 1 (etapa 03B): el archivo guarda la lista completa, así que
+            // "Ayuda.Atajos = F1" parecería un cambio del usuario y le quitaría F1 a la nueva ayuda
+            // contextual. Se descarta esa entrada y se reescribe el archivo con el formato nuevo.
+            const bool bMigrate = Settings.Version < FShortcutSettings().Version;
+            if (bMigrate)
+            {
+                std::erase_if(Settings.Bindings, [](const FShortcutBinding& Binding)
+                              { return Binding.Command == FString("Ayuda.Atajos") && Binding.Chord == FString("F1"); });
+            }
             const FShortcutReport Report = Commands.ApplySettings(Settings);
+            // Si el archivo traía conflictos o entradas inválidas no se reescribe: se perderían
+            // los cambios del usuario y el aviso solo se vería una vez. Se migra en memoria en
+            // cada arranque hasta que el usuario corrija el archivo.
+            if (bMigrate && Report.Problems.empty())
+            {
+                const FString Json = FJsonSerializer::ToString(Commands.MakeSettings());
+                if (FileSystem.WriteTextFile(ShortcutsPath, Json.View()))
+                {
+                    FARO_LOG(LogEditor, Log, "Archivo de atajos actualizado a la versión {}.", FShortcutSettings().Version);
+                }
+            }
             ShortcutProblems = Report.Problems;
             FARO_LOG(LogEditor, Log, "Atajos cargados de {}: {} cambiados, {} conflictos.", ShortcutsPath, Report.Applied,
                      Report.Conflicts.size());
@@ -419,8 +459,12 @@ namespace Faro::Editor
     {
         if (!Commands.Execute(Index))
         {
-            SetStatus(FormatText(FARO_TEXT("Editor", "OrdenNoHabilitada", "«{}» no está disponible ahora."), Commands.GetDisplayPath(Index)),
-                      true);
+            // Lo pidió el usuario: se dice siempre (esencial), con la señal de aviso.
+            Notify({.Text = FormatText(FARO_TEXT("Editor", "OrdenNoHabilitada", "«{}» no está disponible ahora."), Commands.GetDisplayPath(Index)),
+                    .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                    .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                    .Cue = AccessibilityKit::EAnnounceCue::Warning,
+                    .ActivityId = "Faro.Editor.Estado"});
         }
         UpdateToolbarState();
     }
@@ -462,7 +506,8 @@ namespace Faro::Editor
 
     void FEditorMainWindow::ShowShortcutsHelp()
     {
-        // Generada desde el registro: siempre coincide con los atajos vigentes.
+        // Generada desde el registro: siempre coincide con los atajos vigentes (también los
+        // cambiados en el archivo) y con las órdenes que existen.
         std::string Text(FARO_TEXT("Editor", "AtajosNavegacion",
                                    "Tab / Mayús+Tab: control siguiente / anterior.\n"
                                    "Sobre un separador: flechas, Re Pág, Av Pág, Inicio y Fin para moverlo.\n"
@@ -471,17 +516,7 @@ namespace Faro::Editor
                              .ToString()
                              .View());
         Text += "\n\n";
-        for (const int32 Index : Commands.Search(""))
-        {
-            const FCommand& Command = Commands.Get(Index);
-            if (Command.Chord.IsValid())
-            {
-                Text += Command.Chord.ToDisplayString().View();
-                Text += ": ";
-                Text += Commands.GetDisplayPath(Index).View();
-                Text += "\n";
-            }
-        }
+        Text += Commands.DescribeShortcuts(EShortcutListFormat::PlainText).View();
         if (!ShortcutProblems.empty())
         {
             Text += "\n";
@@ -495,5 +530,183 @@ namespace Faro::Editor
         }
         const FString Title = FARO_TEXT("Editor", "TituloAtajos", "Atajos de teclado").ToString();
         ShowTextViewer(Hwnd, Title, FString(std::move(Text)), Font, Context.DpiScale);
+    }
+
+    FString FEditorMainWindow::DescribeFocusedElement() const
+    {
+        // Del control concreto al panel: primero lo más específico.
+        HWND Focus = GetFocus();
+        std::string Text;
+        auto AddParagraph = [&Text](std::string_view Paragraph)
+        {
+            if (!Paragraph.empty())
+            {
+                Text += Paragraph;
+                Text += "\n\n";
+            }
+        };
+        auto ChordOf = [this](std::string_view Id)
+        {
+            const int32 Index = Commands.FindIndex(FName(Id));
+            return (Index != INDEX_NONE && Commands.Get(Index).Chord.IsValid()) ? Commands.Get(Index).Chord.ToDisplayString()
+                                                                               : FARO_TEXT("Editor", "SinAtajo", "sin atajo").ToString();
+        };
+
+        if (Focus != nullptr && Focus == Toolbar)
+        {
+            // Barra de herramientas: la ayuda es la de la orden del botón activo.
+            const LRESULT Hot = SendMessageW(Toolbar, TB_GETHOTITEM, 0, 0);
+            TBBUTTON Button = {};
+            if (Hot >= 0 && SendMessageW(Toolbar, TB_GETBUTTON, static_cast<WPARAM>(Hot), reinterpret_cast<LPARAM>(&Button)))
+            {
+                const int32 Index = Button.idCommand - CommandIdBase;
+                if (Index >= 0 && Index < Commands.Num())
+                {
+                    AddParagraph(FormatText(FARO_TEXT("Editor", "AyudaBotonBarra", "Botón {}: {}"), Commands.GetPlainName(Index),
+                                            Commands.GetTooltip(Index))
+                                     .View());
+                }
+            }
+            AddParagraph(FARO_TEXT("Editor", "AyudaBarra",
+                                   "Barra de herramientas: flechas izquierda y derecha para elegir botón; Intro o Espacio lo pulsa.")
+                             .ToString()
+                             .View());
+        }
+        for (int Zone = 0; Zone < DockZoneCount; ++Zone)
+        {
+            if (Focus != nullptr && Focus == ZoneTabs[Zone])
+            {
+                AddParagraph(FormatText(FARO_TEXT("Editor", "AyudaPestanas",
+                                                  "Pestañas de la zona {}: flechas izquierda y derecha cambian de panel; "
+                                                  "Tab entra en el panel. {} y {} cambian de pestaña desde cualquier sitio."),
+                                        GetZoneDisplayName(static_cast<EDockZone>(Zone)), ChordOf("Ver.PestanaSiguiente"),
+                                        ChordOf("Ver.PestanaAnterior"))
+                                 .View());
+            }
+        }
+
+        // Ayuda del control (o del primer antecesor que la tenga, sin salir del panel).
+        for (HWND Window = Focus; Window != nullptr && Window != Hwnd; Window = GetParent(Window))
+        {
+            const FString Help = AccessibilityKit::GetContextHelp(Window);
+            if (!Help.IsEmpty())
+            {
+                AddParagraph(Help.View());
+                break;
+            }
+        }
+
+        // Panel que lo contiene: nombre y para qué sirve.
+        for (const auto& Panel : Panels)
+        {
+            if (Panel && Focus != nullptr && Panel->Contains(Focus))
+            {
+                AddParagraph(FormatText(FARO_TEXT("Editor", "AyudaPanel", "Panel {}: {}"), Panel->GetDisplayName(),
+                                        Panel->GetHelpDescription())
+                                 .View());
+            }
+        }
+
+        // Atajos que sirven en cualquier panel, con su tecla vigente (pudo cambiarse en el archivo).
+        AddParagraph(FormatText(FARO_TEXT("Editor", "AyudaNavegacionGeneral",
+                                          "En cualquier panel: {} panel siguiente; {} menú contextual; {} volver al viewport; "
+                                          "{} paleta de comandos; {} todos los atajos; {} historial de anuncios; {} preferencias."),
+                                ChordOf("Ver.PanelSiguiente"), ChordOf("Ver.MenuContextual"), ChordOf("Ver.VolverViewport"),
+                                ChordOf("Herramientas.Paleta"), ChordOf("Ayuda.Atajos"), ChordOf("Ayuda.Historial"),
+                                ChordOf("Editar.Preferencias"))
+                         .View());
+        while (!Text.empty() && Text.back() == '\n')
+        {
+            Text.pop_back();
+        }
+        return FString(std::move(Text));
+    }
+
+    void FEditorMainWindow::ShowContextHelp()
+    {
+        const FString Title = FARO_TEXT("Editor", "TituloAyudaContextual", "Ayuda del elemento con el foco").ToString();
+        ShowTextViewer(Hwnd, Title, DescribeFocusedElement(), Font, Context.DpiScale);
+    }
+
+    void FEditorMainWindow::ShowAnnouncementHistory()
+    {
+        // Del más reciente al más antiguo: lo que se acaba de perder es lo primero que se lee.
+        const TArray<AccessibilityKit::FAnnouncementRecord> History = AccessibilityKit::FAnnouncer::Get().GetHistory();
+        std::string Text;
+        if (History.empty())
+        {
+            Text = FARO_TEXT("Editor", "HistorialVacio", "Todavía no hay anuncios.").ToString().View();
+        }
+        else
+        {
+            Text = FormatText(FARO_TEXT("Editor", "HistorialCabecera",
+                                        "{} anuncios, del más reciente al más antiguo. Los marcados «no dicho» los calló la verbosidad."),
+                              History.size())
+                       .View();
+            Text += "\n\n";
+            const FString NotSpoken = FARO_TEXT("Editor", "HistorialNoDicho", "(no dicho)").ToString();
+            const FString CueNames[] = {
+                FString(),
+                FARO_TEXT("Editor", "SenalInfo", "Información").ToString(),
+                FARO_TEXT("Editor", "SenalExito", "Hecho").ToString(),
+                FARO_TEXT("Editor", "SenalAviso", "Aviso").ToString(),
+                FARO_TEXT("Editor", "SenalError", "Error").ToString(),
+            };
+            for (auto Record = History.rbegin(); Record != History.rend(); ++Record)
+            {
+                // "14:02:31. Error: 3 errores nuevos en el Output Log. (no dicho)"
+                Text += std::format("{:02}:{:02}:{:02}. ", Record->Hour, Record->Minute, Record->Second);
+                const FString& Cue = CueNames[static_cast<size_t>(Record->Cue)];
+                if (!Cue.IsEmpty())
+                {
+                    Text += Cue.View();
+                    Text += ": ";
+                }
+                Text += Record->Text.View();
+                if (!Record->bSpoken)
+                {
+                    Text += " ";
+                    Text += NotSpoken.View();
+                }
+                Text += "\n";
+            }
+        }
+        const FString Title = FARO_TEXT("Editor", "TituloHistorial", "Historial de anuncios").ToString();
+        ShowTextViewer(Hwnd, Title, FString(std::move(Text)), Font, Context.DpiScale);
+    }
+
+    FString FEditorMainWindow::ExportShortcutsMarkdown()
+    {
+        // Sin ventana: solo hace falta el registro (las acciones no se ejecutan).
+        if (Commands.Num() == 0)
+        {
+            RegisterCommands();
+        }
+        return Commands.DescribeShortcuts(EShortcutListFormat::Markdown);
+    }
+
+    void FEditorMainWindow::OpenPreferences()
+    {
+        HWND Previous = GetFocus();
+        FPreferencesDialogCallbacks Callbacks;
+        Callbacks.Apply = [this](const FEditorPreferences& Chosen)
+        {
+            Preferences = Chosen;
+            ApplyPreferences();
+        };
+        Callbacks.GetFont = [this] { return Font; };
+        Callbacks.GetDpiScale = [this] { return Context.DpiScale; };
+        FEditorPreferences Edited = Preferences;
+        if (RunPreferencesDialog(Hwnd, Edited, Callbacks))
+        {
+            Preferences = Edited;
+            SavePreferences();
+            Notify({.Text = FARO_TEXT("Editor", "PrefGuardadas", "Preferencias guardadas.").ToString(),
+                    .Cue = AccessibilityKit::EAnnounceCue::Success});
+        }
+        if (Previous != nullptr && IsWindow(Previous) && IsWindowVisible(Previous))
+        {
+            SetFocus(Previous);
+        }
     }
 }

@@ -12,6 +12,7 @@
 
 #include "AccessibleControls.h"
 #include "FileSystem/VirtualFileSystem.h"
+#include "Preferences/EditorTheme.h"
 #include "Serialization/Serialization.h"
 #include "SystemSettings.h"
 
@@ -21,6 +22,7 @@ namespace Faro::Editor
     {
         constexpr wchar_t MainClassName[] = L"FaroEditorMainWindow";
         constexpr std::string_view LayoutPath = "/Saved/Config/EditorLayout.json";
+        constexpr std::string_view PreferencesPath = "/Saved/Config/EditorAccessibility.json";
         constexpr float ResizeStepDip = 16.0f;
         constexpr int ToolbarId = 10;
         constexpr int StatusBarId = 11;
@@ -46,7 +48,7 @@ namespace Faro::Editor
         }
 
         // Subclase para pestañas y barra de herramientas: su indicador de foco nativo es una línea
-        // punteada de 1 px. Encima se pinta un marco de 3 px (a 100 %) con el color de resaltado
+        // punteada de 1 px. Encima se pinta un marco del grosor de foco elegido (3 px o más) con el color de resaltado
         // alrededor de la pestaña seleccionada o del botón activo, solo cuando tienen el foco.
         LRESULT CALLBACK FocusFrameSubclassProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam, UINT_PTR, DWORD_PTR)
         {
@@ -77,19 +79,9 @@ namespace Faro::Editor
                 }
                 if (bHasItem)
                 {
-                    const int Thickness = MulDiv(3, static_cast<int>(GetDpiForWindow(Window)), 96);
                     HDC Dc = GetDC(Window);
-                    HBRUSH Brush = GetSysColorBrush(COLOR_HIGHLIGHT);
-                    const RECT Edges[4] = {
-                        {Item.left, Item.top, Item.right, Item.top + Thickness},
-                        {Item.left, Item.bottom - Thickness, Item.right, Item.bottom},
-                        {Item.left, Item.top, Item.left + Thickness, Item.bottom},
-                        {Item.right - Thickness, Item.top, Item.right, Item.bottom},
-                    };
-                    for (const RECT& Edge : Edges)
-                    {
-                        FillRect(Dc, &Edge, Brush);
-                    }
+                    // Pestañas y barra conservan el aspecto de Windows: resaltado del sistema.
+                    Theme::DrawFocusFrame(Dc, Item, Theme::GetFocusThickness(Window), GetSysColorBrush(COLOR_HIGHLIGHT));
                     ReleaseDC(Window, Dc);
                 }
                 return Result;
@@ -184,6 +176,7 @@ namespace Faro::Editor
         Context.Layout = &Layout;
         Context.LogSink = &LogSink;
         Context.SetStatus = [this](const FString& Text, bool bAnnounce) { SetStatus(Text, bAnnounce); };
+        Context.Announce = [this](const AccessibilityKit::FAnnounceRequest& Request) { Notify(Request); };
     }
 
     FEditorMainWindow::~FEditorMainWindow()
@@ -218,6 +211,9 @@ namespace Faro::Editor
         }
 
         LoadLayout();
+        LoadPreferences();
+        // Antes de crear nada: los controles nacen ya con los colores y el foco elegidos.
+        Theme::Apply(Preferences, FSystemSettings::Get().IsHighContrast(), FSystemSettings::Get().ShouldReduceMotion());
 
         // Posición guardada, solo si sigue cayendo en algún monitor (pudo desconectarse).
         int X = CW_USEDEFAULT;
@@ -248,6 +244,7 @@ namespace Faro::Editor
         Hwnd = Window;
         AccessibleRoot = std::make_unique<AccessibilityKit::FAccessibleWindowRoot>(Hwnd);
         AccessibleRoot->SetName(FString::FromWide(Title));
+        AccessibilityKit::SetAnnounceTarget(AccessibleRoot.get()); // destino de AccessibilityKit::Announce
 
         Context.DpiScale = static_cast<float>(GetDpiForWindow(Hwnd)) / 96.0f;
         UpdateFont();
@@ -258,6 +255,7 @@ namespace Faro::Editor
         CreateStatusBar();
         CreateZonesAndPanels();
         UpdateFont(); // aplica la fuente a todo lo recién creado
+        ApplyPreferences();
         ApplyLayout();
 
         const bool bDefaultShow = ShowCommand == SW_SHOWNORMAL || ShowCommand == SW_SHOWDEFAULT || ShowCommand == SW_SHOW;
@@ -272,9 +270,10 @@ namespace Faro::Editor
         if (!ShortcutProblems.empty())
         {
             // Conflictos o errores en el archivo de atajos: se dicen al empezar, no en silencio.
-            SetStatus(FormatText(FARO_TEXT("Editor", "AtajosConAvisos", "Atajos de teclado con {} avisos (F1 los muestra). {}"),
-                                 ShortcutProblems.size(), ShortcutProblems.front()),
-                      true);
+            Notify({.Text = FormatText(FARO_TEXT("Editor", "AtajosConAvisos", "Atajos de teclado con {} avisos (Ayuda > Atajos los muestra). {}"),
+                                       ShortcutProblems.size(), ShortcutProblems.front()),
+                    .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                    .Cue = AccessibilityKit::EAnnounceCue::Warning});
         }
         FARO_LOG(LogEditor, Log, "Editor iniciado con {} paneles.", EditorPanelCount);
         return true;
@@ -290,8 +289,14 @@ namespace Faro::Editor
         SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(Metrics), &Metrics, 0, Dpi);
         // "Tamaño del texto" de Windows (Accesibilidad > Tamaño del texto): Windows no lo aplica
         // a la fuente de mensajes de las aplicaciones Win32; hay que multiplicarla a mano.
-        const float TextScale = FSystemSettings::Get().GetTextScale();
+        // Encima, el tamaño de las preferencias del editor (100 % a 200 %).
+        const float TextScale = FSystemSettings::Get().GetTextScale() * static_cast<float>(Preferences.FontScalePercent) / 100.0f;
         Metrics.lfMessageFont.lfHeight = static_cast<LONG>(std::lround(static_cast<float>(Metrics.lfMessageFont.lfHeight) * TextScale));
+        if (!Preferences.FontFace.IsEmpty())
+        {
+            // Familia elegida en preferencias (Sanitize garantiza que cabe en lfFaceName).
+            lstrcpynW(Metrics.lfMessageFont.lfFaceName, Preferences.FontFace.ToWide().c_str(), LF_FACESIZE);
+        }
         HFONT NewFont = CreateFontIndirectW(&Metrics.lfMessageFont);
         HFONT OldFont = Font;
         Font = NewFont;
@@ -502,6 +507,56 @@ namespace Faro::Editor
         {
             FARO_LOG(LogEditor, Warning, "No se pudo leer la distribución guardada ({}); se usa la predeterminada.", Error);
         }
+    }
+
+    void FEditorMainWindow::LoadPreferences()
+    {
+        FVirtualFileSystem& FileSystem = FVirtualFileSystem::Get();
+        FString Text;
+        FString Error;
+        FEditorPreferences Loaded;
+        if (!FileSystem.Exists(PreferencesPath))
+        {
+            Preferences = FEditorPreferences();
+            return; // primera vez: valores iniciales; se guarda al aceptar el diálogo
+        }
+        if (!FileSystem.ReadTextFile(PreferencesPath, Text) || !FJsonSerializer::FromString(Text.View(), Loaded, &Error))
+        {
+            FARO_LOG(LogEditor, Warning, "No se pudieron leer las preferencias ({}); se usan las iniciales.", Error);
+            Preferences = FEditorPreferences();
+            return;
+        }
+        if (Loaded.Sanitize())
+        {
+            FARO_LOG(LogEditor, Warning, "Algunas preferencias de {} estaban fuera de rango y se han ajustado.", PreferencesPath);
+        }
+        Preferences = Loaded;
+    }
+
+    void FEditorMainWindow::SavePreferences()
+    {
+        const FString Json = FJsonSerializer::ToString(Preferences);
+        if (!FVirtualFileSystem::Get().WriteTextFile(PreferencesPath, Json.View()))
+        {
+            FARO_LOG(LogEditor, Warning, "No se pudieron guardar las preferencias en {}.", PreferencesPath);
+        }
+    }
+
+    void FEditorMainWindow::ApplyPreferences()
+    {
+        AccessibilityKit::FAnnouncer& Announcer = AccessibilityKit::FAnnouncer::Get();
+        Announcer.SetVerbosity(Preferences.Verbosity);
+        Announcer.SetSoundsEnabled(Preferences.bUiSounds);
+        Theme::Apply(Preferences, FSystemSettings::Get().IsHighContrast(), FSystemSettings::Get().ShouldReduceMotion());
+        UpdateFont(); // familia y tamaño; recoloca todo
+        for (const auto& Panel : Panels)
+        {
+            if (Panel)
+            {
+                Panel->Relayout(); // el margen interior depende del grosor del foco
+            }
+        }
+        Theme::ApplyToWindowTree(Hwnd);
     }
 
     void FEditorMainWindow::SaveLayout()
@@ -1102,19 +1157,29 @@ namespace Faro::Editor
         {
             SendMessageW(StatusBar, SB_SETTEXTW, 0, reinterpret_cast<LPARAM>(Text.ToWide().c_str()));
         }
-        if (bAnnounce && AccessibleRoot)
+        if (bAnnounce)
         {
-            AccessibleRoot->Announce(Text, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Editor.Estado");
+            AccessibilityKit::Announce({.Text = Text, .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                        .ActivityId = "Faro.Editor.Estado"});
         }
+    }
+
+    void FEditorMainWindow::Notify(const AccessibilityKit::FAnnounceRequest& Request)
+    {
+        SetStatus(Request.Text, false);
+        AccessibilityKit::Announce(Request);
     }
 
     void FEditorMainWindow::ReportNotAvailable(const FString& What)
     {
         // Las órdenes de etapas futuras ya están en menús y barra (para que la estructura sea la
         // definitiva), pero dicen claramente que aún no hacen nada.
-        SetStatus(FormatText(FARO_TEXT("Editor", "NoDisponible", "«{}» todavía no está disponible: llegará en una etapa posterior."),
-                             What),
-                  true);
+        Notify({.Text = FormatText(FARO_TEXT("Editor", "NoDisponible", "«{}» todavía no está disponible: llegará en una etapa posterior."),
+                                   What),
+                .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                .Cue = AccessibilityKit::EAnnounceCue::Info,
+                .ActivityId = "Faro.Editor.Estado"});
     }
 
     void FEditorMainWindow::OnCommand(int CommandId)
@@ -1287,6 +1352,10 @@ namespace Faro::Editor
                     return TRUE;
                 },
                 reinterpret_cast<LPARAM>(&Forward));
+            // Alto contraste encendido o apagado: el tema decide de nuevo (con alto contraste
+            // mandan los colores de Windows) y "seguir a Windows" en animaciones se actualiza.
+            Theme::Apply(Preferences, FSystemSettings::Get().IsHighContrast(), FSystemSettings::Get().ShouldReduceMotion());
+            Theme::ApplyToWindowTree(Hwnd);
             if (Message == WM_SETTINGCHANGE)
             {
                 UpdateFont();
@@ -1341,6 +1410,10 @@ namespace Faro::Editor
             for (HWND Tab : ZoneTabs)
             {
                 AccessibilityKit::ClearAccessibleProperties(Tab);
+            }
+            if (AccessibilityKit::GetAnnounceTarget() == AccessibleRoot.get())
+            {
+                AccessibilityKit::SetAnnounceTarget(nullptr);
             }
             PostQuitMessage(0);
             break;

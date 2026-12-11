@@ -4,6 +4,8 @@
 // descripción UIA, con foco visible, para que el recorrido con teclado sea el definitivo.
 #include <string>
 
+#include "AccessibleControls.h"
+#include "Preferences/EditorTheme.h"
 #include "Panels/EditorPanel.h"
 
 namespace Faro::Editor
@@ -39,24 +41,11 @@ namespace Faro::Editor
                 HDC Dc = BeginPaint(Window, &Paint);
                 RECT Client;
                 GetClientRect(Window, &Client);
-                FillRect(Dc, &Client, GetSysColorBrush(COLOR_WINDOW));
-
-                const UINT Dpi = GetDpiForWindow(Window);
-                const int Focus = MulDiv(3, static_cast<int>(Dpi), 96);
+                FillRect(Dc, &Client, Theme::GetBrush(EThemeColor::Window));
                 if (GetFocus() == Window)
                 {
-                    // Foco visible de 3 px (a 100 %) con el color de resaltado del sistema.
-                    HBRUSH Brush = GetSysColorBrush(COLOR_HIGHLIGHT);
-                    const RECT Edges[4] = {
-                        {Client.left, Client.top, Client.right, Client.top + Focus},
-                        {Client.left, Client.bottom - Focus, Client.right, Client.bottom},
-                        {Client.left, Client.top, Client.left + Focus, Client.bottom},
-                        {Client.right - Focus, Client.top, Client.right, Client.bottom},
-                    };
-                    for (const RECT& Edge : Edges)
-                    {
-                        FillRect(Dc, &Edge, Brush);
-                    }
+                    // Foco visible del grosor elegido en preferencias (≥ 3 px a 100 %).
+                    Theme::DrawFocusFrame(Dc, Client, Theme::GetFocusThickness(Window));
                 }
 
                 // El texto pintado es la descripción; el texto de la ventana es el nombre corto
@@ -64,7 +53,7 @@ namespace Faro::Editor
                 const auto* Text = static_cast<const wchar_t*>(GetPropW(Window, L"FaroMessage"));
                 Text = Text != nullptr ? Text : L"";
                 SetBkMode(Dc, TRANSPARENT);
-                SetTextColor(Dc, GetSysColor(COLOR_WINDOWTEXT));
+                SetTextColor(Dc, Theme::GetColor(EThemeColor::WindowText));
                 HGDIOBJ OldFont = SelectObject(Dc, reinterpret_cast<HFONT>(GetPropW(Window, L"FaroFont")));
                 DrawTextW(Dc, Text, -1, &Client, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
                 SelectObject(Dc, OldFont);
@@ -128,6 +117,10 @@ namespace Faro::Editor
                 const FString Name = FARO_TEXT("Editor", "ViewportNombre", "Vista de la escena").ToString();
                 Surface = CreateChild(SurfaceClassName, WS_TABSTOP, 0, 100, FString(), Name);
                 MessageText = Message.ToWide();
+                AccessibilityKit::SetContextHelp(Surface, FARO_TEXT("Editor", "AyudaViewport",
+                                                              "Vista 3D del nivel. Aún no muestra nada: el renderizador llegará en una etapa "
+                                                              "posterior. Esc vuelve aquí desde cualquier panel.")
+                                                        .ToString());
                 SetPropW(Surface, L"FaroMessage", const_cast<wchar_t*>(MessageText.c_str()));
                 SurfaceRoot = std::make_unique<AccessibilityKit::FAccessibleWindowRoot>(Surface);
                 SurfaceRoot->SetName(Name);

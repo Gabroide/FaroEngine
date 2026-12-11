@@ -179,3 +179,23 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Diálogos modales propios** (paleta, visor de texto) en vez de plantillas `DIALOG`: ventanas creadas en
   código con fuente y DPI del editor, bucle propio con `IsDialogMessage`, dueño desactivado y
   `FAccessibleWindowRoot` para anunciar.
+
+### Etapa 03C — Editor III: anuncios, preferencias y ayuda
+- **Anuncios en dos capas** (`AccessibilityKit/Public/Announcer.h`): `FAnnouncer::Process` decide (verbosidad ×
+  importancia) y guarda el historial, sin Win32, así que Tests compila `Announcer.cpp`; la salida
+  (`AccessibilityKit::Announce`, en `AnnounceOutput.cpp`) lanza `UiaRaiseNotificationEvent` por la raíz UIA
+  indicada o la de destino por defecto (`SetAnnounceTarget`, la ventana principal) y la señal `MessageBeep`.
+  Un `FAnnounceRequest` lleva texto, detalle (solo con verbosidad detallada), importancia, prioridad, señal,
+  actividad y si se guarda. Verbosidad y historial son de proceso (`FAnnouncer::Get`).
+- **Preferencias**: struct reflejado `FEditorPreferences` (`Editor/Private/Preferences`) en
+  `/Saved/Config/EditorAccessibility.json`, con `Sanitize` y paletas fijas clara/oscura validadas por pruebas
+  WCAG. `Theme::` (EditorTheme) es estado de proceso del hilo de UI que consultan paneles y subclases al
+  pintar; con alto contraste el esquema efectivo es siempre el del sistema. `ApplyPreferences` aplica
+  verbosidad, sonidos, tema, fuente y grosor del foco en vivo; el diálogo recibe callbacks (`Apply`,
+  `GetFont`) y copia la fuente, porque el editor la recrea al aplicar.
+- **Ayuda contextual**: `AccessibilityKit::SetContextHelp/GetContextHelp` guarda texto por HWND sin exponerlo
+  como descripción UIA (no se lee en cada foco); `SetAccessibleHelpText` también lo registra. F1 sube por los
+  padres del foco y añade panel y atajos vigentes.
+- **Lista de atajos generada**: `FCommandRegistry::DescribeShortcuts(PlainText | Markdown)`; el editor la
+  exporta con `--exportar-atajos <archivo>` para `docs/ACCESIBILIDAD.md`. `FShortcutSettings::Version` = 2 con
+  migración en `LoadShortcuts`.

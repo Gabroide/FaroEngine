@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <string>
 
+#include "AccessibleControls.h"
 #include "Panels/EditorPanel.h"
 
 namespace Faro::Editor
@@ -55,6 +56,10 @@ namespace Faro::Editor
                 FilterLabel = CreateLabel(FARO_TEXT("Editor", "LogFiltro", "Filtrar").ToString());
                 FilterEdit = CreateChild(L"EDIT", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL, 0, IdFilterEdit,
                                          FARO_TEXT("Editor", "LogFiltroNombre", "Filtrar mensajes por texto").ToString());
+                AccessibilityKit::SetContextHelp(FilterEdit, FARO_TEXT("Editor", "AyudaLogFiltro",
+                                                                 "Escribe un texto para ver solo los mensajes que lo contienen. "
+                                                                 "Vacío muestra todos.")
+                                                           .ToString());
                 // Texto de ejemplo dentro del cuadro vacío; no sustituye a la etiqueta.
                 SendMessageW(FilterEdit, EM_SETCUEBANNER, FALSE,
                              reinterpret_cast<LPARAM>(FARO_TEXT("Editor", "LogFiltroEjemplo", "Texto a buscar").ToString().ToWide().c_str()));
@@ -62,6 +67,10 @@ namespace Faro::Editor
                 LevelLabel = CreateLabel(FARO_TEXT("Editor", "LogNivel", "Nivel").ToString());
                 LevelCombo = CreateChild(WC_COMBOBOXW, WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, 0, IdLevelCombo,
                                          FARO_TEXT("Editor", "LogNivelNombre", "Nivel mínimo de los mensajes").ToString());
+                AccessibilityKit::SetContextHelp(LevelCombo, FARO_TEXT("Editor", "AyudaLogNivel",
+                                                                 "Elige el nivel mínimo de los mensajes visibles con las flechas; "
+                                                                 "Alt+Flecha abajo abre la lista.")
+                                                           .ToString());
                 const FText LevelNames[] = {
                     FARO_TEXT("Editor", "LogNivelErrores", "Solo errores"),
                     FARO_TEXT("Editor", "LogNivelAvisos", "Errores y avisos"),
@@ -76,6 +85,7 @@ namespace Faro::Editor
 
                 ClearButton = CreateChild(L"BUTTON", WS_TABSTOP | BS_PUSHBUTTON, 0, IdClearButton, FString(),
                                           FARO_TEXT("Editor", "LogLimpiar", "Limpiar").ToString());
+                AccessibilityKit::SetContextHelp(ClearButton, FARO_TEXT("Editor", "AyudaLogLimpiar", "Borra todos los mensajes del Output Log.").ToString());
 
                 const FString TextName = FARO_TEXT("Editor", "LogTexto", "Mensajes del registro").ToString();
                 TextLabel = CreateLabel(TextName);
@@ -83,6 +93,10 @@ namespace Faro::Editor
                                    WS_TABSTOP | WS_BORDER | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_READONLY |
                                        ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_NOHIDESEL,
                                    0, IdLogText, TextName);
+                AccessibilityKit::SetContextHelp(Text, FARO_TEXT("Editor", "AyudaLogTexto",
+                                                           "Mensajes de solo lectura, del más antiguo al más reciente: flechas para "
+                                                           "recorrerlos línea a línea, Ctrl+Fin para el último, Ctrl+C copia la selección.")
+                                                     .ToString());
                 SendMessageW(Text, EM_SETLIMITTEXT, MaxTextLength * 2, 0);
 
                 Rebuild();
@@ -157,7 +171,8 @@ namespace Faro::Editor
                             Context.LogSink->Clear();
                         }
                         SetWindowTextW(Text, L"");
-                        Context.SetStatus(FARO_TEXT("Editor", "LogLimpiado", "Registro limpiado.").ToString(), true);
+                        Context.Announce({.Text = FARO_TEXT("Editor", "LogLimpiado", "Registro limpiado.").ToString(),
+                                          .Cue = AccessibilityKit::EAnnounceCue::Success});
                         bHandled = true;
                     }
                 }
@@ -274,7 +289,13 @@ namespace Faro::Editor
                 {
                     Announcement = FormatText(FARO_TEXT("Editor", "LogErroresNuevos", "{} errores nuevos en el Output Log."), PendingErrors);
                 }
-                Context.SetStatus(Announcement, true);
+                // Esencial (se dice incluso con verbosidad mínima) y con la señal de error del
+                // sistema, para quien no usa lector. Polite: se encola, no corta lo que se lee.
+                Context.Announce({.Text = Announcement,
+                                  .Detail = FARO_TEXT("Editor", "LogErroresDetalle", "Ctrl+5 lleva al Output Log.").ToString(),
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                  .Cue = AccessibilityKit::EAnnounceCue::Error,
+                                  .ActivityId = "Faro.Editor.Errores"});
                 PendingErrors = 0;
                 LastAnnounceTime = Now;
             }

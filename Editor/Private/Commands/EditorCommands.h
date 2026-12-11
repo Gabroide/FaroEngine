@@ -113,8 +113,16 @@ namespace Faro::Editor
     struct FShortcutSettings
     {
         FARO_STRUCT(FShortcutSettings)
-        FARO_PROPERTY("Atajos", int32, Version) = 1;
+        // 2 (etapa 03C): F1 pasa a ser la ayuda contextual y la lista de atajos va a Ctrl+F1.
+        FARO_PROPERTY("Atajos", int32, Version) = 2;
         FARO_PROPERTY("Atajos", TArray<FShortcutBinding>, Bindings);
+    };
+
+    // Formato de la lista de atajos generada desde el registro.
+    enum class EShortcutListFormat : uint8
+    {
+        PlainText, // ayuda del editor (Ayuda > Atajos): una línea por orden, fácil de leer con flechas
+        Markdown,  // tabla de docs/ACCESIBILIDAD.md (Editor --exportar-atajos)
     };
 
     struct FShortcutConflict
@@ -156,6 +164,12 @@ namespace Faro::Editor
         // Descripción y atajo: "Guarda el nivel actual. (Ctrl+S)". Información sobre
         // herramientas y texto de ayuda accesible de la barra de herramientas.
         [[nodiscard]] FString GetTooltip(int32 Index) const;
+        // Menú de la barra al que pertenece ("Ver" para "Ver: Ir a panel: Viewport"); vacío si
+        // el comando no está en ningún menú.
+        [[nodiscard]] FString GetTopMenuName(int32 Index) const;
+        // Todas las órdenes agrupadas por menú, en el orden de los menús, con su atajo vigente y
+        // su descripción. Única fuente de la ayuda de atajos y de la tabla de la documentación.
+        [[nodiscard]] FString DescribeShortcuts(EShortcutListFormat Format) const;
 
         // Comando que responde al atajo en el contexto activo (-1 si ninguno). Primero los del
         // contexto concreto, luego los globales. Los de atajo nativo no se devuelven nunca.

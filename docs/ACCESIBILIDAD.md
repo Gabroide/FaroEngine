@@ -20,7 +20,10 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+Mayús+P | Paleta de comandos (Herramientas > Paleta) | Editor |
 | Ctrl+1 … Ctrl+5 | Ir al Viewport, World Outliner, Detalles, Content Browser u Output Log (Ver > Ir al panel) | Editor |
 | Esc | Volver al viewport (salvo lista desplegada o edición de etiqueta) | Editor |
-| F1 | Lista de atajos y avisos del archivo de atajos | Editor |
+| F1 | Ayuda del control o panel con el foco (Ayuda > Ayuda del elemento con el foco); también en Preferencias | Editor |
+| Ctrl+F1 | Lista de atajos generada del registro y avisos del archivo de atajos (Ayuda > Atajos) | Editor |
+| Ctrl+Mayús+H | Historial de anuncios (Ayuda > Historial de anuncios) | Editor |
+| Ctrl+Coma | Preferencias de accesibilidad (Editar > Preferencias) | Editor |
 | Ctrl+N / Ctrl+O / Ctrl+S | Nuevo nivel / Abrir nivel / Guardar (aún "no disponible") | Editor |
 | Ctrl+Z / Ctrl+Y | Deshacer / Rehacer (en un cuadro de texto actúan sobre el texto) | Editor |
 
@@ -204,6 +207,121 @@ lector de pantalla y limitaciones conocidas.
   orden se lee con el nombre y "no disponible" primero. Los botones de la barra de herramientas toman el
   estado desactivado/marcado de su comando. Mayús+F10 donde no hay menú lo dice en vez de callar.
 
+### Etapa 03C — Editor III: anuncios, preferencias y ayuda
+- **Anuncios con verbosidad** (`AccessibilityKit::Announce`, `FAnnouncer`): cada anuncio declara su
+  importancia (esencial, normal, detalle) y el usuario elige verbosidad mínima, normal o detallada.
+  Mínima solo dice lo esencial (errores, avisos de atajos, respuestas a lo que se pide: órdenes no
+  disponibles, resultados de la paleta); normal añade confirmaciones (panel movido, registro limpiado);
+  detallada añade explicaciones (p. ej. "Ctrl+5 lleva al Output Log" tras un error). Salen por
+  `UiaRaiseNotificationEvent`: los informativos con `NotificationProcessing_All` (se encolan, no cortan
+  la lectura en curso) y los de estado que cambia rápido con `MostRecent` (sustituyen al anterior de su
+  misma actividad). Una ventana modal (paleta, preferencias) anuncia por su propia raíz UIA.
+- **Señales sonoras** opcionales (sonidos del esquema de Windows vía `MessageBeep`): error, aviso,
+  información y hecho. Nunca solo voz: quien no usa lector también se entera; se desactivan en
+  preferencias o en el Panel de control de Windows.
+- **Historial de anuncios** (Ctrl+Mayús+H o Ayuda > Historial de anuncios): los 200 últimos, del más
+  reciente al más antiguo, con hora y tipo de señal; los que la verbosidad calló van marcados
+  "(no dicho)". Se lee en el visor de texto (flechas, copiar, Esc). Los efímeros (recuento de la
+  paleta, elemento elegido) no se guardan.
+- **Preferencias** (Ctrl+Coma o Editar > Preferencias), en `Saved/Config/EditorAccessibility.json`:
+  verbosidad, esquema de colores (del sistema, claro, oscuro), fuente del editor (familias instaladas;
+  escribir las primeras letras salta), tamaño del texto (100–200 % sobre el de Windows), grosor del marco
+  de foco (3–8 px a 100 %, escalado por PPP), sonidos de interfaz y reducir animaciones (seguir a Windows,
+  siempre, nunca). Diálogo con etiquetas visibles y letra de acceso (Alt+V, E, F, T, G, S, R; A**p**licar,
+  Resta**b**lecer), ayuda de cada opción con F1 (no como descripción UIA, para no leerla en cada Tab; solo el
+  esquema la expone cuando el alto contraste lo anula). Sin fuentes de símbolos en la lista. Aplicar muestra el
+  cambio en vivo sin cerrar; Cancelar (Esc) deshace lo aplicado; Aceptar (Intro) guarda.
+- **Alto contraste** manda: con él activo el editor usa los colores de Windows sea cual sea el esquema
+  elegido (el diálogo lo explica en la descripción del esquema), y se reevalúa al activarlo o desactivarlo
+  en vivo. Las paletas clara y oscura cumplen 4,5:1 en texto y 3:1 en foco y bordes (prueba automática).
+- **F1 contextual**: explica el control con el foco (botón de la barra con su orden y atajo, pestañas,
+  árbol, lista, filtro…), el panel que lo contiene y los atajos generales con su tecla vigente.
+  La lista completa pasa a **Ctrl+F1** (Ayuda > Atajos de teclado) y se genera del registro agrupada por
+  menú. Los archivos de atajos de 03B (versión 1) se migran solos: se descarta "Ayuda.Atajos = F1" para
+  que F1 no choque con la ayuda contextual, y se reescribe el archivo
+  (si traía conflictos o entradas inválidas no se reescribe, para no perder los cambios del usuario).
+- La tabla siguiente la genera el propio editor: `Editor.exe --exportar-atajos <archivo.md>` (atajos
+  predeterminados, español). Se vuelve a generar cuando cambian los comandos.
+
+#### Tabla completa de órdenes del editor (generada)
+
+##### Archivo
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Nuevo nivel | Ctrl+N | Crea un nivel vacío. |
+| Abrir nivel | Ctrl+O | Abre un nivel guardado. |
+| Guardar | Ctrl+S | Guarda el nivel actual. |
+| Salir | Alt+F4 (lo resuelve Windows) | Cierra el editor; la distribución de paneles se guarda. |
+
+##### Editar
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Deshacer | Ctrl+Z | Deshace el último cambio. |
+| Rehacer | Ctrl+Y | Rehace el último cambio deshecho. |
+| Preferencias | Ctrl+Coma | Abre las preferencias de accesibilidad: verbosidad, fuente, foco, sonidos, animaciones y colores. |
+
+##### Ver
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Viewport | sin atajo | Muestra u oculta el panel Viewport. |
+| World Outliner | sin atajo | Muestra u oculta el panel World Outliner. |
+| Detalles | sin atajo | Muestra u oculta el panel Detalles. |
+| Content Browser | sin atajo | Muestra u oculta el panel Content Browser. |
+| Output Log | sin atajo | Muestra u oculta el panel Output Log. |
+| Ir a panel: Viewport | Ctrl+1 | Lleva el foco al panel Viewport; si estaba oculto, lo muestra. |
+| Ir a panel: World Outliner | Ctrl+2 | Lleva el foco al panel World Outliner; si estaba oculto, lo muestra. |
+| Ir a panel: Detalles | Ctrl+3 | Lleva el foco al panel Detalles; si estaba oculto, lo muestra. |
+| Ir a panel: Content Browser | Ctrl+4 | Lleva el foco al panel Content Browser; si estaba oculto, lo muestra. |
+| Ir a panel: Output Log | Ctrl+5 | Lleva el foco al panel Output Log; si estaba oculto, lo muestra. |
+| Ir a panel: Volver al viewport | Esc | Devuelve el foco al viewport desde cualquier panel. |
+| Mover panel activo a: Izquierda | sin atajo | Mueve el panel activo a la zona Izquierda. |
+| Mover panel activo a: Centro | sin atajo | Mueve el panel activo a la zona Centro. |
+| Mover panel activo a: Derecha | sin atajo | Mueve el panel activo a la zona Derecha. |
+| Mover panel activo a: Abajo | sin atajo | Mueve el panel activo a la zona Abajo. |
+| Mover panel activo a: Abajo a la derecha | sin atajo | Mueve el panel activo a la zona Abajo a la derecha. |
+| Ocultar panel activo | sin atajo | Oculta el panel activo; se vuelve a mostrar desde el menú Ver. |
+| Tamaño del panel activo: Ensanchar | Alt+Mayús+Flecha derecha | Hace más ancho el panel activo. |
+| Tamaño del panel activo: Estrechar | Alt+Mayús+Flecha izquierda | Hace más estrecho el panel activo. |
+| Tamaño del panel activo: Alargar | Alt+Mayús+Flecha arriba | Hace más alto el panel activo. |
+| Tamaño del panel activo: Acortar | Alt+Mayús+Flecha abajo | Hace más bajo el panel activo. |
+| Panel siguiente | F6 | Lleva el foco al panel siguiente, barra de herramientas incluida. |
+| Panel anterior | Mayús+F6 | Lleva el foco al panel anterior. |
+| Pestaña siguiente | Ctrl+Tab | Muestra la pestaña siguiente de la zona activa. |
+| Pestaña anterior | Ctrl+Mayús+Tab | Muestra la pestaña anterior de la zona activa. |
+| Menú contextual | Mayús+F10 (lo resuelve Windows) | Abre el menú contextual del elemento con el foco (también con la tecla Aplicación). |
+| Restablecer distribución | sin atajo | Vuelve a colocar los paneles como al instalar el editor. |
+
+##### Actores
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Añadir actor vacío | sin atajo | Añade al nivel un actor sin componentes. |
+
+##### Construir
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Construir todo | sin atajo | Construye iluminación, navegación y scripts. |
+| Reproducir en el editor | sin atajo | Prueba el nivel dentro del editor. |
+
+##### Herramientas
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Paleta de comandos | Ctrl+Mayús+P | Busca cualquier orden del editor por su nombre y la ejecuta. |
+
+##### Ayuda
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Ayuda del elemento con el foco | F1 | Explica el control o panel con el foco y los atajos que sirven ahí. |
+| Atajos de teclado | Ctrl+F1 | Muestra todos los atajos de teclado y los avisos del archivo de atajos. |
+| Historial de anuncios | Ctrl+Mayús+H | Muestra los últimos anuncios del editor, también los que la verbosidad calló. |
+| Acerca de Faro Editor | sin atajo | Muestra la versión y el propósito del editor. |
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -230,3 +348,10 @@ lector de pantalla y limitaciones conocidas.
 - Etapa 03B: los atajos se cambian editando el JSON (sin interfaz de remapeo; se lee al iniciar). Las
   descripciones generadas por panel o zona no cambian de idioma en vivo. Esc fuera de los casos citados siempre lleva al viewport, también desde el filtro del
   Output Log. Atajos solo con contexto global por ahora (el modelo admite contexto por panel).
+- Etapa 03C: el esquema claro/oscuro solo cambia lo que pinta el editor, listas, árboles, cuadros de
+  texto y la barra de título: menús, botones, cuadros combinados, pestañas y barra de herramientas siguen
+  a Windows (los controles comunes no tienen modo oscuro documentado); por eso el marco de foco de pestañas y barra
+  usa el resaltado del sistema, y en el esquema oscuro las casillas pierden el tema visual (foco punteado de 1 px). "Reducir animaciones" se guarda
+  y se expone (`Theme::ShouldReduceMotion`), pero el editor aún no tiene animaciones que reducir. El
+  diálogo de preferencias no se recoloca con `WM_DPICHANGED` (sí al aplicar). Los textos de
+  ayuda no cambian de idioma en vivo. El historial no distingue de qué ventana vino cada anuncio.

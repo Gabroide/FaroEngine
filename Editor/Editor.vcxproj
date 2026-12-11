@@ -59,6 +59,9 @@
     <ClCompile Include="Private\Dialogs\TextViewerDialog.cpp" />
     <ClCompile Include="Private\Layout\EditorLayout.cpp" />
     <ClCompile Include="Private\Panels\EditorPanel.cpp" />
+    <ClCompile Include="Private\Preferences\EditorPreferences.cpp" />
+    <ClCompile Include="Private\Preferences\EditorTheme.cpp" />
+    <ClCompile Include="Private\Dialogs\PreferencesDialog.cpp" />
     <ClCompile Include="Private\Panels\ViewportPanel.cpp" />
     <ClCompile Include="Private\Panels\OutlinerPanel.cpp" />
     <ClCompile Include="Private\Panels\ContentBrowserPanel.cpp" />
@@ -72,6 +75,9 @@
     <ClInclude Include="Private\Dialogs\TextViewerDialog.h" />
     <ClInclude Include="Private\Layout\EditorLayout.h" />
     <ClInclude Include="Private\Panels\EditorPanel.h" />
+    <ClInclude Include="Private\Preferences\EditorPreferences.h" />
+    <ClInclude Include="Private\Preferences\EditorTheme.h" />
+    <ClInclude Include="Private\Dialogs\PreferencesDialog.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.vcxproj">

@@ -8,6 +8,9 @@
 #include <oleacc.h>
 #include <wrl/client.h>
 
+#include <mutex>
+#include <unordered_map>
+
 #pragma comment(lib, "oleacc.lib")
 
 namespace Faro::AccessibilityKit
@@ -32,6 +35,15 @@ namespace Faro::AccessibilityKit
                 CoCreateInstance(CLSID_AccPropServices, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&Services));
             }
             return Services.Get();
+        }
+
+        // Copia de los textos de ayuda: la anotación dinámica solo se escribe (no hay forma
+        // cómoda de leerla sin pasar por un cliente MSAA), y la ayuda F1 necesita leerlos.
+        std::mutex HelpMutex;
+        std::unordered_map<HWND, FString>& GetHelpTexts()
+        {
+            static std::unordered_map<HWND, FString> Texts;
+            return Texts;
         }
 
         bool SetStringProperty(void* Hwnd, const MSAAPROPID& Property, const FString& Value, DWORD ChildId = CHILDID_SELF)
@@ -61,13 +73,46 @@ namespace Faro::AccessibilityKit
     {
         // Se fija como descripción y como ayuda: cada lector consulta una distinta.
         const DWORD Child = static_cast<DWORD>(ChildId);
+        if (ChildId == 0)
+        {
+            SetContextHelp(Hwnd, HelpText);
+        }
         const bool bDescription = SetStringProperty(Hwnd, PROPID_ACC_DESCRIPTION, HelpText, Child);
         const bool bHelp = SetStringProperty(Hwnd, PROPID_ACC_HELP, HelpText, Child);
         return bDescription && bHelp;
     }
 
+    void SetContextHelp(void* Hwnd, const FString& HelpText)
+    {
+        if (Hwnd == nullptr)
+        {
+            return;
+        }
+        std::scoped_lock Lock(HelpMutex);
+        if (HelpText.IsEmpty())
+        {
+            GetHelpTexts().erase(static_cast<HWND>(Hwnd));
+        }
+        else
+        {
+            GetHelpTexts()[static_cast<HWND>(Hwnd)] = HelpText;
+        }
+    }
+
+    FString GetContextHelp(void* Hwnd)
+    {
+        std::scoped_lock Lock(HelpMutex);
+        const auto Found = GetHelpTexts().find(static_cast<HWND>(Hwnd));
+        return Found != GetHelpTexts().end() ? Found->second : FString();
+    }
+
     void ClearAccessibleProperties(void* Hwnd)
     {
+        if (Hwnd != nullptr)
+        {
+            std::scoped_lock Lock(HelpMutex);
+            GetHelpTexts().erase(static_cast<HWND>(Hwnd));
+        }
         IAccPropServices* Services = GetServices();
         if (Services == nullptr || Hwnd == nullptr)
         {

@@ -10,6 +10,7 @@
 #include <format>
 #include <functional>
 
+#include "Announcer.h"
 #include "Log.h"
 #include "String/FaroString.h"
 #include "String/Text.h"
@@ -26,8 +27,11 @@ namespace Faro::Editor
         float DpiScale = 1.0f;
         FEditorLayout* Layout = nullptr;
         FMemoryLogSink* LogSink = nullptr;
-        // Muestra el texto en la barra de estado y, si bAnnounce, lo anuncia por UIA.
+        // Muestra el texto en la barra de estado y, si bAnnounce, lo anuncia por UIA con
+        // importancia normal (se dice salvo con verbosidad mínima; siempre queda en el historial).
         std::function<void(const FString& Text, bool bAnnounce)> SetStatus;
+        // Como SetStatus, pero con importancia, prioridad y señal sonora a elegir.
+        std::function<void(const AccessibilityKit::FAnnounceRequest& Request)> Announce;
 
         [[nodiscard]] int Px(float Dip) const { return static_cast<int>(Dip * DpiScale + 0.5f); }
     };

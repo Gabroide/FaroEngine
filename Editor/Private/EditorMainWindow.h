@@ -3,7 +3,8 @@
 //
 // Toda acción es un Comando del registro (Commands): la barra de menús, el menú contextual de
 // los paneles, la barra de herramientas, los atajos y la paleta (Ctrl+Mayús+P) salen de él.
-// Los atajos se pueden cambiar en Saved/Config/EditorShortcuts.json; F1 los lista todos.
+// Los atajos se pueden cambiar en Saved/Config/EditorShortcuts.json; Ctrl+F1 los lista todos y
+// F1 explica el elemento con el foco. Ctrl+Mayús+H: historial de anuncios. Ctrl+Coma: preferencias.
 //  - F6 / Mayús+F6: siguiente / anterior panel (barra de herramientas incluida).
 //  - Ctrl+1..5: ir a un panel (lo muestra si estaba oculto). Esc: volver al viewport.
 //  - Ctrl+Tab / Ctrl+Mayús+Tab: siguiente / anterior pestaña de la zona activa.
@@ -20,6 +21,7 @@
 #include "EditorContext.h"
 #include "Layout/EditorLayout.h"
 #include "Panels/EditorPanel.h"
+#include "Preferences/EditorPreferences.h"
 
 namespace Faro::Editor
 {
@@ -42,6 +44,10 @@ namespace Faro::Editor
 
         LRESULT HandleMessage(UINT Message, WPARAM WParam, LPARAM LParam);
 
+        // Tabla Markdown de todas las órdenes con su atajo (Editor --exportar-atajos <ruta>):
+        // así la tabla de docs/ACCESIBILIDAD.md sale del registro y no se desfasa.
+        [[nodiscard]] FString ExportShortcutsMarkdown();
+
     private:
         // Creación.
         void CreateMenuBar();
@@ -59,6 +65,12 @@ namespace Faro::Editor
         void CreateStatusBar();
         void CreateZonesAndPanels();
         void UpdateFont();
+
+        // Preferencias de accesibilidad (Saved/Config/EditorAccessibility.json).
+        void LoadPreferences();
+        void SavePreferences();
+        // Aplica verbosidad, sonidos, tema, grosor del foco y fuente a todo el editor.
+        void ApplyPreferences();
 
         // Distribución.
         void LoadLayout();
@@ -94,7 +106,16 @@ namespace Faro::Editor
         void OnContextMenu(HWND Source, LPARAM LParam);
         void OnInitMenuPopup(HMENU Menu);
         void SetStatus(const FString& Text, bool bAnnounce);
+        // Barra de estado + anuncio con importancia y señal (AccessibilityKit::Announce).
+        void Notify(const AccessibilityKit::FAnnounceRequest& Request);
         void ShowShortcutsHelp();
+        // F1: ayuda del control con el foco, de su panel y atajos útiles ahí.
+        [[nodiscard]] FString DescribeFocusedElement() const;
+        void ShowContextHelp();
+        // Ctrl+Mayús+H: historial de anuncios (AccessibilityKit::FAnnouncer).
+        void ShowAnnouncementHistory();
+        // Editar > Preferencias (Ctrl+Coma).
+        void OpenPreferences();
         void ReportNotAvailable(const FString& What);
 
         // Identificador Win32 (menú y barra de herramientas) = base + índice del comando.
@@ -113,6 +134,7 @@ namespace Faro::Editor
         FCommandRegistry Commands;
         TArray<FString> ShortcutProblems; // avisos al cargar los atajos (se repiten en la ayuda F1)
         FEditorLayout Layout;
+        FEditorPreferences Preferences;
         FEditorContext Context;
         EDockZone ActiveZone = EDockZone::Center;
         HWND LastTrackedFocus = nullptr;

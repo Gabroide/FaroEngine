@@ -38,7 +38,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <!-- API pública de los módulos de los que depende (directos y transitivos). -->
-      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)Editor\Private\Layout;$(FaroRoot)Editor\Private;$(FaroRoot)Editor\Private\Commands;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)AccessibilityKit\Public;$(FaroRoot)Editor\Private\Layout;$(FaroRoot)Editor\Private;$(FaroRoot)Editor\Private\Commands;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -53,6 +53,10 @@
     <!-- Lógica pura del editor: se compila aquí porque el Editor es un .exe y no se puede enlazar. -->
     <ClCompile Include="..\Editor\Private\Layout\EditorLayout.cpp" />
     <ClCompile Include="..\Editor\Private\Commands\EditorCommands.cpp" />
+    <ClCompile Include="..\AccessibilityKit\Private\Announcer.cpp" />
+    <ClCompile Include="Private\AnnouncerTests.cpp" />
+    <ClCompile Include="..\Editor\Private\Preferences\EditorPreferences.cpp" />
+    <ClCompile Include="Private\EditorPreferencesTests.cpp" />
     <ClCompile Include="Private\InputTests.cpp" />
     <ClCompile Include="Private\JobSystemTests.cpp" />
     <ClCompile Include="Private\LogTests.cpp" />

@@ -13,6 +13,7 @@
 #include <system_error>
 #include <vector>
 
+#include "AccessibleControls.h"
 #include "AccessibleSplitter.h"
 #include "Panels/EditorPanel.h"
 #include "Paths.h"
@@ -40,6 +41,10 @@ namespace Faro::Editor
                                    WS_TABSTOP | WS_BORDER | TVS_HASLINES | TVS_HASBUTTONS | TVS_LINESATROOT |
                                        TVS_SHOWSELALWAYS,
                                    0, IdFolderTree, TreeName);
+                AccessibilityKit::SetContextHelp(Tree, FARO_TEXT("Editor", "AyudaContentArbol",
+                                                           "Carpetas de recursos: flechas para recorrerlas; su contenido aparece en la "
+                                                           "lista Recursos, a la que se llega con Tab.")
+                                                     .ToString());
 
                 AccessibilityKit::FSplitterDesc Desc;
                 Desc.Parent = Hwnd;
@@ -61,6 +66,9 @@ namespace Faro::Editor
                 ListLabel = CreateLabel(ListName);
                 List = CreateChild(WC_LISTVIEWW, WS_TABSTOP | WS_BORDER | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
                                    0, IdAssetList, ListName);
+                AccessibilityKit::SetContextHelp(List, FARO_TEXT("Editor", "AyudaContentLista",
+                                                           "Recursos de la carpeta elegida, con nombre, tipo y tamaño: flechas para recorrerlos.")
+                                                     .ToString());
                 SendMessageW(List, LVM_SETEXTENDEDLISTVIEWSTYLE, LVS_EX_FULLROWSELECT, LVS_EX_FULLROWSELECT);
                 const FString Columns[3] = {
                     FARO_TEXT("Editor", "ContentColumnaNombre", "Nombre").ToString(),

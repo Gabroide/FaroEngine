@@ -43,6 +43,7 @@ namespace Faro::Editor
             {VK_UP, "Up", nullptr, "TeclaArriba", "Flecha arriba"},
             {VK_DOWN, "Down", nullptr, "TeclaAbajo", "Flecha abajo"},
             {VK_APPS, "Apps", "Aplicacion", "TeclaAplicacion", "Aplicación"},
+            {VK_OEM_COMMA, "Comma", "Coma", "TeclaComa", "Coma"},
         };
 
         bool EqualsIgnoreCase(std::string_view A, std::string_view B)
@@ -534,6 +535,100 @@ namespace Faro::Editor
             Menu = Definition->Parent;
         }
         return FString(std::move(Path));
+    }
+
+    FString FCommandRegistry::GetTopMenuName(int32 Index) const
+    {
+        FName Menu = Get(Index).PrimaryMenu;
+        const FName Root(RootMenu);
+        const FMenuDefinition* Top = nullptr;
+        for (int32 Depth = 0; Depth < 8 && !Menu.IsNone() && Menu != Root; ++Depth)
+        {
+            Top = FindMenu(Menu);
+            if (Top == nullptr)
+            {
+                break;
+            }
+            Menu = Top->Parent;
+        }
+        return Top != nullptr ? StripMnemonic(Top->Label.ToString()) : FString();
+    }
+
+    FString FCommandRegistry::DescribeShortcuts(EShortcutListFormat Format) const
+    {
+        const bool bMarkdown = Format == EShortcutListFormat::Markdown;
+        // En Markdown, una barra vertical dentro de una celda rompería la tabla.
+        auto Cell = [bMarkdown](const FString& Text)
+        {
+            std::string Out(Text.View());
+            if (bMarkdown)
+            {
+                for (size_t Position = Out.find('|'); Position != std::string::npos; Position = Out.find('|', Position + 2))
+                {
+                    Out.replace(Position, 1, "\\|");
+                }
+            }
+            return Out;
+        };
+        const FString NoChord = FARO_TEXT("Editor", "SinAtajo", "sin atajo").ToString();
+        const FString NativeNote = FARO_TEXT("Editor", "AtajoDeWindows", "(lo resuelve Windows)").ToString();
+        const FString OtherGroup = FARO_TEXT("Editor", "GrupoOtras", "Otras órdenes").ToString();
+
+        std::string Out;
+        std::string CurrentGroup;
+        bool bFirstGroup = true;
+        for (const int32 Index : Search(""))
+        {
+            const FCommand& Command = Get(Index);
+            FString Group = GetTopMenuName(Index);
+            if (Group.IsEmpty())
+            {
+                Group = OtherGroup;
+            }
+            if (bFirstGroup || CurrentGroup != Group.View())
+            {
+                // Cabecera de grupo: en texto plano, una línea sola (el lector la lee como título).
+                CurrentGroup = std::string(Group.View());
+                if (!bFirstGroup)
+                {
+                    Out += "\n";
+                }
+                if (bMarkdown)
+                {
+                    Out += "#### " + Cell(Group) + "\n\n| Orden | Atajo | Descripción |\n|---|---|---|\n";
+                }
+                else
+                {
+                    Out += CurrentGroup + "\n";
+                }
+                bFirstGroup = false;
+            }
+
+            // Ruta sin el menú principal: "Ir a panel: Viewport".
+            std::string Name(GetDisplayPath(Index).View());
+            if (Name.starts_with(CurrentGroup + ": "))
+            {
+                Name.erase(0, CurrentGroup.size() + 2);
+            }
+            std::string ChordText(Command.Chord.IsValid() ? Command.Chord.ToDisplayString().View() : NoChord.View());
+            if (Command.bNativeChord)
+            {
+                ChordText += " ";
+                ChordText += NativeNote.View();
+            }
+            const std::string Description = Cell(Command.Description.ToString());
+            if (bMarkdown)
+            {
+                Out += "| " + Cell(FString(Name)) + " | " + Cell(FString(ChordText)) + " | " + Description + " |\n";
+            }
+            else
+            {
+                // "Guardar: Ctrl+S. Guarda el nivel actual." Atajo antes de la descripción: es lo
+                // que se busca al recorrer la lista con las flechas.
+                Out += "  " + Name + ": " + ChordText + ". " + Description + "\n";
+            }
+        }
+        return FString(std::move(Out));
     }
 
     int32 FCommandRegistry::FindByChord(const FKeyChord& Chord, FName ActiveContext, bool bInTextInput) const

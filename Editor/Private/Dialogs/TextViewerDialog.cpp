@@ -8,6 +8,7 @@
 #include "AccessibleControls.h"
 #include "AccessibleWindowRoot.h"
 #include "EditorContext.h"
+#include "Preferences/EditorTheme.h"
 
 namespace Faro::Editor
 {
@@ -81,17 +82,18 @@ namespace Faro::Editor
                 }
                 return 0;
             case WM_CTLCOLORSTATIC:
-                // Un cuadro de edición de solo lectura se pinta como estático (fondo gris): se
-                // usan los colores de ventana del sistema para leerlo como texto normal (y
-                // respetar alto contraste).
-                if (reinterpret_cast<HWND>(LParam) == State->TextBox)
-                {
-                    HDC Dc = reinterpret_cast<HDC>(WParam);
-                    SetTextColor(Dc, GetSysColor(COLOR_WINDOWTEXT));
-                    SetBkColor(Dc, GetSysColor(COLOR_WINDOW));
-                    return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
-                }
-                break;
+            case WM_CTLCOLORBTN:
+                // Un cuadro de edición de solo lectura se pinta como estático (fondo gris): el
+                // tema le da colores de ventana para leerlo como texto normal (con alto
+                // contraste, los del sistema).
+                return Theme::HandleCtlColor(Message, reinterpret_cast<HDC>(WParam), reinterpret_cast<HWND>(LParam));
+            case WM_ERASEBKGND:
+            {
+                RECT Client = {};
+                GetClientRect(Window, &Client);
+                FillRect(reinterpret_cast<HDC>(WParam), &Client, Theme::GetBrush(EThemeColor::Face));
+                return 1;
+            }
             case WM_CLOSE:
                 State->bDone = true;
                 return 0;
@@ -180,6 +182,7 @@ namespace Faro::Editor
         SendMessageW(State.CloseButton, WM_SETFONT, reinterpret_cast<WPARAM>(Font), FALSE);
         LayoutControls(State);
 
+        Theme::ApplyToWindowTree(State.Window); // barra de título oscura si toca
         EnableWindow(Owner, FALSE);
         ShowWindow(State.Window, SW_SHOW);
         SetFocus(State.TextBox);

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 
+#include "AccessibleControls.h"
 #include "Panels/EditorPanel.h"
 
 namespace Faro::Editor
@@ -32,6 +33,10 @@ namespace Faro::Editor
                                    WS_TABSTOP | WS_BORDER | TVS_HASLINES | TVS_HASBUTTONS | TVS_LINESATROOT |
                                        TVS_SHOWSELALWAYS,
                                    0, IdOutlinerTree, TreeName);
+                AccessibilityKit::SetContextHelp(Tree, FARO_TEXT("Editor", "AyudaOutlinerArbol",
+                                                           "Árbol de actores del nivel: flechas arriba y abajo para recorrerlo; "
+                                                           "derecha e izquierda despliegan y pliegan. Estará vacío hasta que existan los mundos.")
+                                                     .ToString());
 
                 const std::wstring LevelName = FARO_TEXT("Editor", "OutlinerNivelVacio", "Nivel sin título (sin actores)")
                                                    .ToString()
@@ -80,6 +85,10 @@ namespace Faro::Editor
                 Label = CreateLabel(ListName);
                 List = CreateChild(WC_LISTVIEWW, WS_TABSTOP | WS_BORDER | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
                                    0, IdDetailsList, ListName);
+                AccessibilityKit::SetContextHelp(List, FARO_TEXT("Editor", "AyudaDetailsLista",
+                                                           "Tabla de propiedades del actor seleccionado: flechas para recorrerla. "
+                                                           "Vacía mientras no haya ningún actor seleccionado.")
+                                                     .ToString());
                 SendMessageW(List, LVM_SETEXTENDEDLISTVIEWSTYLE, LVS_EX_FULLROWSELECT, LVS_EX_FULLROWSELECT);
 
                 // Cabeceras: los lectores las leen al cambiar de columna en modo tabla.

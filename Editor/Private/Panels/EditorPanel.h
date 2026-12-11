@@ -30,6 +30,8 @@ namespace Faro::Editor
         [[nodiscard]] HWND GetHandle() const noexcept { return Hwnd; }
         [[nodiscard]] EEditorPanelId GetId() const noexcept { return Id; }
         [[nodiscard]] FText GetDisplayName() const { return GetPanelDisplayName(Id); }
+        // Para qué sirve el panel (la ayuda F1 la muestra; es también su descripción UIA).
+        [[nodiscard]] FText GetHelpDescription() const { return GetDescription(); }
 
         void SetActive(bool bActive);
         [[nodiscard]] bool IsActive() const noexcept { return bIsActive; }

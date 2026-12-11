@@ -10,6 +10,7 @@
 #include "AccessibleControls.h"
 #include "AccessibleWindowRoot.h"
 #include "EditorContext.h"
+#include "Preferences/EditorTheme.h"
 
 namespace Faro::Editor
 {
@@ -170,7 +171,14 @@ namespace Faro::Editor
                                    State.Registry->GetDisplayPath(State.Results.front()))
                             .View();
             }
-            State.Root->Announce(FString(std::move(Text)), AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Paleta.Resultados");
+            // Respuesta directa a lo que se escribe: esencial (se dice con cualquier verbosidad),
+            // pero efímera, así que no se guarda en el historial.
+            AccessibilityKit::Announce({.Text = FString(std::move(Text)),
+                                        .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                        .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                        .ActivityId = "Faro.Paleta.Resultados",
+                                        .bRecord = false},
+                                       State.Root.get());
         }
 
         void Choose(FPaletteState& State)
@@ -179,9 +187,12 @@ namespace Faro::Editor
             if (Selected < 0 || static_cast<size_t>(Selected) >= State.Results.size())
             {
                 // Sin selección no se cierra en silencio: se dice por qué no pasa nada.
-                MessageBeep(MB_OK);
-                State.Root->Announce(FARO_TEXT("Editor", "PaletaNadaQueEjecutar", "No hay ninguna orden seleccionada.").ToString(),
-                                     AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Paleta.Resultados");
+                AccessibilityKit::Announce({.Text = FARO_TEXT("Editor", "PaletaNadaQueEjecutar", "No hay ninguna orden seleccionada.").ToString(),
+                                            .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                            .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                            .Cue = AccessibilityKit::EAnnounceCue::Warning,
+                                            .ActivityId = "Faro.Paleta.Resultados"},
+                                           State.Root.get());
                 return;
             }
             State.Chosen = State.Results[static_cast<size_t>(Selected)];
@@ -242,8 +253,12 @@ namespace Faro::Editor
                     if (Selected >= 0 && static_cast<size_t>(Selected) < State->Results.size())
                     {
                         KillTimer(Window, AnnounceTimer);
-                        State->Root->Announce(DescribeCommand(*State->Registry, State->Results[static_cast<size_t>(Selected)]),
-                                              AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Paleta.Seleccion");
+                        AccessibilityKit::Announce({.Text = DescribeCommand(*State->Registry, State->Results[static_cast<size_t>(Selected)]),
+                                                    .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                                    .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                                    .ActivityId = "Faro.Paleta.Seleccion",
+                                                    .bRecord = false},
+                                                   State->Root.get());
                     }
                 }
                 return 0;
@@ -255,6 +270,19 @@ namespace Faro::Editor
                     AnnounceResults(*State);
                 }
                 return 0;
+            case WM_CTLCOLORSTATIC:
+            case WM_CTLCOLOREDIT:
+            case WM_CTLCOLORLISTBOX:
+            case WM_CTLCOLORBTN:
+                // Colores del esquema elegido en preferencias (con alto contraste, los de Windows).
+                return Theme::HandleCtlColor(Message, reinterpret_cast<HDC>(WParam), reinterpret_cast<HWND>(LParam));
+            case WM_ERASEBKGND:
+            {
+                RECT Client = {};
+                GetClientRect(Window, &Client);
+                FillRect(reinterpret_cast<HDC>(WParam), &Client, Theme::GetBrush(EThemeColor::Face));
+                return 1;
+            }
             case WM_CLOSE:
                 State->bDone = true;
                 return 0;
@@ -360,6 +388,7 @@ namespace Faro::Editor
         // Modal: el editor queda desactivado mientras la paleta está abierta (no hay trampa de
         // foco: Esc, Cancelar y el botón de cerrar salen siempre).
         EnableWindow(Owner, FALSE);
+        Theme::ApplyToWindowTree(State.Window); // barra de título oscura si toca
         ShowWindow(State.Window, SW_SHOW);
         SetFocus(State.Edit);
 

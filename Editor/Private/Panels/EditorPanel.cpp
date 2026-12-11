@@ -6,13 +6,13 @@
 #include <commctrl.h>
 
 #include "AccessibleControls.h"
+#include "Preferences/EditorTheme.h"
 
 namespace Faro::Editor
 {
     namespace
     {
         constexpr wchar_t PanelClassName[] = L"FaroEditorPanel";
-        constexpr float FrameDip = 3.0f; // grosor del marco de panel activo (≥ 3 px)
 
         LRESULT CALLBACK PanelWindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam)
         {
@@ -150,7 +150,9 @@ namespace Faro::Editor
     {
         RECT Client;
         GetClientRect(Hwnd, &Client);
-        const int Inset = Px(FrameDip) + Px(3.0f);
+        // El marco tiene el grosor de foco de las preferencias (3 a 8 DIP): el contenido se
+        // aparta lo mismo para que el marco nunca lo tape.
+        const int Inset = Theme::GetFocusThickness(Hwnd) + Px(3.0f);
         RECT Inner = {Client.left + Inset, Client.top + Inset, Client.right - Inset, Client.bottom - Inset};
         if (Inner.right < Inner.left)
         {
@@ -233,24 +235,26 @@ namespace Faro::Editor
             HDC Dc = BeginPaint(Hwnd, &Paint);
             RECT Client;
             GetClientRect(Hwnd, &Client);
-            FillRect(Dc, &Client, GetSysColorBrush(COLOR_BTNFACE));
-            // Activo: marco de 3 px con el color de resaltado. Inactivo: línea de 1 px para
-            // delimitar el panel. No es solo color: también cambia el grosor.
-            const int Thickness = bIsActive ? Px(FrameDip) : 1;
-            HBRUSH Brush = GetSysColorBrush(bIsActive ? COLOR_HIGHLIGHT : COLOR_BTNSHADOW);
-            const RECT Edges[4] = {
-                {Client.left, Client.top, Client.right, Client.top + Thickness},
-                {Client.left, Client.bottom - Thickness, Client.right, Client.bottom},
-                {Client.left, Client.top, Client.left + Thickness, Client.bottom},
-                {Client.right - Thickness, Client.top, Client.right, Client.bottom},
-            };
-            for (const RECT& Edge : Edges)
+            FillRect(Dc, &Client, Theme::GetBrush(EThemeColor::Face));
+            // Activo: marco del grosor de foco elegido con el color de resaltado. Inactivo: línea
+            // de 1 px para delimitar el panel. No es solo color: también cambia el grosor.
+            if (bIsActive)
             {
-                FillRect(Dc, &Edge, Brush);
+                Theme::DrawFocusFrame(Dc, Client, Theme::GetFocusThickness(Hwnd));
+            }
+            else
+            {
+                Theme::DrawFocusFrame(Dc, Client, 1, EThemeColor::Border);
             }
             EndPaint(Hwnd, &Paint);
             return 0;
         }
+        case WM_CTLCOLORSTATIC:
+        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLORLISTBOX:
+        case WM_CTLCOLORBTN:
+            // Etiquetas y cuadros de texto con los colores del esquema elegido.
+            return Theme::HandleCtlColor(Message, reinterpret_cast<HDC>(WParam), reinterpret_cast<HWND>(LParam));
         case WM_DESTROY:
             EnumChildWindows(
                 Hwnd,
