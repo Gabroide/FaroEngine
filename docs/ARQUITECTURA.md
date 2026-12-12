@@ -199,3 +199,22 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Lista de atajos generada**: `FCommandRegistry::DescribeShortcuts(PlainText | Markdown)`; el editor la
   exporta con `--exportar-atajos <archivo>` para `docs/ACCESIBILIDAD.md`. `FShortcutSettings::Version` = 2 con
   migración en `LoadShortcuts`.
+
+### Etapa 04A — Renderer I: dispositivo, swap chain y shaders
+- **Capas**: `FRenderDevice` (dispositivo, contexto, fábrica DXGI del mismo adaptador, capa de depuración)
+  → recursos (`GpuResources.h`: búferes, texturas, samplers, render targets, estados) → `FSwapChain` →
+  `FShaderLibrary` → `FDemoScene` → `FSceneViewport` (ventana + escena + recuperación). Editor y Runtime solo
+  usan `FSceneViewport`, `FRenderDevice` y `FShaderLibrary`.
+- **Pérdida de dispositivo**: los recursos no guardan puntero al dispositivo; reciben `ID3D11Device*` al crearse.
+  `FRenderDevice::HandleDeviceLost` emite `OnDeviceLost` (todos sueltan), recrea y emite `OnDeviceRestored`
+  (todos recrean). `FShaderLibrary` conserva el bytecode y recrea los objetos en el mismo `FShaderProgram`, así
+  los punteros que tienen las escenas siguen valiendo. `SimulateDeviceLost` recorre el mismo camino (pruebas).
+- **Shaders**: HLSL en `Content/Shaders`, entradas fijas `VSMain`/`PSMain`, compilados por un `CustomBuild` de
+  `Renderer.vcxproj` con `fxc` (`/WX`; `/Zi /Od` en Debug, `/O3` en el resto) a `$(OutDir)Shaders`. La
+  recarga en caliente (Debug/Development) usa `D3DCompileFromFile`; `d3dcompiler.lib` no se enlaza en Release.
+- **Ventanas**: la swap chain (flip-discard) vive en una ventana hija `HTTRANSPARENT`; el elemento enfocable y
+  accesible es el padre, que pinta el marco de foco con GDI alrededor (GDI no se ve sobre una swap chain flip).
+- **Bucle del editor**: `PeekMessage` + `FEditorMainWindow::Tick` (cada panel devuelve cuánto puede esperar el
+  bucle) + `MsgWaitForMultipleObjectsEx`. Sin animación, el editor duerme hasta el siguiente mensaje.
+- **Pruebas**: WARP sin ventana, lectura de píxeles con `FRenderTarget::ReadPixels` y recuento de objetos COM
+  vivos con `ReportLiveObjects` (comprobado también con una fuga provocada).

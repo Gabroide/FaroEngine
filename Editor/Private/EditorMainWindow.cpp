@@ -1,4 +1,4 @@
-// EditorMainWindow.cpp — ventana principal del editor (ver EditorMainWindow.h).
+﻿// EditorMainWindow.cpp — ventana principal del editor (ver EditorMainWindow.h).
 #include "EditorMainWindow.h"
 
 #include <windows.h>
@@ -13,6 +13,7 @@
 #include "AccessibleControls.h"
 #include "FileSystem/VirtualFileSystem.h"
 #include "Preferences/EditorTheme.h"
+#include "PlatformTime.h"
 #include "Serialization/Serialization.h"
 #include "SystemSettings.h"
 
@@ -1094,6 +1095,27 @@ namespace Faro::Editor
             return true;
         }
         return false;
+    }
+
+    DWORD FEditorMainWindow::Tick()
+    {
+        const double Now = FPlatformTime::Seconds();
+        // Tras una espera larga (ventana minimizada, menú abierto) no se da un salto de golpe.
+        const double Delta = LastTickSeconds > 0.0 ? std::min(Now - LastTickSeconds, 0.1) : 0.0;
+        LastTickSeconds = Now;
+        if (Hwnd == nullptr || IsIconic(Hwnd))
+        {
+            return INFINITE; // minimizada: no se dibuja nada; WM_SIZE despertará el bucle
+        }
+        DWORD Wait = INFINITE;
+        for (const std::unique_ptr<FEditorPanel>& Panel : Panels)
+        {
+            if (Panel != nullptr)
+            {
+                Wait = std::min(Wait, Panel->Tick(Delta));
+            }
+        }
+        return Wait;
     }
 
     void FEditorMainWindow::TrackFocus()

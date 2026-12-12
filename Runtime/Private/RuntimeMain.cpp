@@ -12,6 +12,9 @@
 //
 // Etapa 02B: demostración de la entrada (InputDemo.h). Las acciones activas se muestran en el
 // título y en el panel, y se escriben en la consola; el remapeo se guarda y sobrevive al reinicio.
+//
+// Etapa 04A: la parte superior de la ventana es una ventana hija con la escena de demostración
+// dibujada con Direct3D 11 (FSceneViewport). El panel de estado queda como franja GDI inferior.
 #include <windows.h>
 
 #include <algorithm>
@@ -25,7 +28,10 @@
 #include "Paths.h"
 #include "String/TextLocalization.h"
 #include "SystemSettings.h"
+#include "AccessibleControls.h"
+#include "Announcer.h"
 #include "AccessibleWindowRoot.h"
+#include "SceneViewport.h"
 #include "Window.h"
 
 using namespace Faro;
@@ -34,7 +40,7 @@ FARO_DEFINE_LOG_CATEGORY(LogRuntime, Log);
 
 namespace
 {
-    // Panel de estado provisional dibujado con GDI (lo sustituirá el Renderer en la etapa 03).
+    // Franja de estado dibujada con GDI bajo la escena 3D (el texto pasará a DirectWrite más adelante).
     class FStatusPanel
     {
     public:
@@ -67,7 +73,7 @@ namespace
         {
             PreviousPhase = Phase;
             // Con "reducir animaciones" la barra queda quieta: el estado se sigue mostrando como texto.
-            if (!FSystemSettings::Get().ShouldReduceMotion())
+            if (!FSystemSettings::Get().ShouldReduceMotion() && !bPaused)
             {
                 Phase = std::fmod(Phase + Step * 0.5, 1.0);
                 if (Phase < PreviousPhase)
@@ -77,6 +83,18 @@ namespace
             }
         }
 
+        // La ventana hija donde Direct3D dibuja la escena; el panel la coloca encima de la franja.
+        // Pausa propia (F5), además de "reducir animaciones": todo lo que se mueve se puede parar.
+        void SetPaused(bool bInPaused) noexcept { bPaused = bInPaused; }
+        [[nodiscard]] bool IsPaused() const noexcept { return bPaused; }
+
+        void SetSceneWindow(HWND InSceneWindow, bool bInSceneAvailable)
+        {
+            SceneWindow = InSceneWindow;
+            bSceneAvailable = bInSceneAvailable;
+        }
+
+        // Dibuja con GDI la franja de estado (abajo) y deja el resto de la ventana a la escena 3D.
         void Render(double Alpha)
         {
             HWND Hwnd = static_cast<HWND>(Window.GetNativeHandle());
@@ -91,46 +109,66 @@ namespace
                 return;
             }
 
-            // Doble búfer: se dibuja en memoria y se copia de una vez, sin parpadeo.
-            HDC WindowDc = GetDC(Hwnd);
-            HDC Dc = CreateCompatibleDC(WindowDc);
-            HBITMAP Bitmap = CreateCompatibleBitmap(WindowDc, Width, Height);
-            HGDIOBJ OldBitmap = SelectObject(Dc, Bitmap);
-
             const FSystemAccessibilitySettings& Settings = FSystemSettings::Get().GetAccessibility();
             // En alto contraste se usan SOLO los colores que el usuario eligió en el sistema.
             const COLORREF Background = Settings.bHighContrast ? GetSysColor(COLOR_WINDOW) : RGB(24, 28, 36);
             const COLORREF Foreground = Settings.bHighContrast ? GetSysColor(COLOR_WINDOWTEXT) : RGB(232, 234, 240);
             const COLORREF Accent = Settings.bHighContrast ? GetSysColor(COLOR_HIGHLIGHT) : RGB(255, 196, 64);
 
-            RECT Client{0, 0, Width, Height};
-            HBRUSH BackgroundBrush = CreateSolidBrush(Background);
-            FillRect(Dc, &Client, BackgroundBrush);
-            DeleteObject(BackgroundBrush);
-
             EnsureFont();
+            const float Scale = Window.GetDpiScale();
+            const int32 Margin = static_cast<int32>(16.0f * Scale);
+            const int32 BarHeight = static_cast<int32>(8.0f * Scale);
+            const std::wstring Text = BuildStatusText(Settings).ToWide();
+
+            // La franja mide lo que ocupa el texto con el ancho disponible (crece con el tamaño de
+            // texto del sistema), pero nunca más de dos tercios de la ventana: la escena siempre se ve.
+            HDC WindowDc = GetDC(Hwnd);
+            HGDIOBJ MeasureFont = SelectObject(WindowDc, Font);
+            RECT Measure{0, 0, std::max(1, Width - 2 * Margin), 0};
+            DrawTextW(WindowDc, Text.c_str(), static_cast<int>(Text.size()), &Measure, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT);
+            SelectObject(WindowDc, MeasureFont);
+            const int32 BandHeight = std::min(static_cast<int32>(Measure.bottom) + 3 * Margin + BarHeight, Height * 2 / 3);
+            const int32 BandTop = Height - BandHeight;
+            if (SceneWindow != nullptr && (BandTop != LastBandTop || Width != LastWidth))
+            {
+                LastBandTop = BandTop;
+                LastWidth = Width;
+                MoveWindow(SceneWindow, 0, 0, Width, BandTop, FALSE);
+            }
+
+            // Doble búfer: se dibuja en memoria y se copia de una vez, sin parpadeo.
+            HDC Dc = CreateCompatibleDC(WindowDc);
+            HBITMAP Bitmap = CreateCompatibleBitmap(WindowDc, Width, BandHeight);
+            HGDIOBJ OldBitmap = SelectObject(Dc, Bitmap);
+
+            RECT Band{0, 0, Width, BandHeight};
+            HBRUSH BackgroundBrush = CreateSolidBrush(Background);
+            FillRect(Dc, &Band, BackgroundBrush);
+            DeleteObject(BackgroundBrush);
+            // Línea separadora entre escena y franja: forma, no solo cambio de color.
+            RECT Separator{0, 0, Width, std::max(1, static_cast<int32>(Scale))};
+            HBRUSH ForegroundBrush = CreateSolidBrush(Foreground);
+            FillRect(Dc, &Separator, ForegroundBrush);
+            DeleteObject(ForegroundBrush);
+
             HGDIOBJ OldFont = SelectObject(Dc, Font);
             SetBkMode(Dc, TRANSPARENT);
             SetTextColor(Dc, Foreground);
-
-            const float Scale = Window.GetDpiScale();
-            const int32 Margin = static_cast<int32>(24.0f * Scale);
-            const std::wstring Text = BuildStatusText(Settings).ToWide();
-            RECT TextRect{Margin, Margin, Width - Margin, Height - Margin};
+            RECT TextRect{Margin, Margin, Width - Margin, BandHeight - Margin - BarHeight};
             DrawTextW(Dc, Text.c_str(), static_cast<int>(Text.size()), &TextRect, DT_LEFT | DT_TOP | DT_WORDBREAK | DT_NOPREFIX);
 
             // Barra de actividad: un bloque que recorre el borde inferior. Además del color, tiene
             // forma y movimiento propios, y su estado ("quieta") también se dice en el texto.
-            const int32 BarHeight = static_cast<int32>(8.0f * Scale);
             const int32 BarWidth = std::max(BarHeight, Width / 6);
             const double Interpolated = PreviousPhase + (Phase - PreviousPhase) * Alpha;
             const int32 BarX = static_cast<int32>((Width - BarWidth) * (Interpolated < 0.0 ? Interpolated + 1.0 : Interpolated));
-            RECT Bar{BarX, Height - Margin - BarHeight, BarX + BarWidth, Height - Margin};
+            RECT Bar{BarX, BandHeight - Margin / 2 - BarHeight, BarX + BarWidth, BandHeight - Margin / 2};
             HBRUSH AccentBrush = CreateSolidBrush(Accent);
             FillRect(Dc, &Bar, AccentBrush);
             DeleteObject(AccentBrush);
 
-            BitBlt(WindowDc, 0, 0, Width, Height, Dc, 0, 0, SRCCOPY);
+            BitBlt(WindowDc, 0, BandTop, Width, BandHeight, Dc, 0, 0, SRCCOPY);
 
             SelectObject(Dc, OldFont);
             SelectObject(Dc, OldBitmap);
@@ -161,16 +199,25 @@ namespace
         FString BuildStatusText(const FSystemAccessibilitySettings& Settings, bool bIncludeFps = true) const
         {
             const FString Fps = bIncludeFps ? FString::Printf("Fotogramas por segundo: {:.0f}.\n", Loop.GetAverageFps()) : FString();
+            const FString Scene =
+                !bSceneAvailable ? FARO_TEXT("Runtime", "EscenaNoDisponible", "Escena 3D: no disponible, Direct3D 11 no arrancó.").ToString()
+                : bPaused        ? FARO_TEXT("Runtime", "EscenaEnPausa", "Escena 3D: un triángulo y un cubo con cuadros, en pausa.").ToString()
+                : Settings.bReduceMotion
+                    ? FARO_TEXT("Runtime", "EscenaQuieta",
+                                "Escena 3D: un triángulo y un cubo con cuadros, quietos (animaciones reducidas).")
+                          .ToString()
+                    : FARO_TEXT("Runtime", "EscenaGirando", "Escena 3D: un triángulo y un cubo con cuadros, girando.").ToString();
             return FString::Printf(
                 "Faro Runtime ({})\n"
                 "Sistema: {}\n"
+                "{}\n"
                 "Barra de actividad: {}.\n"
                 "Ventana: {} por {} píxeles, {} PPP ({} %){}.\n"
                 "{}\n"
                 "{}\n\n"
-                "F11 o Alt+Intro: pantalla completa. Alt+Espacio: menú de la ventana.",
+                "F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar la animación. Alt+Espacio: menú de la ventana.",
                 FARO_CONFIG_NAME, FSystemSettings::Describe(Settings),
-                Settings.bReduceMotion ? "quieta (animaciones reducidas)" : "en movimiento", Window.GetClientWidth(),
+                Scene, bPaused ? "en pausa" : Settings.bReduceMotion ? "quieta (animaciones reducidas)" : "en movimiento", Window.GetClientWidth(),
                 Window.GetClientHeight(), Window.GetDpi(), static_cast<int32>(Window.GetDpiScale() * 100.0f + 0.5f),
                 Window.IsFullscreen() ? ", pantalla completa" : "", Fps, Input.BuildStatusText());
         }
@@ -181,9 +228,65 @@ namespace
         FEngineLoop& Loop;
         const FInputDemo& Input;
         HFONT Font = nullptr;
+        HWND SceneWindow = nullptr;
+        bool bSceneAvailable = false;
+        bool bPaused = false;
+        int32 LastBandTop = -1;
+        int32 LastWidth = -1;
         double Phase = 0.0;
         double PreviousPhase = 0.0;
     };
+
+    // Ventana hija de la escena 3D: transparente al ratón y al teclado (nunca toma el foco), así
+    // la entrada sigue yendo a la ventana principal. Guarda su FSceneViewport en GWLP_USERDATA.
+    constexpr wchar_t SceneClassName[] = L"FaroRuntimeScene";
+
+    LRESULT CALLBACK SceneWindowProc(HWND SceneWindow, UINT Message, WPARAM WParam, LPARAM LParam)
+    {
+        auto* Viewport = reinterpret_cast<Renderer::FSceneViewport*>(GetWindowLongPtrW(SceneWindow, GWLP_USERDATA));
+        switch (Message)
+        {
+        case WM_NCHITTEST:
+            return HTTRANSPARENT;
+        case WM_ERASEBKGND:
+            return 1; // la swap chain cubre toda la ventana: borrar con GDI solo daría parpadeo
+        case WM_SIZE:
+            if (Viewport != nullptr)
+            {
+                Viewport->Resize(LOWORD(LParam), HIWORD(LParam));
+            }
+            return 0;
+        default:
+            break;
+        }
+        return DefWindowProcW(SceneWindow, Message, WParam, LParam);
+    }
+
+    HWND CreateSceneWindow(HWND Parent)
+    {
+        WNDCLASSEXW Class = {};
+        Class.cbSize = sizeof(Class);
+        Class.lpfnWndProc = SceneWindowProc;
+        Class.hInstance = GetModuleHandleW(nullptr);
+        Class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        Class.lpszClassName = SceneClassName;
+        RegisterClassExW(&Class);
+        return CreateWindowExW(0, SceneClassName, L"", WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, Parent, nullptr, GetModuleHandleW(nullptr),
+                               nullptr);
+    }
+
+    // Mismos colores que la franja: en alto contraste, solo los del sistema.
+    Renderer::FSceneStyle MakeSceneStyle(const FSystemAccessibilitySettings& Settings)
+    {
+        auto ToLinear = [](COLORREF Color) {
+            return FLinearColor(GetRValue(Color) / 255.0f, GetGValue(Color) / 255.0f, GetBValue(Color) / 255.0f, 1.0f);
+        };
+        Renderer::FSceneStyle Style;
+        Style.bHighContrast = Settings.bHighContrast;
+        Style.Background = ToLinear(Settings.bHighContrast ? GetSysColor(COLOR_WINDOW) : RGB(24, 28, 36));
+        Style.Foreground = ToLinear(Settings.bHighContrast ? GetSysColor(COLOR_WINDOWTEXT) : RGB(232, 234, 240));
+        return Style;
+    }
 
     int32 ToPercent(float Scale)
     {
@@ -225,15 +328,61 @@ int main()
     }
 
     FFrameTimerSettings TimerSettings;
-    TimerSettings.TargetFps = 60.0; // sin Renderer no hay sincronía vertical: se limita a mano
+    // Con sincronía vertical la GPU ya marca el ritmo; el tope cubre la ventana tapada o minimizada.
+    TimerSettings.TargetFps = 60.0;
     FEngineLoop Loop(TimerSettings);
     Loop.SetWindow(&Window);
 
     FInputDemo Input;
     FStatusPanel Panel(Window, Loop, Input);
     AccessibilityKit::FAccessibleWindowRoot Accessible(Window.GetNativeHandle());
-    Window.SetMessageHook([&Accessible](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
+    // F5 (o el menú de sistema): pausar o reanudar todo lo que se mueve. Se anuncia el estado.
+    auto TogglePause = [&] {
+        Panel.SetPaused(!Panel.IsPaused());
+        Accessible.Announce(Panel.IsPaused() ? FARO_TEXT("Runtime", "AnimacionEnPausa", "Animación en pausa.").ToString()
+                                             : FARO_TEXT("Runtime", "AnimacionReanudada", "Animación reanudada.").ToString(),
+                            AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Animacion");
+        Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility(), false));
+    };
+    Window.SetMessageHook([&Accessible, &TogglePause](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
+        // Bit 30 de LParam: la tecla ya estaba pulsada (autorrepetición); solo cuenta la primera.
+        if (Message == WM_KEYDOWN && WParam == VK_F5 && (LParam & (1 << 30)) == 0)
+        {
+            TogglePause();
+            OutResult = 0;
+            return true;
+        }
         return Accessible.HandleMessage(Message, WParam, LParam, OutResult);
+    });
+    Window.AddSystemMenuCommand(FARO_TEXT("Runtime", "MenuPausarAnimacion", "&Pausar o reanudar animación\tF5").ToString(),
+                                [&TogglePause] { TogglePause(); });
+
+    // Escena 3D en una ventana hija encima de la franja de estado.
+    HWND MainHwnd = static_cast<HWND>(Window.GetNativeHandle());
+    // WS_CLIPCHILDREN: lo que GDI pinte en la ventana principal nunca tapa la escena.
+    SetWindowLongPtrW(MainHwnd, GWL_STYLE, GetWindowLongPtrW(MainHwnd, GWL_STYLE) | WS_CLIPCHILDREN);
+    HWND SceneWindow = CreateSceneWindow(MainHwnd);
+    AccessibilityKit::SetAccessibleName(SceneWindow, FARO_TEXT("Runtime", "EscenaNombre", "Escena 3D").ToString());
+    Renderer::FRenderDevice RenderDevice;
+    Renderer::FShaderLibrary Shaders;
+    Renderer::FSceneViewport SceneViewport;
+    const bool bSceneAvailable = SceneWindow != nullptr && RenderDevice.Initialize() && Shaders.Initialize(RenderDevice) &&
+                                 SceneViewport.Initialize(RenderDevice, Shaders, SceneWindow, 1, 1);
+    if (!bSceneAvailable)
+    {
+        FARO_LOG(LogRuntime, Error, "La escena 3D no está disponible: Direct3D 11 no arrancó.");
+    }
+    SetWindowLongPtrW(SceneWindow, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&SceneViewport));
+    Panel.SetSceneWindow(SceneWindow, bSceneAvailable);
+    // Un error de shader suena distinto del éxito (señal de error), no solo se dice.
+    Shaders.OnShaderReloaded.Add([&Accessible](const FString&, bool bSuccess, const FString& Message) {
+        AccessibilityKit::PlayCue(bSuccess ? AccessibilityKit::EAnnounceCue::Success : AccessibilityKit::EAnnounceCue::Error);
+        Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Shaders");
+    });
+    RenderDevice.OnDeviceRestored.Add([&Accessible] {
+        Accessible.Announce(FARO_TEXT("Runtime", "DispositivoRecuperado", "La tarjeta gráfica se reinició; la escena 3D se ha recuperado.")
+                                .ToString(),
+                            AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Dispositivo");
     });
     auto RefreshDescription = [&] { Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility(), false)); };
     // Los mensajes de la entrada (remapeo, mandos, opciones) se anuncian con prioridad "lo más
@@ -258,10 +407,22 @@ int main()
              FSystemSettings::Describe(FSystemSettings::Get().GetAccessibility()));
 
     Loop.OnFixedTick.Add([&Panel](double Step) { Panel.FixedTick(Step); });
-    Loop.OnRender.Add([&Panel](double Alpha) { Panel.Render(Alpha); });
+    Loop.OnTick.Add([&](double Delta) {
+        SceneViewport.Tick(Delta, !FSystemSettings::Get().ShouldReduceMotion() && !Panel.IsPaused());
+        Shaders.PollHotReload();
+    });
+    // Primero la franja (coloca la ventana de la escena) y después la escena.
+    auto RenderAll = [&](double Alpha) {
+        Panel.Render(Alpha);
+        if (bSceneAvailable)
+        {
+            SceneViewport.RenderFrame(MakeSceneStyle(FSystemSettings::Get().GetAccessibility()), true);
+        }
+    };
+    Loop.OnRender.Add(RenderAll);
     // Durante el arrastre del borde el bucle está detenido (bucle modal de Windows): WM_PAINT
     // permite seguir dibujando.
-    Window.OnPaint.Add([&Panel] { Panel.Render(1.0); });
+    Window.OnPaint.Add([&RenderAll] { RenderAll(1.0); });
     // La descripción solo se actualiza cuando cambia algo de lo que dice (tamaño, escala,
     // preferencias, acciones o ajustes de entrada), nunca por tiempo.
     Window.OnResized.Add([&](int32, int32) { RefreshDescription(); });
@@ -293,6 +454,10 @@ int main()
     FARO_LOG(LogRuntime, Log, "Runtime cerrado tras {} fotogramas.", Frames);
 
     FSystemSettings::Get().OnChanged.Remove(SettingsHandle);
+    // Antes de quitar el registro: el dispositivo informa al cerrarse de los objetos COM vivos.
+    SceneViewport.Shutdown();
+    Shaders.Shutdown();
+    RenderDevice.Shutdown();
     Input.Shutdown();
     Window.SetMessageHook(nullptr);
     FLog::RemoveSink(ConsoleSink);

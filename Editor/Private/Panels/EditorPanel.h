@@ -1,4 +1,4 @@
-// EditorPanel.h — clase base de los paneles del editor (World Outliner, Details…).
+﻿// EditorPanel.h — clase base de los paneles del editor (World Outliner, Details…).
 //
 // Cada panel es una ventana hija contenedora (WS_EX_CONTROLPARENT, para que Tab recorra sus
 // controles) con:
@@ -47,6 +47,15 @@ namespace Faro::Editor
 
         // Ventana procedimiento: reenvía aquí.
         LRESULT HandleMessage(UINT Message, WPARAM WParam, LPARAM LParam);
+
+        // Trabajo por fotograma fuera de los mensajes (el viewport dibuja aquí). Devuelve cuántos
+        // milisegundos puede dormir el bucle como máximo: 0 = quiere fotogramas seguidos,
+        // INFINITE = nada que hacer hasta el próximo mensaje.
+        [[nodiscard]] virtual DWORD Tick(double DeltaSeconds)
+        {
+            (void)DeltaSeconds;
+            return INFINITE;
+        }
 
     protected:
         virtual void OnCreate() = 0;

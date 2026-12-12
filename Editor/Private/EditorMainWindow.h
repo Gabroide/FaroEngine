@@ -1,4 +1,4 @@
-// EditorMainWindow.h — ventana principal del editor: menú, barra de herramientas, barra de
+﻿// EditorMainWindow.h — ventana principal del editor: menú, barra de herramientas, barra de
 // estado y las cinco zonas de anclaje con sus paneles y separadores.
 //
 // Toda acción es un Comando del registro (Commands): la barra de menús, el menú contextual de
@@ -41,6 +41,9 @@ namespace Faro::Editor
         bool PreTranslateMessage(const MSG& Message);
         // Tras despachar cada mensaje: detecta cambios de foco para marcar el panel activo.
         void TrackFocus();
+        // Entre mensajes: avanza los paneles (render del viewport). Devuelve la espera máxima en
+        // ms hasta el siguiente Tick (INFINITE = solo cuando llegue un mensaje).
+        [[nodiscard]] DWORD Tick();
 
         LRESULT HandleMessage(UINT Message, WPARAM WParam, LPARAM LParam);
 
@@ -140,5 +143,6 @@ namespace Faro::Editor
         HWND LastTrackedFocus = nullptr;
         HWND SavedFocus = nullptr; // foco al desactivar la ventana, para devolverlo al volver
         FString LastStatus;
+        double LastTickSeconds = 0.0;
     };
 }

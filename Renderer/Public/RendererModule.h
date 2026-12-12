@@ -1,14 +1,16 @@
-﻿// RendererModule.h — identidad del módulo Renderer.
+﻿// RendererModule.h — identidad del módulo Renderer y su categoría de registro.
 //
-// Renderer agrupa: dibujado con Direct3D 11 y texto con DirectWrite/Direct2D.
-// En la etapa 00 el módulo está vacío: esta función existe solo para que la biblioteca
-// tenga al menos un símbolo (una .lib sin símbolos provoca el aviso LNK4221, que con
-// "avisos como errores" rompería la compilación) y para poder comprobar desde las pruebas
-// que el módulo se enlaza correctamente.
+// Renderer agrupa: dibujado con Direct3D 11 (dispositivo, swap chain, recursos, shaders) y,
+// en etapas posteriores, texto con DirectWrite/Direct2D.
 #pragma once
+
+#include "Log.h"
 
 namespace Faro::Renderer
 {
     // Devuelve el nombre del módulo, legible en voz alta (útil en registros y diagnósticos).
     [[nodiscard]] const char* GetModuleName() noexcept;
 }
+
+// Categoría de registro del Renderer (dispositivo, shaders, capa de depuración).
+FARO_DECLARE_LOG_CATEGORY(LogRenderer);

@@ -142,8 +142,18 @@
     "LogLimpiado": "Log cleared.",
     "LogDescripcion": "Engine and editor messages, oldest first.",
     "LogErroresNuevos": "{} new errors in the Output Log.",
-    "ViewportVacio": "Empty viewport: the scene will appear here once the renderer exists.",
     "ViewportNombre": "Scene view",
+    "MenuPausarAnimacion": "&Pause viewport animation",
+    "DescPausarAnimacion": "Stops or resumes the spinning of the viewport demo scene.",
+    "AnimacionViewportEnPausa": "Viewport animation paused.",
+    "AnimacionViewportReanudada": "Viewport animation resumed.",
+    "ViewportDemoEnPausa": "Demo scene: a triangle on the left and a checkered cube on the right, paused (the View, Pause viewport animation command resumes it).",
+    "ViewportNoDisponible": "The 3D view is no longer available: the graphics card is not responding. It is retried every few seconds; the reason is in the output log.",
+    "ViewportImagen": "Scene image",
+    "ViewportSinD3D": "Direct3D 11 could not be started: the 3D view is not available. The reason is in the output log.",
+    "ViewportDemoGirando": "Demo scene: a triangle on the left and a checkered cube on the right, spinning.",
+    "ViewportDemoQuieta": "Demo scene: a triangle on the left and a checkered cube on the right, still because animations are reduced.",
+    "DispositivoRecuperado": "The graphics card was reset; the 3D view has been recovered.",
     "ViewportDescripcion": "3D view of the level.",
     "LogErrorNuevo": "1 new error in the Output Log.",
     "AtajosConAvisos": "Keyboard shortcuts with {} warnings (Help > Keyboard shortcuts shows them). {}",
@@ -287,6 +297,22 @@
     "AyudaLogLimpiar": "Clears all messages from the Output Log.",
     "AyudaLogTexto": "Read-only messages, oldest first: arrows move line by line, Ctrl+End goes to the last one, Ctrl+C copies the selection.",
     "LogErroresDetalle": "Ctrl+5 goes to the Output Log.",
-    "AyudaViewport": "3D view of the level. It shows nothing yet: the renderer arrives in a later stage. Esc returns here from any panel."
+    "AyudaViewport": "3D view of the level. For now it shows a demo scene: a triangle and a checkered cube that spin (still if animations are reduced). Esc returns here from any panel."
+  },
+  "Renderer": {
+    "ShaderRecargado": "Shader {0} reloaded.",
+    "ShaderConErrores": "Shader {0} has errors; the previous version is kept. The details are in the output log.",
+    "ShaderFormatoVertice": "Shader {0} does not match its vertex format. The details are in the output log."
+  },
+  "Runtime": {
+    "EscenaNombre": "3D scene",
+    "EscenaNoDisponible": "3D scene: not available, Direct3D 11 did not start.",
+    "EscenaEnPausa": "3D scene: a triangle and a checkered cube, paused.",
+    "EscenaQuieta": "3D scene: a triangle and a checkered cube, still (reduced animations).",
+    "EscenaGirando": "3D scene: a triangle and a checkered cube, spinning.",
+    "AnimacionEnPausa": "Animation paused.",
+    "AnimacionReanudada": "Animation resumed.",
+    "MenuPausarAnimacion": "&Pause or resume animation\tF5",
+    "DispositivoRecuperado": "The graphics card was reset; the 3D scene has been recovered."
   }
 }

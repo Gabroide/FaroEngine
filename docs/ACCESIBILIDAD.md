@@ -292,6 +292,7 @@ lector de pantalla y limitaciones conocidas.
 | Pestaña siguiente | Ctrl+Tab | Muestra la pestaña siguiente de la zona activa. |
 | Pestaña anterior | Ctrl+Mayús+Tab | Muestra la pestaña anterior de la zona activa. |
 | Menú contextual | Mayús+F10 (lo resuelve Windows) | Abre el menú contextual del elemento con el foco (también con la tecla Aplicación). |
+| Pausar animación del viewport | Ctrl+Mayús+A | Detiene o reanuda el giro de la escena de demostración del viewport. |
 | Restablecer distribución | sin atajo | Vuelve a colocar los paneles como al instalar el editor. |
 
 ##### Actores
@@ -321,6 +322,31 @@ lector de pantalla y limitaciones conocidas.
 | Atajos de teclado | Ctrl+F1 | Muestra todos los atajos de teclado y los avisos del archivo de atajos. |
 | Historial de anuncios | Ctrl+Mayús+H | Muestra los últimos anuncios del editor, también los que la verbosidad calló. |
 | Acerca de Faro Editor | sin atajo | Muestra la versión y el propósito del editor. |
+
+### Etapa 04A — Renderer I: escena 3D en el viewport y en el Runtime
+- **Viewport del editor**: la superficie enfocable (nombre "Vista de la escena", F1, marco de foco) se
+  mantiene; dentro hay una ventana hija con la imagen Direct3D, metida hacia dentro el grosor del
+  marco para que el foco siga viéndose (lo que GDI pinta encima de una swap chain flip no se ve). La
+  imagen es transparente al ratón (los clics enfocan la superficie) y tiene nombre UIA propio
+  ("Imagen de la escena"). La descripción UIA dice qué hay en la escena y si gira o está quieta.
+- **Reducir animaciones y pausa propia**: con la preferencia del editor (o la de Windows si sigue al
+  sistema), el triángulo y el cubo se quedan quietos y el editor deja de dibujar en bucle. Además,
+  la orden **Ver > Pausar animación del viewport** (Ctrl+Mayús+A, también en la paleta) detiene o
+  reanuda la animación aunque no se haya activado la preferencia (WCAG 2.2.2), con anuncio y marca
+  de verificación en el menú. En el Runtime, **F5** (o el menú de sistema) pausa la escena y la barra.
+- **Alto contraste**: la escena usa solo los colores de ventana y de texto del sistema; las caras del
+  cubo se distinguen por el patrón de cuadros (forma), no por color, y el borde de cada cara va
+  siempre en primer plano para que la silueta quede cerrada. Una prueba lo garantiza
+  (`Renderer.AltoContrasteSoloColoresDelSistema`: ningún píxel fuera de esos dos colores).
+- **Anuncios**: recarga de shaders (éxito normal; error esencial, con señal de error, y remite al
+  registro de salida) y recuperación tras perder la tarjeta gráfica. Si la recuperación falla, se
+  anuncia una vez como esencial, el viewport muestra el motivo (texto con saltos de línea, nunca
+  recortado) y su descripción UIA deja de hablar de la escena; se reintenta cada 3 s sin gastar CPU.
+  Si Direct3D no arranca, el viewport lo explica igual. Todos los textos nuevos son `FText`.
+- **Runtime**: la escena ocupa la parte superior; el panel de estado queda como franja GDI inferior
+  (mismo texto que la descripción UIA, ahora con la línea "Escena 3D: …"), separada por una línea.
+  La franja crece con el tamaño de texto del sistema hasta dos tercios de la ventana. La ventana de la
+  escena nunca toma el foco: el teclado sigue en la ventana principal.
 
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
@@ -355,3 +381,6 @@ lector de pantalla y limitaciones conocidas.
   y se expone (`Theme::ShouldReduceMotion`), pero el editor aún no tiene animaciones que reducir. El
   diálogo de preferencias no se recoloca con `WM_DPICHANGED` (sí al aplicar). Los textos de
   ayuda no cambian de idioma en vivo. El historial no distingue de qué ventana vino cada anuncio.
+- Etapa 04A: la escena es de demostración (sin cámara ni interacción; las flechas del viewport
+  aún no hacen nada). El texto de la franja del Runtime sigue en GDI hasta DirectWrite. El editor
+  deja de animar durante los bucles modales de Windows (menús, arrastre de separadores).

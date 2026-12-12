@@ -43,9 +43,45 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Public\RendererModule.h" />
+    <ClInclude Include="Public\RenderDevice.h" />
+    <ClInclude Include="Public\GpuResources.h" />
+    <ClInclude Include="Public\SwapChain.h" />
+    <ClInclude Include="Public\ShaderLibrary.h" />
+    <ClInclude Include="Public\DemoScene.h" />
+    <ClInclude Include="Public\SceneViewport.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\RendererModule.cpp" />
+    <ClCompile Include="Private\RenderDevice.cpp" />
+    <ClCompile Include="Private\GpuResources.cpp" />
+    <ClCompile Include="Private\SwapChain.cpp" />
+    <ClCompile Include="Private\ShaderLibrary.cpp" />
+    <ClCompile Include="Private\DemoScene.cpp" />
+    <ClCompile Include="Private\SceneViewport.cpp" />
+  </ItemGroup>
+  <!--
+    Shaders HLSL: Custom Build Tool con fxc (el compilador del SDK de Windows, en la ruta de
+    herramientas de VC). Cada .hlsl tiene VSMain y PSMain y produce <Nombre>_VS.cso y
+    <Nombre>_PS.cso en $(OutDir)Shaders, junto a los ejecutables que los cargan.
+    /WX: avisos de HLSL como errores, igual que en C++. En Debug, /Zi /Od para depurar con PIX;
+    en el resto, /O3. Para añadir un shader: copia el bloque CustomBuild cambiando la ruta.
+  -->
+  <PropertyGroup>
+    <FaroShaderDir>$(OutDir)Shaders\</FaroShaderDir>
+    <FaroFxcFlags Condition="'$(Configuration)'=='Debug'">/nologo /WX /Zi /Od</FaroFxcFlags>
+    <FaroFxcFlags Condition="'$(Configuration)'!='Debug'">/nologo /WX /O3</FaroFxcFlags>
+  </PropertyGroup>
+  <ItemGroup>
+    <CustomBuild Include="..\Content\Shaders\Basic.hlsl">
+      <FileType>Document</FileType>
+      <Message>fxc %(Filename).hlsl</Message>
+      <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"
+fxc.exe $(FaroFxcFlags) /T vs_5_0 /E VSMain /Fo "$(FaroShaderDir)%(Filename)_VS.cso" "%(FullPath)" || exit /b 1
+fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.cso" "%(FullPath)" || exit /b 1</Command>
+      <Outputs>$(FaroShaderDir)%(Filename)_VS.cso;$(FaroShaderDir)%(Filename)_PS.cso</Outputs>
+      <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
+      <BuildInParallel>true</BuildInParallel>
+    </CustomBuild>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Platform\Platform.vcxproj">

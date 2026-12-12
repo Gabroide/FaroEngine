@@ -27,6 +27,9 @@ namespace Faro::Editor
         float DpiScale = 1.0f;
         FEditorLayout* Layout = nullptr;
         FMemoryLogSink* LogSink = nullptr;
+        // Pausa propia de la animación del viewport (orden Ver > Pausar animación), además de
+        // "reducir animaciones": cualquier contenido en movimiento debe poder detenerse.
+        bool bViewportAnimationPaused = false;
         // Muestra el texto en la barra de estado y, si bAnnounce, lo anuncia por UIA con
         // importancia normal (se dice salvo con verbosidad mínima; siempre queda en el historial).
         std::function<void(const FString& Text, bool bAnnounce)> SetStatus;

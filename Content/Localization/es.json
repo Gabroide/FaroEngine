@@ -142,8 +142,18 @@
     "LogLimpiado": "Registro limpiado.",
     "LogDescripcion": "Mensajes del motor y del editor, del más antiguo al más reciente.",
     "LogErroresNuevos": "{} errores nuevos en el Output Log.",
-    "ViewportVacio": "Viewport vacío: la escena se verá aquí cuando exista el renderizador.",
     "ViewportNombre": "Vista de la escena",
+    "MenuPausarAnimacion": "&Pausar animación del viewport",
+    "DescPausarAnimacion": "Detiene o reanuda el giro de la escena de demostración del viewport.",
+    "AnimacionViewportEnPausa": "Animación del viewport en pausa.",
+    "AnimacionViewportReanudada": "Animación del viewport reanudada.",
+    "ViewportDemoEnPausa": "Escena de demostración: un triángulo a la izquierda y un cubo con cuadros a la derecha, en pausa (la orden Ver, Pausar animación del viewport, la reanuda).",
+    "ViewportNoDisponible": "La vista 3D dejó de estar disponible: la tarjeta gráfica no responde. Se reintenta cada pocos segundos; el motivo está en el registro de salida.",
+    "ViewportImagen": "Imagen de la escena",
+    "ViewportSinD3D": "No se pudo iniciar Direct3D 11: la vista 3D no está disponible. El motivo está en el registro de salida.",
+    "ViewportDemoGirando": "Escena de demostración: un triángulo a la izquierda y un cubo con cuadros a la derecha, girando.",
+    "ViewportDemoQuieta": "Escena de demostración: un triángulo a la izquierda y un cubo con cuadros a la derecha, quietos porque las animaciones están reducidas.",
+    "DispositivoRecuperado": "La tarjeta gráfica se reinició; la vista 3D se ha recuperado.",
     "ViewportDescripcion": "Vista 3D del nivel.",
     "LogErrorNuevo": "1 error nuevo en el Output Log.",
     "DescNuevoNivel": "Crea un nivel vacío.",
@@ -287,6 +297,22 @@
     "AyudaLogLimpiar": "Borra todos los mensajes del Output Log.",
     "AyudaLogTexto": "Mensajes de solo lectura, del más antiguo al más reciente: flechas para recorrerlos línea a línea, Ctrl+Fin para el último, Ctrl+C copia la selección.",
     "LogErroresDetalle": "Ctrl+5 lleva al Output Log.",
-    "AyudaViewport": "Vista 3D del nivel. Aún no muestra nada: el renderizador llegará en una etapa posterior. Esc vuelve aquí desde cualquier panel."
+    "AyudaViewport": "Vista 3D del nivel. Por ahora muestra una escena de demostración: un triángulo y un cubo con cuadros que giran (quietos si las animaciones están reducidas). Esc vuelve aquí desde cualquier panel."
+  },
+  "Renderer": {
+    "ShaderRecargado": "Shader {0} recargado.",
+    "ShaderConErrores": "El shader {0} tiene errores; se mantiene la versión anterior. Los detalles están en el registro de salida.",
+    "ShaderFormatoVertice": "El shader {0} no coincide con su formato de vértice. Los detalles están en el registro de salida."
+  },
+  "Runtime": {
+    "EscenaNombre": "Escena 3D",
+    "EscenaNoDisponible": "Escena 3D: no disponible, Direct3D 11 no arrancó.",
+    "EscenaEnPausa": "Escena 3D: un triángulo y un cubo con cuadros, en pausa.",
+    "EscenaQuieta": "Escena 3D: un triángulo y un cubo con cuadros, quietos (animaciones reducidas).",
+    "EscenaGirando": "Escena 3D: un triángulo y un cubo con cuadros, girando.",
+    "AnimacionEnPausa": "Animación en pausa.",
+    "AnimacionReanudada": "Animación reanudada.",
+    "MenuPausarAnimacion": "&Pausar o reanudar animación\tF5",
+    "DispositivoRecuperado": "La tarjeta gráfica se reinició; la escena 3D se ha recuperado."
   }
 }

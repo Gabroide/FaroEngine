@@ -85,16 +85,37 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
         Editor::FEditorMainWindow MainWindow(LogSink);
         if (MainWindow.Create(ShowCommand))
         {
+            // Bucle mixto: se vacían los mensajes pendientes y luego se da un Tick (el viewport
+            // dibuja). Si nadie pide fotogramas seguidos, MsgWaitForMultipleObjectsEx duerme hasta
+            // el siguiente mensaje o hasta el plazo que pidió el Tick: sin consumo en reposo.
             MSG Message = {};
-            while (GetMessageW(&Message, nullptr, 0, 0) > 0)
+            bool bQuit = false;
+            while (!bQuit)
             {
-                if (!MainWindow.PreTranslateMessage(Message) &&
-                    (MainWindow.GetHandle() == nullptr || !IsDialogMessageW(MainWindow.GetHandle(), &Message)))
+                while (PeekMessageW(&Message, nullptr, 0, 0, PM_REMOVE))
                 {
-                    TranslateMessage(&Message);
-                    DispatchMessageW(&Message);
+                    if (Message.message == WM_QUIT)
+                    {
+                        bQuit = true;
+                        break;
+                    }
+                    if (!MainWindow.PreTranslateMessage(Message) &&
+                        (MainWindow.GetHandle() == nullptr || !IsDialogMessageW(MainWindow.GetHandle(), &Message)))
+                    {
+                        TranslateMessage(&Message);
+                        DispatchMessageW(&Message);
+                    }
+                    MainWindow.TrackFocus();
                 }
-                MainWindow.TrackFocus();
+                if (bQuit)
+                {
+                    break;
+                }
+                const DWORD Wait = MainWindow.Tick();
+                if (Wait != 0)
+                {
+                    MsgWaitForMultipleObjectsEx(0, nullptr, Wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                }
             }
             ExitCode = static_cast<int>(Message.wParam);
         }

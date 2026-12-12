@@ -260,6 +260,24 @@ namespace Faro::Editor
                         PostMessageW(Target, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(Target), MAKELPARAM(0xFFFF, 0xFFFF));
                     }});
         Commands.AddMenuSeparator("Ver");
+        Add("Ver", {.Id = "Ver.PausarAnimacion",
+                    .Label = FARO_TEXT("Editor", "MenuPausarAnimacion", "&Pausar animación del viewport"),
+                    .Description = FARO_TEXT("Editor", "DescPausarAnimacion",
+                                             "Detiene o reanuda el giro de la escena de demostración del viewport."),
+                    .DefaultChord = Chord('A', Ctrl | Shift),
+                    .Execute =
+                        [this]
+                    {
+                        Context.bViewportAnimationPaused = !Context.bViewportAnimationPaused;
+                        Context.Announce({.Text = Context.bViewportAnimationPaused
+                                                      ? FARO_TEXT("Editor", "AnimacionViewportEnPausa", "Animación del viewport en pausa.")
+                                                            .ToString()
+                                                      : FARO_TEXT("Editor", "AnimacionViewportReanudada", "Animación del viewport reanudada.")
+                                                            .ToString(),
+                                          .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                          .ActivityId = "Faro.AnimacionViewport"});
+                    },
+                    .IsChecked = [this] { return Context.bViewportAnimationPaused; }});
         Add("Ver", {.Id = "Ver.Restablecer",
                     .Label = FARO_TEXT("Editor", "MenuRestablecer", "&Restablecer distribución"),
                     .Description = FARO_TEXT("Editor", "TbRestablecerAyuda", "Vuelve a colocar los paneles como al instalar el editor."),
