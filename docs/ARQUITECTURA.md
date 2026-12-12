@@ -2,6 +2,7 @@
 
 ```
 Core ← Platform ← Renderer, Audio, Physics ← Engine ← Scripting
+ThirdParty (cgltf, stb_image) ← Renderer
 Core ← AccessibilityKit
 Engine + Scripting + AccessibilityKit ← Editor, Runtime
 Core ← Tests (y el resto según lo que se pruebe)
@@ -218,3 +219,109 @@ Core ← Tests (y el resto según lo que se pruebe)
   bucle) + `MsgWaitForMultipleObjectsEx`. Sin animación, el editor duerme hasta el siguiente mensaje.
 - **Pruebas**: WARP sin ventana, lectura de píxeles con `FRenderTarget::ReadPixels` y recuento de objetos COM
   vivos con `ReportLiveObjects` (comprobado también con una fuga provocada).
+
+### Etapa 04B — Renderer II: mallas, texturas, materiales y cámaras
+- **ThirdParty**: `ThirdParty/ThirdParty.vcxproj` (biblioteca estática) compila `cgltf.h` y `stb_image.h` en
+  dos `.c` con la macro `*_IMPLEMENTATION`, sin avisos ni `/WX`. Renderer la referencia y añade
+  `$(FaroRoot)ThirdParty` a las rutas; se incluye con `<...>` para que cuente como cabecera externa.
+- **Formato interno**: `FMeshData` (vértices de 48 bytes con posición, normal, tangente+signo y UV; índices de
+  32 bits; secciones por material; descripciones de material PBR). Los importadores (`ImportGltf`, `ImportObj`)
+  convierten a ejes y unidades del motor: `X = Z`, `Y = -X`, `Z = Y`, × 100 (m → cm). La reflexión no pone la
+  imagen en espejo, así que invierten el orden de cada triángulo (cara delantera horaria) y el signo de la
+  bitangente. Las tangentes que falten se calculan (Lengyel, convención de glTF).
+- **Texturas**: `FTextureData` (CPU) con RGBA8 o BC1–BC5/BC7 y su cadena de mipmaps; DDS con analizador propio,
+  el resto con stb_image (solo PNG, JPEG, TGA y BMP). Mipmaps de caja 2×2 en la CPU para RGBA8.
+  `FTexture2D::Create(Device, FTextureData)` sube todos los niveles. Sin conversión sRGB (igual que 04A).
+- **Materiales**: `IMaterialInterface` con `FMaterial` (shader `MeshPBR`, parámetros por defecto, texturas
+  neutras) y `FMaterialInstance` (sobrescribe parámetros por nombre; cadena de padres). Los parámetros se
+  resuelven a `FMaterialParameters` y van al `cbuffer` b1; las texturas, a t0–t3. Sin luces hasta 04C: el
+  shader usa una vista previa que solo depende de N·V.
+- **Cámaras**: `FCamera` (perspectiva u ortográfica, yaw/pitch en grados, `MakeLookTo`) y `FOrbitCamera`
+  (objetivo, distancia, encuadre de una esfera). El alto ortográfico se iguala al que ve la perspectiva a la
+  distancia del objetivo, así cambiar de proyección no cambia el tamaño aparente.
+- **Ciclo de vida**: `FStaticMesh` separa CPU (`Load`, una vez) y GPU (`CreateGpu`/`ReleaseGpu`, en cada
+  pérdida de dispositivo). Texturas e instancias viven en `unique_ptr` (punteros estables).
+  `FMeshScene` = malla + material base + cámara; `FSceneViewport` la usa si se le da una ruta de malla y
+  cargó, y si no, `FDemoScene`.
+- **Editor**: las órdenes de cámara son Comandos con contexto "Viewport" y llegan al panel por
+  `FEditorContext::ViewportCamera`; el ratón (arrastre y rueda) se trata en la superficie y llama a las mismas
+  funciones de órbita.
+- **Alto contraste en mallas**: `FMeshScene::Render` hace, solo en alto contraste, una pasada previa con caras
+  frontales descartadas y la malla inflada por sus normales (`OutlineWidth` en el `cbuffer` b0, calculado para 3 px en
+  pantalla) que pinta el color de primer plano; después, la pasada normal. Garantiza la silueta cerrada.
+
+### Etapa 04C — Renderer III: luces, sombras y post-proceso
+- **Luces** (`Lighting.h`): `FDirectionalLight` (sol, con sombra), `FLocalLight` (puntual o foco; hasta
+  `MaxLocalLights` = 4) y `FSkyFog` (cielo de tres colores = luz ambiental hemisférica + color de niebla
+  exponencial). `PackLighting` llena `FLightingConstants` (cbuffer b2 de `MeshPBR.hlsl`); la atenuación
+  (`ComputeLightAttenuation`, ventana × inverso del cuadrado en metros) y el cono (`ComputeSpotFactor`) son
+  iguales en C++ y HLSL. BRDF de Cook-Torrance (GGX, Smith, Schlick) + Lambert.
+- **Sombra**: `FShadowMap` (2048², R32 sin tipo visto como D32 y R32, sampler de comparación con borde
+  "iluminado") en t4/s1. `MakeDirectionalShadowMatrix` encierra una esfera (2 radios de la malla) con una
+  ortográfica. Contra el acné: sesgo por pendiente en el rasterizador + desplazamiento por la normal de 1,5
+  texels + sesgo pequeño; PCF 3×3. `FPipelineStateDesc` ganó `DepthBias`/`SlopeScaledDepthBias`.
+- **Fotograma de `FMeshScene`**: sombra (`ShadowDepth.hlsl`, solo profundidad) → cielo (`Sky.hlsl`, triángulo
+  de pantalla con `SV_VertexID`, sin profundidad) → suelo (cuadrado bajo la malla, 12 radios) → malla.
+  Programas sin formato de vértice: `FShaderLibrary` no crea input layout si `Layout` está vacío. Sombra y
+  cielo son opcionales (si su shader falta, se dibuja sin ellos). `ResetLighting` coloca sol, puntual
+  (linterna) y foco según el tamaño de la malla.
+- **Post-proceso** (`PostProcess.h`): `FSceneViewport` dibuja la escena en una textura intermedia
+  (`FRenderTarget` ahora expone `GetShaderView`/`GetTexture`) y `FPostProcess` la lleva a la swap chain con
+  la matriz de daltonismo (`ColorVision.h`) y el anti-parpadeo (historial ping-pong + `CopyResource`). Sin
+  post-proceso, se dibuja directo a la swap chain. El fundido se cuenta por fotogramas (`RestartSettle` al
+  cambiar el contenido, `IsSettling` mientras no ha cubierto un cambio completo): el panel dibuja hasta el final.
+  Historial recreado al redimensionar = no válido (ese fotograma sale tal cual).
+- **Editor**: los modos visuales se guardan con retardo de 0,4 s (`PendingPreferencesSaveAt`, en `Tick` y al cerrar).
+- **Opciones visuales** en `FSceneStyle`: `bSilhouettes`, `LinePixels`, `bShadows`, `bSkyAndFog`,
+  `ColorVision`, `ColorVisionFilter`, `bAntiFlicker`. El renderer solo obedece; el editor las guarda en
+  `FEditorPreferences` (enums reflejados `EViewportContrastMode`, `EViewportColorVision`,
+  `EViewportColorFilter`, en el mismo orden que los del renderer) y el panel Viewport las traduce en
+  `MakeStyle`. El contexto del editor da `Preferences`, `SavePreferences`, `RedrawViewport`,
+  `IsViewportViewActive` y `DescribeViewportPerformance`.
+- **Vistas**: `EViewPreset` (Free, Perspective, Top, Front, Side), `GetViewPresetPose` y `DetectViewPreset`
+  (la vista actual se deduce de la órbita, no se guarda). `FMeshScene::SetViewPreset`.
+- **Medida**: `FSceneViewport::MeasureFrameMilliseconds` (sin vsync, espera a la GPU con una consulta) y
+  media móvil de intervalos (`GetAverageFramesPerSecond`).
+
+## Etapa 05A — Modelo de objetos: UObject, GC, World, Level y Actor
+- **Dónde**: `Engine/Public/Object/` (`Object.h`, `GarbageCollector.h`, `WeakObjectPtr.h`) y
+  `Engine/Public/GameFramework/` (`Actor.h`, `Level.h`, `World.h`). No hay módulo CoreUObject aparte: el
+  modelo de objetos solo lo usan Engine y quienes dependen de él.
+- **Core**: `UClass` guarda una fábrica (`ConstructInstance`, `CanConstruct`) que genera `FARO_CLASS` si la
+  clase no es abstracta y tiene constructor por defecto. Es lo único que se tocó de la reflexión.
+- **UObject**: nombre (`Clase_N` si no se da), `Outer`, banderas (`Root`, `PendingKill`, `Reachable` interna),
+  ranura en `FUObjectArray`. Se crea con `NewObject<T>(Outer, Nombre)` o `NewObject(UClass&)`; nunca `delete`.
+  `PostInitProperties` tras registrar; `BeginDestroy` antes de liberar.
+- **GC: marcado y barrido desde raíces** (y no conteo de referencias ni `shared_ptr`/`weak_ptr`):
+  1. Los grafos de juego tienen ciclos (actor ↔ nivel, enemigos que se apuntan); el conteo los fuga.
+  2. Destruir es explícito (`MarkPendingKill` / `AActor::Destroy`) y el recolector **pone a nulo** las
+     referencias fuertes a lo destruido: no quedan punteros colgantes aunque alguien guardara uno.
+  3. Recolectar en un punto conocido (entre fotogramas) da un coste predecible; los destructores no se
+     disparan en cascada a mitad del tick.
+- **Cómo se declaran las referencias**: virtual `AddReferencedObjects(FReferenceCollector&)` con referencias
+  `UObject*&` y `TArray<T*>&`. Se eligió frente a propiedades reflejadas de tipo objeto porque no exige un
+  tipo nuevo en `FValue`/serialización; a cambio, olvidar declarar un puntero es un error posible (en Debug
+  cada referencia se valida contra la tabla y un puntero no registrado dispara un `check`). La base declara
+  el `Outer`: un objeto mantiene vivo a su contenedor.
+- **Algoritmo**: pila de trabajo (sin recursión); barrido en tres pasadas: `BeginDestroy` a todos,
+  desregistrar a todos (la serie de la ranura avanza), `delete` a todos. `DestroyAllObjects` al cerrar.
+  Solo hilo de juego.
+- **Punteros débiles**: `TWeakObjectPtr` = (índice, serie); `Get()` da nulo si la serie cambió o el objeto
+  está marcado para destruir (`Get(true)` lo devuelve hasta que se libere). `IsStale` distingue caducado de vacío.
+- **UWorld**: raíz creada con `CreateWorld`, nivel persistente "Persistente" + `SubLevels`. `DestroyWorld`
+  (EndPlay + marcar todo; libera la siguiente recolección). El GC no puede correr durante `Tick`.
+- **AActor**: `Location`, `Rotation`, `Scale`, `bCanEverTick`, `TickGroup` reflejados. Ciclo:
+  `SpawnActorDeferred` → `FinishSpawning` → `BeginPlay` (si el mundo juega; si no, en `UWorld::BeginPlay`) →
+  `Tick` → `EndPlay(EEndPlayReason)` → GC. `SpawnActor` = las dos primeras. Nombres únicos por nivel (si se
+  repite, se genera otro con aviso).
+- **Tick**: instantánea de actores al empezar el fotograma; grupos `ETickGroup` en orden PrePhysics,
+  DuringPhysics, PostPhysics, PostUpdateWork. Los destruidos durante el tick no hacen tick y salen de su nivel
+  al terminar el grupo; los creados durante el tick juegan ya, pero hacen tick desde el fotograma siguiente;
+  `UnloadSubLevel` durante el tick se aplica al terminar el fotograma.
+- **Niveles en JSON** (`LevelSerialization.cpp`): `{"$Type":"FaroLevel","Version":1,"Name",…,"Actors":[{"Class",
+  "Name","Properties"}]}`; propiedades por `FJsonSerializer` con la clase real (`dynamic_cast<void*>`). Carga en
+  dos pasadas, todo o nada (si una propiedad falla, se deshacen los actores creados); clases desconocidas se
+  omiten con aviso; versiones futuras se rechazan. `SaveLevelToFile`, `LoadPersistentLevel`, `LoadSubLevel`
+  (nombre tomado del archivo; error si ya está cargado) por el VFS. Las clases deben estar registradas
+  (`FARO_IMPLEMENT_CLASS` en un `.cpp` del ejecutable o ya usadas) para encontrarlas por nombre.
+

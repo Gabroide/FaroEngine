@@ -176,6 +176,8 @@ namespace Faro::Editor
     {
         Context.Layout = &Layout;
         Context.LogSink = &LogSink;
+        Context.Preferences = &Preferences;
+        Context.SavePreferences = [this] { SavePreferences(); };
         Context.SetStatus = [this](const FString& Text, bool bAnnounce) { SetStatus(Text, bAnnounce); };
         Context.Announce = [this](const AccessibilityKit::FAnnounceRequest& Request) { Notify(Request); };
     }
@@ -1108,6 +1110,20 @@ namespace Faro::Editor
             return INFINITE; // minimizada: no se dibuja nada; WM_SIZE despertará el bucle
         }
         DWORD Wait = INFINITE;
+        // Guardado diferido de las preferencias (modos visuales del viewport, 04C): mantener
+        // pulsado un atajo repetible no escribe el archivo en cada repetición.
+        if (PendingPreferencesSaveAt > 0.0)
+        {
+            if (Now >= PendingPreferencesSaveAt)
+            {
+                PendingPreferencesSaveAt = 0.0;
+                SavePreferences();
+            }
+            else
+            {
+                Wait = static_cast<DWORD>((PendingPreferencesSaveAt - Now) * 1000.0) + 1;
+            }
+        }
         for (const std::unique_ptr<FEditorPanel>& Panel : Panels)
         {
             if (Panel != nullptr)
@@ -1422,6 +1438,11 @@ namespace Faro::Editor
             return 0;
         case WM_CLOSE:
             SaveLayout();
+            if (PendingPreferencesSaveAt > 0.0)
+            {
+                PendingPreferencesSaveAt = 0.0;
+                SavePreferences();
+            }
             DestroyWindow(Hwnd);
             return 0;
         case WM_DESTROY:

@@ -1,0 +1,104 @@
+// MeshScene.h — escena con una malla estática, su material base y una cámara en órbita (04B).
+//
+// Sustituye a la escena de demostración de 04A en el viewport cuando hay una malla que mostrar.
+// Dibuja cada sección con su material (FMaterialInstance → FMaterial) usando MeshPBR.hlsl.
+// La malla puede girar sobre sí misma (plataforma giratoria) si la animación está permitida; con
+// "reducir animaciones" o la pausa del usuario se queda quieta.
+//
+// Desde 04C: luces (sol con sombra, una puntual en la linterna y un foco), cielo, niebla y un
+// suelo bajo la malla donde se ve la sombra. Orden de cada fotograma:
+//   1. sombra: profundidad de la malla vista desde el sol (ShadowDepth.hlsl);
+//   2. cielo de fondo (Sky.hlsl), sin profundidad;
+//   3. suelo y malla con MeshPBR.hlsl leyendo el mapa de sombras.
+// Con alto contraste no hay luces, sombras, cielo, niebla ni suelo: solo contornos o siluetas.
+// Sin "cielo y niebla" (FSceneStyle::bSkyAndFog) tampoco hay suelo: fondo liso.
+#pragma once
+
+#include <filesystem>
+
+#include "Camera.h"
+#include "DemoScene.h" // FSceneStyle
+#include "Lighting.h"
+#include "ShadowMap.h"
+#include "StaticMesh.h"
+
+namespace Faro::Renderer
+{
+    class FMeshScene
+    {
+    public:
+        FMeshScene() = default;
+        ~FMeshScene() { Release(); }
+        FMeshScene(const FMeshScene&) = delete;
+        FMeshScene& operator=(const FMeshScene&) = delete;
+
+        // CPU: importa la malla y encuadra la cámara. Se hace una vez (no depende del dispositivo).
+        bool LoadMesh(const std::filesystem::path& Path, FString& OutError, const FMeshImportOptions& Options = {});
+        bool LoadMesh(FMeshData&& Data, FString& OutError);
+        // GPU: material base, malla, búferes de constantes y estados. Se repite tras perder el dispositivo.
+        bool Initialize(FRenderDevice& Device, FShaderLibrary& Shaders);
+        void Release() noexcept;
+        [[nodiscard]] bool HasMesh() const noexcept { return Mesh.IsLoaded(); }
+        [[nodiscard]] bool IsValid() const noexcept { return Mesh.IsGpuReady() && BaseMaterial.IsValid() && ObjectConstants.IsValid(); }
+        // Sombra, cielo y suelo son opcionales: si su shader falta, la malla se dibuja igual.
+        [[nodiscard]] bool HasShadows() const noexcept { return ShadowMap.IsValid() && ShadowProgram != nullptr; }
+
+        void Tick(double DeltaSeconds, bool bAnimate);
+        void Render(ID3D11DeviceContext* Context, const FRenderTarget& Target, const FSceneStyle& Style);
+
+        // Cámara.
+        [[nodiscard]] FOrbitCamera& GetOrbit() noexcept { return Orbit; }
+        [[nodiscard]] const FCamera& GetCamera() const noexcept { return Camera; }
+        void SetProjection(ECameraProjection Projection) noexcept { Camera.Projection = Projection; }
+        [[nodiscard]] ECameraProjection GetProjection() const noexcept { return Camera.Projection; }
+        // Vuelve al encuadre inicial (mismo que tras cargar la malla).
+        void ResetCamera() noexcept;
+        // Coloca una vista predefinida (conserva la distancia y el objetivo).
+        void SetViewPreset(EViewPreset Preset) noexcept;
+        [[nodiscard]] EViewPreset GetViewPreset() const noexcept { return DetectViewPreset(Orbit, Camera.Projection); }
+
+        // Luces. ResetLighting las coloca según el tamaño de la malla (lo hace LoadMesh).
+        [[nodiscard]] FSceneLighting& GetLighting() noexcept { return Lighting; }
+        [[nodiscard]] const FSceneLighting& GetLighting() const noexcept { return Lighting; }
+        void ResetLighting() noexcept;
+        // Matriz mundo → luz de la sombra del sol (esfera que cubre la malla y su sombra cercana).
+        [[nodiscard]] FMatrix44 GetShadowMatrix() const noexcept;
+
+        [[nodiscard]] float GetTurntableDegrees() const noexcept { return TurntableDegrees; }
+        void SetTurntableDegrees(float Degrees) noexcept { TurntableDegrees = Degrees; }
+
+        [[nodiscard]] const FStaticMesh& GetMesh() const noexcept { return Mesh; }
+        [[nodiscard]] FStaticMesh& GetMesh() noexcept { return Mesh; }
+        [[nodiscard]] FMaterial& GetBaseMaterial() noexcept { return BaseMaterial; }
+        // Matriz de mundo actual (giro de la plataforma alrededor del centro de la malla).
+        [[nodiscard]] FMatrix44 GetWorldMatrix() const noexcept;
+
+    private:
+        void RenderShadow(ID3D11DeviceContext* Context, const FMatrix44& World, const FMatrix44& ShadowMatrix);
+        void RenderSky(ID3D11DeviceContext* Context, float Aspect);
+        void BindMeshBuffers(ID3D11DeviceContext* Context);
+
+        FStaticMesh Mesh;
+        FMaterial BaseMaterial;
+        FGpuBuffer ObjectConstants;
+        FGpuBuffer MaterialConstants;
+        FSampler Sampler;
+        FPipelineState SolidState;
+        FPipelineState OutlineState; // contorno de alto contraste (caras traseras)
+        FPipelineState GroundState;  // suelo: sin descarte de caras (se ve desde los dos lados)
+        FPipelineState ShadowState;  // pasada de sombra con sesgo de profundidad
+        FPipelineState SkyState;     // cielo: sin profundidad
+        FGpuBuffer LightingConstants;
+        FGpuBuffer ShadowConstants;
+        FGpuBuffer SkyConstants;
+        FGpuBuffer GroundVertices;
+        FGpuBuffer GroundIndices;
+        FShaderProgram* ShadowProgram = nullptr; // de la biblioteca de shaders
+        FShaderProgram* SkyProgram = nullptr;
+        FShadowMap ShadowMap;
+        FSceneLighting Lighting;
+        FOrbitCamera Orbit;
+        FCamera Camera;
+        float TurntableDegrees = 0.0f;
+    };
+}

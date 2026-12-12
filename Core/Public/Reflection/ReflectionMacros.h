@@ -301,6 +301,20 @@ namespace Faro::Reflection
             }(std::make_integer_sequence<int32, MaxReflectedMembers>{});
         }
 
+        // Fábrica para UClass::ConstructInstance. El requires se evalúa aquí dentro, donde
+        // TStructBuilder es amigo de T, así que también vale un constructor por defecto privado.
+        static UClass::FConstructFunction GetConstructFunction()
+        {
+            if constexpr (!std::is_abstract_v<T> && requires { ::new T(); })
+            {
+                return []() -> void* { return new T(); };
+            }
+            else
+            {
+                return nullptr;
+            }
+        }
+
         static void* CastToSuper(void* Instance)
         {
             if constexpr (std::is_void_v<FSuper>)
@@ -366,7 +380,8 @@ public:                                                                         
         using FaroBuilder = ::Faro::Reflection::TStructBuilder<Type>;                                   \
         static const ::Faro::UClass FaroStaticClassInstance(#Type, FaroBuilder::GetSuperClass(),        \
                                                             &FaroBuilder::CastToSuper, sizeof(Type),    \
-                                                            &FaroBuilder::RegisterMembers);             \
+                                                            &FaroBuilder::RegisterMembers,              \
+                                                            FaroBuilder::GetConstructFunction());       \
         return FaroStaticClassInstance;                                                                 \
     }                                                                                                   \
     static const ::Faro::UStruct& StaticStruct() { return StaticClass(); }                              \

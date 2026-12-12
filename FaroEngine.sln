@@ -25,6 +25,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Runtime", "Runtime\Runtime.
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Tests", "Tests\Tests.vcxproj", "{F4A7000B-0000-4000-8000-00000000000B}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ThirdParty", "ThirdParty\ThirdParty.vcxproj", "{F4A7000C-0000-4000-8000-00000000000C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -98,6 +100,12 @@ Global
 		{F4A7000B-0000-4000-8000-00000000000B}.Development|x64.Build.0 = Development|x64
 		{F4A7000B-0000-4000-8000-00000000000B}.Release|x64.ActiveCfg = Release|x64
 		{F4A7000B-0000-4000-8000-00000000000B}.Release|x64.Build.0 = Release|x64
+		{F4A7000C-0000-4000-8000-00000000000C}.Debug|x64.ActiveCfg = Debug|x64
+		{F4A7000C-0000-4000-8000-00000000000C}.Debug|x64.Build.0 = Debug|x64
+		{F4A7000C-0000-4000-8000-00000000000C}.Development|x64.ActiveCfg = Development|x64
+		{F4A7000C-0000-4000-8000-00000000000C}.Development|x64.Build.0 = Development|x64
+		{F4A7000C-0000-4000-8000-00000000000C}.Release|x64.ActiveCfg = Release|x64
+		{F4A7000C-0000-4000-8000-00000000000C}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

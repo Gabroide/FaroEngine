@@ -62,12 +62,16 @@
     <ClCompile Include="Private\LogTests.cpp" />
     <ClCompile Include="Private\MathTests.cpp" />
     <ClCompile Include="Private\MemoryTests.cpp" />
+    <ClCompile Include="Private\MeshTests.cpp" />
+    <ClCompile Include="Private\LightingTests.cpp" />
+    <ClCompile Include="Private\ObjectTests.cpp" />
     <ClCompile Include="Private\ReflectionTests.cpp" />
     <ClCompile Include="Private\RendererTests.cpp" />
     <ClCompile Include="Private\SerializationTests.cpp" />
     <ClCompile Include="Private\StringTests.cpp" />
     <ClCompile Include="Private\TextTests.cpp" />
     <ClCompile Include="Private\TimeTests.cpp" />
+    <ClCompile Include="Private\WorldTests.cpp" />
     <ClCompile Include="Private\TestFramework.cpp" />
     <ClCompile Include="Private\TestsMain.cpp" />
   </ItemGroup>

@@ -202,8 +202,9 @@ namespace Faro
     // --- UClass ---------------------------------------------------------------------------------
 
     UClass::UClass(const char* InName, const UClass* InSuperClass, FCastToSuperFunction InCastToSuper, size_t InSize,
-                   FRegisterMembersFunction InRegisterMembers)
+                   FRegisterMembersFunction InRegisterMembers, FConstructFunction InConstruct)
         : UStruct(InName, InSuperClass, InCastToSuper, InSize, InRegisterMembers, true)
+        , Construct(InConstruct)
     {
     }
 }

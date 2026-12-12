@@ -21,6 +21,11 @@ namespace Faro::Editor
     // System = colores de Windows (los de siempre de los controles comunes).
     FARO_ENUM(EEditorColorScheme, uint8, System, Light, Dark);
     FARO_ENUM(EReduceMotionMode, uint8, FollowSystem, Always, Never);
+    // Modos visuales del viewport (04C). Mismo orden que los enums del renderer (se convierten
+    // con static_cast en el panel Viewport); aquí con reflexión para guardarlos por nombre.
+    FARO_ENUM(EViewportContrastMode, uint8, Off, Contours, Silhouettes);
+    FARO_ENUM(EViewportColorVision, uint8, None, Protanopia, Deuteranopia, Tritanopia);
+    FARO_ENUM(EViewportColorFilter, uint8, Simulate, Correct);
 
     // Límites de los valores (también los ofrece el diálogo de preferencias).
     inline constexpr int32 MinFontScalePercent = 100;
@@ -29,6 +34,10 @@ namespace Faro::Editor
     // 3 px a 100 % es el mínimo de CLAUDE.md (foco visible de al menos 3 px).
     inline constexpr int32 MinFocusThicknessDip = 3;
     inline constexpr int32 MaxFocusThicknessDip = 8;
+    // Grosor de contornos y líneas del viewport, en píxeles físicos.
+    inline constexpr int32 MinViewportLinePixels = 1;
+    inline constexpr int32 MaxViewportLinePixels = 8;
+    inline constexpr int32 DefaultViewportLinePixels = 3;
 
     struct FEditorPreferences
     {
@@ -46,6 +55,15 @@ namespace Faro::Editor
         FARO_PROPERTY("Accesibilidad", bool, bUiSounds) = true;
         FARO_PROPERTY("Accesibilidad", EReduceMotionMode, ReduceMotion) = EReduceMotionMode::FollowSystem;
         FARO_PROPERTY("Accesibilidad", EEditorColorScheme, ColorScheme) = EEditorColorScheme::System;
+
+        // Viewport (04C). El alto contraste de Windows activa siempre al menos los contornos.
+        FARO_PROPERTY("Viewport", EViewportContrastMode, ViewportContrast) = EViewportContrastMode::Off;
+        FARO_PROPERTY("Viewport", EViewportColorVision, ViewportColorVision) = EViewportColorVision::None;
+        FARO_PROPERTY("Viewport", EViewportColorFilter, ViewportColorFilter) = EViewportColorFilter::Simulate;
+        FARO_PROPERTY("Viewport", int32, ViewportLinePixels) = DefaultViewportLinePixels;
+        FARO_PROPERTY("Viewport", bool, bViewportAntiFlicker) = false;
+        FARO_PROPERTY("Viewport", bool, bViewportShadows) = true;
+        FARO_PROPERTY("Viewport", bool, bViewportSkyAndFog) = true;
 
         // Lleva los valores a sus límites (un archivo editado a mano puede traer cualquier cosa).
         // Devuelve true si cambió algo.

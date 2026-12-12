@@ -81,9 +81,23 @@ namespace Faro
     class UClass final : public UStruct
     {
     public:
+        // Crea con `new` una instancia por defecto de la clase y devuelve su dirección (la del
+        // objeto completo, tipo exacto de esta clase). Lo genera FARO_CLASS solo si la clase no es
+        // abstracta y tiene constructor por defecto; si no, es nullptr. Existe para poder crear un
+        // objeto a partir del NOMBRE de su clase (cargar un nivel desde JSON, menú "Añadir actor").
+        using FConstructFunction = void* (*)();
+
         UClass(const char* InName, const UClass* InSuperClass, FCastToSuperFunction InCastToSuper, size_t InSize,
-               FRegisterMembersFunction InRegisterMembers);
+               FRegisterMembersFunction InRegisterMembers, FConstructFunction InConstruct = nullptr);
 
         [[nodiscard]] const UClass* GetSuperClass() const noexcept { return static_cast<const UClass*>(GetSuperStruct()); }
+
+        [[nodiscard]] bool CanConstruct() const noexcept { return Construct != nullptr; }
+        // nullptr si la clase no se puede construir por defecto. Quien la recibe es su dueño y
+        // debe destruirla con el tipo correcto (en la práctica, por un destructor virtual de la base).
+        [[nodiscard]] void* ConstructInstance() const { return Construct != nullptr ? Construct() : nullptr; }
+
+    private:
+        FConstructFunction Construct = nullptr;
     };
 }

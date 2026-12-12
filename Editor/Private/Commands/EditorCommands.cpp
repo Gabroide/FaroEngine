@@ -44,6 +44,9 @@ namespace Faro::Editor
             {VK_DOWN, "Down", nullptr, "TeclaAbajo", "Flecha abajo"},
             {VK_APPS, "Apps", "Aplicacion", "TeclaAplicacion", "Aplicación"},
             {VK_OEM_COMMA, "Comma", "Coma", "TeclaComa", "Coma"},
+            // Teclas + y - de la fila principal (04C: grosor de líneas del viewport).
+            {VK_OEM_PLUS, "Plus", "Mas", "TeclaMas", "Más"},
+            {VK_OEM_MINUS, "Minus", "Menos", "TeclaMenos", "Menos"},
         };
 
         bool EqualsIgnoreCase(std::string_view A, std::string_view B)

@@ -6,6 +6,7 @@
 // (con caras de colores y un patrón de cuadros) a la derecha.
 #pragma once
 
+#include "ColorVision.h"
 #include "GpuResources.h"
 #include "Math/FaroMath.h"
 #include "ShaderLibrary.h"
@@ -13,11 +14,26 @@
 namespace Faro::Renderer
 {
     // Colores con los que se dibuja: los decide la aplicación (tema del editor, alto contraste).
+    //
+    // Desde 04C también las opciones visuales accesibles del viewport. Las elige la aplicación
+    // (preferencias del editor, ajustes del Runtime) y el renderer solo las obedece.
     struct FSceneStyle
     {
         FLinearColor Background{0.09f, 0.11f, 0.14f, 1.0f};
         FLinearColor Foreground{1.0f, 1.0f, 1.0f, 1.0f};
+        // Solo los dos colores de arriba (alto contraste del sistema o el modo propio del viewport).
         bool bHighContrast = false;
+        // Con alto contraste: siluetas (cada objeto relleno de primer plano sobre el fondo) en vez
+        // de contornos con la textura convertida a dos tonos.
+        bool bSilhouettes = false;
+        // Grosor de contornos y líneas (y en el futuro de los gizmos), en píxeles físicos.
+        float LinePixels = 3.0f;
+        bool bShadows = true;
+        bool bSkyAndFog = true; // el "entorno": cielo, niebla y suelo bajo la malla
+        EColorVisionDeficiency ColorVision = EColorVisionDeficiency::None;
+        EColorVisionFilter ColorVisionFilter = EColorVisionFilter::Simulate;
+        // Anti-parpadeo: limita lo rápido que puede cambiar el brillo de cada píxel (ver PostProcess.h).
+        bool bAntiFlicker = false;
     };
 
     class FDemoScene

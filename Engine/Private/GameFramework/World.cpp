@@ -1,0 +1,346 @@
+// World.cpp — UWorld: niveles, actores y tick (ver World.h). Guardar/cargar en LevelSerialization.cpp.
+#include "GameFramework/World.h"
+
+#include <algorithm>
+
+#include "Assert.h"
+#include "Object/GarbageCollector.h"
+
+FARO_DEFINE_LOG_CATEGORY(LogWorld, Log);
+
+namespace Faro
+{
+    FARO_IMPLEMENT_CLASS(UWorld);
+
+    namespace
+    {
+        constexpr ETickGroup TickGroupsInOrder[] = {ETickGroup::PrePhysics, ETickGroup::DuringPhysics,
+                                                    ETickGroup::PostPhysics, ETickGroup::PostUpdateWork};
+    }
+
+    UWorld* UWorld::CreateWorld(FName WorldName)
+    {
+        UWorld* World = NewObject<UWorld>(nullptr, WorldName);
+        World->AddToRoot();
+        World->PersistentLevel = NewObject<ULevel>(World, FName("Persistente"));
+        World->PersistentLevel->bIsPersistent = true;
+        FARO_LOG(LogWorld, Log, "Mundo {} creado.", World->GetName());
+        return World;
+    }
+
+    void UWorld::DestroyWorld()
+    {
+        checkf(!bIsTicking, "No se puede destruir el mundo durante su tick.");
+        const TArray<AActor*> Actors = GetAllActors();
+        if (bHasBegunPlay)
+        {
+            for (AActor* Actor : Actors)
+            {
+                Actor->DispatchEndPlay(EEndPlayReason::EndPlayInWorld);
+            }
+            bHasBegunPlay = false;
+        }
+        for (AActor* Actor : Actors)
+        {
+            Actor->bBeingDestroyed = true;
+            Actor->MarkPendingKill();
+        }
+        if (PersistentLevel != nullptr)
+        {
+            PersistentLevel->MarkPendingKill();
+        }
+        for (ULevel* Level : SubLevels)
+        {
+            Level->MarkPendingKill();
+        }
+        RemoveFromRoot();
+        MarkPendingKill();
+        FARO_LOG(LogWorld, Log, "Mundo {} destruido: {} actores se liberarán en la próxima recolección.", GetName(),
+                 static_cast<int32>(Actors.size()));
+    }
+
+    // --- Juego -----------------------------------------------------------------------------------
+
+    void UWorld::BeginPlay()
+    {
+        if (bHasBegunPlay)
+        {
+            return;
+        }
+        bHasBegunPlay = true;
+        // Copia: un BeginPlay puede crear actores (que reciben su BeginPlay al terminar de crearse).
+        const TArray<AActor*> Actors = GetAllActors();
+        for (AActor* Actor : Actors)
+        {
+            Actor->DispatchBeginPlay();
+        }
+        FARO_LOG(LogWorld, Log, "El mundo {} empieza a jugar con {} actores.", GetName(), static_cast<int32>(Actors.size()));
+    }
+
+    void UWorld::Tick(float DeltaSeconds)
+    {
+        if (!bHasBegunPlay)
+        {
+            return;
+        }
+        checkf(!bIsTicking, "UWorld::Tick reentrante.");
+        checkf(!FGarbageCollector::IsCollecting(), "Tick del mundo durante una recolección.");
+        bIsTicking = true;
+        ++FrameNumber;
+
+        // Instantánea del fotograma: los creados durante el tick empiezan en el siguiente.
+        TArray<AActor*> Snapshot;
+        for (AActor* Actor : GetAllActors())
+        {
+            if (Actor->HasActorBegunPlay() && Actor->IsActorTickEnabled())
+            {
+                Snapshot.push_back(Actor);
+            }
+        }
+
+        for (const ETickGroup Group : TickGroupsInOrder)
+        {
+            for (AActor* Actor : Snapshot)
+            {
+                // Se vuelve a comprobar: un actor anterior del mismo fotograma pudo destruirlo,
+                // pausarlo o cambiarlo de grupo. La memoria sigue siendo válida (el recolector no
+                // corre durante el tick), solo cambia si le toca.
+                if (Actor->TickGroup == Group && !Actor->IsPendingKill() && Actor->HasActorBegunPlay() &&
+                    Actor->IsActorTickEnabled())
+                {
+                    Actor->Tick(DeltaSeconds);
+                }
+            }
+            FlushPendingActorRemovals();
+        }
+
+        bIsTicking = false;
+        // Copia por si un EndPlay pidiera descargar otro subnivel (ya no se está en el tick).
+        const TArray<ULevel*> Unloads = std::move(PendingLevelUnloads);
+        PendingLevelUnloads.clear();
+        for (ULevel* Level : Unloads)
+        {
+            DoUnloadSubLevel(Level);
+        }
+    }
+
+    // --- Actores ---------------------------------------------------------------------------------
+
+    AActor* UWorld::SpawnActor(const UClass& Class, const FVector3& Location, const FRotator& Rotation,
+                               const FActorSpawnParameters& Parameters)
+    {
+        AActor* Actor = SpawnActorDeferred(Class, Location, Rotation, Parameters);
+        FinishSpawning(Actor);
+        return Actor;
+    }
+
+    AActor* UWorld::SpawnActorDeferred(const UClass& Class, const FVector3& Location, const FRotator& Rotation,
+                                       const FActorSpawnParameters& Parameters)
+    {
+        if (!Class.IsChildOf(AActor::StaticClass()))
+        {
+            FARO_LOG(LogWorld, Error, "No se puede crear un actor de la clase {}: no deriva de AActor.", Class.GetName());
+            return nullptr;
+        }
+        ULevel* Level = Parameters.Level != nullptr ? Parameters.Level : PersistentLevel;
+        if (Level == nullptr || Level->GetWorld() != this || Level->IsPendingKill())
+        {
+            FARO_LOG(LogWorld, Error, "No se puede crear un actor de la clase {}: el nivel no pertenece a este mundo.",
+                     Class.GetName());
+            return nullptr;
+        }
+
+        FName ActorName = Parameters.Name;
+        if (!ActorName.IsNone() && Level->FindActor(ActorName) != nullptr)
+        {
+            // Nombres únicos dentro de un nivel: son lo que el usuario oye y lo que identifica al
+            // actor en el archivo. Se cae al nombre generado en vez de fallar.
+            FARO_LOG(LogWorld, Warning, "Ya hay un actor llamado {} en el nivel {}: se usará un nombre generado.", ActorName,
+                     Level->GetName());
+            ActorName = FName();
+        }
+
+        AActor* Actor = Cast<AActor>(NewObject(Class, Level, ActorName));
+        if (Actor == nullptr)
+        {
+            return nullptr;
+        }
+        Actor->Location = Location;
+        Actor->Rotation = Rotation;
+        Level->Actors.push_back(Actor);
+        return Actor;
+    }
+
+    void UWorld::FinishSpawning(AActor* Actor)
+    {
+        if (Actor == nullptr || !Actor->IsSpawnDeferred())
+        {
+            return;
+        }
+        Actor->bFinishedSpawning = true;
+        if (bHasBegunPlay)
+        {
+            Actor->DispatchBeginPlay();
+        }
+    }
+
+    bool UWorld::DestroyActor(AActor* Actor)
+    {
+        if (Actor == nullptr || Actor->bBeingDestroyed)
+        {
+            return false;
+        }
+        // La bandera va primero: si EndPlay destruye a otros (o lo intenta consigo), no se repite.
+        Actor->bBeingDestroyed = true;
+        Actor->DispatchEndPlay(EEndPlayReason::Destroyed);
+        Actor->MarkPendingKill();
+        if (bIsTicking)
+        {
+            PendingActorRemovals.push_back(Actor);
+        }
+        else if (ULevel* Level = Actor->GetLevel())
+        {
+            Level->RemoveActor(Actor);
+        }
+        return true;
+    }
+
+    void UWorld::FlushPendingActorRemovals()
+    {
+        for (AActor* Actor : PendingActorRemovals)
+        {
+            if (ULevel* Level = Actor->GetLevel())
+            {
+                Level->RemoveActor(Actor);
+            }
+        }
+        PendingActorRemovals.clear();
+    }
+
+    TArray<AActor*> UWorld::GetAllActors() const
+    {
+        TArray<AActor*> Result;
+        auto AddFrom = [&Result](const ULevel* Level)
+        {
+            if (Level == nullptr)
+            {
+                return;
+            }
+            for (AActor* Actor : Level->Actors)
+            {
+                if (Actor != nullptr && !Actor->IsPendingKill())
+                {
+                    Result.push_back(Actor);
+                }
+            }
+        };
+        AddFrom(PersistentLevel);
+        for (const ULevel* Level : SubLevels)
+        {
+            AddFrom(Level);
+        }
+        return Result;
+    }
+
+    AActor* UWorld::FindActor(FName ActorName) const
+    {
+        if (PersistentLevel != nullptr)
+        {
+            if (AActor* Actor = PersistentLevel->FindActor(ActorName))
+            {
+                return Actor;
+            }
+        }
+        for (const ULevel* Level : SubLevels)
+        {
+            if (AActor* Actor = Level->FindActor(ActorName))
+            {
+                return Actor;
+            }
+        }
+        return nullptr;
+    }
+
+    // --- Niveles ---------------------------------------------------------------------------------
+
+    ULevel* UWorld::FindLevel(FName LevelName) const
+    {
+        if (PersistentLevel != nullptr && PersistentLevel->GetName() == LevelName)
+        {
+            return PersistentLevel;
+        }
+        for (ULevel* Level : SubLevels)
+        {
+            if (Level->GetName() == LevelName && !Level->IsPendingKill())
+            {
+                return Level;
+            }
+        }
+        return nullptr;
+    }
+
+    ULevel* UWorld::CreateSubLevel(FName LevelName)
+    {
+        if (LevelName.IsNone() || FindLevel(LevelName) != nullptr)
+        {
+            FARO_LOG(LogWorld, Warning, "No se puede crear el subnivel {}: falta el nombre o ya existe.", LevelName);
+            return nullptr;
+        }
+        ULevel* Level = NewObject<ULevel>(this, LevelName);
+        SubLevels.push_back(Level);
+        return Level;
+    }
+
+    bool UWorld::UnloadSubLevel(FName LevelName)
+    {
+        ULevel* Level = FindLevel(LevelName);
+        if (Level == nullptr || Level == PersistentLevel)
+        {
+            FARO_LOG(LogWorld, Warning, "No se puede descargar el subnivel {}: no está cargado o es el persistente.", LevelName);
+            return false;
+        }
+        if (bIsTicking)
+        {
+            if (std::find(PendingLevelUnloads.begin(), PendingLevelUnloads.end(), Level) == PendingLevelUnloads.end())
+            {
+                PendingLevelUnloads.push_back(Level);
+            }
+            return true;
+        }
+        DoUnloadSubLevel(Level);
+        return true;
+    }
+
+    void UWorld::DoUnloadSubLevel(ULevel* Level)
+    {
+        if (Level == nullptr || Level->IsPendingKill())
+        {
+            return;
+        }
+        const TArray<AActor*> Actors = Level->Actors;
+        int32 NumUnloaded = 0;
+        for (AActor* Actor : Actors)
+        {
+            if (Actor == nullptr || Actor->bBeingDestroyed)
+            {
+                continue;
+            }
+            Actor->bBeingDestroyed = true;
+            Actor->DispatchEndPlay(EEndPlayReason::LevelUnloaded);
+            Actor->MarkPendingKill();
+            ++NumUnloaded;
+        }
+        Level->Actors.clear();
+        Level->MarkPendingKill();
+        std::erase(SubLevels, Level);
+        FARO_LOG(LogWorld, Log, "Subnivel {} descargado: {} actores.", Level->GetName(), NumUnloaded);
+    }
+
+    void UWorld::AddReferencedObjects(FReferenceCollector& Collector)
+    {
+        Super::AddReferencedObjects(Collector);
+        Collector.AddReferencedObject(PersistentLevel);
+        Collector.AddReferencedObjects(SubLevels);
+        std::erase(SubLevels, nullptr);
+    }
+}

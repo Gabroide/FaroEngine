@@ -14,13 +14,14 @@ namespace Faro::Editor
         FontScalePercent = MinFontScalePercent +
                            ((FontScalePercent - MinFontScalePercent + FontScaleStepPercent / 2) / FontScaleStepPercent) * FontScaleStepPercent;
         FocusThickness = std::clamp(FocusThickness, MinFocusThicknessDip, MaxFocusThicknessDip);
+        ViewportLinePixels = std::clamp(ViewportLinePixels, MinViewportLinePixels, MaxViewportLinePixels);
         // Un nombre de familia de Windows cabe en LOGFONT (32 caracteres con el nulo).
         if (FontFace.CharCount() > 31)
         {
             FontFace = FString();
         }
         return Before.FontScalePercent != FontScalePercent || Before.FocusThickness != FocusThickness ||
-               Before.FontFace != FontFace;
+               Before.FontFace != FontFace || Before.ViewportLinePixels != ViewportLinePixels;
     }
 
     bool FEditorPreferences::ShouldReduceMotion(bool bSystemReduceMotion) const noexcept

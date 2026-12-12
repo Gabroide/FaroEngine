@@ -15,6 +15,7 @@
 //
 // Etapa 04A: la parte superior de la ventana es una ventana hija con la escena de demostración
 // dibujada con Direct3D 11 (FSceneViewport). El panel de estado queda como franja GDI inferior.
+// Etapa 04B: esa ventana muestra la malla de muestra (Content/Meshes/Muestra.gltf) si carga.
 #include <windows.h>
 
 #include <algorithm>
@@ -88,10 +89,11 @@ namespace
         void SetPaused(bool bInPaused) noexcept { bPaused = bInPaused; }
         [[nodiscard]] bool IsPaused() const noexcept { return bPaused; }
 
-        void SetSceneWindow(HWND InSceneWindow, bool bInSceneAvailable)
+        void SetSceneWindow(HWND InSceneWindow, bool bInSceneAvailable, bool bInShowingMesh)
         {
             SceneWindow = InSceneWindow;
             bSceneAvailable = bInSceneAvailable;
+            bShowingMesh = bInShowingMesh;
         }
 
         // Dibuja con GDI la franja de estado (abajo) y deja el resto de la ventana a la escena 3D.
@@ -201,6 +203,13 @@ namespace
             const FString Fps = bIncludeFps ? FString::Printf("Fotogramas por segundo: {:.0f}.\n", Loop.GetAverageFps()) : FString();
             const FString Scene =
                 !bSceneAvailable ? FARO_TEXT("Runtime", "EscenaNoDisponible", "Escena 3D: no disponible, Direct3D 11 no arrancó.").ToString()
+                : bShowingMesh
+                    ? (bPaused ? FARO_TEXT("Runtime", "MallaEnPausa", "Escena 3D: un faro con franjas rojas y blancas, en pausa.")
+                               : Settings.bReduceMotion
+                                   ? FARO_TEXT("Runtime", "MallaQuieta",
+                                               "Escena 3D: un faro con franjas rojas y blancas, quieto (animaciones reducidas).")
+                                   : FARO_TEXT("Runtime", "MallaGirando", "Escena 3D: un faro con franjas rojas y blancas, girando despacio."))
+                          .ToString()
                 : bPaused        ? FARO_TEXT("Runtime", "EscenaEnPausa", "Escena 3D: un triángulo y un cubo con cuadros, en pausa.").ToString()
                 : Settings.bReduceMotion
                     ? FARO_TEXT("Runtime", "EscenaQuieta",
@@ -230,6 +239,7 @@ namespace
         HFONT Font = nullptr;
         HWND SceneWindow = nullptr;
         bool bSceneAvailable = false;
+        bool bShowingMesh = false; // malla de muestra (04B) o, si no cargó, la escena de 04A
         bool bPaused = false;
         int32 LastBandTop = -1;
         int32 LastWidth = -1;
@@ -281,6 +291,8 @@ namespace
         auto ToLinear = [](COLORREF Color) {
             return FLinearColor(GetRValue(Color) / 255.0f, GetGValue(Color) / 255.0f, GetBValue(Color) / 255.0f, 1.0f);
         };
+        // Luces, sombras, cielo y niebla con sus valores de serie (FSceneStyle); el Runtime aún no
+        // tiene menú de opciones visuales (llegará con la UI del juego).
         Renderer::FSceneStyle Style;
         Style.bHighContrast = Settings.bHighContrast;
         Style.Background = ToLinear(Settings.bHighContrast ? GetSysColor(COLOR_WINDOW) : RGB(24, 28, 36));
@@ -367,13 +379,14 @@ int main()
     Renderer::FShaderLibrary Shaders;
     Renderer::FSceneViewport SceneViewport;
     const bool bSceneAvailable = SceneWindow != nullptr && RenderDevice.Initialize() && Shaders.Initialize(RenderDevice) &&
-                                 SceneViewport.Initialize(RenderDevice, Shaders, SceneWindow, 1, 1);
+                                 SceneViewport.Initialize(RenderDevice, Shaders, SceneWindow, 1, 1,
+                                                          FPaths::FindEngineContentDir() / L"Meshes" / L"Muestra.gltf");
     if (!bSceneAvailable)
     {
         FARO_LOG(LogRuntime, Error, "La escena 3D no está disponible: Direct3D 11 no arrancó.");
     }
     SetWindowLongPtrW(SceneWindow, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&SceneViewport));
-    Panel.SetSceneWindow(SceneWindow, bSceneAvailable);
+    Panel.SetSceneWindow(SceneWindow, bSceneAvailable, SceneViewport.IsShowingMesh());
     // Un error de shader suena distinto del éxito (señal de error), no solo se dice.
     Shaders.OnShaderReloaded.Add([&Accessible](const FString&, bool bSuccess, const FString& Message) {
         AccessibilityKit::PlayCue(bSuccess ? AccessibilityKit::EAnnounceCue::Success : AccessibilityKit::EAnnounceCue::Error);
@@ -452,6 +465,12 @@ int main()
 
     const uint64 Frames = Loop.Run();
     FARO_LOG(LogRuntime, Log, "Runtime cerrado tras {} fotogramas.", Frames);
+    // Criterio de 04C (60 FPS con luz y sombra): media de los últimos fotogramas de la escena.
+    if (SceneViewport.GetAverageFramesPerSecond() > 0.0)
+    {
+        FARO_LOG(LogRuntime, Log, "Escena 3D: {:.0f} fotogramas por segundo de media ({:.1f} ms), con luces y sombras.",
+                 SceneViewport.GetAverageFramesPerSecond(), SceneViewport.GetAverageFrameMilliseconds());
+    }
 
     FSystemSettings::Get().OnChanged.Remove(SettingsHandle);
     // Antes de quitar el registro: el dispositivo informa al cerrarse de los objetos COM vivos.

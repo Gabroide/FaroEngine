@@ -10,6 +10,7 @@
 
 #include <commctrl.h>
 
+#include <algorithm>
 #include <format>
 #include <string>
 
@@ -18,7 +19,9 @@
 #include "Dialogs/PreferencesDialog.h"
 #include "Dialogs/TextViewerDialog.h"
 #include "FileSystem/VirtualFileSystem.h"
+#include "PlatformTime.h"
 #include "Serialization/Serialization.h"
+#include "SystemSettings.h"
 
 namespace Faro::Editor
 {
@@ -263,7 +266,7 @@ namespace Faro::Editor
         Add("Ver", {.Id = "Ver.PausarAnimacion",
                     .Label = FARO_TEXT("Editor", "MenuPausarAnimacion", "&Pausar animación del viewport"),
                     .Description = FARO_TEXT("Editor", "DescPausarAnimacion",
-                                             "Detiene o reanuda el giro de la escena de demostración del viewport."),
+                                             "Detiene o reanuda el giro de la escena del viewport."),
                     .DefaultChord = Chord('A', Ctrl | Shift),
                     .Execute =
                         [this]
@@ -278,6 +281,109 @@ namespace Faro::Editor
                                           .ActivityId = "Faro.AnimacionViewport"});
                     },
                     .IsChecked = [this] { return Context.bViewportAnimationPaused; }});
+
+        // Cámara del viewport (04B). Atajos en el contexto "Viewport": las flechas y Re Pág/Av Pág
+        // solo mueven la cámara con el foco en la vista 3D; en los demás paneles siguen siendo de
+        // sus controles. Desde el menú o la paleta funcionan estén donde estén el foco o el ratón.
+        AddMenu("Ver", "Ver.Camara", FARO_TEXT("Editor", "MenuCamara", "Cámara del &viewport"));
+        {
+            const auto Camera = [this](EViewportCameraAction Action) {
+                return [this, Action] {
+                    if (Context.ViewportCamera)
+                    {
+                        Context.ViewportCamera(Action);
+                    }
+                };
+            };
+            const auto HasCamera = [this] { return Context.HasViewportCamera && Context.HasViewportCamera(); };
+            const FName ViewportContext("Viewport");
+            struct FCameraCommand
+            {
+                const char* Id;
+                FText Label;
+                FText Description;
+                FKeyChord Chord;
+                EViewportCameraAction Action;
+                bool bRepeat;
+            };
+            const FCameraCommand CameraCommands[] = {
+                {"Camara.OrbitarIzquierda", FARO_TEXT("Editor", "MenuOrbitarIzquierda", "Orbitar a la &izquierda"),
+                 FARO_TEXT("Editor", "DescOrbitarIzquierda", "Gira la cámara 15 grados a la izquierda alrededor del objeto."),
+                 Chord(VK_LEFT), EViewportCameraAction::OrbitLeft, true},
+                {"Camara.OrbitarDerecha", FARO_TEXT("Editor", "MenuOrbitarDerecha", "Orbitar a la &derecha"),
+                 FARO_TEXT("Editor", "DescOrbitarDerecha", "Gira la cámara 15 grados a la derecha alrededor del objeto."),
+                 Chord(VK_RIGHT), EViewportCameraAction::OrbitRight, true},
+                {"Camara.OrbitarArriba", FARO_TEXT("Editor", "MenuOrbitarArriba", "Orbitar hacia &arriba"),
+                 FARO_TEXT("Editor", "DescOrbitarArriba", "Sube la cámara 10 grados para ver el objeto más desde arriba."),
+                 Chord(VK_UP), EViewportCameraAction::OrbitUp, true},
+                {"Camara.OrbitarAbajo", FARO_TEXT("Editor", "MenuOrbitarAbajo", "Orbitar hacia a&bajo"),
+                 FARO_TEXT("Editor", "DescOrbitarAbajo", "Baja la cámara 10 grados para ver el objeto más desde abajo."),
+                 Chord(VK_DOWN), EViewportCameraAction::OrbitDown, true},
+                {"Camara.Acercar", FARO_TEXT("Editor", "MenuAcercarCamara", "A&cercar"),
+                 FARO_TEXT("Editor", "DescAcercarCamara", "Acerca la cámara al objeto (también con la rueda del ratón)."),
+                 Chord(VK_PRIOR), EViewportCameraAction::ZoomIn, true},
+                {"Camara.Alejar", FARO_TEXT("Editor", "MenuAlejarCamara", "A&lejar"),
+                 FARO_TEXT("Editor", "DescAlejarCamara", "Aleja la cámara del objeto (también con la rueda del ratón)."),
+                 Chord(VK_NEXT), EViewportCameraAction::ZoomOut, true},
+                {"Camara.Proyeccion", FARO_TEXT("Editor", "MenuProyeccionOrtografica", "Proyección &ortográfica"),
+                 FARO_TEXT("Editor", "DescProyeccionOrtografica",
+                           "Alterna entre perspectiva y proyección ortográfica (sin deformación por la distancia)."),
+                 Chord('P'), EViewportCameraAction::ToggleProjection, false},
+                {"Camara.Restablecer", FARO_TEXT("Editor", "MenuRestablecerCamara", "&Restablecer cámara"),
+                 FARO_TEXT("Editor", "DescRestablecerCamara", "Vuelve a encuadrar el objeto entero, visto de tres cuartos."),
+                 Chord(VK_HOME), EViewportCameraAction::Reset, false},
+                {"Camara.Describir", FARO_TEXT("Editor", "MenuDescribirCamara", "Describir &vista"),
+                 FARO_TEXT("Editor", "DescDescribirCamara", "Lee qué se ve, desde dónde y con qué proyección."),
+                 Chord('I'), EViewportCameraAction::Describe, false},
+                // Vistas predefinidas (04C): Alt + número, en el orden del menú.
+                {"Camara.VistaPerspectiva", FARO_TEXT("Editor", "MenuVistaPerspectiva", "Vista en p&erspectiva"),
+                 FARO_TEXT("Editor", "DescVistaPerspectiva", "Vista de tres cuartos en perspectiva, desde delante a la derecha."),
+                 Chord('1', Alt), EViewportCameraAction::ViewPerspective, false},
+                {"Camara.VistaSuperior", FARO_TEXT("Editor", "MenuVistaSuperior", "Vista &superior"),
+                 FARO_TEXT("Editor", "DescVistaSuperior", "Vista ortográfica desde arriba, con el eje X hacia arriba en pantalla."),
+                 Chord('2', Alt), EViewportCameraAction::ViewTop, false},
+                {"Camara.VistaFrontal", FARO_TEXT("Editor", "MenuVistaFrontal", "Vista &frontal"),
+                 FARO_TEXT("Editor", "DescVistaFrontal", "Vista ortográfica desde delante (desde el eje X positivo)."),
+                 Chord('3', Alt), EViewportCameraAction::ViewFront, false},
+                {"Camara.VistaLateral", FARO_TEXT("Editor", "MenuVistaLateral", "Vista la&teral"),
+                 FARO_TEXT("Editor", "DescVistaLateral", "Vista ortográfica desde la derecha (desde el eje Y positivo)."),
+                 Chord('4', Alt), EViewportCameraAction::ViewSide, false},
+            };
+            for (const FCameraCommand& Entry : CameraCommands)
+            {
+                FCommandInfo Info{.Id = FName(Entry.Id),
+                                  .Label = Entry.Label,
+                                  .Description = Entry.Description,
+                                  .DefaultChord = Entry.Chord,
+                                  .Context = ViewportContext,
+                                  .bAllowRepeat = Entry.bRepeat,
+                                  .Execute = Camera(Entry.Action),
+                                  .CanExecute = HasCamera};
+                if (Entry.Action == EViewportCameraAction::ToggleProjection)
+                {
+                    Info.IsChecked = [this] { return Context.IsViewportOrthographic && Context.IsViewportOrthographic(); };
+                }
+                if (Entry.Action >= EViewportCameraAction::ViewPerspective)
+                {
+                    if (Entry.Action == EViewportCameraAction::ViewPerspective)
+                    {
+                        Commands.AddMenuSeparator("Ver.Camara");
+                    }
+                    Info.IsChecked = [this, Action = Entry.Action] {
+                        return Context.IsViewportViewActive && Context.IsViewportViewActive(Action);
+                    };
+                }
+                Add("Ver.Camara", std::move(Info));
+            }
+        }
+
+        // Modos visuales del viewport (04C). Contexto global: funcionan con el foco en cualquier
+        // panel (se pueden necesitar antes de llegar a la vista, p. ej. el anti-parpadeo). Se
+        // guardan en las preferencias al momento y se anuncian con la misma actividad, de modo
+        // que pulsar varias veces seguidas solo deja oír el último estado.
+        AddMenu("Ver", "Ver.Visual", FARO_TEXT("Editor", "MenuModosVisuales", "Mo&dos visuales del viewport"));
+        RegisterViewportVisualCommands();
+
         Add("Ver", {.Id = "Ver.Restablecer",
                     .Label = FARO_TEXT("Editor", "MenuRestablecer", "&Restablecer distribución"),
                     .Description = FARO_TEXT("Editor", "TbRestablecerAyuda", "Vuelve a colocar los paneles como al instalar el editor."),
@@ -726,5 +832,272 @@ namespace Faro::Editor
         {
             SetFocus(Previous);
         }
+    }
+
+    void FEditorMainWindow::RegisterViewportVisualCommands()
+    {
+        // Mismo patrón que RegisterCommands: registrar y añadir al final del menú.
+        const auto Add = [this](FName Menu, FCommandInfo Info)
+        {
+            const FName Id = Info.Id;
+            Commands.Register(std::move(Info));
+            Commands.AddMenuCommand(Menu, Id);
+        };
+        const auto ApplyVisual = [this](const FString& Text) {
+            PendingPreferencesSaveAt = FPlatformTime::Seconds() + 0.4;
+            if (Context.RedrawViewport)
+            {
+                Context.RedrawViewport();
+            }
+            Context.Announce({.Text = Text,
+                              .Importance = AccessibilityKit::EAnnounceImportance::Normal,
+                              .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                              .ActivityId = "Faro.ModoVisual"});
+        };
+
+        // Alto contraste efectivo (el propio o el de Windows): con él no hay luces, sombras, cielo
+        // ni corrección de daltonismo. Las órdenes lo dicen en vez de afirmar un efecto que no se ve.
+        const auto IsViewportHighContrast = [this] {
+            return FSystemSettings::Get().IsHighContrast() || Preferences.ViewportContrast != EViewportContrastMode::Off;
+        };
+        const auto NoEffectInContrast = [IsViewportHighContrast](const FString& Text, bool bEnabled) {
+            return bEnabled && IsViewportHighContrast()
+                       ? FString::Printf("{} {}", Text,
+                                         FARO_TEXT("Editor", "SinEfectoAltoContraste", "No se nota mientras el alto contraste esté activo.")
+                                             .ToString())
+                       : Text;
+        };
+
+        // --- Alto contraste del viewport -------------------------------------------------------
+        const auto ContrastName = [](EViewportContrastMode Mode) {
+            switch (Mode)
+            {
+            case EViewportContrastMode::Contours:
+                return FARO_TEXT("Editor", "ContrasteContornos", "contornos").ToString();
+            case EViewportContrastMode::Silhouettes:
+                return FARO_TEXT("Editor", "ContrasteSiluetas", "siluetas").ToString();
+            case EViewportContrastMode::Off:
+            default:
+                return FARO_TEXT("Editor", "ContrasteDesactivado", "desactivado").ToString();
+            }
+        };
+        const auto SetContrast = [this, ApplyVisual, ContrastName](EViewportContrastMode Mode) {
+            Preferences.ViewportContrast = Mode;
+            FString Text = FormatText(FARO_TEXT("Editor", "AnuncioContraste", "Alto contraste del viewport: {}."), ContrastName(Mode));
+            if (Mode == EViewportContrastMode::Off && FSystemSettings::Get().IsHighContrast())
+            {
+                Text = FString::Printf("{} {}", Text,
+                                       FARO_TEXT("Editor", "ContrasteSistemaSigue",
+                                                 "El alto contraste de Windows sigue activo y mantiene los contornos.")
+                                           .ToString());
+            }
+            ApplyVisual(Text);
+        };
+        Add("Ver.Visual", {.Id = "Visual.Contraste",
+                           .Label = FARO_TEXT("Editor", "MenuContrasteSiguiente", "Siguiente modo de alto &contraste"),
+                           .Description = FARO_TEXT("Editor", "DescContrasteSiguiente",
+                                                    "Pasa por los modos de alto contraste del viewport: desactivado, contornos y siluetas."),
+                           .DefaultChord = Chord('C', Ctrl | Shift),
+                           .Execute = [this, SetContrast] {
+                               SetContrast(static_cast<EViewportContrastMode>((static_cast<int>(Preferences.ViewportContrast) + 1) % 3));
+                           }});
+        struct FContrastEntry
+        {
+            const char* Id;
+            FText Label;
+            FText Description;
+            EViewportContrastMode Mode;
+        };
+        const FContrastEntry ContrastEntries[] = {
+            {"Visual.Contraste.Desactivado", FARO_TEXT("Editor", "MenuContrasteNo", "Alto contraste &desactivado"),
+             FARO_TEXT("Editor", "DescContrasteNo", "Colores normales de la escena (salvo si Windows tiene el alto contraste activo)."),
+             EViewportContrastMode::Off},
+            {"Visual.Contraste.Contornos", FARO_TEXT("Editor", "MenuContrasteContornos", "Alto contraste con c&ontornos"),
+             FARO_TEXT("Editor", "DescContrasteContornos",
+                       "Solo los colores de primer plano y fondo: cada objeto con un contorno y sus zonas claras resaltadas."),
+             EViewportContrastMode::Contours},
+            {"Visual.Contraste.Siluetas", FARO_TEXT("Editor", "MenuContrasteSiluetas", "Alto contraste con s&iluetas"),
+             FARO_TEXT("Editor", "DescContrasteSiluetas", "Cada objeto relleno del color de primer plano sobre el fondo, sin detalles."),
+             EViewportContrastMode::Silhouettes},
+        };
+        for (const FContrastEntry& Entry : ContrastEntries)
+        {
+            Add("Ver.Visual", {.Id = FName(Entry.Id),
+                               .Label = Entry.Label,
+                               .Description = Entry.Description,
+                               .Execute = [SetContrast, Mode = Entry.Mode] { SetContrast(Mode); },
+                               .IsChecked = [this, Mode = Entry.Mode] { return Preferences.ViewportContrast == Mode; }});
+        }
+        Commands.AddMenuSeparator("Ver.Visual");
+
+        // --- Daltonismo ----------------------------------------------------------------------
+        const auto ColorVisionName = [](EViewportColorVision Vision) {
+            switch (Vision)
+            {
+            case EViewportColorVision::Protanopia:
+                return FARO_TEXT("Editor", "DaltonismoProtanopia", "protanopía (sin rojo)").ToString();
+            case EViewportColorVision::Deuteranopia:
+                return FARO_TEXT("Editor", "DaltonismoDeuteranopia", "deuteranopía (sin verde)").ToString();
+            case EViewportColorVision::Tritanopia:
+                return FARO_TEXT("Editor", "DaltonismoTritanopia", "tritanopía (sin azul)").ToString();
+            case EViewportColorVision::None:
+            default:
+                return FARO_TEXT("Editor", "DaltonismoNinguno", "ninguno").ToString();
+            }
+        };
+        const auto AnnounceColorVision = [this, ApplyVisual, ColorVisionName, NoEffectInContrast] {
+            if (Preferences.ViewportColorVision == EViewportColorVision::None)
+            {
+                ApplyVisual(FARO_TEXT("Editor", "AnuncioDaltonismoNo", "Filtro de daltonismo desactivado.").ToString());
+                return;
+            }
+            const FString Filter = Preferences.ViewportColorFilter == EViewportColorFilter::Correct
+                                       ? FARO_TEXT("Editor", "DaltonismoCorreccion", "corrección").ToString()
+                                       : FARO_TEXT("Editor", "DaltonismoSimulacion", "simulación").ToString();
+            // La corrección no se aplica con alto contraste (cambiaría los colores del sistema).
+            ApplyVisual(NoEffectInContrast(FormatText(FARO_TEXT("Editor", "AnuncioDaltonismo", "Filtro de daltonismo: {}, {}."),
+                                                      ColorVisionName(Preferences.ViewportColorVision), Filter),
+                                           Preferences.ViewportColorFilter == EViewportColorFilter::Correct));
+        };
+        Add("Ver.Visual", {.Id = "Visual.Daltonismo",
+                           .Label = FARO_TEXT("Editor", "MenuDaltonismoSiguiente", "Siguiente &filtro de daltonismo"),
+                           .Description = FARO_TEXT("Editor", "DescDaltonismoSiguiente",
+                                                    "Pasa por ninguno, protanopía, deuteranopía y tritanopía."),
+                           .DefaultChord = Chord('D', Ctrl | Shift),
+                           .Execute = [this, AnnounceColorVision] {
+                               Preferences.ViewportColorVision =
+                                   static_cast<EViewportColorVision>((static_cast<int>(Preferences.ViewportColorVision) + 1) % 4);
+                               AnnounceColorVision();
+                           }});
+        struct FVisionEntry
+        {
+            const char* Id;
+            FText Label;
+            EViewportColorVision Vision;
+        };
+        const FVisionEntry VisionEntries[] = {
+            {"Visual.Daltonismo.Ninguno", FARO_TEXT("Editor", "MenuDaltonismoNinguno", "Daltonismo: &ninguno"), EViewportColorVision::None},
+            {"Visual.Daltonismo.Protanopia", FARO_TEXT("Editor", "MenuDaltonismoProtanopia", "Daltonismo: &protanopía (rojo)"),
+             EViewportColorVision::Protanopia},
+            {"Visual.Daltonismo.Deuteranopia", FARO_TEXT("Editor", "MenuDaltonismoDeuteranopia", "Daltonismo: d&euteranopía (verde)"),
+             EViewportColorVision::Deuteranopia},
+            {"Visual.Daltonismo.Tritanopia", FARO_TEXT("Editor", "MenuDaltonismoTritanopia", "Daltonismo: &tritanopía (azul)"),
+             EViewportColorVision::Tritanopia},
+        };
+        for (const FVisionEntry& Entry : VisionEntries)
+        {
+            Add("Ver.Visual", {.Id = FName(Entry.Id),
+                               .Label = Entry.Label,
+                               .Description = FARO_TEXT("Editor", "DescDaltonismoTipo",
+                                                        "Simula o corrige ese tipo de daltonismo en la imagen del viewport."),
+                               .Execute = [this, AnnounceColorVision, Vision = Entry.Vision] {
+                                   Preferences.ViewportColorVision = Vision;
+                                   AnnounceColorVision();
+                               },
+                               .IsChecked = [this, Vision = Entry.Vision] { return Preferences.ViewportColorVision == Vision; }});
+        }
+        Add("Ver.Visual", {.Id = "Visual.Daltonismo.Corregir",
+                           .Label = FARO_TEXT("Editor", "MenuDaltonismoCorregir", "Co&rregir el daltonismo en vez de simularlo"),
+                           .Description = FARO_TEXT("Editor", "DescDaltonismoCorregir",
+                                                    "Simular muestra la escena como la ve una persona daltónica (para revisar un "
+                                                    "diseño); corregir desplaza los colores que no distingue a otros que sí."),
+                           .Execute = [this, AnnounceColorVision] {
+                               Preferences.ViewportColorFilter = Preferences.ViewportColorFilter == EViewportColorFilter::Correct
+                                                                     ? EViewportColorFilter::Simulate
+                                                                     : EViewportColorFilter::Correct;
+                               AnnounceColorVision();
+                           },
+                           .IsChecked = [this] { return Preferences.ViewportColorFilter == EViewportColorFilter::Correct; }});
+        Commands.AddMenuSeparator("Ver.Visual");
+
+        // --- Grosor de líneas --------------------------------------------------------------
+        const auto ChangeLines = [this, ApplyVisual](int32 Delta) {
+            Preferences.ViewportLinePixels = std::clamp(Preferences.ViewportLinePixels + Delta, MinViewportLinePixels, MaxViewportLinePixels);
+            FString Text = FormatText(FARO_TEXT("Editor", "AnuncioGrosor", "Grosor de contornos y líneas: {} píxeles."),
+                                      Preferences.ViewportLinePixels);
+            if (Preferences.ViewportLinePixels == MaxViewportLinePixels || Preferences.ViewportLinePixels == MinViewportLinePixels)
+            {
+                Text = FString::Printf("{} {}", Text,
+                                       Preferences.ViewportLinePixels == MaxViewportLinePixels
+                                           ? FARO_TEXT("Editor", "GrosorMaximo", "Es el máximo.").ToString()
+                                           : FARO_TEXT("Editor", "GrosorMinimo", "Es el mínimo.").ToString());
+            }
+            ApplyVisual(Text);
+        };
+        Add("Ver.Visual", {.Id = "Visual.LineasMas",
+                           .Label = FARO_TEXT("Editor", "MenuLineasMas", "Líneas más &gruesas"),
+                           .Description = FARO_TEXT("Editor", "DescLineasMas",
+                                                    "Engrosa un píxel los contornos de alto contraste y las líneas del viewport (hasta 8)."),
+                           .DefaultChord = Chord(VK_OEM_PLUS, Ctrl | Shift),
+                           .bAllowRepeat = true,
+                           .Execute = [ChangeLines] { ChangeLines(1); }});
+        Add("Ver.Visual", {.Id = "Visual.LineasMenos",
+                           .Label = FARO_TEXT("Editor", "MenuLineasMenos", "Líneas más fin&as"),
+                           .Description = FARO_TEXT("Editor", "DescLineasMenos",
+                                                    "Adelgaza un píxel los contornos de alto contraste y las líneas del viewport (hasta 1)."),
+                           .DefaultChord = Chord(VK_OEM_MINUS, Ctrl | Shift),
+                           .bAllowRepeat = true,
+                           .Execute = [ChangeLines] { ChangeLines(-1); }});
+        Commands.AddMenuSeparator("Ver.Visual");
+
+        // --- Anti-parpadeo, sombras, cielo ------------------------------------------------
+        Add("Ver.Visual", {.Id = "Visual.AntiParpadeo",
+                           .Label = FARO_TEXT("Editor", "MenuAntiParpadeo", "Anti-parpadeo (&brillo gradual)"),
+                           .Description = FARO_TEXT("Editor", "DescAntiParpadeo",
+                                                    "Limita lo rápido que cambia el brillo de la imagen: ningún destello ni corte "
+                                                    "brusco, a cambio de fundidos cortos al mover la cámara."),
+                           .DefaultChord = Chord('B', Ctrl | Shift),
+                           .Execute = [this, ApplyVisual] {
+                               Preferences.bViewportAntiFlicker = !Preferences.bViewportAntiFlicker;
+                               ApplyVisual(Preferences.bViewportAntiFlicker
+                                               ? FARO_TEXT("Editor", "AntiParpadeoSi", "Anti-parpadeo activado: el brillo cambia de forma gradual.")
+                                                     .ToString()
+                                               : FARO_TEXT("Editor", "AntiParpadeoNo", "Anti-parpadeo desactivado.").ToString());
+                           },
+                           .IsChecked = [this] { return Preferences.bViewportAntiFlicker; }});
+        Add("Ver.Visual", {.Id = "Visual.Sombras",
+                           .Label = FARO_TEXT("Editor", "MenuSombras", "&Sombras"),
+                           .Description = FARO_TEXT("Editor", "DescSombras", "Muestra u oculta la sombra que proyecta el sol."),
+                           .Execute = [this, ApplyVisual, NoEffectInContrast] {
+                               Preferences.bViewportShadows = !Preferences.bViewportShadows;
+                               ApplyVisual(NoEffectInContrast(Preferences.bViewportShadows
+                                                                  ? FARO_TEXT("Editor", "SombrasSi", "Sombras activadas.").ToString()
+                                                                  : FARO_TEXT("Editor", "SombrasNo", "Sombras desactivadas.").ToString(),
+                                                              Preferences.bViewportShadows));
+                           },
+                           .IsChecked = [this] { return Preferences.bViewportShadows; }});
+        Add("Ver.Visual", {.Id = "Visual.CieloNiebla",
+                           .Label = FARO_TEXT("Editor", "MenuCieloNiebla", "Cie&lo y niebla"),
+                           .Description = FARO_TEXT("Editor", "DescCieloNiebla",
+                                                    "Muestra el cielo de fondo, el suelo y la niebla de la distancia, o solo el objeto sobre un fondo liso."),
+                           .Execute = [this, ApplyVisual, NoEffectInContrast] {
+                               Preferences.bViewportSkyAndFog = !Preferences.bViewportSkyAndFog;
+                               ApplyVisual(NoEffectInContrast(Preferences.bViewportSkyAndFog
+                                                                  ? FARO_TEXT("Editor", "CieloSi", "Cielo y niebla activados.").ToString()
+                                                                  : FARO_TEXT("Editor", "CieloNo", "Cielo y niebla desactivados: fondo liso.")
+                                                                        .ToString(),
+                                                              Preferences.bViewportSkyAndFog));
+                           },
+                           .IsChecked = [this] { return Preferences.bViewportSkyAndFog; }});
+        Commands.AddMenuSeparator("Ver.Visual");
+        Add("Ver.Visual", {.Id = "Visual.Rendimiento",
+                           .Label = FARO_TEXT("Editor", "MenuRendimiento", "Anunciar rendi&miento"),
+                           .Description = FARO_TEXT("Editor", "DescRendimiento",
+                                                    "Dice cuántos fotogramas por segundo dibuja el viewport y cuánto tarda cada uno."),
+                           .DefaultChord = Chord('R', Ctrl | Shift),
+                           .Execute =
+                               [this]
+                           {
+                               if (Context.DescribeViewportPerformance)
+                               {
+                                   // La medida bloquea un momento (como mucho unos 2 s): se avisa antes.
+                                   Context.Announce({.Text = FARO_TEXT("Editor", "RendimientoMidiendo", "Midiendo el rendimiento…").ToString(),
+                                                     .ActivityId = "Faro.RendimientoInicio"});
+                                   Context.Announce({.Text = Context.DescribeViewportPerformance(),
+                                                     .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                                     .ActivityId = "Faro.Rendimiento"});
+                               }
+                           },
+                           .CanExecute = [this] { return static_cast<bool>(Context.DescribeViewportPerformance); }});
     }
 }

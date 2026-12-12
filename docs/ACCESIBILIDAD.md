@@ -26,6 +26,12 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+Coma | Preferencias de accesibilidad (Editar > Preferencias) | Editor |
 | Ctrl+N / Ctrl+O / Ctrl+S | Nuevo nivel / Abrir nivel / Guardar (aún "no disponible") | Editor |
 | Ctrl+Z / Ctrl+Y | Deshacer / Rehacer (en un cuadro de texto actúan sobre el texto) | Editor |
+| Alt+1 … Alt+4 | Vista en perspectiva, superior, frontal o lateral (Ver > Cámara del viewport) | Editor, foco en el viewport |
+| Ctrl+Mayús+C | Siguiente modo de alto contraste del viewport: desactivado, contornos, siluetas (Ver > Modos visuales) | Editor |
+| Ctrl+Mayús+D | Siguiente filtro de daltonismo: ninguno, protanopía, deuteranopía, tritanopía (Ver > Modos visuales) | Editor |
+| Ctrl+Mayús+Más / Ctrl+Mayús+Menos | Contornos y líneas del viewport más gruesos / más finos, de 1 a 8 px (Ver > Modos visuales) | Editor |
+| Ctrl+Mayús+B | Anti-parpadeo: el brillo cambia de forma gradual (Ver > Modos visuales) | Editor |
+| Ctrl+Mayús+R | Medir y anunciar el rendimiento del viewport (Ver > Modos visuales) | Editor |
 
 ## Comportamiento por etapa
 (cada etapa añade aquí su sección)
@@ -292,7 +298,36 @@ lector de pantalla y limitaciones conocidas.
 | Pestaña siguiente | Ctrl+Tab | Muestra la pestaña siguiente de la zona activa. |
 | Pestaña anterior | Ctrl+Mayús+Tab | Muestra la pestaña anterior de la zona activa. |
 | Menú contextual | Mayús+F10 (lo resuelve Windows) | Abre el menú contextual del elemento con el foco (también con la tecla Aplicación). |
-| Pausar animación del viewport | Ctrl+Mayús+A | Detiene o reanuda el giro de la escena de demostración del viewport. |
+| Pausar animación del viewport | Ctrl+Mayús+A | Detiene o reanuda el giro de la escena del viewport. |
+| Cámara del viewport: Orbitar a la izquierda | Flecha izquierda | Gira la cámara 15 grados a la izquierda alrededor del objeto. |
+| Cámara del viewport: Orbitar a la derecha | Flecha derecha | Gira la cámara 15 grados a la derecha alrededor del objeto. |
+| Cámara del viewport: Orbitar hacia arriba | Flecha arriba | Sube la cámara 10 grados para ver el objeto más desde arriba. |
+| Cámara del viewport: Orbitar hacia abajo | Flecha abajo | Baja la cámara 10 grados para ver el objeto más desde abajo. |
+| Cámara del viewport: Acercar | Re Pág | Acerca la cámara al objeto (también con la rueda del ratón). |
+| Cámara del viewport: Alejar | Av Pág | Aleja la cámara del objeto (también con la rueda del ratón). |
+| Cámara del viewport: Proyección ortográfica | P | Alterna entre perspectiva y proyección ortográfica (sin deformación por la distancia). |
+| Cámara del viewport: Restablecer cámara | Inicio | Vuelve a encuadrar el objeto entero, visto de tres cuartos. |
+| Cámara del viewport: Describir vista | I | Lee qué se ve, desde dónde y con qué proyección. |
+| Cámara del viewport: Vista en perspectiva | Alt+1 | Vista de tres cuartos en perspectiva, desde delante a la derecha. |
+| Cámara del viewport: Vista superior | Alt+2 | Vista ortográfica desde arriba, con el eje X hacia arriba en pantalla. |
+| Cámara del viewport: Vista frontal | Alt+3 | Vista ortográfica desde delante (desde el eje X positivo). |
+| Cámara del viewport: Vista lateral | Alt+4 | Vista ortográfica desde la derecha (desde el eje Y positivo). |
+| Modos visuales del viewport: Siguiente modo de alto contraste | Ctrl+Mayús+C | Pasa por los modos de alto contraste del viewport: desactivado, contornos y siluetas. |
+| Modos visuales del viewport: Alto contraste desactivado | sin atajo | Colores normales de la escena (salvo si Windows tiene el alto contraste activo). |
+| Modos visuales del viewport: Alto contraste con contornos | sin atajo | Solo los colores de primer plano y fondo: cada objeto con un contorno y sus zonas claras resaltadas. |
+| Modos visuales del viewport: Alto contraste con siluetas | sin atajo | Cada objeto relleno del color de primer plano sobre el fondo, sin detalles. |
+| Modos visuales del viewport: Siguiente filtro de daltonismo | Ctrl+Mayús+D | Pasa por ninguno, protanopía, deuteranopía y tritanopía. |
+| Modos visuales del viewport: Daltonismo: ninguno | sin atajo | Simula o corrige ese tipo de daltonismo en la imagen del viewport. |
+| Modos visuales del viewport: Daltonismo: protanopía (rojo) | sin atajo | Simula o corrige ese tipo de daltonismo en la imagen del viewport. |
+| Modos visuales del viewport: Daltonismo: deuteranopía (verde) | sin atajo | Simula o corrige ese tipo de daltonismo en la imagen del viewport. |
+| Modos visuales del viewport: Daltonismo: tritanopía (azul) | sin atajo | Simula o corrige ese tipo de daltonismo en la imagen del viewport. |
+| Modos visuales del viewport: Corregir el daltonismo en vez de simularlo | sin atajo | Simular muestra la escena como la ve una persona daltónica (para revisar un diseño); corregir desplaza los colores que no distingue a otros que sí. |
+| Modos visuales del viewport: Líneas más gruesas | Ctrl+Mayús+Más | Engrosa un píxel los contornos de alto contraste y las líneas del viewport (hasta 8). |
+| Modos visuales del viewport: Líneas más finas | Ctrl+Mayús+Menos | Adelgaza un píxel los contornos de alto contraste y las líneas del viewport (hasta 1). |
+| Modos visuales del viewport: Anti-parpadeo (brillo gradual) | Ctrl+Mayús+B | Limita lo rápido que cambia el brillo de la imagen: ningún destello ni corte brusco, a cambio de fundidos cortos al mover la cámara. |
+| Modos visuales del viewport: Sombras | sin atajo | Muestra u oculta la sombra que proyecta el sol. |
+| Modos visuales del viewport: Cielo y niebla | sin atajo | Muestra el cielo de fondo, el suelo y la niebla de la distancia, o solo el objeto sobre un fondo liso. |
+| Modos visuales del viewport: Anunciar rendimiento | Ctrl+Mayús+R | Dice cuántos fotogramas por segundo dibuja el viewport y cuánto tarda cada uno. |
 | Restablecer distribución | sin atajo | Vuelve a colocar los paneles como al instalar el editor. |
 
 ##### Actores
@@ -348,6 +383,87 @@ lector de pantalla y limitaciones conocidas.
   La franja crece con el tamaño de texto del sistema hasta dos tercios de la ventana. La ventana de la
   escena nunca toma el foco: el teclado sigue en la ventana principal.
 
+### Etapa 04B — Renderer II: mallas, texturas, materiales y cámaras
+- **Malla de muestra**: el viewport y el Runtime muestran `Content/Meshes/Muestra.gltf`, un faro con
+  franjas rojas y blancas, ventanas y linterna (generado por `tools/generar_muestra_gltf.py`, sin
+  recursos de terceros). Si no carga, se vuelve a la escena de 04A y la descripción UIA del viewport
+  dice el motivo. La descripción UIA describe la malla (nombre, triángulos, materiales), la cámara
+  (proyección, desde qué lado, elevación, distancia en metros) y si gira o está quieta.
+- **Cámara con teclado, ratón, menú y paleta**: nueve órdenes en **Ver > Cámara del viewport**, con
+  atajos en el contexto "Viewport" (solo con el foco en la vista 3D; fuera, las flechas siguen siendo
+  de cada control): flechas = orbitar (15° en horizontal, 10° en vertical), Re Pág/Av Pág = acercar y
+  alejar, P = perspectiva/ortográfica (marca de verificación en el menú), Inicio = restablecer, I =
+  describir la vista. Con el ratón, arrastrar con el botón izquierdo orbita (como agarrar el objeto) y
+  la rueda acerca; el clic sigue dando el foco. Las órdenes salen deshabilitadas si no hay malla.
+- **Anuncios**: toda orden de cámara se anuncia con importancia **normal** (se oye con la verbosidad
+  por defecto; la mínima la calla) y la posición nueva: proyección, lado desde el que se mira respecto
+  a la parte delantera de la malla (calculado con su giro real), elevación y distancia. Orbitar y
+  acercar se repiten al mantener la tecla: misma actividad y prioridad "más reciente", así el lector
+  interrumpe y solo dice la última posición. Con el ratón se anuncia la vista al soltar el arrastre y
+  0,3 s después de la última muesca de la rueda (una sola vez). Mientras la malla gira, la
+  descripción UIA no dice el lado (cambiaría sin parar); la orden I lo dice en el momento.
+- **Movimiento**: la plataforma giratoria es lenta (20°/s) y respeta "reducir animaciones" y la
+  pausa propia (Ctrl+Mayús+A / F5 en el Runtime). Los mipmaps evitan el parpadeo de las texturas al
+  alejarse (aliasing), que también es un riesgo para personas fotosensibles.
+- **Alto contraste**: `MeshPBR.hlsl` usa solo los dos colores del sistema; la textura se conserva como
+  forma (zonas claras en primer plano, oscuras en fondo). Para que las zonas oscuras no se fundan con
+  el fondo, una pasada previa dibuja un **contorno de 3 px** en primer plano alrededor de la silueta
+  (malla inflada por sus normales, solo caras traseras; grosor constante en pantalla). Prueba:
+  `Renderer.MuestraSeDibujaYAltoContraste` (solo dos colores, y con la malla entera en negro los
+  píxeles justo fuera de la silueta salen en primer plano). Límite: una malla abierta y plana (un
+  plano suelto) no tiene caras traseras y no recibe contorno.
+- **Pendiente**: el Runtime aún no tiene control de cámara; la distancia se dice con un decimal y el
+  separador del idioma.
+
+### Etapa 04C — Renderer III: luces, sombras y accesibilidad visual
+- **Modos visuales como Comandos**: menú **Ver > Modos visuales del viewport** (contexto global: sirven con el
+  foco en cualquier panel). Se guardan al momento en `Saved/Config/EditorAccessibility.json` (categoría
+  "Viewport") y cada cambio se anuncia con importancia normal, actividad `Faro.ModoVisual` y prioridad "más
+  reciente" (pulsar varias veces solo deja oír el último estado). Las opciones de lista llevan marca de
+  verificación en el menú. La descripción UIA del viewport añade los modos que no están en su valor de serie.
+- **Alto contraste del viewport** (Ctrl+Mayús+C cicla; también tres órdenes directas): desactivado,
+  **contornos** (lo de 04B) o **siluetas** (cada objeto relleno de primer plano sobre el fondo). Sin luces,
+  sombras, cielo, niebla ni suelo: solo los dos colores del sistema. El alto contraste de Windows activa
+  siempre al menos los contornos; si se desactiva el modo propio con él encendido, el anuncio lo dice.
+- **Grosor de contornos y líneas** (Ctrl+Mayús+Más / Ctrl+Mayús+Menos, de 1 a 8 px, por defecto 3 px, × escala
+  del monitor): hoy mueve el contorno de alto contraste; los gizmos (etapas futuras) deben leer el mismo valor
+  (`FSceneStyle::LinePixels`). El anuncio dice el valor y avisa al llegar al mínimo o al máximo.
+- **Daltonismo** (Ctrl+Mayús+D cicla; órdenes directas por tipo): protanopía, deuteranopía y tritanopía, en
+  **simulación** (revisar que nada dependa solo del color) o **corrección** (orden "Corregir el daltonismo en
+  vez de simularlo"). Matrices de Machado (2009) y daltonización de Fidaner en `ColorVision.h`; blanco,
+  negro y grises no cambian (probado). Con alto contraste la corrección no se aplica (bajaría el contraste de
+  los colores del sistema); la simulación sí.
+- **Anti-parpadeo** (Ctrl+Mayús+B): el post-proceso limita cuánto puede cambiar cada canal por fotograma
+  respecto al anterior; de negro a blanco tarda 0,7 s, así que ningún destello se repite más de ~1,4 veces
+  por segundo (WCAG 2.3.1 pide como máximo 3). Cubre cualquier causa (luces, cortes de cámara, shaders
+  rotos). Tras cada cambio el editor sigue dibujando hasta que el fundido termina (contado por fotogramas,
+  así también a pocos FPS; tope de 10 s). Al redimensionar no se usa el historial (sin destello negro).
+- **Vistas** (Alt+1 a Alt+4, en Ver > Cámara del viewport con marca de la actual): perspectiva, superior,
+  frontal y lateral; se anuncian con el nombre de la vista y la posición de la cámara. Orbitar saca de la
+  vista predefinida (la marca desaparece).
+- **Sombras y cielo/niebla** se pueden apagar (órdenes con marca); sin cielo tampoco hay suelo (fondo liso).
+- **Rendimiento** (Ctrl+Mayús+R): mide 120 fotogramas sin sincronía vertical y anuncia FPS y milisegundos,
+  y si supera 60. Sirve aunque el editor esté quieto. El Runtime escribe la media en el registro al cerrar.
+- **Nunca solo color**: la sombra es oscurecimiento (forma), el alto contraste usa forma (contorno o silueta),
+  los estados de las órdenes van con marca y anuncio.
+- **Pendiente**: el Runtime no tiene aún menú de opciones visuales (usa los valores de serie y el alto
+  contraste del sistema); la niebla no actúa en las vistas ortográficas; los colores de luces y cielo no son
+  editables desde la interfaz (no hay panel Details todavía).
+
+### Etapa 05A — Framework I: objetos, mundo, niveles y actores
+Etapa sin interfaz: no añade controles, órdenes ni anuncios. Lo que sí afecta a la accesibilidad:
+- **Registro legible en voz alta**: `LogWorld` y `LogObject` escriben frases completas que un lector de
+  pantalla lee bien en la ventana de registro: «Nivel Puerto cargado: 3 actores, 1 omitidos.», «Subnivel Muelle
+  descargado: 2 actores.», «No se pudo cargar el nivel Persistente. Actor Malo (AWorldTestActor): La propiedad
+  Intensity esperaba un valor de tipo número decimal.». Los errores dicen qué actor y qué propiedad fallaron.
+- **Nombres de objeto pronunciables**: sin nombre explícito se genera «Clase_N» (no direcciones de memoria), y
+  los nombres son únicos dentro de un nivel, para que el Outliner futuro pueda anunciarlos sin ambigüedad.
+- **Textos traducibles para la interfaz futura**: descripciones de las propiedades de `AActor` y nombres
+  legibles de los grupos de tick y de los motivos de fin de juego (`GetTickGroupDisplayName`,
+  `GetEndPlayReasonDisplayName`), en `es.json`/`en.json` (espacio `Actor`).
+- **Archivos de nivel en JSON con sangría**: se recorren línea a línea con un lector de pantalla y se
+  comparan en control de versiones; enumeraciones guardadas por nombre («PostPhysics»), no por número.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -373,7 +489,7 @@ lector de pantalla y limitaciones conocidas.
   niveles de verbosidad en los anuncios (pendiente desde 02A).
 - Etapa 03B: los atajos se cambian editando el JSON (sin interfaz de remapeo; se lee al iniciar). Las
   descripciones generadas por panel o zona no cambian de idioma en vivo. Esc fuera de los casos citados siempre lleva al viewport, también desde el filtro del
-  Output Log. Atajos solo con contexto global por ahora (el modelo admite contexto por panel).
+  Output Log. Atajos con contexto de panel: desde 04B solo los usa la cámara del viewport (contexto "Viewport").
 - Etapa 03C: el esquema claro/oscuro solo cambia lo que pinta el editor, listas, árboles, cuadros de
   texto y la barra de título: menús, botones, cuadros combinados, pestañas y barra de herramientas siguen
   a Windows (los controles comunes no tienen modo oscuro documentado); por eso el marco de foco de pestañas y barra
@@ -381,6 +497,12 @@ lector de pantalla y limitaciones conocidas.
   y se expone (`Theme::ShouldReduceMotion`), pero el editor aún no tiene animaciones que reducir. El
   diálogo de preferencias no se recoloca con `WM_DPICHANGED` (sí al aplicar). Los textos de
   ayuda no cambian de idioma en vivo. El historial no distingue de qué ventana vino cada anuncio.
-- Etapa 04A: la escena es de demostración (sin cámara ni interacción; las flechas del viewport
-  aún no hacen nada). El texto de la franja del Runtime sigue en GDI hasta DirectWrite. El editor
+- Etapa 04A: la escena de demostración (si la malla de 04B no carga) no tiene cámara ni interacción. El texto de la franja del Runtime sigue en GDI hasta DirectWrite. El editor
   deja de animar durante los bucles modales de Windows (menús, arrastre de separadores).
+- Etapa 04C: el Runtime no tiene menú de opciones visuales (valores de serie y alto contraste del sistema). Las
+  opciones excluyentes del menú (contraste, daltonismo) se marcan como casillas, no como botones de opción. Los
+  atajos de grosor usan las teclas + y − de la fila principal (sin alternativa en el teclado numérico). La escena
+  de respaldo (sin malla) ignora siluetas y grosor. Las opciones del viewport no están en el diálogo de
+  preferencias. Algunos anuncios se componen de fragmentos de texto (peor para traducir).
+- Etapa 05A: sin interfaz. Los registros del mundo y del recolector aún no se anuncian (solo van al registro);
+  las frases de recuento no distinguen singular y plural («1 actores»).

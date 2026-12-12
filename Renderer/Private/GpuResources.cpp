@@ -71,30 +71,77 @@ namespace Faro::Renderer
     // ------------------------------------------------------------------ FTexture2D
     bool FTexture2D::Create(ID3D11Device* Device, uint32 Width, uint32 Height, const uint32* Pixels)
     {
-        Release();
-        if (Device == nullptr || Width == 0 || Height == 0 || Pixels == nullptr)
+        if (Width == 0 || Height == 0 || Pixels == nullptr)
         {
-            return false;
-        }
-        D3D11_TEXTURE2D_DESC Desc = {};
-        Desc.Width = Width;
-        Desc.Height = Height;
-        Desc.MipLevels = 1;
-        Desc.ArraySize = 1;
-        Desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        Desc.SampleDesc.Count = 1;
-        Desc.Usage = D3D11_USAGE_IMMUTABLE;
-        Desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        D3D11_SUBRESOURCE_DATA Data = {};
-        Data.pSysMem = Pixels;
-        Data.SysMemPitch = Width * 4;
-        if (FAILED(Device->CreateTexture2D(&Desc, &Data, &Texture)) ||
-            FAILED(Device->CreateShaderResourceView(Texture.Get(), nullptr, &View)))
-        {
-            FARO_LOG(LogRenderer, Error, "No se pudo crear una textura de {}×{}.", Width, Height);
             Release();
             return false;
         }
+        return Create(Device, FTextureData::MakeRGBA8(Width, Height, Pixels));
+    }
+
+    bool FTexture2D::Create(ID3D11Device* Device, const FTextureData& Data)
+    {
+        Release();
+        if (Device == nullptr || !Data.IsValid())
+        {
+            return false;
+        }
+        DXGI_FORMAT Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        switch (Data.Format)
+        {
+        case ETextureFormat::RGBA8:
+            Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+            break;
+        case ETextureFormat::BC1:
+            Format = DXGI_FORMAT_BC1_UNORM;
+            break;
+        case ETextureFormat::BC2:
+            Format = DXGI_FORMAT_BC2_UNORM;
+            break;
+        case ETextureFormat::BC3:
+            Format = DXGI_FORMAT_BC3_UNORM;
+            break;
+        case ETextureFormat::BC4:
+            Format = DXGI_FORMAT_BC4_UNORM;
+            break;
+        case ETextureFormat::BC5:
+            Format = DXGI_FORMAT_BC5_UNORM;
+            break;
+        case ETextureFormat::BC7:
+            Format = DXGI_FORMAT_BC7_UNORM;
+            break;
+        }
+        // Los comprimidos exigen que el nivel 0 sea múltiplo de 4 (un bloque son 4×4 píxeles).
+        if (IsCompressed(Data.Format) && (Data.GetWidth() % 4 != 0 || Data.GetHeight() % 4 != 0))
+        {
+            FARO_LOG(LogRenderer, Error, "Una textura {} de {}×{} no es múltiplo de 4.", GetFormatName(Data.Format), Data.GetWidth(),
+                     Data.GetHeight());
+            return false;
+        }
+        D3D11_TEXTURE2D_DESC Desc = {};
+        Desc.Width = Data.GetWidth();
+        Desc.Height = Data.GetHeight();
+        Desc.MipLevels = static_cast<UINT>(Data.Mips.size());
+        Desc.ArraySize = 1;
+        Desc.Format = Format;
+        Desc.SampleDesc.Count = 1;
+        Desc.Usage = D3D11_USAGE_IMMUTABLE;
+        Desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        TArray<D3D11_SUBRESOURCE_DATA> Levels(Data.Mips.size());
+        for (size_t Level = 0; Level < Data.Mips.size(); ++Level)
+        {
+            Levels[Level].pSysMem = Data.Mips[Level].Bytes.data();
+            Levels[Level].SysMemPitch = Data.Mips[Level].RowPitch;
+        }
+        if (FAILED(Device->CreateTexture2D(&Desc, Levels.data(), &Texture)) ||
+            FAILED(Device->CreateShaderResourceView(Texture.Get(), nullptr, &View)))
+        {
+            FARO_LOG(LogRenderer, Error, "No se pudo crear una textura {} de {}×{}.", GetFormatName(Data.Format), Data.GetWidth(),
+                     Data.GetHeight());
+            Release();
+            return false;
+        }
+        MipCount = Desc.MipLevels;
         return true;
     }
 
@@ -157,7 +204,9 @@ namespace Faro::Renderer
         InTexture->GetDesc(&Desc);
         Width = Desc.Width;
         Height = Desc.Height;
-        if (FAILED(Device->CreateRenderTargetView(InTexture, nullptr, &ColorView)) || (bWithDepth && !CreateDepth(Device)))
+        const bool bReadable = (Desc.BindFlags & D3D11_BIND_SHADER_RESOURCE) != 0;
+        if (FAILED(Device->CreateRenderTargetView(InTexture, nullptr, &ColorView)) ||
+            (bReadable && FAILED(Device->CreateShaderResourceView(InTexture, nullptr, &ShaderView))) || (bWithDepth && !CreateDepth(Device)))
         {
             FARO_LOG(LogRenderer, Error, "No se pudo crear un destino de dibujo de {}×{}.", Width, Height);
             Release();
@@ -185,6 +234,7 @@ namespace Faro::Renderer
     {
         DepthView.Reset();
         DepthTexture.Reset();
+        ShaderView.Reset();
         ColorView.Reset();
         ColorTexture.Reset();
         Width = 0;
@@ -260,6 +310,8 @@ namespace Faro::Renderer
         Raster.CullMode = Desc.Cull == ECullMode::None ? D3D11_CULL_NONE : Desc.Cull == ECullMode::Back ? D3D11_CULL_BACK : D3D11_CULL_FRONT;
         Raster.FrontCounterClockwise = FALSE; // cara delantera = vértices en sentido horario en pantalla
         Raster.DepthClipEnable = TRUE;
+        Raster.DepthBias = Desc.DepthBias;
+        Raster.SlopeScaledDepthBias = Desc.SlopeScaledDepthBias;
 
         D3D11_BLEND_DESC BlendDesc = {};
         D3D11_RENDER_TARGET_BLEND_DESC& Target = BlendDesc.RenderTarget[0];

@@ -38,7 +38,9 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <!-- API pública de los módulos de los que depende (directos y transitivos). -->
-      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- ThirdParty (cgltf, stb_image) se incluye con <...>: TreatAngleIncludeAsExternal la trata
+           como externa y sus avisos no rompen /WX. -->
+      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)ThirdParty;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -49,6 +51,16 @@
     <ClInclude Include="Public\ShaderLibrary.h" />
     <ClInclude Include="Public\DemoScene.h" />
     <ClInclude Include="Public\SceneViewport.h" />
+    <ClInclude Include="Public\TextureData.h" />
+    <ClInclude Include="Public\MeshData.h" />
+    <ClInclude Include="Public\Material.h" />
+    <ClInclude Include="Public\Camera.h" />
+    <ClInclude Include="Public\StaticMesh.h" />
+    <ClInclude Include="Public\MeshScene.h" />
+    <ClInclude Include="Public\Lighting.h" />
+    <ClInclude Include="Public\ShadowMap.h" />
+    <ClInclude Include="Public\ColorVision.h" />
+    <ClInclude Include="Public\PostProcess.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\RendererModule.cpp" />
@@ -58,6 +70,17 @@
     <ClCompile Include="Private\ShaderLibrary.cpp" />
     <ClCompile Include="Private\DemoScene.cpp" />
     <ClCompile Include="Private\SceneViewport.cpp" />
+    <ClCompile Include="Private\TextureData.cpp" />
+    <ClCompile Include="Private\MeshData.cpp" />
+    <ClCompile Include="Private\MeshImport.cpp" />
+    <ClCompile Include="Private\Material.cpp" />
+    <ClCompile Include="Private\Camera.cpp" />
+    <ClCompile Include="Private\StaticMesh.cpp" />
+    <ClCompile Include="Private\MeshScene.cpp" />
+    <ClCompile Include="Private\Lighting.cpp" />
+    <ClCompile Include="Private\ShadowMap.cpp" />
+    <ClCompile Include="Private\ColorVision.cpp" />
+    <ClCompile Include="Private\PostProcess.cpp" />
   </ItemGroup>
   <!--
     Shaders HLSL: Custom Build Tool con fxc (el compilador del SDK de Windows, en la ruta de
@@ -82,8 +105,51 @@ fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.
       <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
       <BuildInParallel>true</BuildInParallel>
     </CustomBuild>
+    <CustomBuild Include="..\Content\Shaders\MeshPBR.hlsl">
+      <FileType>Document</FileType>
+      <Message>fxc %(Filename).hlsl</Message>
+      <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"
+fxc.exe $(FaroFxcFlags) /T vs_5_0 /E VSMain /Fo "$(FaroShaderDir)%(Filename)_VS.cso" "%(FullPath)" || exit /b 1
+fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.cso" "%(FullPath)" || exit /b 1</Command>
+      <Outputs>$(FaroShaderDir)%(Filename)_VS.cso;$(FaroShaderDir)%(Filename)_PS.cso</Outputs>
+      <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
+      <BuildInParallel>true</BuildInParallel>
+    </CustomBuild>
+    <CustomBuild Include="..\Content\Shaders\ShadowDepth.hlsl">
+      <FileType>Document</FileType>
+      <Message>fxc %(Filename).hlsl</Message>
+      <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"
+fxc.exe $(FaroFxcFlags) /T vs_5_0 /E VSMain /Fo "$(FaroShaderDir)%(Filename)_VS.cso" "%(FullPath)" || exit /b 1
+fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.cso" "%(FullPath)" || exit /b 1</Command>
+      <Outputs>$(FaroShaderDir)%(Filename)_VS.cso;$(FaroShaderDir)%(Filename)_PS.cso</Outputs>
+      <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
+      <BuildInParallel>true</BuildInParallel>
+    </CustomBuild>
+    <CustomBuild Include="..\Content\Shaders\Sky.hlsl">
+      <FileType>Document</FileType>
+      <Message>fxc %(Filename).hlsl</Message>
+      <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"
+fxc.exe $(FaroFxcFlags) /T vs_5_0 /E VSMain /Fo "$(FaroShaderDir)%(Filename)_VS.cso" "%(FullPath)" || exit /b 1
+fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.cso" "%(FullPath)" || exit /b 1</Command>
+      <Outputs>$(FaroShaderDir)%(Filename)_VS.cso;$(FaroShaderDir)%(Filename)_PS.cso</Outputs>
+      <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
+      <BuildInParallel>true</BuildInParallel>
+    </CustomBuild>
+    <CustomBuild Include="..\Content\Shaders\PostProcess.hlsl">
+      <FileType>Document</FileType>
+      <Message>fxc %(Filename).hlsl</Message>
+      <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"
+fxc.exe $(FaroFxcFlags) /T vs_5_0 /E VSMain /Fo "$(FaroShaderDir)%(Filename)_VS.cso" "%(FullPath)" || exit /b 1
+fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.cso" "%(FullPath)" || exit /b 1</Command>
+      <Outputs>$(FaroShaderDir)%(Filename)_VS.cso;$(FaroShaderDir)%(Filename)_PS.cso</Outputs>
+      <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
+      <BuildInParallel>true</BuildInParallel>
+    </CustomBuild>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\ThirdParty\ThirdParty.vcxproj">
+      <Project>{F4A7000C-0000-4000-8000-00000000000C}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\Platform\Platform.vcxproj">
       <Project>{F4A70002-0000-4000-8000-000000000002}</Project>
     </ProjectReference>

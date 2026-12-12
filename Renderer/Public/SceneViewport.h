@@ -1,16 +1,23 @@
 // SceneViewport.h — una ventana donde se dibuja la escena: swap chain + escena + recuperación.
 //
 // Lo comparten el editor (ventana hija del panel Viewport) y el Runtime (ventana hija sobre la
-// franja de estado). Se encarga de:
+// franja de estado). Desde 04B muestra una malla (FMeshScene) si se le indica una y se pudo
+// cargar; si no, la escena de demostración de 04A. Se encarga de:
 //   - redimensionar la swap chain cuando cambia la ventana;
 //   - dibujar y presentar un fotograma;
 //   - si Present informa de pérdida de dispositivo, pedir al FRenderDevice que se recree y
 //     reconstruir su swap chain y su escena (suscrito a OnDeviceLost/OnDeviceRestored).
+// Desde 04C la escena se dibuja en una textura intermedia y FPostProcess la lleva a la swap
+// chain aplicando el filtro de daltonismo y el anti-parpadeo. Si el post-proceso falta (shader
+// sin compilar), se dibuja directamente en la swap chain, sin filtros.
 #pragma once
 
 #include <chrono>
+#include <filesystem>
 
 #include "DemoScene.h"
+#include "MeshScene.h"
+#include "PostProcess.h"
 #include "SwapChain.h"
 
 namespace Faro::Renderer
@@ -23,16 +30,38 @@ namespace Faro::Renderer
         FSceneViewport(const FSceneViewport&) = delete;
         FSceneViewport& operator=(const FSceneViewport&) = delete;
 
-        bool Initialize(FRenderDevice& InDevice, FShaderLibrary& InShaders, void* InHwnd, uint32 Width, uint32 Height);
+        // MeshPath: malla (.gltf, .glb, .obj) a mostrar; vacía o fallida = escena de demostración.
+        // El motivo del fallo queda en GetMeshError() para que la aplicación lo anuncie.
+        bool Initialize(FRenderDevice& InDevice, FShaderLibrary& InShaders, void* InHwnd, uint32 Width, uint32 Height,
+                        const std::filesystem::path& MeshPath = {});
         void Shutdown();
-        [[nodiscard]] bool IsReady() const noexcept { return SwapChain.IsValid() && Scene.IsValid(); }
+        [[nodiscard]] bool IsReady() const noexcept { return SwapChain.IsValid() && (IsShowingMesh() || Scene.IsValid()); }
 
         void Resize(uint32 Width, uint32 Height);
-        void Tick(double DeltaSeconds, bool bAnimate) { Scene.Tick(DeltaSeconds, bAnimate); }
+        void Tick(double DeltaSeconds, bool bAnimate);
         // Dibuja y presenta. Con DeviceLost ya intentó recuperarse (el siguiente fotograma vale).
         EPresentResult RenderFrame(const FSceneStyle& Style, bool bVSync = true);
 
         [[nodiscard]] FDemoScene& GetScene() noexcept { return Scene; }
+        [[nodiscard]] FMeshScene& GetMeshScene() noexcept { return MeshScene; }
+        // true si se dibuja la malla (cargada y con sus recursos de GPU listos).
+        [[nodiscard]] bool IsShowingMesh() const noexcept { return MeshScene.IsValid(); }
+        [[nodiscard]] const FString& GetMeshError() const noexcept { return MeshError; }
+        [[nodiscard]] bool HasPostProcess() const noexcept { return PostProcess.IsValid(); }
+
+        // Tiempo medio de los últimos fotogramas dibujados (ms) y fotogramas por segundo que
+        // supondría, para anunciar el rendimiento (criterio de 60 FPS de 04C). 0 si aún no hay datos.
+        [[nodiscard]] double GetAverageFrameMilliseconds() const noexcept;
+        [[nodiscard]] double GetAverageFramesPerSecond() const noexcept;
+        // Prueba de rendimiento: dibuja Frames fotogramas seguidos SIN sincronía vertical (la
+        // escena no se mueve) y devuelve los ms medios por fotograma, GPU incluida. Sirve aunque
+        // el editor esté quieto (con animaciones reducidas no dibuja sin parar). < 0 si falla.
+        // Se mide sin anti-parpadeo (alteraría el historial) y la espera a la GPU tiene tope.
+        double MeasureFrameMilliseconds(const FSceneStyle& Style, uint32 Frames = 120);
+
+        // Anti-parpadeo: avisar de un cambio de contenido y saber si el fundido sigue en curso.
+        void RestartAntiFlickerSettle() noexcept { PostProcess.RestartSettle(); }
+        [[nodiscard]] bool IsAntiFlickerSettling() const noexcept { return PostProcess.IsSettling(); }
 
     private:
         void OnDeviceLost();
@@ -45,6 +74,15 @@ namespace Faro::Renderer
         uint32 PendingHeight = 0;
         FSwapChain SwapChain;
         FDemoScene Scene;
+        FMeshScene MeshScene;
+        FPostProcess PostProcess;
+        FString MeshError;
+        // Intervalos entre fotogramas seguidos (solo tiene sentido mientras se dibuja sin parar).
+        static constexpr uint32 FrameSampleCount = 60;
+        double FrameSamples[FrameSampleCount] = {};
+        uint32 FrameSampleNext = 0;
+        uint32 FrameSampleFilled = 0;
+        std::chrono::steady_clock::time_point LastPresent{};
         FDelegateHandle LostHandle;
         FDelegateHandle RestoredHandle;
         // Si la recuperación falla, se reintenta cada pocos segundos (no en cada fotograma: eso

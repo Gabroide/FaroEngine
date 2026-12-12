@@ -157,8 +157,11 @@ namespace Faro::Renderer
         TComPtr<ID3D11InputLayout> Layout;
         if (FAILED(D3D->CreateVertexShader(VertexCode.data(), VertexCode.size(), nullptr, &Vertex)) ||
             FAILED(D3D->CreatePixelShader(PixelCode.data(), PixelCode.size(), nullptr, &Pixel)) ||
-            FAILED(D3D->CreateInputLayout(Program.Desc.Layout.data(), static_cast<UINT>(Program.Desc.Layout.size()), VertexCode.data(),
-                                          VertexCode.size(), &Layout)))
+            // Sin formato de vértice (pasadas de pantalla completa que generan los vértices con
+            // SV_VertexID, 04C): no hay input layout; fijar uno nulo es válido.
+            (!Program.Desc.Layout.empty() &&
+             FAILED(D3D->CreateInputLayout(Program.Desc.Layout.data(), static_cast<UINT>(Program.Desc.Layout.size()), VertexCode.data(),
+                                           VertexCode.size(), &Layout))))
         {
             return false;
         }

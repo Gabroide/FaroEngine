@@ -72,6 +72,10 @@ namespace Faro::Editor
         // Preferencias de accesibilidad (Saved/Config/EditorAccessibility.json).
         void LoadPreferences();
         void SavePreferences();
+        // Menú Ver > Modos visuales del viewport (04C).
+        void RegisterViewportVisualCommands();
+        // Momento (FPlatformTime::Seconds) en que guardar las preferencias cambiadas; 0 = nada pendiente.
+        double PendingPreferencesSaveAt = 0.0;
         // Aplica verbosidad, sonidos, tema, grosor del foco y fuente a todo el editor.
         void ApplyPreferences();
 
