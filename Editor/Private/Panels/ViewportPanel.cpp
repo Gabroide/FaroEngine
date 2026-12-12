@@ -20,18 +20,35 @@
 // Modos visuales (04C): se guardan en las preferencias del editor y se traducen aquí a
 // FSceneStyle en cada fotograma (RenderNow). Con anti-parpadeo, tras cada cambio se siguen
 // dibujando fotogramas un rato para que el fundido gradual llegue a la imagen final.
+//
+// Edición con ratón (06A), al estilo de Unreal:
+//   - Botón izquierdo: clic selecciona (Ctrl+clic añade o quita), arrastrar en el vacío traza un
+//     recuadro de selección y arrastrar un asa del gizmo mueve, rota o escala la selección.
+//   - Botón derecho mantenido: mirar alrededor y volar con W, A, S, D (Q y E bajan y suben; la
+//     rueda cambia la velocidad). Un clic derecho sin mover abre el menú contextual.
+//   - Alt + izquierdo orbita, botón central (o Alt + central) desplaza, Alt + derecho acerca y
+//     aleja, la rueda acerca. Esc cancela cualquier arrastre (un gizmo devuelve el actor a su sitio).
+// Lo que se hace con ratón también es una orden del registro (Editar, Actores, menú contextual,
+// paleta); la edición completa solo con teclado es de 06B. La selección se hace con el búfer de
+// identificadores (FPickingPass) y los gizmos y la caja de selección se dibujan como
+// superposición (Viewport/Gizmo.h); al soltar se anuncia el resultado.
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <string>
 #include <windowsx.h>
 
 #include "AccessibleControls.h"
+#include "Components/StaticMeshComponent.h"
+#include "GameFramework/Actor.h"
 #include "Paths.h"
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorPreferences.h"
 #include "Preferences/EditorTheme.h"
 #include "SceneViewport.h"
 #include "SystemSettings.h"
+#include "Viewport/EditorWorld.h"
+#include "Viewport/Gizmo.h"
 
 namespace Faro::Editor
 {
@@ -49,9 +66,16 @@ namespace Faro::Editor
         // La rueda gira a saltos rápidos: se anuncia la distancia cuando deja de moverse.
         constexpr UINT_PTR WheelAnnounceTimer = 1;
         constexpr UINT WheelAnnounceDelayMs = 300;
+        // Edición con ratón (06A).
+        constexpr float SampleSpacingRadii = 3.0f;  // separación de los faros iniciales, en radios de la malla
+        constexpr float DefaultFlySpeed = 600.0f;    // cm/s volando con el botón derecho
+        constexpr float FlyDegreesPerPixel = 0.25f;
+        constexpr float DollyPerPixel = 0.01f;       // Alt + derecho: factor de acercamiento por píxel
+        constexpr int PickSearchRadius = 4;          // píxeles alrededor del clic si justo debajo no hay nada
+        constexpr size_t MaxNamesSpoken = 5;         // nombres que se leen de una selección grande
 
-        // Ratón sobre la superficie (arrastrar = orbitar, rueda = acercar). Definida tras el panel.
-        bool HandleSurfaceMouse(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam);
+        // Ratón (y Esc o Alt durante un gesto) sobre la superficie. Definida tras el panel.
+        bool HandleSurfaceMouse(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam, LRESULT& OutResult);
 
         // Superficie enfocable. Guarda su FAccessibleWindowRoot en GWLP_USERDATA.
         LRESULT CALLBACK SurfaceWindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam)
@@ -62,9 +86,10 @@ namespace Faro::Editor
             {
                 return UiaResult;
             }
-            if (HandleSurfaceMouse(Window, Message, WParam, LParam))
+            LRESULT MouseResult = 0;
+            if (HandleSurfaceMouse(Window, Message, WParam, LParam, MouseResult))
             {
-                return 0;
+                return MouseResult;
             }
             switch (Message)
             {
@@ -156,6 +181,11 @@ namespace Faro::Editor
                 Context.IsViewportViewActive = nullptr;
                 Context.RedrawViewport = nullptr;
                 Context.DescribeViewportPerformance = nullptr;
+                Context.ViewportEdit = nullptr;
+                Context.CanViewportEdit = nullptr;
+                Context.IsViewportEditChecked = nullptr;
+                Context.IsViewportCapturingInput = nullptr;
+                EditorWorld.Shutdown();
                 Viewport.Shutdown();
                 Shaders.Shutdown();
                 Device.Shutdown();
@@ -183,7 +213,8 @@ namespace Faro::Editor
                 {
                     bNeedsFrame = true;
                 }
-                const bool bAnimate = !Theme::ShouldReduceMotion() && !Context.bViewportAnimationPaused;
+                // Con el mundo del editor nada gira solo: los actores están quietos hasta que se editan.
+                const bool bAnimate = !Theme::ShouldReduceMotion() && !Context.bViewportAnimationPaused && !EditorWorld.IsActive();
                 if (bAnimate != bLastAnimate || Context.bViewportAnimationPaused != bLastPaused)
                 {
                     bLastAnimate = bAnimate;
@@ -196,6 +227,7 @@ namespace Faro::Editor
                 {
                     return IdleWait;
                 }
+                const bool bFlying = TickFly(DeltaSeconds);
                 Viewport.Tick(DeltaSeconds, bAnimate);
                 // Anti-parpadeo: tras un cambio, la imagen tarda en llegar a su valor final (el
                 // brillo sube o baja de forma gradual); se dibuja sin parar hasta que el
@@ -214,7 +246,8 @@ namespace Faro::Editor
                         return 500; // sin dispositivo: el viewport reintenta cada pocos segundos
                     }
                 }
-                return (bAnimate || bSettling) ? 0u : IdleWait;
+                // Volando se sigue leyendo el teclado en cada vuelta del bucle.
+                return (bAnimate || bSettling) ? 0u : (bFlying ? 10u : IdleWait);
             }
 
             // La llama la ventana de imagen en WM_PAINT y WM_SIZE (también dentro de bucles modales,
@@ -229,6 +262,7 @@ namespace Faro::Editor
                     SettleUntil = std::chrono::steady_clock::now() + std::chrono::seconds(10);
                 }
                 bNeedsFrame = false;
+                BuildOverlay();
                 return Viewport.RenderFrame(MakeStyle(), true);
             }
 
@@ -275,14 +309,18 @@ namespace Faro::Editor
                 Surface = CreateChild(SurfaceClassName, WS_TABSTOP | WS_CLIPCHILDREN, 0, 100, FString(), Name);
                 AccessibilityKit::SetContextHelp(
                     Surface, FARO_TEXT("Editor", "AyudaViewport",
-                                       "Vista 3D del nivel. Por ahora muestra una malla de muestra: un faro con franjas rojas y "
-                                       "blancas que gira despacio (quieto si las animaciones están reducidas o en pausa). Con el "
-                                       "foco aquí: flechas para orbitar la cámara, Re Pág y Av Pág para acercar y alejar, P para "
-                                       "alternar perspectiva y proyección ortográfica, Inicio para restablecer la cámara e I para "
-                                       "oír qué se ve. Con el ratón: arrastrar con el botón izquierdo orbita y la rueda acerca. "
-                                       "Alt+1 a Alt+4: vistas perspectiva, superior, frontal y lateral. Las mismas órdenes están en Ver, "
-                                       "Cámara del viewport. Alto contraste, daltonismo, grosor de líneas, anti-parpadeo, sombras y "
-                                       "cielo están en Ver, Modos visuales del viewport. Esc vuelve aquí desde cualquier panel.")
+                                       "Vista 3D del nivel del editor: faros de muestra que se pueden seleccionar, mover, rotar y "
+                                       "escalar. Con el ratón: clic para seleccionar, Ctrl+clic para añadir o quitar, arrastrar en "
+                                       "el vacío para seleccionar con un recuadro y arrastrar las asas del gizmo para transformar. "
+                                       "W, E y R eligen mover, rotar o escalar; L alterna ejes del mundo o del actor; G el ajuste a "
+                                       "rejilla. Botón derecho mantenido para mirar y volar con W, A, S, D, Q y E; Alt con el botón "
+                                       "izquierdo orbita, el botón central desplaza y la rueda acerca. F encuadra la selección, "
+                                       "Insertar crea un actor, Supr elimina la selección, Ctrl+A selecciona todo, N y Mayús+N recorren los "
+                                       "actores uno a uno y Esc quita la selección. Con el foco aquí: flechas para orbitar, Ctrl+flechas "
+                                       "para desplazar, Mayús+flechas para mirar alrededor, Re Pág y Av Pág para acercar, P para la proyección, "
+                                       "Inicio para restablecer la cámara e I para oír qué se ve. Las mismas órdenes están en los "
+                                       "menús Editar, Actores y Ver, en el menú contextual (clic derecho sin mover o Mayús+F10) y en "
+                                       "la paleta. Esc vuelve aquí desde cualquier panel.")
                                  .ToString());
                 SurfaceRoot = std::make_unique<AccessibilityKit::FAccessibleWindowRoot>(Surface);
                 SurfaceRoot->SetName(Name);
@@ -340,6 +378,14 @@ namespace Faro::Editor
                     UpdateDescription();
                 };
                 Context.DescribeViewportPerformance = [this] { return MeasurePerformance(); };
+                Context.ViewportEdit = [this](EViewportEditAction Action) { OnEditAction(Action); };
+                Context.CanViewportEdit = [this](EViewportEditAction Action) { return CanEdit(Action); };
+                Context.IsViewportEditChecked = [this](EViewportEditAction Action) { return IsEditChecked(Action); };
+                Context.IsViewportCapturingInput = [this] { return MouseOp != EMouseOp::None; };
+                if (bRendererStarted && Viewport.IsShowingMesh())
+                {
+                    StartEditorWorld();
+                }
                 bLastAnimate = !Theme::ShouldReduceMotion();
                 UpdateDescription();
             }
@@ -387,9 +433,37 @@ namespace Faro::Editor
                 }
                 case EViewportCameraAction::Reset:
                     Scene.ResetCamera();
+                    if (HasWorld())
+                    {
+                        FrameActors(EditorWorld.GetAllActors()); // conserva el ángulo de tres cuartos
+                    }
                     Text = FARO_TEXT("Editor", "CamaraRestablecida", "Cámara restablecida.").ToString();
                     break;
                 case EViewportCameraAction::Describe:
+                    break;
+                // Pasos de teclado equivalentes al ratón: una décima de la vista al desplazar y los
+                // mismos grados que al orbitar al mirar (FlyLook y Pan reciben píxeles de ratón).
+                case EViewportCameraAction::PanLeft:
+                case EViewportCameraAction::PanRight:
+                case EViewportCameraAction::PanUp:
+                case EViewportCameraAction::PanDown:
+                {
+                    const float Step = static_cast<float>(std::max<uint32>(Viewport.GetHeight(), 1)) * 0.1f;
+                    Pan({Action == EViewportCameraAction::PanLeft ? Step : (Action == EViewportCameraAction::PanRight ? -Step : 0.0f),
+                         Action == EViewportCameraAction::PanUp ? Step : (Action == EViewportCameraAction::PanDown ? -Step : 0.0f)});
+                    break;
+                }
+                case EViewportCameraAction::LookLeft:
+                    FlyLook({-OrbitYawStep / FlyDegreesPerPixel, 0.0f});
+                    break;
+                case EViewportCameraAction::LookRight:
+                    FlyLook({OrbitYawStep / FlyDegreesPerPixel, 0.0f});
+                    break;
+                case EViewportCameraAction::LookUp:
+                    FlyLook({0.0f, -OrbitPitchStep / FlyDegreesPerPixel});
+                    break;
+                case EViewportCameraAction::LookDown:
+                    FlyLook({0.0f, OrbitPitchStep / FlyDegreesPerPixel});
                     break;
                 case EViewportCameraAction::ViewPerspective:
                 case EViewportCameraAction::ViewTop:
@@ -411,7 +485,8 @@ namespace Faro::Editor
                 }
                 if (Action == EViewportCameraAction::Describe)
                 {
-                    Text = FString::Printf("{} {}", DescribeMesh(), Text);
+                    Text = HasWorld() ? FString::Printf("{} {} {}", DescribeLevel(), DescribeSelection(), Text)
+                                      : FString::Printf("{} {}", DescribeMesh(), Text);
                 }
                 AnnounceCameraText(Text);
             }
@@ -427,32 +502,16 @@ namespace Faro::Editor
                                   .ActivityId = "Faro.CamaraViewport"});
             }
 
-            // Arrastre con el ratón, como si se agarrara el objeto: a la derecha lo gira hacia la
-            // derecha (la cámara lo rodea por la izquierda) y hacia arriba lo inclina mostrando su
-            // parte de abajo. Al soltar se anuncia la posición final (una vez, no en cada movimiento).
-            void OnMouseDrag(int DeltaX, int DeltaUp)
-            {
-                if (Context.HasViewportCamera && Context.HasViewportCamera())
-                {
-                    Viewport.GetMeshScene().GetOrbit().Orbit(static_cast<float>(DeltaX) * DragDegreesPerPixel,
-                                                             -static_cast<float>(DeltaUp) * DragDegreesPerPixel);
-                    bNeedsFrame = true;
-                    bDragged = true;
-                }
-            }
-
-            void OnMouseDragEnd()
-            {
-                if (bDragged)
-                {
-                    bDragged = false;
-                    UpdateDescription();
-                    AnnounceCameraText(DescribeCamera());
-                }
-            }
-
             void OnMouseWheel(int Delta)
             {
+                if (MouseOp == EMouseOp::Fly && Delta != 0)
+                {
+                    // Volando, la rueda cambia la velocidad (como en Unreal), no la distancia.
+                    FlySpeed = FMath::Clamp(FlySpeed * std::pow(1.25f, static_cast<float>(Delta) / WHEEL_DELTA), 50.0f, 20000.0f);
+                    AnnounceCameraText(FormatText(FARO_TEXT("Editor", "VelocidadVuelo", "Velocidad de vuelo: {} metros por segundo."),
+                                                  FormatNumber(FlySpeed / 100.0f)));
+                    return;
+                }
                 if (Context.HasViewportCamera && Context.HasViewportCamera() && Delta != 0)
                 {
                     // Rueda hacia delante (positiva) acerca, como en la mayoría de visores 3D.
@@ -473,8 +532,928 @@ namespace Faro::Editor
                 }
             }
 
-            POINT DragOrigin{};
-            bool bDragged = false;
+            // =====================================================================================
+            // Edición con ratón (06A)
+            // =====================================================================================
+            enum class EMouseOp : uint8
+            {
+                None,
+                Pending, // botón izquierdo pulsado en el vacío: clic o, si se mueve, recuadro
+                Box,
+                Gizmo,
+                Orbit,
+                Pan,
+                Dolly,
+                Fly,
+            };
+
+            [[nodiscard]] bool HasWorld() const noexcept
+            {
+                return bRendererStarted && !bViewFailed && EditorWorld.IsActive() && Viewport.IsShowingMesh();
+            }
+
+            void StartEditorWorld()
+            {
+                Renderer::FMeshScene& Scene = Viewport.GetMeshScene();
+                const float Radius = FMath::Max(Scene.GetMesh().GetData().GetBoundsRadius(), 10.0f);
+                if (!EditorWorld.Initialize(Radius * SampleSpacingRadii))
+                {
+                    FARO_LOG(LogEditor, Error, "No se pudo crear el mundo del editor: el viewport muestra solo la malla de muestra.");
+                    return;
+                }
+                Scene.SetInstancesOnly(true);
+                SyncScene();
+                Scene.ResetCamera();
+                FrameActors(EditorWorld.GetAllActors());
+            }
+
+            // Cámara y tamaño actuales (lo mismo que se dibuja: la órbita aplicada a la cámara).
+            [[nodiscard]] FViewportView MakeView()
+            {
+                Renderer::FMeshScene& Scene = Viewport.GetMeshScene();
+                FViewportView View;
+                View.Camera = Scene.GetCamera();
+                Scene.GetOrbit().Apply(View.Camera);
+                View.Width = static_cast<float>(std::max<uint32>(Viewport.GetWidth(), 1));
+                View.Height = static_cast<float>(std::max<uint32>(Viewport.GetHeight(), 1));
+                return View;
+            }
+
+            // Medidas del gizmo en píxeles físicos: escala del monitor y grosor de líneas elegido
+            // en Ver > Modos visuales (nunca por debajo de 3 px a 100 %).
+            [[nodiscard]] FGizmoSettings ScaledGizmo() const
+            {
+                FGizmoSettings Scaled = Gizmo;
+                const float Dpi = Context.DpiScale;
+                const float LinePixels = Context.Preferences != nullptr ? static_cast<float>(Context.Preferences->ViewportLinePixels)
+                                                                        : DefaultViewportLinePixels;
+                Scaled.SizePixels *= Dpi;
+                Scaled.HitPixels = FMath::Max(Scaled.HitPixels, LinePixels * 2.0f) * Dpi;
+                Scaled.LinePixels = FMath::Max(3.0f, LinePixels) * Dpi;
+                Scaled.OutlinePixels *= Dpi;
+                return Scaled;
+            }
+
+            // El ratón llega en píxeles de la superficie; la imagen está metida hacia dentro el
+            // grosor del marco de foco.
+            [[nodiscard]] FVector2 ToViewPixel(LPARAM LParam) const
+            {
+                const int Inset = Theme::GetFocusThickness(Surface);
+                return {static_cast<float>(GET_X_LPARAM(LParam) - Inset), static_cast<float>(GET_Y_LPARAM(LParam) - Inset)};
+            }
+
+            [[nodiscard]] static FMatrix44 MeshMatrixOf(const AActor& Actor)
+            {
+                if (const auto* Mesh = Actor.FindComponentByClass<UStaticMeshComponent>())
+                {
+                    return Mesh->GetComponentTransform().ToMatrixWithScale();
+                }
+                return Actor.GetActorTransform().ToMatrixWithScale();
+            }
+
+            // Esquinas de la caja de la malla de un actor, ya en el mundo.
+            void GetActorCorners(const AActor& Actor, FVector3 OutCorners[8])
+            {
+                const Renderer::FMeshData& Data = Viewport.GetMeshScene().GetMesh().GetData();
+                const FMatrix44 World = MeshMatrixOf(Actor);
+                for (int Index = 0; Index < 8; ++Index)
+                {
+                    const FVector3 Local{(Index & 1) ? Data.BoundsMax.X : Data.BoundsMin.X, (Index & 2) ? Data.BoundsMax.Y : Data.BoundsMin.Y,
+                                         (Index & 4) ? Data.BoundsMax.Z : Data.BoundsMin.Z};
+                    OutCorners[Index] = World.TransformPosition(Local);
+                }
+            }
+
+            // Esfera que contiene las cajas de los actores. false si no hay ninguno.
+            bool ComputeBounds(const TArray<AActor*>& Actors, FVector3& OutCenter, float& OutRadius)
+            {
+                if (Actors.empty())
+                {
+                    return false;
+                }
+                FVector3 Min(1.e30f);
+                FVector3 Max(-1.e30f);
+                for (const AActor* Actor : Actors)
+                {
+                    FVector3 Corners[8];
+                    GetActorCorners(*Actor, Corners);
+                    for (const FVector3& Corner : Corners)
+                    {
+                        Min = {FMath::Min(Min.X, Corner.X), FMath::Min(Min.Y, Corner.Y), FMath::Min(Min.Z, Corner.Z)};
+                        Max = {FMath::Max(Max.X, Corner.X), FMath::Max(Max.Y, Corner.Y), FMath::Max(Max.Z, Corner.Z)};
+                    }
+                }
+                OutCenter = (Min + Max) * 0.5f;
+                OutRadius = FMath::Max((Max - Min).Length() * 0.5f, 1.0f);
+                return true;
+            }
+
+            bool FrameActors(const TArray<AActor*>& Actors)
+            {
+                FVector3 Center;
+                float Radius = 0.0f;
+                if (!ComputeBounds(Actors, Center, Radius))
+                {
+                    return false;
+                }
+                Renderer::FMeshScene& Scene = Viewport.GetMeshScene();
+                Scene.GetOrbit().Frame(Center, Radius, Scene.GetCamera().FieldOfViewY);
+                bNeedsFrame = true;
+                return true;
+            }
+
+            // Mundo → escena: matrices de las mallas, sombra y suelo que cubren todo el nivel.
+            void SyncScene()
+            {
+                TArray<FMatrix44> Worlds;
+                EditorWorld.GatherMeshes(DrawnActors, Worlds);
+                Renderer::FMeshScene& Scene = Viewport.GetMeshScene();
+                FVector3 Center;
+                float Radius = 0.0f;
+                if (ComputeBounds(DrawnActors, Center, Radius))
+                {
+                    Scene.SetShadowFocus(Center, Radius);
+                    // El suelo mide doce radios de la malla y está centrado en ella (en el origen).
+                    const float GroundHalf = FMath::Max(Scene.GetMesh().GetData().GetBoundsRadius(), 1.0f) * 6.0f;
+                    const float Needed = FVector3(Center.X, Center.Y, 0.0f).Length() + Radius * 1.5f;
+                    Scene.SetGroundScale(FMath::Max(1.0f, Needed / GroundHalf));
+                }
+                Scene.SetInstances(std::move(Worlds));
+                bNeedsFrame = true;
+            }
+
+            // Superposición de cada fotograma: cajas de la selección, gizmo y recuadro.
+            void BuildOverlay()
+            {
+                TArray<Renderer::FOverlayBatch> Batches;
+                if (HasWorld())
+                {
+                    const FViewportView View = MakeView();
+                    const FGizmoSettings Settings = ScaledGizmo();
+                    const bool bContrast = FSystemSettings::Get().IsHighContrast() ||
+                                           (Context.Preferences != nullptr && Context.Preferences->ViewportContrast != EViewportContrastMode::Off);
+                    const FLinearColor Selected = ToLinearColor(Theme::GetColor(EThemeColor::Highlight));
+                    // Contorno: negro sobre la escena normal; el color de fondo del tema con alto contraste.
+                    const FLinearColor Outline = bContrast ? ToLinearColor(Theme::GetColor(EThemeColor::Window)) : FLinearColor(0, 0, 0, 0.9f);
+                    FGizmoColors Colors;
+                    Colors.Outline = Outline;
+                    if (bContrast)
+                    {
+                        // Alto contraste: asas en el color de texto del sistema y resalte en el de
+                        // selección; cada eje se distingue por su letra (X, Y, Z) y su dirección.
+                        const FLinearColor Text = ToLinearColor(Theme::GetColor(EThemeColor::WindowText));
+                        Colors.Axis[0] = Colors.Axis[1] = Colors.Axis[2] = Colors.Center = Text;
+                        Colors.Highlight = Selected;
+                    }
+
+                    Renderer::FOverlayBatch WorldBatch;
+                    WorldBatch.Transform = View.GetViewProjection();
+                    const FEditorSelection& Selection = EditorWorld.GetSelection();
+                    for (const AActor* Actor : Selection.Get())
+                    {
+                        // El principal, con el doble de grosor: se distingue por la forma, no por el color.
+                        const bool bPrimary = Actor == Selection.GetPrimary();
+                        FVector3 Corners[8];
+                        GetActorCorners(*Actor, Corners);
+                        AddBoxOutline(View, Corners, Settings.LinePixels * (bPrimary ? 1.0f : 0.5f), Settings.OutlinePixels, Selected, Outline,
+                                      WorldBatch.Triangles);
+                    }
+                    if (const AActor* Primary = Selection.GetPrimary())
+                    {
+                        const EGizmoAxis Highlight = Drag.IsActive() ? Drag.GetAxis() : HoverAxis;
+                        BuildGizmoGeometry(Settings, View, Primary->GetActorTransform(), Highlight, Colors, WorldBatch.Triangles);
+                    }
+                    Batches.push_back(std::move(WorldBatch));
+
+                    if (MouseOp == EMouseOp::Box)
+                    {
+                        Renderer::FOverlayBatch ScreenBatch;
+                        ScreenBatch.Transform = FMatrix44::Identity;
+                        const FLinearColor Fill(Selected.R, Selected.G, Selected.B, 0.18f);
+                        AddScreenRectangle(View, MouseStart, MouseLast, FMath::Max(2.0f, Settings.LinePixels * 0.67f), Fill, Selected,
+                                           ScreenBatch.Triangles);
+                        Batches.push_back(std::move(ScreenBatch));
+                    }
+                }
+                Viewport.SetOverlay(std::move(Batches));
+            }
+
+            // --- Botones, movimiento y gestos -----------------------------------------------------
+            void OnButtonDown(UINT Message, const FVector2& Pixel, WPARAM Keys)
+            {
+                if (MouseOp != EMouseOp::None || !Context.HasViewportCamera || !Context.HasViewportCamera())
+                {
+                    return; // otro botón ya lleva un gesto: este no lo interrumpe
+                }
+                const bool bAlt = GetKeyState(VK_MENU) < 0;
+                bAltGesture = bAlt; // se recalcula en cada gesto: un Alt soltado en otra ventana no queda colgado
+                MouseStart = Pixel;
+                MouseLast = Pixel;
+                bMouseMoved = false;
+                bFlyMoved = false;
+                bMouseControl = (Keys & MK_CONTROL) != 0;
+                MouseButton = Message;
+                switch (Message)
+                {
+                case WM_LBUTTONDOWN:
+                    if (bAlt || !HasWorld())
+                    {
+                        MouseOp = EMouseOp::Orbit;
+                    }
+                    else
+                    {
+                        const EGizmoAxis Axis = HitGizmo(Pixel);
+                        MouseOp = (Axis != EGizmoAxis::None && BeginGizmoDrag(Axis, Pixel)) ? EMouseOp::Gizmo : EMouseOp::Pending;
+                    }
+                    break;
+                case WM_MBUTTONDOWN:
+                    MouseOp = EMouseOp::Pan;
+                    break;
+                case WM_RBUTTONDOWN:
+                    MouseOp = bAlt ? EMouseOp::Dolly : EMouseOp::Fly;
+                    break;
+                default:
+                    break;
+                }
+                bNeedsFrame = true;
+            }
+
+            void OnMouseMove(const FVector2& Pixel)
+            {
+                if (MouseOp == EMouseOp::None)
+                {
+                    UpdateHover(Pixel);
+                    return;
+                }
+                const FVector2 Delta = Pixel - MouseLast;
+                // Umbral generoso (8 px a 100 % como mínimo): un clic con temblor sigue siendo un clic.
+                const float Threshold = static_cast<float>(
+                    std::max({GetSystemMetrics(SM_CXDRAG), GetSystemMetrics(SM_CYDRAG), Context.Px(8.0f)}));
+                bMouseMoved = bMouseMoved || (Pixel - MouseStart).Length() >= Threshold;
+                MouseLast = Pixel;
+                Renderer::FMeshScene& Scene = Viewport.GetMeshScene();
+                Renderer::FOrbitCamera& Orbit = Scene.GetOrbit();
+                switch (MouseOp)
+                {
+                case EMouseOp::Pending:
+                    if (bMouseMoved)
+                    {
+                        MouseOp = EMouseOp::Box;
+                    }
+                    break;
+                case EMouseOp::Box:
+                    break;
+                case EMouseOp::Gizmo:
+                    UpdateGizmoDrag(Pixel);
+                    break;
+                case EMouseOp::Orbit:
+                    // Como si se agarrara la escena: a la derecha la gira hacia la derecha.
+                    Orbit.Orbit(Delta.X * DragDegreesPerPixel, Delta.Y * DragDegreesPerPixel);
+                    break;
+                case EMouseOp::Pan:
+                    Pan(Delta);
+                    break;
+                case EMouseOp::Dolly:
+                    // Hacia arriba o a la derecha acerca.
+                    Orbit.Zoom(std::exp((Delta.Y - Delta.X) * DollyPerPixel));
+                    break;
+                case EMouseOp::Fly:
+                    FlyLook(Delta);
+                    break;
+                default:
+                    break;
+                }
+                bNeedsFrame = true;
+            }
+
+            void OnButtonUp(UINT Message, const FVector2& Pixel)
+            {
+                const UINT DownMessage = Message - 1; // WM_xBUTTONUP = WM_xBUTTONDOWN + 1
+                if (MouseOp == EMouseOp::None || DownMessage != MouseButton)
+                {
+                    return;
+                }
+                MouseLast = Pixel;
+                const EMouseOp Op = MouseOp;
+                MouseOp = EMouseOp::None; // antes de soltar la captura: WM_CAPTURECHANGED no cancela nada
+                if (GetCapture() == Surface)
+                {
+                    ReleaseCapture();
+                }
+                switch (Op)
+                {
+                case EMouseOp::Pending:
+                    ClickSelect(Pixel);
+                    break;
+                case EMouseOp::Box:
+                    BoxSelect();
+                    break;
+                case EMouseOp::Gizmo:
+                    EndGizmoDrag();
+                    break;
+                case EMouseOp::Fly:
+                    if (!bMouseMoved && !bFlyMoved)
+                    {
+                        // Clic derecho sin mover: menú contextual en el punto del clic.
+                        const int Inset = Theme::GetFocusThickness(Surface);
+                        POINT Screen{static_cast<LONG>(Pixel.X) + Inset, static_cast<LONG>(Pixel.Y) + Inset};
+                        ClientToScreen(Surface, &Screen);
+                        PostMessageW(Surface, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(Surface),
+                                     MAKELPARAM(static_cast<WORD>(static_cast<short>(Screen.x)), static_cast<WORD>(static_cast<short>(Screen.y))));
+                        break;
+                    }
+                    [[fallthrough]];
+                case EMouseOp::Orbit:
+                case EMouseOp::Pan:
+                case EMouseOp::Dolly:
+                    // La posición final se dice una vez, al soltar (no en cada movimiento).
+                    UpdateDescription();
+                    AnnounceCameraText(DescribeCamera());
+                    break;
+                default:
+                    break;
+                }
+                bNeedsFrame = true;
+            }
+
+            // Esc o captura perdida (otra ventana se la llevó): se abandona el gesto. Un gizmo
+            // devuelve los actores a donde estaban; la cámara se queda donde llegó.
+            void CancelMouseOp()
+            {
+                const EMouseOp Op = MouseOp;
+                if (Op == EMouseOp::None)
+                {
+                    return;
+                }
+                MouseOp = EMouseOp::None;
+                if (GetCapture() == Surface)
+                {
+                    ReleaseCapture();
+                }
+                if (Op == EMouseOp::Gizmo)
+                {
+                    for (size_t Index = 0; Index < DragActors.size(); ++Index)
+                    {
+                        DragActors[Index]->SetActorTransform(DragStarts[Index]);
+                    }
+                    Drag.End();
+                    SyncScene();
+                    UpdateDescription();
+                    Context.Announce({.Text = FARO_TEXT("Editor", "GizmoCancelado", "Cambio cancelado: la selección vuelve a donde estaba.").ToString(),
+                                      .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                      .Cue = AccessibilityKit::EAnnounceCue::Warning,
+                                      .ActivityId = "Faro.Gizmo"});
+                }
+                else if (Op == EMouseOp::Box)
+                {
+                    Context.SetStatus(FARO_TEXT("Editor", "RecuadroCancelado", "Recuadro cancelado.").ToString(), true);
+                }
+                bNeedsFrame = true;
+            }
+
+            void Pan(const FVector2& Delta)
+            {
+                // La escena sigue al ratón: la cámara va al lado contrario, a la escala del objetivo.
+                FViewportView View = MakeView();
+                Renderer::FOrbitCamera& Orbit = Viewport.GetMeshScene().GetOrbit();
+                const float WorldPerPixel = View.WorldPerPixel(Orbit.Target);
+                Orbit.Target += View.Camera.GetRight() * (-Delta.X * WorldPerPixel) + View.Camera.GetUp() * (Delta.Y * WorldPerPixel);
+            }
+
+            // Mirar alrededor sin moverse: gira la órbita y desplaza el objetivo para que el ojo
+            // se quede donde estaba. En ortográfica no hay "ojo": se desplaza.
+            void FlyLook(const FVector2& Delta)
+            {
+                Renderer::FMeshScene& Scene = Viewport.GetMeshScene();
+                if (Scene.GetProjection() == Renderer::ECameraProjection::Orthographic)
+                {
+                    Pan(Delta);
+                    return;
+                }
+                Renderer::FOrbitCamera& Orbit = Scene.GetOrbit();
+                Renderer::FCamera Before = Scene.GetCamera();
+                Orbit.Apply(Before);
+                Orbit.Orbit(Delta.X * FlyDegreesPerPixel, Delta.Y * FlyDegreesPerPixel);
+                Renderer::FCamera After = Before;
+                Orbit.Apply(After);
+                Orbit.Target += Before.Position - After.Position;
+            }
+
+            // Vuelo con el botón derecho: W, A, S, D, Q y E se leen en cada vuelta del bucle.
+            bool TickFly(double DeltaSeconds)
+            {
+                if (MouseOp != EMouseOp::Fly)
+                {
+                    return false;
+                }
+                const auto Down = [](int Key) { return GetKeyState(Key) < 0; };
+                const FViewportView View = MakeView();
+                FVector3 Move = FVector3::Zero;
+                Move += View.Camera.GetForward() * static_cast<float>((Down('W') ? 1 : 0) - (Down('S') ? 1 : 0));
+                Move += View.Camera.GetRight() * static_cast<float>((Down('D') ? 1 : 0) - (Down('A') ? 1 : 0));
+                Move += FVector3::Up * static_cast<float>((Down('E') ? 1 : 0) - (Down('Q') ? 1 : 0));
+                if (!Move.IsNearlyZero())
+                {
+                    // Tope del paso: tras un parón del bucle no hay un salto de varios metros.
+                    const float Seconds = static_cast<float>(std::min(DeltaSeconds, 0.1));
+                    Viewport.GetMeshScene().GetOrbit().Target += Move.GetSafeNormal() * (FlySpeed * Seconds);
+                    bFlyMoved = true;
+                    bNeedsFrame = true;
+                }
+                return true;
+            }
+
+            // --- Selección ------------------------------------------------------------------------
+            [[nodiscard]] AActor* PickAt(const FVector2& Pixel)
+            {
+                const auto Search = [&](int Radius) -> AActor* {
+                    const int X = static_cast<int>(Pixel.X);
+                    const int Y = static_cast<int>(Pixel.Y);
+                    Renderer::FPickRect Rect{static_cast<uint32>(std::max(X - Radius, 0)), static_cast<uint32>(std::max(Y - Radius, 0)),
+                                             static_cast<uint32>(std::max(X + Radius + 1, 0)), static_cast<uint32>(std::max(Y + Radius + 1, 0))};
+                    TArray<uint32> Indices;
+                    if (!Viewport.PickInstances(MakeView().GetViewProjection(), Rect, Indices) || Indices.empty())
+                    {
+                        return nullptr;
+                    }
+                    return Indices.front() < DrawnActors.size() ? DrawnActors[Indices.front()] : nullptr;
+                };
+                // Justo debajo del puntero; si no hay nada, unos píxeles alrededor (un faro visto de
+                // lejos es muy fino y acertar en él no debería exigir precisión de píxel).
+                AActor* Hit = Search(0);
+                return Hit != nullptr ? Hit : Search(PickSearchRadius);
+            }
+
+            bool CheckPickingAvailable()
+            {
+                if (Viewport.HasPicking())
+                {
+                    return true;
+                }
+                Context.Announce({.Text = FARO_TEXT("Editor", "SeleccionNoDisponible",
+                                                    "La selección con el ratón no está disponible: falta el shader Picking. El motivo está en el registro.")
+                                              .ToString(),
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                  .Cue = AccessibilityKit::EAnnounceCue::Error,
+                                  .ActivityId = "Faro.Seleccion"});
+                return false;
+            }
+
+            void ClickSelect(const FVector2& Pixel)
+            {
+                if (!HasWorld() || !CheckPickingAvailable())
+                {
+                    return;
+                }
+                const TArray<AActor*> Before = EditorWorld.GetSelection().Get();
+                EditorWorld.GetSelection().ApplyClick(PickAt(Pixel), bMouseControl);
+                OnSelectionChanged(Before);
+            }
+
+            void BoxSelect()
+            {
+                if (!HasWorld() || !CheckPickingAvailable())
+                {
+                    return;
+                }
+                const auto Clamp = [](float Value) { return static_cast<uint32>(std::max(Value, 0.0f)); };
+                Renderer::FPickRect Rect{Clamp(FMath::Min(MouseStart.X, MouseLast.X)), Clamp(FMath::Min(MouseStart.Y, MouseLast.Y)),
+                                         Clamp(FMath::Max(MouseStart.X, MouseLast.X) + 1.0f), Clamp(FMath::Max(MouseStart.Y, MouseLast.Y) + 1.0f)};
+                TArray<uint32> Indices;
+                Viewport.PickInstances(MakeView().GetViewProjection(), Rect, Indices);
+                TArray<AActor*> Hits;
+                for (const uint32 Index : Indices)
+                {
+                    if (Index < DrawnActors.size())
+                    {
+                        Hits.push_back(DrawnActors[Index]);
+                    }
+                }
+                if (Hits.empty())
+                {
+                    // Un recuadro vacío (o un clic tembloroso que pasó por recuadro) no borra nada.
+                    Context.SetStatus(FARO_TEXT("Editor", "RecuadroVacio", "El recuadro no contiene actores; la selección no cambia.").ToString(), true);
+                    return;
+                }
+                const TArray<AActor*> Before = EditorWorld.GetSelection().Get();
+                EditorWorld.GetSelection().ApplyBox(Hits, bMouseControl);
+                OnSelectionChanged(Before);
+            }
+
+            // Solo se anuncia si de verdad cambió (otro clic sobre lo mismo no hace hablar al lector).
+            void OnSelectionChanged(const TArray<AActor*>& Before)
+            {
+                HoverAxis = EGizmoAxis::None;
+                bNeedsFrame = true;
+                if (Before == EditorWorld.GetSelection().Get())
+                {
+                    return;
+                }
+                UpdateDescription();
+                Context.Announce({.Text = DescribeSelection(),
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Normal,
+                                  .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                  .ActivityId = "Faro.Seleccion"});
+            }
+
+            // --- Gizmo ----------------------------------------------------------------------------
+            [[nodiscard]] EGizmoAxis HitGizmo(const FVector2& Pixel)
+            {
+                const AActor* Primary = EditorWorld.GetSelection().GetPrimary();
+                return Primary != nullptr ? HitTestGizmo(ScaledGizmo(), MakeView(), Primary->GetActorTransform(), Pixel) : EGizmoAxis::None;
+            }
+
+            // Asa bajo el puntero: engorda, cambia el cursor y su nombre sale en la barra de estado
+            // (sin anunciarlo: pasar el ratón por encima no debe hacer hablar al lector).
+            void UpdateHover(const FVector2& Pixel)
+            {
+                const EGizmoAxis Axis = HasWorld() ? HitGizmo(Pixel) : EGizmoAxis::None;
+                if (Axis == HoverAxis)
+                {
+                    return;
+                }
+                HoverAxis = Axis;
+                bNeedsFrame = true;
+                if (Axis != EGizmoAxis::None)
+                {
+                    Context.SetStatus(DescribeHandle(Gizmo.Mode, Axis), false);
+                }
+            }
+
+            bool BeginGizmoDrag(EGizmoAxis Axis, const FVector2& Pixel)
+            {
+                AActor* Primary = EditorWorld.GetSelection().GetPrimary();
+                if (Primary == nullptr || !Drag.Begin(ScaledGizmo(), MakeView(), Axis, Primary->GetActorTransform(), Pixel))
+                {
+                    return false;
+                }
+                DragActors = EditorWorld.GetSelection().Get();
+                DragStarts.clear();
+                for (const AActor* Actor : DragActors)
+                {
+                    DragStarts.push_back(Actor->GetActorTransform());
+                }
+                LastDelta = {};
+                Context.SetStatus(DescribeHandle(Gizmo.Mode, Axis), false);
+                return true;
+            }
+
+            void UpdateGizmoDrag(const FVector2& Pixel)
+            {
+                LastDelta = Drag.Update(MakeView(), Pixel);
+                const FVector3 PivotLocation = Drag.GetStartPivot().Translation;
+                for (size_t Index = 0; Index < DragActors.size(); ++Index)
+                {
+                    DragActors[Index]->SetActorTransform(ApplyGizmoDelta(DragStarts[Index], PivotLocation, LastDelta, Drag.GetMode()));
+                }
+                SyncScene();
+                // El valor en vivo va a la barra de estado; el anuncio, al soltar.
+                Context.SetStatus(DescribeDragResult(), false);
+            }
+
+            void EndGizmoDrag()
+            {
+                const bool bChanged = !LastDelta.Translation.IsNearlyZero() || FMath::Abs(LastDelta.AngleDegrees) > 1.e-3f ||
+                                      !(LastDelta.ScaleFactor - FVector3::One).IsNearlyZero();
+                Drag.End();
+                UpdateDescription();
+                if (bChanged)
+                {
+                    Context.Announce({.Text = DescribeDragResult(),
+                                      .Importance = AccessibilityKit::EAnnounceImportance::Normal,
+                                      .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                      .Cue = AccessibilityKit::EAnnounceCue::Success,
+                                      .ActivityId = "Faro.Gizmo"});
+                }
+            }
+
+            // --- Órdenes del registro (menú, atajos, paleta, menú contextual) ----------------------
+            [[nodiscard]] bool CanEdit(EViewportEditAction Action) const
+            {
+                if (!HasWorld())
+                {
+                    return false;
+                }
+                switch (Action)
+                {
+                case EViewportEditAction::DeleteSelection:
+                    return !EditorWorld.GetSelection().IsEmpty();
+                case EViewportEditAction::FrameSelection:
+                case EViewportEditAction::SelectAll:
+                case EViewportEditAction::SelectNext:
+                case EViewportEditAction::SelectPrevious:
+                    return EditorWorld.GetActorCount() > 0;
+                default:
+                    return true;
+                }
+            }
+
+            [[nodiscard]] bool IsEditChecked(EViewportEditAction Action) const
+            {
+                switch (Action)
+                {
+                case EViewportEditAction::ModeTranslate:
+                    return Gizmo.Mode == EGizmoMode::Translate;
+                case EViewportEditAction::ModeRotate:
+                    return Gizmo.Mode == EGizmoMode::Rotate;
+                case EViewportEditAction::ModeScale:
+                    return Gizmo.Mode == EGizmoMode::Scale;
+                case EViewportEditAction::ToggleLocalSpace:
+                    return Gizmo.Space == EGizmoSpace::Local;
+                case EViewportEditAction::ToggleSnap:
+                    return Gizmo.bSnap;
+                default:
+                    return false;
+                }
+            }
+
+            void OnEditAction(EViewportEditAction Action)
+            {
+                if (!CanEdit(Action))
+                {
+                    return;
+                }
+                FEditorSelection& Selection = EditorWorld.GetSelection();
+                FString Text;
+                switch (Action)
+                {
+                case EViewportEditAction::ModeTranslate:
+                case EViewportEditAction::ModeRotate:
+                case EViewportEditAction::ModeScale:
+                    Gizmo.Mode = Action == EViewportEditAction::ModeTranslate ? EGizmoMode::Translate
+                                 : Action == EViewportEditAction::ModeRotate  ? EGizmoMode::Rotate
+                                                                              : EGizmoMode::Scale;
+                    HoverAxis = EGizmoAxis::None;
+                    Text = DescribeGizmoState();
+                    break;
+                case EViewportEditAction::ToggleLocalSpace:
+                    Gizmo.Space = Gizmo.Space == EGizmoSpace::World ? EGizmoSpace::Local : EGizmoSpace::World;
+                    Text = DescribeGizmoState();
+                    break;
+                case EViewportEditAction::ToggleSnap:
+                    Gizmo.bSnap = !Gizmo.bSnap;
+                    Text = DescribeGizmoState();
+                    break;
+                case EViewportEditAction::CreateActor:
+                {
+                    AActor* Actor = EditorWorld.SpawnMeshActor(GetSpawnLocation());
+                    if (Actor == nullptr)
+                    {
+                        Text = FARO_TEXT("Editor", "ActorNoCreado", "No se pudo crear el actor; el motivo está en el registro.").ToString();
+                        break;
+                    }
+                    Selection.Set({Actor});
+                    SyncScene();
+                    Text = FormatText(FARO_TEXT("Editor", "ActorCreado", "Creado {}, seleccionado. {}"), Actor->GetName().ToString(),
+                                      DescribeLocation(*Actor));
+                    break;
+                }
+                case EViewportEditAction::SelectNext:
+                case EViewportEditAction::SelectPrevious:
+                {
+                    // Orden estable del nivel; se parte del principal y se da la vuelta al llegar al final.
+                    const TArray<AActor*> All = EditorWorld.GetAllActors();
+                    const auto Found = std::find(All.begin(), All.end(), Selection.GetPrimary());
+                    const ptrdiff_t Count = static_cast<ptrdiff_t>(All.size());
+                    ptrdiff_t Index = Found == All.end() ? (Action == EViewportEditAction::SelectNext ? -1 : 0) : Found - All.begin();
+                    Index = (Index + (Action == EViewportEditAction::SelectNext ? 1 : Count - 1)) % Count;
+                    Selection.Set({All[static_cast<size_t>(Index)]});
+                    Text = DescribeSelection();
+                    break;
+                }
+                case EViewportEditAction::DeleteSelection:
+                {
+                    const TArray<AActor*> Doomed = Selection.Get();
+                    // Sin deshacer todavía: borrar varios actores pide confirmación (Cancelar por
+                    // defecto y con Esc), para que Ctrl+A seguido de Supr no vacíe el nivel sin querer.
+                    if (Doomed.size() > 1)
+                    {
+                        const FString Question = FormatText(
+                            FARO_TEXT("Editor", "ConfirmarEliminar", "¿Eliminar {} actores? Todavía no se puede deshacer."), Doomed.size());
+                        const FString Title = FARO_TEXT("Editor", "ConfirmarEliminarTitulo", "Eliminar actores").ToString();
+                        if (MessageBoxW(GetAncestor(Surface, GA_ROOT), Question.ToWide().c_str(), Title.ToWide().c_str(),
+                                        MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING) != IDOK)
+                        {
+                            Text = FARO_TEXT("Editor", "EliminarCancelado", "No se eliminó nada.").ToString();
+                            break;
+                        }
+                    }
+                    std::vector<FString> Names;
+                    for (const AActor* Actor : Doomed)
+                    {
+                        Names.push_back(Actor->GetName().ToString());
+                    }
+                    const int32 Count = EditorWorld.DestroyActors(Doomed);
+                    SyncScene();
+                    // Aún no hay deshacer (llegará con las transacciones): se dice para que nadie lo dé por supuesto.
+                    Text = FormatText(FARO_TEXT("Editor", "ActoresEliminados", "Eliminados {} actores: {}. Todavía no se puede deshacer."), Count,
+                                      JoinNames(Names));
+                    break;
+                }
+                case EViewportEditAction::SelectAll:
+                    Selection.Set(EditorWorld.GetAllActors());
+                    Text = DescribeSelection();
+                    break;
+                case EViewportEditAction::SelectNone:
+                    Selection.Clear();
+                    Text = DescribeSelection();
+                    break;
+                case EViewportEditAction::FrameSelection:
+                    FrameActors(Selection.IsEmpty() ? EditorWorld.GetAllActors() : Selection.Get());
+                    Text = FString::Printf("{} {}",
+                                           Selection.IsEmpty() ? FARO_TEXT("Editor", "EncuadradoNivel", "Encuadrado todo el nivel.").ToString()
+                                                               : FARO_TEXT("Editor", "EncuadradaSeleccion", "Encuadrada la selección.").ToString(),
+                                           DescribeCamera());
+                    break;
+                }
+                HoverAxis = EGizmoAxis::None;
+                bNeedsFrame = true;
+                UpdateDescription();
+                Context.Announce({.Text = Text,
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Normal,
+                                  .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                  .ActivityId = "Faro.Edicion"});
+            }
+
+            // Donde la mirada toca el suelo (Z = 0), si está a una distancia razonable; si no, bajo
+            // el punto que mira la cámara. Con ajuste a rejilla, en la rejilla.
+            [[nodiscard]] FVector3 GetSpawnLocation()
+            {
+                const FViewportView View = MakeView();
+                FVector3 Origin;
+                FVector3 Direction;
+                View.ScreenRay({View.Width * 0.5f, View.Height * 0.5f}, Origin, Direction);
+                const Renderer::FOrbitCamera& Orbit = Viewport.GetMeshScene().GetOrbit();
+                FVector3 Location(Orbit.Target.X, Orbit.Target.Y, 0.0f);
+                if (Direction.Z < -1.e-3f)
+                {
+                    const float Distance = -Origin.Z / Direction.Z;
+                    if (Distance > 0.0f && Distance < Orbit.Distance * 4.0f)
+                    {
+                        Location = Origin + Direction * Distance;
+                        Location.Z = 0.0f;
+                    }
+                }
+                if (Gizmo.bSnap)
+                {
+                    Location.X = SnapValue(Location.X, Gizmo.TranslateSnap);
+                    Location.Y = SnapValue(Location.Y, Gizmo.TranslateSnap);
+                }
+                return Location;
+            }
+
+            // --- Textos ---------------------------------------------------------------------------
+            // Número legible: entero si lo es (a una décima), si no con un decimal y la coma del idioma.
+            [[nodiscard]] static FString FormatNumber(float Value)
+            {
+                const float Rounded = std::round(Value * 10.0f) / 10.0f;
+                if (FMath::Abs(Rounded - std::round(Rounded)) < 0.05f)
+                {
+                    return FString::Printf("{}", static_cast<long>(std::lround(Rounded)));
+                }
+                return FString::Printf("{:.1f}", Rounded).Replace(".", FARO_TEXT("Editor", "SeparadorDecimal", ",").ToString().View());
+            }
+
+            // "Faro_1, Faro_2 y 3 más": los primeros nombres; el resto, contado.
+            [[nodiscard]] static FString JoinNames(const std::vector<FString>& Names)
+            {
+                if (Names.size() <= MaxNamesSpoken)
+                {
+                    return FString::Join(Names, ", ");
+                }
+                const std::vector<FString> First(Names.begin(), Names.begin() + MaxNamesSpoken);
+                return FormatText(FARO_TEXT("Editor", "NombresYMas", "{} y {} más"), FString::Join(First, ", "), Names.size() - MaxNamesSpoken);
+            }
+
+            [[nodiscard]] static FString DescribeLocation(const AActor& Actor)
+            {
+                const FVector3 Location = Actor.GetActorLocation();
+                return FormatText(FARO_TEXT("Editor", "PosicionActor", "En X {}, Y {}, Z {} centímetros."), FormatNumber(Location.X),
+                                  FormatNumber(Location.Y), FormatNumber(Location.Z));
+            }
+
+            [[nodiscard]] FString DescribeLevel() const
+            {
+                return FormatText(FARO_TEXT("Editor", "NivelEditor", "Nivel del editor con {} actores."), EditorWorld.GetActorCount());
+            }
+
+            [[nodiscard]] FString DescribeSelection() const
+            {
+                const FEditorSelection& Selection = EditorWorld.GetSelection();
+                if (Selection.IsEmpty())
+                {
+                    return FARO_TEXT("Editor", "SinSeleccion", "Nada seleccionado.").ToString();
+                }
+                const AActor* Primary = Selection.GetPrimary();
+                if (Selection.Num() == 1)
+                {
+                    return FormatText(FARO_TEXT("Editor", "SeleccionUno", "Seleccionado {}. {}"), Primary->GetName().ToString(),
+                                      DescribeLocation(*Primary));
+                }
+                std::vector<FString> Names;
+                for (const AActor* Actor : Selection.Get())
+                {
+                    Names.push_back(Actor->GetName().ToString());
+                }
+                return FormatText(FARO_TEXT("Editor", "SeleccionVarios", "{} actores seleccionados: {}. El gizmo está en {}."), Selection.Num(),
+                                  JoinNames(Names), Primary->GetName().ToString());
+            }
+
+            [[nodiscard]] FString DescribeGizmoState() const
+            {
+                const FText Mode = Gizmo.Mode == EGizmoMode::Translate ? FARO_TEXT("Editor", "GizmoModoMover", "Gizmo de mover")
+                                   : Gizmo.Mode == EGizmoMode::Rotate  ? FARO_TEXT("Editor", "GizmoModoRotar", "Gizmo de rotar")
+                                                                       : FARO_TEXT("Editor", "GizmoModoEscalar", "Gizmo de escalar");
+                const FText Space = (Gizmo.Mode == EGizmoMode::Scale || Gizmo.Space == EGizmoSpace::Local)
+                                        ? FARO_TEXT("Editor", "GizmoEjesActor", "con los ejes del actor")
+                                        : FARO_TEXT("Editor", "GizmoEjesMundo", "con los ejes del mundo");
+                const FText Snap = Gizmo.bSnap ? FARO_TEXT("Editor", "GizmoConRejilla", "con ajuste a rejilla")
+                                               : FARO_TEXT("Editor", "GizmoSinRejilla", "sin ajuste a rejilla");
+                return FormatText(FARO_TEXT("Editor", "GizmoEstado", "{}, {}, {}."), Mode.ToString(), Space.ToString(), Snap.ToString());
+            }
+
+            [[nodiscard]] static FString DescribeHandle(EGizmoMode Mode, EGizmoAxis Axis)
+            {
+                if (Axis == EGizmoAxis::Center)
+                {
+                    return Mode == EGizmoMode::Scale
+                               ? FARO_TEXT("Editor", "AsaEscalarTodo", "Asa central: escalar en los tres ejes (cubo blanco).").ToString()
+                               : FARO_TEXT("Editor", "AsaMoverPantalla", "Asa central: mover en el plano de la pantalla (cuadrado blanco).").ToString();
+                }
+                static const FText AxisNames[3] = {FARO_TEXT("Editor", "EjeXRojo", "X (rojo)"), FARO_TEXT("Editor", "EjeYVerde", "Y (verde)"),
+                                                   FARO_TEXT("Editor", "EjeZAzul", "Z (azul)")};
+                const FString Name = AxisNames[static_cast<int>(Axis) - static_cast<int>(EGizmoAxis::X)].ToString();
+                switch (Mode)
+                {
+                case EGizmoMode::Translate:
+                    return FormatText(FARO_TEXT("Editor", "AsaMover", "Flecha: mover en el eje {}."), Name);
+                case EGizmoMode::Rotate:
+                    return FormatText(FARO_TEXT("Editor", "AsaRotar", "Anillo: rotar alrededor del eje {}."), Name);
+                case EGizmoMode::Scale:
+                default:
+                    return FormatText(FARO_TEXT("Editor", "AsaEscalar", "Cubo: escalar en el eje {}."), Name);
+                }
+            }
+
+            // "Faro_2 movido. En X 120, Y 0, Z 0 centímetros." (y cuántos más, si hay varios).
+            [[nodiscard]] FString DescribeDragResult() const
+            {
+                const AActor* Primary = EditorWorld.GetSelection().GetPrimary();
+                if (Primary == nullptr)
+                {
+                    return FString();
+                }
+                const FString Name = Primary->GetName().ToString();
+                FString Text;
+                switch (Drag.IsActive() ? Drag.GetMode() : Gizmo.Mode)
+                {
+                case EGizmoMode::Translate:
+                    Text = FormatText(FARO_TEXT("Editor", "ResultadoMover", "{} movido. {}"), Name, DescribeLocation(*Primary));
+                    break;
+                case EGizmoMode::Rotate:
+                {
+                    const FRotator Rotation = Primary->GetActorRotation();
+                    Text = FormatText(FARO_TEXT("Editor", "ResultadoRotar",
+                                                "{} girado {} grados. Orientación: cabeceo {}, guiñada {}, alabeo {} grados."),
+                                      Name, FormatNumber(LastDelta.AngleDegrees), FormatNumber(Rotation.Pitch), FormatNumber(Rotation.Yaw),
+                                      FormatNumber(Rotation.Roll));
+                    break;
+                }
+                case EGizmoMode::Scale:
+                {
+                    const FVector3 Scale = Primary->GetActorScale3D();
+                    Text = FormatText(FARO_TEXT("Editor", "ResultadoEscalar", "Escala de {}: X {}, Y {}, Z {}."), Name, FormatNumber(Scale.X),
+                                      FormatNumber(Scale.Y), FormatNumber(Scale.Z));
+                    break;
+                }
+                }
+                if (DragActors.size() > 1)
+                {
+                    Text = FString::Printf("{} {}", Text,
+                                           FormatText(FARO_TEXT("Editor", "ResultadoVarios", "Con él cambiaron otros {} actores."),
+                                                      DragActors.size() - 1));
+                }
+                return Text;
+            }
+
+            FEditorWorld EditorWorld;
+            TArray<AActor*> DrawnActors; // índice del búfer de selección → actor
+            FGizmoSettings Gizmo;
+            FGizmoDrag Drag;
+            FGizmoDelta LastDelta;
+            EGizmoAxis HoverAxis = EGizmoAxis::None;
+            TArray<AActor*> DragActors;
+            TArray<FTransform> DragStarts;
+            EMouseOp MouseOp = EMouseOp::None;
+            UINT MouseButton = 0;
+            FVector2 MouseStart;
+            FVector2 MouseLast;
+            bool bMouseMoved = false;
+            bool bFlyMoved = false;
+            bool bMouseControl = false;
+            // Hubo un gesto con Alt: al soltar Alt no debe activarse la barra de menús.
+            bool bAltGesture = false;
+            float FlySpeed = DefaultFlySpeed;
 
             [[nodiscard]] static Renderer::EViewPreset ToViewPreset(EViewportCameraAction Action) noexcept
             {
@@ -615,7 +1594,8 @@ namespace Faro::Editor
                 // Rumbo de la cámara respecto a la parte delantera del modelo, que en reposo mira a
                 // +X y gira con la plataforma: se toma su dirección real de la matriz de mundo.
                 // 0 = delante, 90 = a su derecha, 180 = detrás.
-                const FVector3 Front = Scene.GetWorldMatrix().TransformVector({1, 0, 0});
+                // Con el mundo del editor no hay plataforma: el rumbo es respecto al +X del mundo.
+                const FVector3 Front = EditorWorld.IsActive() ? FVector3::Forward : Scene.GetWorldMatrix().TransformVector({1, 0, 0});
                 // La cámara está en Objetivo - Delante(yaw) · distancia (FOrbitCamera::Apply); se
                 // calcula de la órbita y no de la cámara, que se actualiza en el siguiente Tick.
                 const float YawRadians = FMath::DegreesToRadians(Orbit.Yaw);
@@ -651,6 +1631,11 @@ namespace Faro::Editor
                 if (!bRendererStarted || bViewFailed)
                 {
                     Text = FString::FromWide(MessageText);
+                }
+                else if (HasWorld())
+                {
+                    Text = FString::Printf("{} {} {} {} {}", DescribeLevel(), DescribeSelection(), DescribeGizmoState(),
+                                           ViewPresetName(Viewport.GetMeshScene().GetViewPreset()), DescribeCamera());
                 }
                 else if (Viewport.IsShowingMesh())
                 {
@@ -785,39 +1770,58 @@ namespace Faro::Editor
 
     namespace
     {
-        bool HandleSurfaceMouse(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam)
+        bool HandleSurfaceMouse(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam, LRESULT& OutResult)
         {
             auto* Owner = static_cast<FViewportPanel*>(GetPropW(Window, RenderOwnerProp));
             if (Owner == nullptr)
             {
                 return false;
             }
+            OutResult = 0;
             switch (Message)
             {
             case WM_LBUTTONDOWN:
+            case WM_MBUTTONDOWN:
+            case WM_RBUTTONDOWN:
                 SetFocus(Window);
-                SetCapture(Window); // el arrastre sigue aunque el puntero salga del panel
-                Owner->DragOrigin = {GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
-                Owner->bDragged = false;
+                SetCapture(Window); // el gesto sigue aunque el puntero salga del panel
+                Owner->OnButtonDown(Message, Owner->ToViewPixel(LParam), WParam);
                 return true;
             case WM_MOUSEMOVE:
-                if (GetCapture() == Window && (WParam & MK_LBUTTON) != 0)
+                Owner->OnMouseMove(Owner->ToViewPixel(LParam));
+                return true;
+            case WM_LBUTTONUP:
+            case WM_MBUTTONUP:
+            case WM_RBUTTONUP:
+                Owner->OnButtonUp(Message, Owner->ToViewPixel(LParam));
+                return true;
+            case WM_CAPTURECHANGED:
+                Owner->CancelMouseOp();
+                return false;
+            case WM_KEYDOWN:
+                if (WParam == VK_ESCAPE && Owner->MouseOp != FViewportPanel::EMouseOp::None)
                 {
-                    const POINT Now{GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
-                    Owner->OnMouseDrag(Now.x - Owner->DragOrigin.x, Owner->DragOrigin.y - Now.y);
-                    Owner->DragOrigin = Now;
+                    Owner->CancelMouseOp();
                     return true;
                 }
                 return false;
-            case WM_LBUTTONUP:
-                if (GetCapture() == Window)
+            case WM_SYSKEYUP:
+                // Soltar Alt tras orbitar o acercar con Alt + ratón activaría la barra de menús.
+                if (WParam == VK_MENU && Owner->bAltGesture)
                 {
-                    ReleaseCapture();
+                    Owner->bAltGesture = false;
+                    return true;
                 }
-                Owner->OnMouseDragEnd();
-                return true;
-            case WM_CAPTURECHANGED:
-                Owner->OnMouseDragEnd();
+                return false;
+            case WM_SETCURSOR:
+                // Sobre un asa del gizmo, o arrastrándola, el cursor cambia de forma: otra pista
+                // además del resaltado.
+                if (LOWORD(LParam) == HTCLIENT && (Owner->HoverAxis != EGizmoAxis::None || Owner->Drag.IsActive()))
+                {
+                    SetCursor(LoadCursorW(nullptr, IDC_SIZEALL));
+                    OutResult = TRUE;
+                    return true;
+                }
                 return false;
             case WM_MOUSEWHEEL:
                 Owner->OnMouseWheel(GET_WHEEL_DELTA_WPARAM(WParam));

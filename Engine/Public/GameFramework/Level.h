@@ -28,6 +28,8 @@ namespace Faro
     class ULevel : public UObject
     {
         FARO_CLASS(ULevel, UObject)
+        FARO_ACCESSIBILITY(FARO_TEXT("Tipos", "ULevel", "nivel"),
+                           FARO_TEXT("Tipos", "ULevel.Description", "Conjunto de actores que se carga y se descarga junto."))
     public:
         [[nodiscard]] UWorld* GetWorld() const;
         [[nodiscard]] bool IsPersistentLevel() const noexcept { return bIsPersistent; }

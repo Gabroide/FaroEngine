@@ -52,6 +52,8 @@
     <ClCompile Include="Private\EditorCommandsTests.cpp" />
     <!-- Lógica pura del editor: se compila aquí porque el Editor es un .exe y no se puede enlazar. -->
     <ClCompile Include="..\Editor\Private\Layout\EditorLayout.cpp" />
+    <ClCompile Include="..\Editor\Private\Viewport\Gizmo.cpp" />
+    <ClCompile Include="..\Editor\Private\Viewport\EditorWorld.cpp" />
     <ClCompile Include="..\Editor\Private\Commands\EditorCommands.cpp" />
     <ClCompile Include="..\AccessibilityKit\Private\Announcer.cpp" />
     <ClCompile Include="Private\AnnouncerTests.cpp" />
@@ -67,11 +69,17 @@
     <ClCompile Include="Private\ObjectTests.cpp" />
     <ClCompile Include="Private\ReflectionTests.cpp" />
     <ClCompile Include="Private\RendererTests.cpp" />
+    <ClCompile Include="Private\GizmoTests.cpp" />
     <ClCompile Include="Private\SerializationTests.cpp" />
     <ClCompile Include="Private\StringTests.cpp" />
     <ClCompile Include="Private\TextTests.cpp" />
     <ClCompile Include="Private\TimeTests.cpp" />
     <ClCompile Include="Private\WorldTests.cpp" />
+    <ClCompile Include="Private\ComponentTests.cpp" />
+    <ClCompile Include="Private\GameFrameworkTests.cpp" />
+    <ClCompile Include="Private\DelegateTests.cpp" />
+    <ClCompile Include="Private\TimerTests.cpp" />
+    <ClCompile Include="Private\GameplayTagTests.cpp" />
     <ClCompile Include="Private\TestFramework.cpp" />
     <ClCompile Include="Private\TestsMain.cpp" />
   </ItemGroup>

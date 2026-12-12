@@ -35,8 +35,14 @@ namespace Faro
         UStruct& operator=(const UStruct&) = delete;
 
         [[nodiscard]] FName GetName() const noexcept { return Name; }
-        // Nombre legible y traducible (espacio de nombres "Tipos", clave = nombre del tipo).
+        // Nombre legible y traducible. Si el tipo declaró FARO_ACCESSIBILITY, el de ahí; si no,
+        // espacio de nombres "Tipos", clave = nombre del tipo (fuente: el propio identificador).
         [[nodiscard]] FText GetDisplayName() const;
+        // Descripción breve para lectores de pantalla, ayuda contextual y el editor ("Qué es esto").
+        // Vacía si el tipo no declaró FARO_ACCESSIBILITY (las bases no se heredan: describir a un
+        // hijo con el texto del padre sería engañoso).
+        [[nodiscard]] const FText& GetDescription() const noexcept { return Description; }
+        [[nodiscard]] bool HasAccessibilityMetadata() const noexcept { return !Description.IsEmpty(); }
         [[nodiscard]] const UStruct* GetSuperStruct() const noexcept { return SuperStruct; }
         [[nodiscard]] size_t GetSize() const noexcept { return Size; }
         [[nodiscard]] bool IsClass() const noexcept { return bIsClass; }
@@ -62,6 +68,8 @@ namespace Faro
         // Solo durante el registro de miembros (desde FRegisterMembersFunction).
         void AddProperty(FProperty Property);
         void AddFunction(FFunction Function);
+        // Lo llama FARO_ACCESSIBILITY durante el registro de miembros.
+        void SetAccessibilityMetadata(FText InDisplayName, FText InDescription);
 
     protected:
         // Para UClass: el registro necesita saber ya en el constructor si es una clase.
@@ -76,6 +84,8 @@ namespace Faro
         size_t Size;
         std::vector<FProperty> Properties;
         std::vector<FFunction> Functions;
+        FText DisplayNameOverride;
+        FText Description;
     };
 
     class UClass final : public UStruct

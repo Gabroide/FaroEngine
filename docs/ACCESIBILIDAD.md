@@ -12,6 +12,13 @@ lector de pantalla y limitaciones conocidas.
 | F3 / doble toque palanca izq. | Alternar mantener o conmutar (también en el menú de sistema) | Runtime (demo 02B) |
 | F4 / doble toque palanca der. | Restablecer asignaciones (también en el menú de sistema) | Runtime (demo 02B) |
 | Escape / botón B | Cancelar la captura de remapeo | Runtime, durante el remapeo |
+| WASD / palanca izq. / mantener botón izq. del ratón | Mover el personaje (el ratón avanza hacia donde mira la cámara) | Runtime (nivel 05C) |
+| Ratón / flechas / palanca der. | Mirar o girar la cámara (mirar con el ratón se desactiva en el menú de sistema) | Runtime (nivel 05C) |
+| Espacio / botón der. del ratón / A | Saltar | Runtime (nivel 05C) |
+| C / botón central / B | Agacharse (admite mantener o conmutar) | Runtime (nivel 05C) |
+| R / RB | Centrar la cámara detrás del personaje (también en el menú de sistema) | Runtime (nivel 05C) |
+| F5 / Start | Pausar o reanudar el juego y la animación (también en el menú de sistema) | Runtime |
+| F7 / LB | Leer el estado del personaje: posición, estado y baliza más cercana (también en el menú de sistema) | Runtime (nivel 05C) |
 | F6 / Mayús+F6 | Panel siguiente / anterior (incluye la barra de herramientas; también en Ver) | Editor |
 | Ctrl+Tab / Ctrl+Mayús+Tab | Pestaña siguiente / anterior de la zona activa (también en Ver) | Editor |
 | Alt+Mayús+Flechas | Ensanchar, estrechar, alargar o acortar el panel activo (Ver > Tamaño del panel activo) | Editor |
@@ -32,6 +39,17 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+Mayús+Más / Ctrl+Mayús+Menos | Contornos y líneas del viewport más gruesos / más finos, de 1 a 8 px (Ver > Modos visuales) | Editor |
 | Ctrl+Mayús+B | Anti-parpadeo: el brillo cambia de forma gradual (Ver > Modos visuales) | Editor |
 | Ctrl+Mayús+R | Medir y anunciar el rendimiento del viewport (Ver > Modos visuales) | Editor |
+| W / E / R | Gizmo de mover / rotar / escalar (Editar > Transformar) | Editor, foco en el viewport |
+| L / G | Alternar ejes locales o del mundo / ajuste a rejilla (Editar > Transformar) | Editor, foco en el viewport |
+| N / Mayús+N | Seleccionar actor siguiente / anterior (Editar) | Editor, foco en el viewport |
+| Ctrl+A / Esc | Seleccionar todo / quitar la selección (Editar) | Editor, foco en el viewport |
+| Supr / Insertar | Eliminar la selección (pide confirmación si son varios) / crear actor con malla | Editor, foco en el viewport |
+| F | Encuadrar la selección (Actores) | Editor, foco en el viewport |
+| Ctrl+Flechas / Mayús+Flechas | Desplazar la cámara / mirar alrededor (Ver > Cámara del viewport) | Editor, foco en el viewport |
+| Clic / Ctrl+clic / arrastrar en el vacío | Seleccionar / añadir o quitar / seleccionar con recuadro | Editor, viewport |
+| Arrastrar un asa del gizmo (Esc cancela) | Mover, rotar o escalar la selección | Editor, viewport |
+| Botón der. mantenido + W A S D Q E / rueda | Mirar y volar / velocidad de vuelo | Editor, viewport |
+| Alt + botón izq. / botón central / Alt + botón der. o rueda | Orbitar / desplazar / acercar | Editor, viewport |
 
 ## Comportamiento por etapa
 (cada etapa añade aquí su sección)
@@ -464,6 +482,106 @@ Etapa sin interfaz: no añade controles, órdenes ni anuncios. Lo que sí afecta
 - **Archivos de nivel en JSON con sangría**: se recorren línea a línea con un lector de pantalla y se
   comparan en control de versiones; enumeraciones guardadas por nombre («PostPhysics»), no por número.
 
+### Etapa 05B — Framework II: componentes, delegados, temporizadores y etiquetas
+Etapa sin interfaz: no añade controles, órdenes ni anuncios. Lo que sí afecta a la accesibilidad:
+- **Metadatos de accesibilidad por clase**: `FARO_ACCESSIBILITY(NombreLegible, Descripción)` da a cada tipo
+  reflejado un nombre que se lee bien en voz alta («brazo de cámara», no `USpringArmComponent`) y una
+  descripción breve (`UStruct::GetDisplayName/GetDescription/HasAccessibilityMetadata`). Lo tienen todas las
+  clases del motor (`UObject`, `AActor`, `ULevel`, `UWorld`, los seis componentes y las etiquetas); una prueba
+  lo exige. No se heredan: una clase sin metadatos no se describe con el texto de su base. Traducidos en
+  `es.json`/`en.json` (espacio `Tipos`); los tooltips de las propiedades nuevas en `Componente` y `Etiquetas`.
+- **Brazo de cámara y «reducir animaciones»**: el retardo de cámara es movimiento no pedido que puede marear.
+  `USpringArmComponent::SetReduceMotion(true)` (el anfitrión lo toma de `FSystemSettings::ShouldReduceMotion`)
+  desactiva el retardo de posición y de rotación: la cámara va pegada al instante.
+- **Una sola clase de luz con tipo**: `ULightComponent` con `LightType` (direccional, puntual, foco) en vez de
+  tres clases: en el editor se cambia en una lista sin borrar el componente, y se lee «luz, tipo foco».
+  Nombres legibles de tipos de luz y de reglas de enganche (`GetLightTypeDisplayName`,
+  `GetAttachmentRuleDisplayName`).
+- **Errores que se entienden**: enganches imposibles («No se puede enganchar Raiz a Punta: Punta ya cuelga de
+  Raiz y se formaría un ciclo.»), delegados dinámicos mal enlazados («el parámetro 1 espera número entero y el
+  delegado envía número decimal») y etiquetas no registradas o mal escritas se registran con frases completas.
+- **Etiquetas con nombre y descripción**: `FGameplayTagsManager` guarda para cada etiqueta un nombre legible
+  y una descripción (también desde JSON) para que el editor las lea en voz alta en vez de «Dano.Fuego».
+- **Sin interfaz todavía**: `GatherWorldRenderScene` deja preparada la información para anunciar desde qué
+  cámara se ve («Jugador») y qué malla es cada una (actor y componente).
+
+### Etapa 05C — Framework III: GameMode, Pawn, Character y controlador
+Primera etapa con juego interactivo (nivel de prueba del Runtime). Qué se hizo para que se juegue igual con
+teclado, ratón, mando o lector de pantalla:
+- **Tres formas completas de jugar**:
+  - Teclado: WASD mueve, las flechas giran e inclinan la cámara, Espacio salta, C se agacha y R centra la cámara.
+  - Ratón: mover el ratón mira, mantener el botón izquierdo avanza hacia donde mira la cámara (se llega a
+    cualquier dirección girando), el derecho salta y el central agacha. Leer el estado, centrar la cámara,
+    pausar y desactivar «mirar con el ratón» están en el menú de la ventana (clic en el icono).
+  - Mando: la palanca izquierda mueve y la derecha gira; A salta, B agacha y RB centra la cámara. Start
+    pausa y LB lee el estado, así que quien juega solo con mando también puede pausar y orientarse.
+  Sin teclas modificadoras solas: Control y Mayúsculas son de los lectores de pantalla.
+- **Mirar y Girar separados**: el ratón da un desplazamiento y la palanca o las flechas una velocidad
+  (`LookYawRate`, `LookPitchRate`). Así ninguno cambia de sensibilidad con los FPS. Sensibilidad, velocidades,
+  invertir Y e inclinación por defecto son propiedades de `APlayerController`, preparadas para la pantalla de opciones (12D).
+- **Mantener → conmutar** (de 02B) funciona con Agacharse, porque el controlador lee el estado de la acción.
+  Pausar o remapear no cambia el estado del personaje: un agachado conmutado se conserva, sin anuncios
+  inesperados al reanudar. Un botón que se mantiene durante la pausa no salta al volver: hay que soltarlo.
+- **Mirar con el ratón desactivable y con zona muerta**: el ratón gira la vista siempre que se mueve, también
+  de camino al menú. Se apaga desde el menú de la ventana (se anuncia) y los temblores pequeños se filtran
+  (`MouseLookDeadZone`).
+- **Jugar sin ver la pantalla**: se anuncian agacharse y levantarse, el borde del nivel (con señal de aviso),
+  centrar la cámara y llegar junto a una baliza (con señal de éxito). F7, o el menú de la ventana, lee el
+  estado: posición en metros, si el personaje está quieto, andando, en el aire o agachado, y la baliza más
+  cercana con su distancia y su dirección **relativa a la cámara** («delante a la izquierda»). Es lo que
+  significa «delante» al pulsar W. La franja muestra ese texto en vivo. La descripción UIA solo lleva lo que
+  cambia por eventos (agachado o de pie, junto a qué baliza), para que nunca quede desfasada ni cambie sin
+  parar. Los avisos de borde y baliza se espacian (como mucho uno cada 2 s). Las frases se traducen enteras,
+  con marcadores, y los decimales usan el separador del idioma («10,5 m»).
+- **HUD como texto**: `AHUD::BuildLines` es la fuente de verdad del HUD. Se dibuja, se lee y se describe por UIA.
+- **Pausa total**: F5 pausa el juego, no solo las animaciones.
+- **Reducir animaciones**: el Runtime pasa la preferencia del sistema al brazo de cámara en cada fotograma,
+  así que la cámara sigue al personaje sin retardo. Lo pendiente de 05B ya está hecho.
+- **Nunca solo color**: el personaje es un faro de 1,8 m que se mueve y las balizas son faros de 2,75 m.
+  Agachado, la malla se aplasta; además lo dicen el HUD y el anuncio.
+- **Nombres legibles**: todas las clases nuevas tienen `FARO_ACCESSIBILITY` («controlador de jugador»,
+  «movimiento de personaje»…) y sus propiedades tienen tooltips, en `es.json` y `en.json`.
+
+### Etapa 06A — Viewport I: ratón, gizmos y cámara
+Primera edición de la escena. Todo lo que hace el ratón es también una orden del registro; la edición
+completa solo con teclado (mover un actor con flechas, elegir eje sin ratón) es de 06B.
+- **Órdenes para todo**: Editar > Seleccionar todo (Ctrl+A), Quitar la selección (Esc), Eliminar (Supr),
+  Editar > Transformar > Mover / Rotar / Escalar (W, E, R), Ejes locales (L), Ajuste a rejilla (G); Actores >
+  Crear actor con malla (Insertar) y Encuadrar la selección (F). Seleccionar actor siguiente / anterior (N,
+  Mayús+N) elige un actor concreto sin ratón. Ver > Cámara añade Desplazar (Ctrl+flechas) y Mirar
+  (Mayús+flechas), equivalentes al botón central y al derecho. Los atajos de una letra solo valen con el foco
+  en la vista (contexto «Viewport») y se pueden reasignar; en los demás paneles Esc sigue volviendo al viewport.
+  Están en el menú, en la paleta y en un **menú contextual propio** del viewport (clic derecho sin mover,
+  Mayús+F10 o tecla Aplicación).
+- **Ratón como en Unreal**: clic, Ctrl+clic y recuadro seleccionan; las asas del gizmo transforman; botón
+  derecho mantenido + W, A, S, D, Q, E vuela; Alt + izquierdo orbita, el central desplaza, Alt + derecho y la
+  rueda acercan. Mientras dura un gesto las teclas son de la vista (no disparan atajos) y **Esc lo cancela**: un
+  gizmo devuelve los actores a su sitio (se anuncia). Soltar Alt tras un gesto no abre la barra de menús.
+- **Revisión a11y (06A)**: borrar varios actores pide confirmación (Cancelar por defecto, Esc cancela)
+  mientras no haya deshacer; un clic con temblor (hasta 8 px a 100 %) sigue siendo clic y un recuadro vacío no
+  borra la selección; la selección solo se anuncia si cambió; tolerancia de agarre de 24 px de diámetro.
+- **Nunca solo color**: cada eje lleva su letra (X, Y, Z) dibujada junto a la punta o al anillo; con alto
+  contraste las asas usan el color de texto del sistema. Además, cada asa tiene forma propia (flecha para mover, anillo para rotar, cubo para escalar,
+  cuadrado o cubo central) y un contorno que la separa de cualquier fondo. El asa bajo el puntero engorda, cambia
+  el cursor y su nombre sale en la barra de estado («Flecha: mover en el eje X (rojo)»). La selección se marca
+  con la caja de cada actor; la del principal (donde está el gizmo) es más gruesa. El recuadro tiene borde y
+  relleno tenue.
+- **Grosor y contraste**: asas y cajas usan el grosor de líneas de Ver > Modos visuales (mínimo 3 px a 100 %) y
+  la escala del monitor. Con alto contraste, contorno en el color de fondo y resalte en el color de selección
+  del sistema. La superposición se dibuja antes del post-proceso, así que el filtro de daltonismo también la corrige.
+- **Selección por lo que se ve**: el búfer de identificadores selecciona exactamente lo visible bajo el puntero
+  (con unos píxeles de margen si se falla por poco). Ctrl+clic en el vacío no borra la selección.
+- **Anuncios al terminar, no durante**: al cambiar la selección («Seleccionado Faro_2. En X 0, Y 300, Z 0
+  centímetros.»), al soltar un gizmo (posición, ángulo o escala resultante), al crear o eliminar (con aviso de
+  que aún no hay deshacer), al cambiar de modo («Gizmo de rotar, con los ejes del mundo, con ajuste a rejilla.»)
+  y al soltar un gesto de cámara. Durante el arrastre el valor va solo a la barra de estado. La descripción UIA
+  del viewport incluye nivel, selección, estado del gizmo y cámara.
+- **Con lector de pantalla**: el viewport es un elemento UIA cuya descripción (Leer: I) dice nivel, actores
+  seleccionados con posición en centímetros, gizmo, espacio, rejilla y cámara. Cada orden anuncia su resultado
+  una vez; las órdenes no aplicables están desactivadas y no hablan. El diálogo de confirmación es un
+  `MessageBox` estándar, leído por cualquier lector.
+- **Sin movimiento propio**: con el mundo del editor la escena ya no gira; nada se anima sin que el usuario lo pida.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -506,3 +624,17 @@ Etapa sin interfaz: no añade controles, órdenes ni anuncios. Lo que sí afecta
   preferencias. Algunos anuncios se componen de fragmentos de texto (peor para traducir).
 - Etapa 05A: sin interfaz. Los registros del mundo y del recolector aún no se anuncian (solo van al registro);
   las frases de recuento no distinguen singular y plural («1 actores»).
+- Etapa 05B: sin interfaz. El brazo de cámara no consulta el sistema por sí mismo (lo indica el anfitrión, que
+  aún no lo hace: el editor y el Runtime no usan componentes). Las descripciones de las etiquetas cargadas de
+  JSON no se traducen. La cámara ignora el alabeo (roll).
+- Etapa 05C: el nivel de prueba usa una sola malla (el faro) para todo. Sin colisión entre el personaje y las
+  balizas (llega en la etapa 09). Con solo ratón no se puede retroceder ni desplazarse de lado (se gira).
+  «Mirar con el ratón» no se guarda entre sesiones. El ratón no se captura. F5, F7 y las órdenes del menú no
+  son Comandos (el Runtime no tiene ese sistema). Muchos textos anteriores del Runtime y de la demo de entrada
+  (franja, remapeo, pantalla completa, escala) siguen sin ser `FText`. Los anuncios no tienen niveles de
+  verbosidad propios. Al agacharse, la altura de la cámara cambia de golpe. No se ha probado con lectores.
+- Etapa 06A: la edición precisa solo con teclado es de 06B (el teclado elige actor y modo, crea, elimina,
+  encuadra, desplaza y mira, pero no transforma ni vuela con W, A, S, D). Sin deshacer. Mover, Rotar y Escalar
+  se marcan como casillas, no como botones de opción. Las frases de recuento no distinguen singular y plural.
+  Un gesto de ratón solo se cancela con Esc (no con el otro botón). Esc sin selección vuelve a anunciar «Nada
+  seleccionado». El cursor es el mismo para las tres asas. No se ha probado con lectores.

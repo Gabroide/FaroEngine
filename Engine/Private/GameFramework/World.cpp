@@ -4,6 +4,8 @@
 #include <algorithm>
 
 #include "Assert.h"
+#include "Components/ActorComponent.h"
+#include "GameFramework/GameModeBase.h"
 #include "Object/GarbageCollector.h"
 
 FARO_DEFINE_LOG_CATEGORY(LogWorld, Log);
@@ -42,8 +44,7 @@ namespace Faro
         }
         for (AActor* Actor : Actors)
         {
-            Actor->bBeingDestroyed = true;
-            Actor->MarkPendingKill();
+            Actor->MarkActorAsGarbage();
         }
         if (PersistentLevel != nullptr)
         {
@@ -53,6 +54,7 @@ namespace Faro
         {
             Level->MarkPendingKill();
         }
+        TimerManager.ClearAllTimers();
         RemoveFromRoot();
         MarkPendingKill();
         FARO_LOG(LogWorld, Log, "Mundo {} destruido: {} actores se liberarán en la próxima recolección.", GetName(),
@@ -61,11 +63,46 @@ namespace Faro
 
     // --- Juego -----------------------------------------------------------------------------------
 
+    AGameStateBase* UWorld::GetGameState() const
+    {
+        return GameMode != nullptr ? GameMode->GetGameState() : nullptr;
+    }
+
+    APlayerController* UWorld::GetFirstPlayerController() const
+    {
+        if (GameMode == nullptr || GameMode->GetPlayers().empty())
+        {
+            return nullptr;
+        }
+        return GameMode->GetPlayers().front();
+    }
+
     void UWorld::BeginPlay()
     {
         if (bHasBegunPlay)
         {
             return;
+        }
+        // El GameMode y lo que crea (estado, jugador, pawn) se crean ANTES de marcar el mundo
+        // como jugando: así esperan, como el resto, y reciben su BeginPlay en el bucle de abajo.
+        if (GameModeClass != nullptr && GameMode == nullptr)
+        {
+            if (!GameModeClass->IsChildOf(AGameModeBase::StaticClass()))
+            {
+                FARO_LOG(LogWorld, Error, "La clase de GameMode {} no deriva de AGameModeBase: el mundo juega sin GameMode.",
+                         GameModeClass->GetName());
+            }
+            else
+            {
+                FActorSpawnParameters Parameters;
+                Parameters.Name = "GameMode";
+                GameMode = static_cast<AGameModeBase*>(SpawnActor(*GameModeClass, FVector3::Zero, FRotator::Zero, Parameters));
+                if (GameMode != nullptr)
+                {
+                    GameMode->SetTransient(true);
+                    GameMode->StartPlay();
+                }
+            }
         }
         bHasBegunPlay = true;
         // Copia: un BeginPlay puede crear actores (que reciben su BeginPlay al terminar de crearse).
@@ -88,27 +125,50 @@ namespace Faro
         bIsTicking = true;
         ++FrameNumber;
 
-        // Instantánea del fotograma: los creados durante el tick empiezan en el siguiente.
-        TArray<AActor*> Snapshot;
+        // Los temporizadores van primero: lo que programan (o lo que desactivan) se ve ya en el
+        // tick de los actores de este mismo fotograma.
+        TimerManager.Tick(DeltaSeconds);
+
+        // Instantánea del fotograma: los creados durante el tick empiezan en el siguiente. Se
+        // copian también las listas de componentes por la misma razón.
+        struct FTickEntry
+        {
+            AActor* Actor;
+            TArray<UActorComponent*> Components;
+        };
+        TArray<FTickEntry> Snapshot;
         for (AActor* Actor : GetAllActors())
         {
-            if (Actor->HasActorBegunPlay() && Actor->IsActorTickEnabled())
+            if (Actor->HasActorBegunPlay())
             {
-                Snapshot.push_back(Actor);
+                Snapshot.push_back({Actor, Actor->GetComponents()});
             }
         }
 
         for (const ETickGroup Group : TickGroupsInOrder)
         {
-            for (AActor* Actor : Snapshot)
+            for (const FTickEntry& Entry : Snapshot)
             {
+                AActor* Actor = Entry.Actor;
                 // Se vuelve a comprobar: un actor anterior del mismo fotograma pudo destruirlo,
                 // pausarlo o cambiarlo de grupo. La memoria sigue siendo válida (el recolector no
                 // corre durante el tick), solo cambia si le toca.
-                if (Actor->TickGroup == Group && !Actor->IsPendingKill() && Actor->HasActorBegunPlay() &&
-                    Actor->IsActorTickEnabled())
+                if (Actor->IsPendingKill() || !Actor->HasActorBegunPlay())
+                {
+                    continue;
+                }
+                if (Actor->TickGroup == Group && Actor->IsActorTickEnabled())
                 {
                     Actor->Tick(DeltaSeconds);
+                }
+                for (UActorComponent* Component : Entry.Components)
+                {
+                    if (Component != nullptr && Component->TickGroup == Group && !Component->IsPendingKill() &&
+                        Component->HasBegunPlay() && Component->IsActive() && Component->IsComponentTickEnabled() &&
+                        !Actor->IsPendingKill())
+                    {
+                        Component->DispatchTick(DeltaSeconds);
+                    }
                 }
             }
             FlushPendingActorRemovals();
@@ -165,8 +225,7 @@ namespace Faro
         {
             return nullptr;
         }
-        Actor->Location = Location;
-        Actor->Rotation = Rotation;
+        Actor->SetActorLocationAndRotation(Location, Rotation);
         Level->Actors.push_back(Actor);
         return Actor;
     }
@@ -178,6 +237,7 @@ namespace Faro
             return;
         }
         Actor->bFinishedSpawning = true;
+        Actor->RegisterAllComponents();
         if (bHasBegunPlay)
         {
             Actor->DispatchBeginPlay();
@@ -193,7 +253,7 @@ namespace Faro
         // La bandera va primero: si EndPlay destruye a otros (o lo intenta consigo), no se repite.
         Actor->bBeingDestroyed = true;
         Actor->DispatchEndPlay(EEndPlayReason::Destroyed);
-        Actor->MarkPendingKill();
+        Actor->MarkActorAsGarbage();
         if (bIsTicking)
         {
             PendingActorRemovals.push_back(Actor);
@@ -327,7 +387,7 @@ namespace Faro
             }
             Actor->bBeingDestroyed = true;
             Actor->DispatchEndPlay(EEndPlayReason::LevelUnloaded);
-            Actor->MarkPendingKill();
+            Actor->MarkActorAsGarbage();
             ++NumUnloaded;
         }
         Level->Actors.clear();
@@ -341,6 +401,7 @@ namespace Faro
         Super::AddReferencedObjects(Collector);
         Collector.AddReferencedObject(PersistentLevel);
         Collector.AddReferencedObjects(SubLevels);
+        Collector.AddReferencedObject(GameMode);
         std::erase(SubLevels, nullptr);
     }
 }

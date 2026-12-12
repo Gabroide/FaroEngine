@@ -37,6 +37,8 @@ namespace Faro
     {
         FInputAction& Move = Mapper.AddAction("Mover", "Mover", EInputValueType::Axis2D);
         FInputAction& Look = Mapper.AddAction("Mirar", "Mirar", EInputValueType::Axis2D);
+        Mapper.AddAction("Girar", "Girar la cámara", EInputValueType::Axis2D);
+        Mapper.AddAction("CentrarCamara", "Centrar la cámara", EInputValueType::Digital);
         Mapper.AddAction("Saltar", "Saltar", EInputValueType::Digital);
         Mapper.AddAction("Disparar", "Disparar", EInputValueType::Digital);
         Mapper.AddAction("Agacharse", "Agacharse", EInputValueType::Digital).bAllowToggle = true;
@@ -45,26 +47,38 @@ namespace Faro
         Mapper.AddAction("RemapearSalto", "Remapear salto", EInputValueType::Digital);
         Mapper.AddAction("AlternarConmutar", "Alternar mantener o conmutar", EInputValueType::Digital);
         Mapper.AddAction("RestablecerAsignaciones", "Restablecer asignaciones", EInputValueType::Digital);
+        Mapper.AddAction("Pausar", "Pausar", EInputValueType::Digital);
+        Mapper.AddAction("LeerEstado", "Leer estado", EInputValueType::Digital);
         static_cast<void>(Move);
         static_cast<void>(Look);
 
-        // Mover: W/S van al eje Y; S y A invierten. Igual con las flechas.
+        // Mover: W/S van al eje Y; S y A invierten.
         GameContext.Map("Mover", EKeys::Letter('W'), Modifiers(0.0f, false, true));
         GameContext.Map("Mover", EKeys::Letter('S'), Modifiers(0.0f, true, true));
         GameContext.Map("Mover", EKeys::Letter('A'), Modifiers(0.0f, true));
         GameContext.Map("Mover", EKeys::Letter('D'));
-        GameContext.Map("Mover", EKeys::Up, Modifiers(0.0f, false, true));
-        GameContext.Map("Mover", EKeys::Down, Modifiers(0.0f, true, true));
-        GameContext.Map("Mover", EKeys::Left, Modifiers(0.0f, true));
-        GameContext.Map("Mover", EKeys::Right);
         GameContext.Map("Mover", EKeys::GamepadLeftX, Modifiers(StickDeadZone));
         GameContext.Map("Mover", EKeys::GamepadLeftY, Modifiers(StickDeadZone, false, true));
+        // Solo ratón (05C): mantener el botón izquierdo avanza hacia donde mira la cámara, y el
+        // ratón gira la cámara. Con el derecho (Saltar) y el central (Agacharse) se juega entero.
+        GameContext.Map("Mover", EKeys::MouseLeft, Modifiers(0.0f, false, true));
 
-        // Mirar: el ratón da píxeles (Y positiva hacia abajo, por eso se invierte).
+        // Mirar: el ratón da píxeles (Y positiva hacia abajo, por eso se invierte). Es un
+        // desplazamiento por fotograma; la palanca y las flechas van en "Girar" (una velocidad).
         GameContext.Map("Mirar", EKeys::MouseX, Modifiers(0.0f, false, false, 0.1f));
         GameContext.Map("Mirar", EKeys::MouseY, Modifiers(0.0f, true, true, 0.1f));
-        GameContext.Map("Mirar", EKeys::GamepadRightX, Modifiers(StickDeadZone));
-        GameContext.Map("Mirar", EKeys::GamepadRightY, Modifiers(StickDeadZone, false, true));
+        // Girar: flechas a izquierda y derecha giran; arriba y abajo inclinan la vista. Así, con el
+        // teclado solo, WASD mueve y las flechas miran (como la palanca derecha).
+        GameContext.Map("Girar", EKeys::Left, Modifiers(0.0f, true));
+        GameContext.Map("Girar", EKeys::Right);
+        GameContext.Map("Girar", EKeys::Up, Modifiers(0.0f, false, true));
+        GameContext.Map("Girar", EKeys::Down, Modifiers(0.0f, true, true));
+        GameContext.Map("Girar", EKeys::GamepadRightX, Modifiers(StickDeadZone));
+        GameContext.Map("Girar", EKeys::GamepadRightY, Modifiers(StickDeadZone, false, true));
+
+        // Centrar la cámara detrás del personaje: útil si uno se desorienta (y sin ver la pantalla).
+        GameContext.Map("CentrarCamara", EKeys::Letter('R'));
+        GameContext.Map("CentrarCamara", EKeys::GamepadRightShoulder);
 
         // Una asignación por dispositivo: el remapeo sustituye la del dispositivo de la tecla nueva.
         GameContext.Map("Saltar", EKeys::SpaceBar);
@@ -73,7 +87,6 @@ namespace Faro
 
         // Sin modificadores solos (Control, Mayúsculas, Alt): los usan los lectores de pantalla
         // (Control calla la voz de NVDA) y los atajos del sistema.
-        GameContext.Map("Disparar", EKeys::MouseLeft);
         GameContext.Map("Disparar", EKeys::Letter('F'));
         GameContext.Map("Disparar", EKeys::GamepadRightTrigger, Modifiers(0.1f));
 
@@ -98,6 +111,10 @@ namespace Faro
         SystemContext.Map("AlternarConmutar", EKeys::GamepadLeftThumb, {}, EInputTrigger::DoubleTap);
         SystemContext.Map("RestablecerAsignaciones", EKeys::Function(4));
         SystemContext.Map("RestablecerAsignaciones", EKeys::GamepadRightThumb, {}, EInputTrigger::DoubleTap);
+        // Solo el mando: en el teclado, F5 y F7 los atiende la ventana (funcionan aunque la entrada
+        // del juego esté detenida por un remapeo).
+        SystemContext.Map("Pausar", EKeys::GamepadStart);
+        SystemContext.Map("LeerEstado", EKeys::GamepadLeftShoulder);
     }
 
     bool FInputDemo::Initialize(FWindow& Window, FAnnounceFunction InAnnounce)
@@ -142,10 +159,12 @@ namespace Faro
         Mapper.FindAction("RemapearSalto")->OnStarted.Add([this](const FInputActionValue&) { StartCapture(); });
         Mapper.FindAction("AlternarConmutar")->OnStarted.Add([this](const FInputActionValue&) { ToggleHoldMode(); });
         Mapper.FindAction("RestablecerAsignaciones")->OnStarted.Add([this](const FInputActionValue&) { ResetBindings(); });
+        Mapper.FindAction("Pausar")->OnStarted.Add([this](const FInputActionValue&) { OnPauseRequested.Broadcast(); });
+        Mapper.FindAction("LeerEstado")->OnStarted.Add([this](const FInputActionValue&) { OnReadStatusRequested.Broadcast(); });
 
         // Las mismas órdenes en el menú de la ventana: accesibles solo con el ratón.
-        Window.AddSystemMenuCommand("&Remapear Saltar\tF2", [this] { StartCapture(); });
-        Window.AddSystemMenuCommand("&Mantener o conmutar\tF3", [this] { ToggleHoldMode(); });
+        Window.AddSystemMenuCommand("Remapear &Saltar\tF2", [this] { StartCapture(); });
+        Window.AddSystemMenuCommand("Mantener o conm&utar\tF3", [this] { ToggleHoldMode(); });
         Window.AddSystemMenuCommand("Restablecer &asignaciones\tF4", [this] { ResetBindings(); });
 
         Device.OnGamepadConnectionChanged.Add([this](int32 Index, bool bConnected) {
@@ -392,15 +411,22 @@ namespace Faro
             "Saltar: {}.\n"
             "Mandos conectados: {}. Mantener o conmutar: {}.\n"
             "{}"
-            "Mover: WASD, flechas o palanca izquierda. Mirar: ratón o palanca derecha. "
-            "Disparar: botón izquierdo, F o gatillo derecho. Agacharse: C, botón central o B. "
-            "Interactuar: E, botón lateral trasero o X. "
-            "Inspeccionar: doble toque de Q, doble clic del botón lateral delantero o doble toque de Y.\n"
+            "{}\n"
             "Remapear Saltar: F2 o botón Vista. Mantener o conmutar: F3 o doble toque de la palanca izquierda. "
             "Restablecer asignaciones: F4 o doble toque de la palanca derecha. "
             "Las tres órdenes están también en el menú de la ventana (Alt+Espacio o clic en el icono).",
             DescribeActiveActions(), JumpKeys, Gamepads.IsEmpty() ? FString("ninguno") : Gamepads,
             Mapper.GetSettings().Accessibility.bHoldToToggle ? "conmutar" : "mantener",
-            bCapturing ? "Esperando la tecla nueva para Saltar (Escape o B cancelan).\n" : "");
+            bCapturing ? "Esperando la tecla nueva para Saltar (Escape o B cancelan).\n" : "", DescribeGameControls());
+    }
+
+    FString FInputDemo::DescribeGameControls()
+    {
+        return "Mover: WASD o palanca izquierda; mantener el botón izquierdo del ratón avanza. "
+               "Mirar: ratón (se puede desactivar en el menú de la ventana). Girar la cámara: flechas o palanca derecha. "
+               "Centrar la cámara: R, RB o el menú de la ventana. Pausar: F5 o Start. Leer el estado: F7 o LB. "
+               "Saltar: Espacio, botón derecho o A. Agacharse: C, botón central o B. Disparar: F o gatillo derecho. "
+               "Interactuar: E, botón lateral trasero o X. "
+               "Inspeccionar: doble toque de Q, doble clic del botón lateral delantero o doble toque de Y.";
     }
 }

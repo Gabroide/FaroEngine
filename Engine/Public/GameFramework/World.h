@@ -24,11 +24,16 @@
 #include "Json/Json.h"
 #include "Log.h"
 #include "Object/Object.h"
+#include "TimerManager.h"
 
 FARO_DECLARE_LOG_CATEGORY(LogWorld);
 
 namespace Faro
 {
+    class AGameModeBase;
+    class AGameStateBase;
+    class APlayerController;
+
     // Parámetros opcionales de creación de un actor.
     struct FActorSpawnParameters
     {
@@ -39,6 +44,9 @@ namespace Faro
     class UWorld : public UObject
     {
         FARO_CLASS(UWorld, UObject)
+        FARO_ACCESSIBILITY(FARO_TEXT("Tipos", "UWorld", "mundo"),
+                           FARO_TEXT("Tipos", "UWorld.Description",
+                                     "Contiene los niveles y actores de una partida o del viewport del editor."))
     public:
         // Crea un mundo (raíz del recolector) con su nivel persistente vacío.
         [[nodiscard]] static UWorld* CreateWorld(FName WorldName);
@@ -53,6 +61,17 @@ namespace Faro
         void Tick(float DeltaSeconds);
         [[nodiscard]] bool IsTicking() const noexcept { return bIsTicking; }
         [[nodiscard]] uint64 GetFrameNumber() const noexcept { return FrameNumber; }
+
+        // --- Partida (etapa 05C, ver GameFramework/GameModeBase.h) ----------------------------
+        // Clase del GameMode que BeginPlay creará (debe derivar de AGameModeBase). Sin ella (por
+        // defecto), el mundo juega sin GameMode ni jugador: así lo usan el editor y las pruebas de 05A.
+        void SetGameModeClass(const UClass* InGameModeClass) noexcept { GameModeClass = InGameModeClass; }
+        [[nodiscard]] const UClass* GetGameModeClass() const noexcept { return GameModeClass; }
+        [[nodiscard]] AGameModeBase* GetAuthGameMode() const noexcept { return GameMode; }
+        [[nodiscard]] AGameStateBase* GetGameState() const;
+        [[nodiscard]] APlayerController* GetFirstPlayerController() const;
+        // Temporizadores del mundo: avanzan al principio de cada Tick (ver TimerManager.h).
+        [[nodiscard]] FTimerManager& GetTimerManager() noexcept { return TimerManager; }
 
         // --- Actores -----------------------------------------------------------------------------
         AActor* SpawnActor(const UClass& Class, const FVector3& Location = FVector3::Zero,
@@ -116,9 +135,12 @@ namespace Faro
 
         ULevel* PersistentLevel = nullptr;
         TArray<ULevel*> SubLevels;
+        const UClass* GameModeClass = nullptr;
+        AGameModeBase* GameMode = nullptr;
         // Destruidos durante el tick, a sacar de su nivel al terminar el grupo.
         TArray<AActor*> PendingActorRemovals;
         TArray<ULevel*> PendingLevelUnloads;
+        FTimerManager TimerManager;
         uint64 FrameNumber = 0;
         bool bHasBegunPlay = false;
         bool bIsTicking = false;

@@ -61,6 +61,8 @@
     <ClInclude Include="Public\ShadowMap.h" />
     <ClInclude Include="Public\ColorVision.h" />
     <ClInclude Include="Public\PostProcess.h" />
+    <ClInclude Include="Public\OverlayRenderer.h" />
+    <ClInclude Include="Public\PickingPass.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\RendererModule.cpp" />
@@ -81,6 +83,8 @@
     <ClCompile Include="Private\ShadowMap.cpp" />
     <ClCompile Include="Private\ColorVision.cpp" />
     <ClCompile Include="Private\PostProcess.cpp" />
+    <ClCompile Include="Private\OverlayRenderer.cpp" />
+    <ClCompile Include="Private\PickingPass.cpp" />
   </ItemGroup>
   <!--
     Shaders HLSL: Custom Build Tool con fxc (el compilador del SDK de Windows, en la ruta de
@@ -136,6 +140,26 @@ fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.
       <BuildInParallel>true</BuildInParallel>
     </CustomBuild>
     <CustomBuild Include="..\Content\Shaders\PostProcess.hlsl">
+      <FileType>Document</FileType>
+      <Message>fxc %(Filename).hlsl</Message>
+      <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"
+fxc.exe $(FaroFxcFlags) /T vs_5_0 /E VSMain /Fo "$(FaroShaderDir)%(Filename)_VS.cso" "%(FullPath)" || exit /b 1
+fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.cso" "%(FullPath)" || exit /b 1</Command>
+      <Outputs>$(FaroShaderDir)%(Filename)_VS.cso;$(FaroShaderDir)%(Filename)_PS.cso</Outputs>
+      <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
+      <BuildInParallel>true</BuildInParallel>
+    </CustomBuild>
+    <CustomBuild Include="..\Content\Shaders\Overlay.hlsl">
+      <FileType>Document</FileType>
+      <Message>fxc %(Filename).hlsl</Message>
+      <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"
+fxc.exe $(FaroFxcFlags) /T vs_5_0 /E VSMain /Fo "$(FaroShaderDir)%(Filename)_VS.cso" "%(FullPath)" || exit /b 1
+fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.cso" "%(FullPath)" || exit /b 1</Command>
+      <Outputs>$(FaroShaderDir)%(Filename)_VS.cso;$(FaroShaderDir)%(Filename)_PS.cso</Outputs>
+      <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
+      <BuildInParallel>true</BuildInParallel>
+    </CustomBuild>
+    <CustomBuild Include="..\Content\Shaders\Picking.hlsl">
       <FileType>Document</FileType>
       <Message>fxc %(Filename).hlsl</Message>
       <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"

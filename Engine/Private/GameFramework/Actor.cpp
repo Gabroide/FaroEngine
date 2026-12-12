@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "Components/SceneComponent.h"
 #include "GameFramework/Level.h"
 #include "GameFramework/World.h"
 #include "Object/GarbageCollector.h"
@@ -57,6 +58,285 @@ namespace Faro
         return Level != nullptr ? Level->GetWorld() : nullptr;
     }
 
+    // --- Transformación ---------------------------------------------------------------------------
+
+    FTransform AActor::GetActorTransform() const
+    {
+        return RootComponent != nullptr ? RootComponent->GetComponentTransform() : FTransform(Rotation, Location, Scale);
+    }
+
+    FVector3 AActor::GetActorLocation() const
+    {
+        return RootComponent != nullptr ? RootComponent->GetComponentLocation() : Location;
+    }
+
+    FRotator AActor::GetActorRotation() const
+    {
+        return RootComponent != nullptr ? RootComponent->GetComponentRotation() : Rotation;
+    }
+
+    FVector3 AActor::GetActorScale3D() const
+    {
+        return RootComponent != nullptr ? RootComponent->GetComponentScale() : Scale;
+    }
+
+    FVector3 AActor::GetActorForwardVector() const
+    {
+        return GetActorTransform().Rotation.GetAxisX();
+    }
+
+    void AActor::SetActorLocation(const FVector3& NewLocation)
+    {
+        Location = NewLocation;
+        if (RootComponent != nullptr)
+        {
+            RootComponent->SetWorldLocation(NewLocation);
+        }
+    }
+
+    void AActor::SetActorRotation(const FRotator& NewRotation)
+    {
+        Rotation = NewRotation;
+        if (RootComponent != nullptr)
+        {
+            RootComponent->SetWorldRotation(NewRotation);
+        }
+    }
+
+    void AActor::SetActorScale3D(const FVector3& NewScale)
+    {
+        Scale = NewScale;
+        if (RootComponent != nullptr)
+        {
+            FTransform World = RootComponent->GetComponentTransform();
+            World.Scale3D = NewScale;
+            RootComponent->SetWorldTransform(World);
+        }
+    }
+
+    void AActor::SetActorLocationAndRotation(const FVector3& NewLocation, const FRotator& NewRotation)
+    {
+        Location = NewLocation;
+        Rotation = NewRotation;
+        if (RootComponent != nullptr)
+        {
+            RootComponent->SetWorldLocationAndRotation(NewLocation, NewRotation);
+        }
+    }
+
+    void AActor::SetActorTransform(const FTransform& NewTransform)
+    {
+        Location = NewTransform.Translation;
+        Rotation = NewTransform.Rotation.Rotator();
+        Scale = NewTransform.Scale3D;
+        if (RootComponent != nullptr)
+        {
+            RootComponent->SetWorldTransform(NewTransform);
+        }
+    }
+
+    void AActor::SyncPropertiesFromRoot()
+    {
+        const FTransform& World = RootComponent->GetComponentTransform();
+        Location = World.Translation;
+        Rotation = World.Rotation.Rotator();
+        Scale = World.Scale3D;
+    }
+
+    // --- Componentes -----------------------------------------------------------------------------
+
+    void AActor::AddOwnedComponent(UActorComponent* Component)
+    {
+        check(Component != nullptr && Component->GetOuter() == this);
+        OwnedComponents.push_back(Component);
+        // El primer componente de escena se convierte en la raíz si aún no hay ninguna: es lo
+        // que se espera casi siempre y evita actores "sin posición" por olvido.
+        if (RootComponent == nullptr)
+        {
+            if (USceneComponent* Scene = Cast<USceneComponent>(Component))
+            {
+                SetRootComponent(Scene);
+            }
+        }
+        if (bFinishedSpawning && !bBeingDestroyed)
+        {
+            if (USceneComponent* Scene = Cast<USceneComponent>(Component); Scene != nullptr && Scene != RootComponent &&
+                                                                         Scene->GetAttachParent() == nullptr)
+            {
+                // Añadido en juego sin padre: se engancha a la raíz para moverse con el actor.
+                Scene->AttachToComponent(RootComponent, EAttachmentRule::KeepRelative);
+            }
+            Component->RegisterComponent();
+            if (bHasBegunPlay)
+            {
+                Component->DispatchBeginPlay();
+            }
+        }
+    }
+
+    UActorComponent* AActor::AddComponent(const UClass& ComponentClass, FName ComponentName)
+    {
+        if (!ComponentClass.IsChildOf(UActorComponent::StaticClass()))
+        {
+            FARO_LOG(LogWorld, Error, "No se puede añadir un componente de la clase {} a {}: no deriva de UActorComponent.",
+                     ComponentClass.GetName(), GetName());
+            return nullptr;
+        }
+        if (!ComponentName.IsNone() && FindComponentByName(ComponentName) != nullptr)
+        {
+            FARO_LOG(LogWorld, Warning, "{} ya tiene un componente llamado {}: se usará un nombre generado.", GetName(), ComponentName);
+            ComponentName = FName();
+        }
+        UActorComponent* Component = Cast<UActorComponent>(NewObject(ComponentClass, this, ComponentName));
+        if (Component != nullptr)
+        {
+            AddOwnedComponent(Component);
+        }
+        return Component;
+    }
+
+    void AActor::RemoveOwnedComponent(UActorComponent* Component)
+    {
+        std::erase(OwnedComponents, Component);
+        if (static_cast<UActorComponent*>(RootComponent) == Component)
+        {
+            RootComponent = nullptr;
+        }
+    }
+
+    bool AActor::SetRootComponent(USceneComponent* NewRoot)
+    {
+        if (NewRoot != nullptr && NewRoot->GetOwner() != this)
+        {
+            FARO_LOG(LogWorld, Warning, "{} no puede usar {} como raíz: el componente es de otro actor.", GetName(), NewRoot->GetName());
+            return false;
+        }
+        if (NewRoot == RootComponent)
+        {
+            return true;
+        }
+        USceneComponent* OldRoot = RootComponent;
+        RootComponent = NewRoot;
+        if (NewRoot != nullptr)
+        {
+            // La nueva raíz no cuelga de nadie del propio actor y ocupa el sitio del actor; la
+            // antigua pasa a colgar de ella para no quedarse suelta.
+            if (NewRoot->GetAttachParent() != nullptr && NewRoot->GetAttachParent()->GetOwner() == this)
+            {
+                NewRoot->DetachFromComponent(EDetachmentRule::KeepRelative);
+            }
+            NewRoot->SetWorldTransform(FTransform(Rotation, Location, Scale));
+            if (OldRoot != nullptr && !OldRoot->IsBeingDestroyed() && !OldRoot->IsAttachedTo(NewRoot))
+            {
+                OldRoot->AttachToComponent(NewRoot, EAttachmentRule::KeepWorld);
+            }
+        }
+        return true;
+    }
+
+    UActorComponent* AActor::FindComponentByClass(const UClass& ComponentClass) const
+    {
+        for (UActorComponent* Component : OwnedComponents)
+        {
+            if (Component != nullptr && !Component->IsBeingDestroyed() && Component->IsA(ComponentClass))
+            {
+                return Component;
+            }
+        }
+        return nullptr;
+    }
+
+    UActorComponent* AActor::FindComponentByName(FName ComponentName) const
+    {
+        for (UActorComponent* Component : OwnedComponents)
+        {
+            if (Component != nullptr && !Component->IsBeingDestroyed() && Component->GetName() == ComponentName)
+            {
+                return Component;
+            }
+        }
+        return nullptr;
+    }
+
+    bool AActor::AttachToComponent(USceneComponent* Parent, EAttachmentRule Rule)
+    {
+        if (RootComponent == nullptr || Parent == nullptr)
+        {
+            FARO_LOG(LogWorld, Warning, "No se puede enganchar {}: le falta componente raíz o el padre no existe.", GetName());
+            return false;
+        }
+        if (Parent->GetOwner() == this)
+        {
+            FARO_LOG(LogWorld, Warning, "No se puede enganchar {} a uno de sus propios componentes.", GetName());
+            return false;
+        }
+        return RootComponent->AttachToComponent(Parent, Rule);
+    }
+
+    bool AActor::AttachToActor(AActor* ParentActor, EAttachmentRule Rule)
+    {
+        return ParentActor != nullptr && AttachToComponent(ParentActor->GetRootComponent(), Rule);
+    }
+
+    void AActor::DetachFromActor()
+    {
+        if (RootComponent != nullptr)
+        {
+            RootComponent->DetachFromComponent(EDetachmentRule::KeepWorld);
+        }
+    }
+
+    void AActor::RegisterAllComponents()
+    {
+        // 1. La raíz recibe la transformación del actor (pudo cambiar en el hueco del spawn diferido).
+        if (RootComponent != nullptr && RootComponent->GetAttachParent() == nullptr)
+        {
+            RootComponent->SetRelativeTransform(FTransform(Rotation, Location, Scale));
+        }
+        // 2. Recalcular cada subárbol desde su cima (las relativas pudieron cargarse del JSON).
+        const TArray<UActorComponent*> Components = OwnedComponents;
+        for (UActorComponent* Component : Components)
+        {
+            USceneComponent* Scene = Cast<USceneComponent>(Component);
+            if (Scene != nullptr && (Scene->GetAttachParent() == nullptr || Scene->GetAttachParent()->GetOwner() != this))
+            {
+                Scene->UpdateComponentToWorld();
+            }
+        }
+        // 3. Registrar.
+        for (UActorComponent* Component : Components)
+        {
+            if (Component != nullptr)
+            {
+                Component->RegisterComponent();
+            }
+        }
+    }
+
+    void AActor::MarkActorAsGarbage()
+    {
+        bBeingDestroyed = true;
+        const TArray<UActorComponent*> Components = OwnedComponents;
+        for (UActorComponent* Component : Components)
+        {
+            if (Component != nullptr)
+            {
+                Component->MarkComponentAsGarbage();
+            }
+        }
+        MarkPendingKill();
+    }
+
+    void AActor::AddReferencedObjects(FReferenceCollector& Collector)
+    {
+        Super::AddReferencedObjects(Collector);
+        Collector.AddReferencedObjects(OwnedComponents);
+        std::erase(OwnedComponents, nullptr);
+        Collector.AddReferencedObject(RootComponent);
+    }
+
+    // --- Vida ------------------------------------------------------------------------------------
+
     bool AActor::Destroy()
     {
         if (UWorld* World = GetWorld())
@@ -68,8 +348,7 @@ namespace Faro
         {
             return false;
         }
-        bBeingDestroyed = true;
-        MarkPendingKill();
+        MarkActorAsGarbage();
         return true;
     }
 
@@ -80,7 +359,19 @@ namespace Faro
             return;
         }
         bHasBegunPlay = true;
-        BeginPlay();
+        // Los componentes primero: el BeginPlay del actor los encuentra ya jugando.
+        const TArray<UActorComponent*> Components = OwnedComponents;
+        for (UActorComponent* Component : Components)
+        {
+            if (Component != nullptr)
+            {
+                Component->DispatchBeginPlay();
+            }
+        }
+        if (!bBeingDestroyed)
+        {
+            BeginPlay();
+        }
     }
 
     void AActor::DispatchEndPlay(EEndPlayReason Reason)
@@ -91,6 +382,15 @@ namespace Faro
         }
         bHasBegunPlay = false;
         EndPlay(Reason);
+        // Los componentes después: el EndPlay del actor aún puede usarlos.
+        const TArray<UActorComponent*> Components = OwnedComponents;
+        for (UActorComponent* Component : Components)
+        {
+            if (Component != nullptr)
+            {
+                Component->DispatchEndPlay(Reason);
+            }
+        }
     }
 
     // --- ULevel -----------------------------------------------------------------------------------

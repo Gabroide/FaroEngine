@@ -27,6 +27,12 @@
 //     función añade su propiedad o función al UClass. Los huecos se saltan.
 //  Todo ocurre al compilar salvo las llamadas finales: sin tablas a mano ni herramientas externas.
 //
+// METADATOS DE ACCESIBILIDAD: dentro del cuerpo, tras FARO_CLASS/FARO_STRUCT,
+//   FARO_ACCESSIBILITY(FARO_TEXT("Tipos", "UPlayer", "jugador"),
+//                      FARO_TEXT("Tipos", "UPlayer.Description", "El personaje que controlas."))
+// da al tipo un nombre legible y una descripción breve (UStruct::GetDisplayName/GetDescription).
+// Es lo que el editor y los lectores de pantalla dicen al elegir una clase en un menú.
+//
 // Limitaciones (documentadas en ARQUITECTURA.md):
 //  - Máximo Reflection::MaxReflectedMembers miembros reflejados por clase.
 //  - FARO_FUNCTION no admite funciones sobrecargadas ni parámetros por referencia no constante.
@@ -278,6 +284,11 @@ namespace Faro::Reflection
 
     // --- Construcción del UStruct/UClass ------------------------------------------------------
 
+    // Etiqueta de la sobrecarga de FaroMember que declara FARO_ACCESSIBILITY.
+    struct FAccessibilityTag
+    {
+    };
+
     // Amigo de cada tipo reflejado (FARO_CLASS lo declara), para ver sus FaroMember privadas.
     template <typename T>
     struct TStructBuilder
@@ -295,6 +306,12 @@ namespace Faro::Reflection
 
         static void RegisterMembers(UStruct& Struct)
         {
+            // Como FaroMember se oculta en cada tipo (FHideInheritedMembers), esto solo encuentra
+            // los metadatos declarados en T, nunca los de su base.
+            if constexpr (requires { T::FaroMember(FAccessibilityTag{}, std::declval<UStruct&>()); })
+            {
+                T::FaroMember(FAccessibilityTag{}, Struct);
+            }
             [&Struct]<int32... Index>(std::integer_sequence<int32, Index...>)
             {
                 (TryRegisterMember<Index>(Struct), ...);
@@ -424,6 +441,14 @@ public:                                                                         
     {                                                                                                     \
         FaroOwner.AddFunction(                                                                            \
             ::Faro::Reflection::MakeFunction<&ThisClass::Name>(#Name, Category, ::Faro::FFunctionMeta{} __VA_ARGS__)); \
+    }
+
+// Nombre legible y descripción del tipo (ver la cabecera). Deja el acceso en private.
+#define FARO_ACCESSIBILITY(DisplayNameText, DescriptionText)                                              \
+private:                                                                                                  \
+    static void FaroMember(::Faro::Reflection::FAccessibilityTag, ::Faro::UStruct& FaroOwner)             \
+    {                                                                                                     \
+        FaroOwner.SetAccessibilityMetadata(DisplayNameText, DescriptionText);                             \
     }
 
 // Declara una enumeración reflejada (en ámbito de espacio de nombres):

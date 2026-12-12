@@ -73,6 +73,9 @@ namespace Faro
     class UObject
     {
         FARO_CLASS(UObject)
+        FARO_ACCESSIBILITY(FARO_TEXT("Tipos", "UObject", "objeto"),
+                           FARO_TEXT("Tipos", "UObject.Description",
+                                     "Base de todo objeto del juego con nombre, reflexión y recolección de basura."))
     public:
         UObject() = default;
         // Virtual: el recolector destruye a través de UObject*. Si el objeto sigue registrado

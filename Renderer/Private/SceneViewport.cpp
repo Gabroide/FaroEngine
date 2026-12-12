@@ -55,6 +55,8 @@ namespace Faro::Renderer
     void FSceneViewport::OnDeviceLost()
     {
         PostProcess.Release();
+        Overlay.Release();
+        Picking.Release();
         MeshScene.Release();
         Scene.Release();
         SwapChain.Release();
@@ -67,6 +69,8 @@ namespace Faro::Renderer
         if (SwapChain.Create(*Device, Hwnd, PendingWidth, PendingHeight))
         {
             PostProcess.Initialize(*Device, *Shaders); // opcional: sin él no hay filtros
+            Overlay.Initialize(*Device, *Shaders);     // opcionales: sin ellos no hay gizmos ni selección
+            Picking.Initialize(*Device, *Shaders);
             // Con malla, la escena de demostración no hace falta (ni ocupa memoria de GPU).
             if (!MeshScene.HasMesh() || !MeshScene.Initialize(*Device, *Shaders))
             {
@@ -131,6 +135,14 @@ namespace Faro::Renderer
         {
             Scene.Render(Context, Target, Style);
         }
+        if (!OverlayBatches.empty())
+        {
+            Target.Bind(Context);
+            for (const FOverlayBatch& Batch : OverlayBatches)
+            {
+                Overlay.Render(Device->GetDevice(), Context, Batch);
+            }
+        }
         if (SceneTarget != nullptr)
         {
             PostProcess.Apply(Device->GetDevice(), Context, Output, Style);
@@ -153,6 +165,18 @@ namespace Faro::Renderer
             Device->HandleDeviceLost();
         }
         return Result;
+    }
+
+    bool FSceneViewport::PickInstances(const FMatrix44& ViewProjection, FPickRect Rect, TArray<uint32>& OutIndices)
+    {
+        OutIndices.clear();
+        if (Device == nullptr || !Device->IsValid() || !HasPicking())
+        {
+            return false;
+        }
+        const TArray<FMatrix44>& Instances = MeshScene.GetInstances();
+        return Picking.Pick(Device->GetDevice(), Device->GetContext(), MeshScene.GetMesh(), Instances, ViewProjection, PendingWidth,
+                            PendingHeight, Rect, OutIndices);
     }
 
     double FSceneViewport::GetAverageFrameMilliseconds() const noexcept

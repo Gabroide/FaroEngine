@@ -1,0 +1,106 @@
+// GameDemo.h — nivel de prueba de la etapa 05C dentro del Runtime: un personaje en tercera
+// persona (ACharacter) controlado con teclado, ratón o mando a través del Input Mapping de 02B
+// (FInputDemo), en una explanada con cuatro balizas que sirven de referencia.
+//
+// El nivel se construye en código (todavía no hay editor de niveles):
+//  - Un APlayerStart en el origen mirando al norte (+X).
+//  - Cuatro balizas (faros de 2,75 m) a 10 m en los puntos cardinales: Norte (+X), Este (+Y),
+//    Sur (−X) y Oeste (−Y). El personaje es un faro más pequeño (1,8 m): se distingue por la forma,
+//    el tamaño y porque se mueve, no solo por el color.
+//  - Un área caminable de 30 × 30 m con borde invisible.
+//
+// ACCESIBILIDAD (para jugar sin ver la pantalla):
+//  - Agacharse, levantarse, chocar con el borde, centrar la cámara y llegar junto a una baliza se
+//    anuncian (con señal sonora en el borde: es un aviso, no solo un texto).
+//  - Los avisos de borde y baliza se espacian (como mucho uno cada 2 s).
+//  - F7, LB del mando o el menú de la ventana leen el estado: posición, estado del personaje y la baliza más
+//    cercana con su distancia y dirección RELATIVA a la cámara ("delante a la izquierda").
+//  - El mismo texto está en la franja de estado y en la descripción UIA de la ventana.
+//  - F5 (o Start) pausa también el juego, no solo las animaciones.
+//  - Solo ratón: el menú de la ventana (clic en el icono) tiene "Leer estado", "Centrar la cámara"
+//    y "Mirar con el ratón", que lo desactiva (temblor, o para llegar al menú sin girar la vista).
+//  - Con "reducir animaciones" el brazo de la cámara no tiene retardo (sigue al personaje sin
+//    deslizarse), lo que reduce el mareo.
+#pragma once
+
+#include <functional>
+
+#include "Containers/Array.h"
+#include "Delegate.h"
+#include "Math/Vector3.h"
+#include "String/FaroString.h"
+
+namespace Faro
+{
+    class FInputDemo;
+    class FWindow;
+    class UWorld;
+    class APlayerController;
+    class ACharacter;
+    namespace Renderer
+    {
+        class FMeshScene;
+    }
+
+    class FGameDemo
+    {
+    public:
+        enum class ECue : uint8
+        {
+            None,
+            Warning,
+            Success
+        };
+        using FAnnounceFunction = std::function<void(const FString& Message, ECue Cue)>;
+
+        FGameDemo() = default;
+        ~FGameDemo();
+        FGameDemo(const FGameDemo&) = delete;
+        FGameDemo& operator=(const FGameDemo&) = delete;
+
+        bool Initialize(FWindow& Window, const FInputDemo& Input, FAnnounceFunction InAnnounce);
+        void Shutdown();
+
+        // Una vez por fotograma, después de leer la entrada. Paused: F5 (el mundo no avanza).
+        void Tick(double DeltaSeconds, bool bPaused);
+        // Pasa la cámara del personaje y las mallas del mundo a la escena 3D.
+        void UpdateScene(Renderer::FMeshScene& Scene) const;
+
+        // Texto del estado. bLive = true (franja y F7): con posición, velocidad y baliza más cercana,
+        // que cambian sin parar. false (descripción UIA): solo lo que cambia por eventos (agachado,
+        // junto a una baliza), para que la descripción nunca quede desfasada ni cambie continuamente.
+        [[nodiscard]] FString BuildStatusText(bool bLive = true) const;
+        void AnnounceStatus();
+        void CenterView();
+        void ToggleMouseLook();
+
+        // Se emite cuando cambia algo que dice BuildStatusText de forma relevante (estado del
+        // personaje o baliza cercana), nunca por tiempo: la descripción UIA no debe cambiar sin parar.
+        TMulticastDelegate<> OnStatusChanged;
+
+    private:
+        struct FBeacon
+        {
+            FString Name;
+            FVector3 Location;
+        };
+
+        void BuildLevel();
+        void BindCharacterEvents();
+        void CheckBeaconProximity();
+        void Announce(const FString& Message, ECue Cue = ECue::None);
+        [[nodiscard]] ACharacter* GetCharacter() const;
+        [[nodiscard]] APlayerController* GetPlayer() const;
+        [[nodiscard]] FString DescribeNearestBeacon() const;
+
+        const FInputDemo* Input = nullptr;
+        UWorld* World = nullptr;
+        FAnnounceFunction AnnounceFunction;
+        TArray<FBeacon> Beacons;
+        int32 NearBeacon = -1; // índice de la baliza junto a la que está el personaje, o -1
+        // Tiempo de juego y del último aviso de borde o baliza: los avisos repetidos se espacian
+        // (rozar el borde en zigzag no debe llenar la cola del lector de señales y frases).
+        double GameTime = 0.0;
+        double LastProximityWarning = -100.0;
+    };
+}

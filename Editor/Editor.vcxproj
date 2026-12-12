@@ -52,6 +52,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\EditorMain.cpp" />
+    <ClCompile Include="Private\Viewport\Gizmo.cpp" />
+    <ClCompile Include="Private\Viewport\EditorWorld.cpp" />
     <ClCompile Include="Private\EditorMainWindow.cpp" />
     <ClCompile Include="Private\EditorCommandSetup.cpp" />
     <ClCompile Include="Private\Commands\EditorCommands.cpp" />
@@ -68,6 +70,9 @@
     <ClCompile Include="Private\Panels\OutputLogPanel.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Private\Viewport\ViewportView.h" />
+    <ClInclude Include="Private\Viewport\Gizmo.h" />
+    <ClInclude Include="Private\Viewport\EditorWorld.h" />
     <ClInclude Include="Private\EditorContext.h" />
     <ClInclude Include="Private\EditorMainWindow.h" />
     <ClInclude Include="Private\Commands\EditorCommands.h" />

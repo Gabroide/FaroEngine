@@ -325,3 +325,96 @@ Core ← Tests (y el resto según lo que se pruebe)
   (nombre tomado del archivo; error si ya está cargado) por el VFS. Las clases deben estar registradas
   (`FARO_IMPLEMENT_CLASS` en un `.cpp` del ejecutable o ya usadas) para encontrarlas por nombre.
 
+
+## Etapa 05B — Framework II: componentes, delegados, temporizadores y etiquetas
+- **Dónde**: `Engine/Public/Components/` (`ActorComponent`, `SceneComponent`, `StaticMeshComponent`,
+  `CameraComponent`, `LightComponent`, `SpringArmComponent`; implementación de los cuatro últimos en
+  `Private/Components/RenderComponents.cpp`), `GameFramework/WorldRenderScene.h`, `Delegates/DynamicDelegate.h`,
+  `TimerManager.h`, `GameplayTags/GameplayTags.h`. Core: `Delegate.h` y la reflexión (metadatos de accesibilidad).
+- **Componentes**: `UObject` con `Outer` = actor; el actor los declara al GC (`OwnedComponents`, `RootComponent`).
+  Se crean con `CreateDefaultSubobject<T>` (constructor) o `AddComponent(UClass&)`. El primer componente de escena
+  es la raíz; uno de escena añadido en juego sin padre se engancha a la raíz. Ciclo: registro en `FinishSpawning`
+  (activación automática al registrar, como Unreal, para que luces y cámaras cuenten en el editor) → `BeginPlay`
+  de los componentes **antes** que el del actor → tick en su propio `TickGroup`, justo tras el actor →
+  `EndPlay` **después** del actor. Por defecto los componentes no hacen tick.
+- **Transformación**: relativa reflejada (`Relative*`) y mundial calculada **en el acto** al cambiar algo y
+  propagada al subárbol (se prefirió a una caché perezosa: siempre al día y más simple de razonar). Mundial =
+  Relativa · Enganche(padre); `GetSocketTransform` virtual (el brazo engancha en su extremo). La raíz copia su
+  mundial a `Location/Rotation/Scale` del actor (lo que se guarda); `FinishSpawning` aplica esas propiedades a la
+  raíz (spawn diferido y carga). Reglas `EAttachmentRule` (KeepRelative, KeepWorld, SnapToTarget) y
+  `EDetachmentRule`. Sin ciclos. Al destruir un componente o actor, los hijos de otros actores se desenganchan
+  conservando su sitio. Destruir actor (`MarkActorAsGarbage`) destruye sus componentes.
+- **Conexión con el renderer sin GPU**: `GatherWorldRenderScene(UWorld&)` → `FWorldRenderScene` (mallas con
+  ruta y matriz, `Renderer::FSceneLighting` con las luces, cámara activa). Quien tenga el dispositivo dibuja. Una
+  sola `ULightComponent` con `ELightType`; la primera direccional es el sol (las demás se ignoran con aviso).
+  La cámara deduce guiñada/cabeceo del vector delante (sin roll). Brazo: `extremo = origen − X·longitud +
+  rot·SocketOffset`, retardo exponencial en `TickComponent` (PostPhysics), anulado por `SetReduceMotion`.
+- **Niveles**: cada actor guarda `"Components": {Nombre: propiedades}`; al cargar se buscan por nombre (los
+  desconocidos se omiten con aviso). El enganche no se guarda (lo crea el constructor). Formato sigue en versión 1.
+- **Delegados**: Core tiene `TDelegate<R(Args...)>` (uno, con retorno) y `TMulticastDelegate` (`AddRaw`,
+  `RemoveAll`); en `Broadcast` una baja tiene efecto inmediato y las altas esperan al siguiente. Los dinámicos
+  (`TDynamicDelegate`, `TDynamicMulticastDelegate`) viven en Engine porque necesitan `UObject`: enlace = puntero
+  débil + nombre de `FARO_FUNCTION`, validado al enlazar contra los tipos de parámetro; llamada por reflexión
+  (`CastToAncestor` hasta la clase dueña de la función). Más lentos; pensados para eventos y para el editor.
+- **Temporizadores**: `FTimerManager` en `UWorld`, avanzado al principio de `Tick` (no corre si el mundo no
+  juega). Reloj interno en `double`; mapa ordenado por id; en cada tick se dispara repetidamente el que vence
+  antes (desempate por creación) → orden determinista y recuperación de disparos con fotogramas largos (freno de
+  100 000). Los creados en un disparo esperan al siguiente tick. Dueño opcional (`TWeakObjectPtr`): si muere,
+  el temporizador desaparece sin dispararse. `Rate <= 0` solo borra.
+- **Gameplay Tags**: `FGameplayTag`/`FGameplayTagContainer` son `FARO_STRUCT` (se guardan por reflexión). La
+  jerarquía está en el nombre: `MatchesTag` sube por los padres comparando `FName` (sin mayúsculas). Registro
+  `FGameplayTagsManager` (registra padres, nombre legible y descripción, carga JSON `{"Tags":[…]}`);
+  `RequestTag` de un nombre no registrado devuelve inválida con aviso.
+- **Metadatos de accesibilidad**: `FARO_ACCESSIBILITY(Nombre, Descripción)` declara una sobrecarga
+  `FaroMember(FAccessibilityTag, UStruct&)`; como `FARO_CLASS` oculta las `FaroMember` heredadas, solo se
+  encuentra la del propio tipo (no se heredan). `UStruct::GetDisplayName` la usa si existe.
+
+## Etapa 05C — Framework III: GameMode, Pawn, Character y controlador
+- **Dónde**: `Engine/Public/GameFramework/{Pawn,Character,Controller,GameModeBase,GameStateBase,HUD}.h`
+  (implementación en `Private/GameFramework/GameFramework.cpp` y `Pawn.cpp`) y
+  `Components/CharacterMovementComponent.h`. Runtime: `GameDemo.h/.cpp`. Renderer: `FMeshScene::SetExternalView`,
+  `SetInstances` y `SetGroundScale`.
+- **Arranque**: `UWorld::SetGameModeClass` (opcional; sin él no hay jugador, como en el editor y en 05A).
+  `UWorld::BeginPlay` crea el GameMode **antes** de marcar el mundo como jugando, y `StartPlay` sigue el orden
+  `InitGame` (GameState) → `Login` (PlayerController, PlayerState, HUD) → `PostLogin` → `RestartPlayer`
+  (pawn por defecto en el primer `APlayerStart`, después `Possess`). Después llega el BeginPlay de todos.
+  Las clases van en punteros `const UClass*` del GameMode. Todo lo que crea la partida es **transitorio**
+  (`AActor::IsTransient`) y `SaveLevelToJson` lo omite.
+- **Cuerpo y voluntad**: `AController` posee un `APawn` (uno a uno, con avisos en ambos lados) y guarda la
+  rotación de control (inclinación limitada y sin alabeo). El pawn acumula `AddMovementInput` y el movimiento
+  lo consume.
+- **Entrada**: el controlador no es dueño del `FInputMapper`; se lo presta el anfitrión (`SetInputMapper`).
+  En el grupo PrePhysics consulta por nombre las acciones Mover, Mirar, Girar, Saltar, Agacharse y CentrarCamara.
+  Consulta su estado en vez de suscribirse: así no hay que desuscribirse y se respeta mantener → conmutar.
+- **Orden del fotograma**: el controlador (PrePhysics) da las órdenes. El movimiento (DuringPhysics) integra.
+  El personaje (PostPhysics) orienta el brazo a la rotación de control y, justo después, el brazo aplica su retardo.
+- **Movimiento provisional**: la posición son los pies; suelo plano en `GroundZ`; área caminable cuadrada
+  opcional con aviso al chocar con el borde; aceleración y frenada hacia la velocidad objetivo; gravedad y
+  `AirControl` en el aire. Euler semiimplícito, con pasos de 0,1 s como máximo. Agacharse solo en el suelo;
+  saltar agachado primero levanta al personaje. Se sustituirá por física real en la etapa 09.
+- **Renderer**: mínimo para ver un mundo. La misma malla se dibuja una vez por matriz, con la cámara del juego
+  y la sombra centrada en el jugador. El dibujo de escenas con varias mallas llegará con el editor de niveles.
+
+## Etapa 06A — Viewport I: ratón, gizmos y cámara
+- **Dónde**: Editor `Private/Viewport/{ViewportView.h,Gizmo.h/.cpp,EditorWorld.h/.cpp}` (puros, compilados
+  también en Tests) y `Panels/ViewportPanel.cpp`. Renderer: `OverlayRenderer.h` (`Overlay.hlsl`),
+  `PickingPass.h` (`Picking.hlsl`), `FSceneViewport::SetOverlay/PickInstances`, `FMeshScene::SetInstancesOnly`
+  y `SetShadowFocus`.
+- **Mundo del editor**: `FEditorWorld` tiene un `UWorld` que no juega (sin BeginPlay ni Tick) con faros de
+  muestra; todas las mallas se dibujan con la muestra (instancias). `FEditorSelection` es una lista ordenada:
+  el último es el principal (pivote del gizmo).
+- **Selección**: `FPickingPass` dibuja cada instancia con su índice + 1 en R32_UINT con profundidad y copia a
+  la CPU solo el rectángulo pedido (píxel o recuadro). Solo al hacer clic, no en cada fotograma.
+- **Gizmos**: detección en píxeles de pantalla; arrastre calculado siempre desde el inicio (rayo contra eje,
+  rayo contra plano, ángulo acumulado); si el eje apunta a la cámara o el anillo se ve de canto, se usa el
+  movimiento del ratón en pantalla. Escalar siempre en ejes del actor. Rejilla: 10 cm, 15°, 0,25 (absoluta en
+  ejes del mundo, por recorrido en ejes locales). Varios actores giran alrededor del pivote.
+- **Superposición**: el editor construye triángulos en la CPU (líneas como tiras de cara a la cámara con
+  grosor en píxeles) y `FOverlayRenderer` los dibuja sin profundidad tras la escena y antes del post-proceso.
+  Dos tandas: mundo (vista-proyección) y pantalla (identidad, el recuadro).
+- **Entrada**: la superficie del viewport captura el ratón; `FEditorContext::IsViewportCapturingInput` hace
+  que `PreTranslateMessage` no dispare atajos durante un gesto y le reenvíe Esc. Órdenes nuevas vía
+  `FEditorContext::ViewportEdit/CanViewportEdit/IsViewportEditChecked` (`EViewportEditAction`).
+- **Revisión a11y**: órdenes de cámara Desplazar/Mirar (`EViewportCameraAction::Pan*`, `Look*`) reutilizan `Pan` y
+  `FlyLook` con pasos equivalentes en píxeles; `SelectNext/SelectPrevious` recorren `GetAllActors` desde el principal.
+  Las asas llevan la letra del eje como geometría (sin fuentes en la superposición).

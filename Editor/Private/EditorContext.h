@@ -38,6 +38,34 @@ namespace Faro::Editor
         ViewTop,
         ViewFront,
         ViewSide,
+        // Desplazar y mirar alrededor (06A): lo mismo que el botón central y el derecho del ratón.
+        PanLeft,
+        PanRight,
+        PanUp,
+        PanDown,
+        LookLeft,
+        LookRight,
+        LookUp,
+        LookDown,
+    };
+
+    // Edición en el viewport (06A): órdenes del menú Editar/Actores, del menú contextual del
+    // viewport y de sus atajos. El ratón hace lo mismo directamente sobre la vista.
+    enum class EViewportEditAction : uint8
+    {
+        ModeTranslate,
+        ModeRotate,
+        ModeScale,
+        ToggleLocalSpace,
+        ToggleSnap,
+        CreateActor,
+        DeleteSelection,
+        SelectAll,
+        SelectNone,
+        FrameSelection,
+        // Recorrer los actores uno a uno: elegir uno concreto sin ratón.
+        SelectNext,
+        SelectPrevious,
     };
 
     struct FEditorContext
@@ -64,6 +92,14 @@ namespace Faro::Editor
         std::function<void()> SavePreferences;
         std::function<void()> RedrawViewport;
         std::function<FString()> DescribeViewportPerformance;
+        // Edición del viewport (06A). CanViewportEdit dice si la orden tiene sentido ahora (p. ej.
+        // eliminar sin selección sale deshabilitado); IsViewportEditChecked da la marca de los
+        // modos. IsViewportCapturingInput: mientras se arrastra o se vuela con el botón derecho,
+        // las teclas son del viewport (W, A, S, D mueven la cámara) y no disparan atajos.
+        std::function<void(EViewportEditAction Action)> ViewportEdit;
+        std::function<bool(EViewportEditAction Action)> CanViewportEdit;
+        std::function<bool(EViewportEditAction Action)> IsViewportEditChecked;
+        std::function<bool()> IsViewportCapturingInput;
         // Muestra el texto en la barra de estado y, si bAnnounce, lo anuncia por UIA con
         // importancia normal (se dice salvo con verbosidad mínima; siempre queda en el historial).
         std::function<void(const FString& Text, bool bAnnounce)> SetStatus;

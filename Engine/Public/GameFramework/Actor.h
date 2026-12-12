@@ -15,7 +15,18 @@
 //  - Destroy() llama a EndPlay en el acto, saca al actor de su nivel (al final del grupo de tick
 //    en curso si se está haciendo tick) y lo marca para destruir; la memoria la libera el
 //    recolector y las referencias fuertes que quedaran hacia él se ponen a nulo.
+//
+// COMPONENTES (Components/ActorComponent.h): un actor se compone de piezas. Se crean en el
+// constructor con CreateDefaultSubobject<T>("Nombre") o más tarde con AddComponent. Si el actor tiene
+// componente raíz (RootComponent), SU transformación es la del actor: GetActorLocation la lee de la
+// raíz y SetActorLocation la mueve (con todo lo enganchado). Las propiedades Location/Rotation/Scale
+// se mantienen sincronizadas con la raíz (son las que se guardan en el nivel); si se escriben a mano
+// en un actor diferido, FinishSpawning las aplica a la raíz.
 #pragma once
+
+#include <concepts>
+
+#include "Containers/Array.h"
 
 #include "Math/Rotator.h"
 #include "Math/Transform.h"
@@ -26,6 +37,9 @@ namespace Faro
 {
     class ULevel;
     class UWorld;
+    class UActorComponent;
+    class USceneComponent;
+    enum class EAttachmentRule : uint8;
 
     // Grupos de tick, en el orden en que se ejecutan dentro de un fotograma. Cuando llegue la
     // física, PrePhysics irá antes de simular y PostPhysics después (como en Unreal).
@@ -40,6 +54,9 @@ namespace Faro
     class AActor : public UObject
     {
         FARO_CLASS(AActor, UObject)
+        FARO_ACCESSIBILITY(FARO_TEXT("Tipos", "AActor", "actor"),
+                           FARO_TEXT("Tipos", "AActor.Description",
+                                     "Objeto que vive en un nivel, tiene posición y se compone de componentes."))
     public:
         // --- Propiedades reflejadas (se guardan en el nivel) -------------------------------
         FARO_PROPERTY("Transformación", FVector3, Location, .Tooltip(FARO_TEXT("Actor", "Location.Tooltip", "Posición en centímetros.")));
@@ -52,16 +69,77 @@ namespace Faro
         [[nodiscard]] ULevel* GetLevel() const;
         [[nodiscard]] UWorld* GetWorld() const;
 
-        [[nodiscard]] FTransform GetActorTransform() const { return FTransform(Rotation, Location, Scale); }
-        void SetActorLocationAndRotation(const FVector3& NewLocation, const FRotator& NewRotation)
+        // --- Transformación (la de la raíz si la hay; ver la cabecera) -------------------------
+        [[nodiscard]] FTransform GetActorTransform() const;
+        [[nodiscard]] FVector3 GetActorLocation() const;
+        [[nodiscard]] FRotator GetActorRotation() const;
+        [[nodiscard]] FVector3 GetActorScale3D() const;
+        [[nodiscard]] FVector3 GetActorForwardVector() const;
+        void SetActorLocation(const FVector3& NewLocation);
+        void SetActorRotation(const FRotator& NewRotation);
+        void SetActorScale3D(const FVector3& NewScale);
+        void SetActorLocationAndRotation(const FVector3& NewLocation, const FRotator& NewRotation);
+        void SetActorTransform(const FTransform& NewTransform);
+
+        // --- Componentes ------------------------------------------------------------------------
+        // Para el constructor del actor (también vale después: equivale a AddComponent).
+        template <typename T>
+            requires std::derived_from<T, UActorComponent>
+        T* CreateDefaultSubobject(FName ComponentName)
         {
-            Location = NewLocation;
-            Rotation = NewRotation;
+            T* Component = NewObject<T>(this, ComponentName);
+            AddOwnedComponent(Component);
+            return Component;
         }
+        // Crea un componente de la clase indicada. Si el actor ya terminó de crearse se registra
+        // en el acto, y si ya juega recibe BeginPlay. nullptr si la clase no es un componente.
+        UActorComponent* AddComponent(const UClass& ComponentClass, FName ComponentName = FName());
+
+        [[nodiscard]] USceneComponent* GetRootComponent() const noexcept { return RootComponent; }
+        // El nuevo raíz debe ser de este actor. Toma la transformación actual del actor.
+        bool SetRootComponent(USceneComponent* NewRoot);
+
+        [[nodiscard]] const TArray<UActorComponent*>& GetComponents() const noexcept { return OwnedComponents; }
+        [[nodiscard]] UActorComponent* FindComponentByClass(const UClass& ComponentClass) const;
+        [[nodiscard]] UActorComponent* FindComponentByName(FName ComponentName) const;
+        template <typename T>
+            requires std::derived_from<T, UActorComponent>
+        [[nodiscard]] T* FindComponentByClass() const
+        {
+            return static_cast<T*>(FindComponentByClass(T::StaticClass()));
+        }
+        template <typename T>
+            requires std::derived_from<T, UActorComponent>
+        [[nodiscard]] TArray<T*> GetComponentsByClass() const
+        {
+            TArray<T*> Result;
+            for (UActorComponent* Component : OwnedComponents)
+            {
+                if (T* Typed = Cast<T>(Component))
+                {
+                    Result.push_back(Typed);
+                }
+            }
+            return Result;
+        }
+
+        // Engancha la raíz de este actor a un componente de otro (falso si no hay raíz o crearía
+        // un ciclo). Mover al padre mueve a este actor.
+        bool AttachToComponent(USceneComponent* Parent, EAttachmentRule Rule);
+        bool AttachToActor(AActor* ParentActor, EAttachmentRule Rule);
+        void DetachFromActor();
+
+        void AddReferencedObjects(FReferenceCollector& Collector) override;
 
         // Activa o pausa el tick sin destruir (además de bCanEverTick).
         void SetActorTickEnabled(bool bEnabled) noexcept { bTickEnabled = bEnabled; }
         [[nodiscard]] bool IsActorTickEnabled() const noexcept { return bCanEverTick && bTickEnabled; }
+
+        // Actor transitorio: existe solo durante la partida y no se guarda en el nivel. Lo son las
+        // clases de juego que crea el GameMode (controladores, estados, HUD) y el pawn del jugador:
+        // si se guardaran, al cargar el nivel habría un segundo jugador "fantasma".
+        [[nodiscard]] bool IsTransient() const noexcept { return bTransient; }
+        void SetTransient(bool bNewTransient) noexcept { bTransient = bNewTransient; }
 
         [[nodiscard]] bool IsSpawnDeferred() const noexcept { return !bFinishedSpawning; }
         [[nodiscard]] bool HasActorBegunPlay() const noexcept { return bHasBegunPlay; }
@@ -78,11 +156,25 @@ namespace Faro
     private:
         friend class UWorld;
         friend class ULevel;
+        friend class UActorComponent;
+        friend class USceneComponent;
 
+        void AddOwnedComponent(UActorComponent* Component);
+        void RemoveOwnedComponent(UActorComponent* Component);
+        // FinishSpawning: aplica Location/Rotation/Scale a la raíz, recalcula el árbol y registra.
+        void RegisterAllComponents();
         void DispatchBeginPlay();
         void DispatchEndPlay(EEndPlayReason Reason);
+        // Marca actor y componentes para destruir (sin EndPlay: quien llama ya lo hizo).
+        void MarkActorAsGarbage();
+        // Lo llama la raíz cada vez que cambia su transformación mundial.
+        void SyncPropertiesFromRoot();
+
+        TArray<UActorComponent*> OwnedComponents;
+        USceneComponent* RootComponent = nullptr;
 
         bool bTickEnabled = true;
+        bool bTransient = false;
         bool bFinishedSpawning = false;
         bool bHasBegunPlay = false;
         bool bBeingDestroyed = false;

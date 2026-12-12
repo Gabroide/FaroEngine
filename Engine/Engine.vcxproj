@@ -51,6 +51,23 @@
     <ClInclude Include="Public\GameFramework\Actor.h" />
     <ClInclude Include="Public\GameFramework\Level.h" />
     <ClInclude Include="Public\GameFramework\World.h" />
+    <ClInclude Include="Public\GameFramework\WorldRenderScene.h" />
+    <ClInclude Include="Public\Components\ActorComponent.h" />
+    <ClInclude Include="Public\Components\SceneComponent.h" />
+    <ClInclude Include="Public\Components\StaticMeshComponent.h" />
+    <ClInclude Include="Public\Components\CameraComponent.h" />
+    <ClInclude Include="Public\Components\LightComponent.h" />
+    <ClInclude Include="Public\Components\SpringArmComponent.h" />
+    <ClInclude Include="Public\Delegates\DynamicDelegate.h" />
+    <ClInclude Include="Public\TimerManager.h" />
+    <ClInclude Include="Public\GameplayTags\GameplayTags.h" />
+    <ClInclude Include="Public\GameFramework\Pawn.h" />
+    <ClInclude Include="Public\GameFramework\Character.h" />
+    <ClInclude Include="Public\GameFramework\Controller.h" />
+    <ClInclude Include="Public\GameFramework\GameModeBase.h" />
+    <ClInclude Include="Public\GameFramework\GameStateBase.h" />
+    <ClInclude Include="Public\GameFramework\HUD.h" />
+    <ClInclude Include="Public\Components\CharacterMovementComponent.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\EngineModule.cpp" />
@@ -61,6 +78,16 @@
     <ClCompile Include="Private\GameFramework\Actor.cpp" />
     <ClCompile Include="Private\GameFramework\World.cpp" />
     <ClCompile Include="Private\GameFramework\LevelSerialization.cpp" />
+    <ClCompile Include="Private\GameFramework\WorldRenderScene.cpp" />
+    <ClCompile Include="Private\Components\ActorComponent.cpp" />
+    <ClCompile Include="Private\Components\SceneComponent.cpp" />
+    <ClCompile Include="Private\Components\RenderComponents.cpp" />
+    <ClCompile Include="Private\Delegates\DynamicDelegate.cpp" />
+    <ClCompile Include="Private\TimerManager.cpp" />
+    <ClCompile Include="Private\GameplayTags\GameplayTags.cpp" />
+    <ClCompile Include="Private\GameFramework\GameFramework.cpp" />
+    <ClCompile Include="Private\GameFramework\Pawn.cpp" />
+    <ClCompile Include="Private\Components\CharacterMovementComponent.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Renderer\Renderer.vcxproj">

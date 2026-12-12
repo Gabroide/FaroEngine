@@ -12,11 +12,19 @@
 //   3. suelo y malla con MeshPBR.hlsl leyendo el mapa de sombras.
 // Con alto contraste no hay luces, sombras, cielo, niebla ni suelo: solo contornos o siluetas.
 // Sin "cielo y niebla" (FSceneStyle::bSkyAndFog) tampoco hay suelo: fondo liso.
+//
+// Desde 05C también dibuja un mundo de juego sencillo: con INSTANCIAS (SetInstances) la malla se
+// dibuja una vez por matriz de mundo, en lugar de en la plataforma giratoria, y con VISTA EXTERNA
+// (SetExternalView) la cámara la da el juego (la de su personaje) y la órbita se ignora. El foco
+// de la vista (el jugador) centra la sombra del sol, que así acompaña al jugador por el nivel.
+// Es lo mínimo para ver el nivel de prueba; el renderizado de escenas completas (varias mallas,
+// selección por distancia...) llegará con el editor de niveles.
 #pragma once
 
 #include <filesystem>
 
 #include "Camera.h"
+#include "Containers/Array.h"
 #include "DemoScene.h" // FSceneStyle
 #include "Lighting.h"
 #include "ShadowMap.h"
@@ -73,8 +81,31 @@ namespace Faro::Renderer
         // Matriz de mundo actual (giro de la plataforma alrededor del centro de la malla).
         [[nodiscard]] FMatrix44 GetWorldMatrix() const noexcept;
 
+        // --- Mundo de juego (05C, ver la cabecera) -------------------------------------------------
+        // Focus: punto que sigue la vista (el jugador). FocusRadius: radio, en cm, que debe cubrir la
+        // sombra alrededor del foco.
+        void SetExternalView(const FCamera& InCamera, const FVector3& Focus, float FocusRadius) noexcept;
+        void ClearExternalView() noexcept { bExternalView = false; }
+        [[nodiscard]] bool HasExternalView() const noexcept { return bExternalView; }
+        // Vacía: la malla única en su plataforma giratoria (comportamiento de 04B).
+        void SetInstances(TArray<FMatrix44> InInstances) { Instances = std::move(InInstances); }
+        [[nodiscard]] const TArray<FMatrix44>& GetInstances() const noexcept { return Instances; }
+        // true (editor, 06A): solo se dibujan las instancias; sin ninguna, no hay malla (nivel
+        // vacío) en lugar de volver a la plataforma giratoria.
+        void SetInstancesOnly(bool bOnly) noexcept { bInstancesOnly = bOnly; }
+        // Esfera que debe cubrir la sombra del sol sin vista externa (editor: todo el nivel).
+        // Radio <= 0: la de la malla, como en 04C.
+        void SetShadowFocus(const FVector3& Center, float Radius) noexcept
+        {
+            ShadowFocusCenter = Center;
+            ShadowFocusRadius = Radius;
+        }
+        // Escala horizontal del suelo (1 = doce radios de la malla de lado).
+        void SetGroundScale(float Scale) noexcept { GroundScale = Scale > 0.01f ? Scale : 0.01f; }
+
     private:
-        void RenderShadow(ID3D11DeviceContext* Context, const FMatrix44& World, const FMatrix44& ShadowMatrix);
+        [[nodiscard]] float GetShadowRadius() const noexcept;
+        void RenderShadow(ID3D11DeviceContext* Context, const TArray<FMatrix44>& Worlds, const FMatrix44& ShadowMatrix);
         void RenderSky(ID3D11DeviceContext* Context, float Aspect);
         void BindMeshBuffers(ID3D11DeviceContext* Context);
 
@@ -100,5 +131,14 @@ namespace Faro::Renderer
         FOrbitCamera Orbit;
         FCamera Camera;
         float TurntableDegrees = 0.0f;
+        bool bExternalView = false;
+        FCamera ExternalCamera;
+        FVector3 ExternalFocus;
+        float ExternalFocusRadius = 0.0f;
+        TArray<FMatrix44> Instances;
+        bool bInstancesOnly = false;
+        FVector3 ShadowFocusCenter;
+        float ShadowFocusRadius = 0.0f;
+        float GroundScale = 1.0f;
     };
 }

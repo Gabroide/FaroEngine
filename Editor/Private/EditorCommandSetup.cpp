@@ -108,6 +108,112 @@ namespace Faro::Editor
                        .bTextInputPassThrough = true,
                        .Execute = NotYet("Editar.Rehacer")});
         Commands.AddMenuSeparator("Editar");
+
+        // Edición del viewport (06A). Atajos en el contexto "Viewport", como en Unreal: W, E y R
+        // eligen el gizmo, Supr elimina y Esc deselecciona (en los demás paneles Esc sigue
+        // volviendo al viewport). Desde el menú, la paleta o el menú contextual funcionan
+        // estén donde estén el foco o el ratón.
+        const auto Edit = [this](EViewportEditAction Action) {
+            return [this, Action] {
+                if (Context.ViewportEdit)
+                {
+                    Context.ViewportEdit(Action);
+                }
+            };
+        };
+        const auto CanEdit = [this](EViewportEditAction Action) {
+            return [this, Action] { return Context.CanViewportEdit && Context.CanViewportEdit(Action); };
+        };
+        const auto EditChecked = [this](EViewportEditAction Action) {
+            return [this, Action] { return Context.IsViewportEditChecked && Context.IsViewportEditChecked(Action); };
+        };
+        const FName ViewportEditContext("Viewport");
+        Add("Editar", {.Id = "Editar.SeleccionarTodo",
+                       .Label = FARO_TEXT("Editor", "MenuSeleccionarTodo", "&Seleccionar todo"),
+                       .Description = FARO_TEXT("Editor", "DescSeleccionarTodo", "Selecciona todos los actores del nivel."),
+                       .DefaultChord = Chord('A', Ctrl),
+                       .Context = ViewportEditContext,
+                       .Execute = Edit(EViewportEditAction::SelectAll),
+                       .CanExecute = CanEdit(EViewportEditAction::SelectAll)});
+        Add("Editar", {.Id = "Editar.Deseleccionar",
+                       .Label = FARO_TEXT("Editor", "MenuDeseleccionar", "&Quitar la selección"),
+                       .Description = FARO_TEXT("Editor", "DescDeseleccionar", "Deja el nivel sin ningún actor seleccionado."),
+                       .DefaultChord = Chord(VK_ESCAPE),
+                       .Context = ViewportEditContext,
+                       .Execute = Edit(EViewportEditAction::SelectNone),
+                       .CanExecute = CanEdit(EViewportEditAction::SelectNone)});
+        Add("Editar", {.Id = "Editar.ActorSiguiente",
+                       .Label = FARO_TEXT("Editor", "MenuActorSiguiente", "Seleccionar actor si&guiente"),
+                       .Description = FARO_TEXT("Editor", "DescActorSiguiente",
+                                                "Selecciona solo el siguiente actor del nivel (después del último vuelve al primero)."),
+                       .DefaultChord = Chord('N'),
+                       .Context = ViewportEditContext,
+                       .bAllowRepeat = true,
+                       .Execute = Edit(EViewportEditAction::SelectNext),
+                       .CanExecute = CanEdit(EViewportEditAction::SelectNext)});
+        Add("Editar", {.Id = "Editar.ActorAnterior",
+                       .Label = FARO_TEXT("Editor", "MenuActorAnterior", "Seleccionar actor a&nterior"),
+                       .Description = FARO_TEXT("Editor", "DescActorAnterior", "Selecciona solo el actor anterior del nivel."),
+                       .DefaultChord = Chord('N', Shift),
+                       .Context = ViewportEditContext,
+                       .bAllowRepeat = true,
+                       .Execute = Edit(EViewportEditAction::SelectPrevious),
+                       .CanExecute = CanEdit(EViewportEditAction::SelectPrevious)});
+        Add("Editar", {.Id = "Editar.Eliminar",
+                       .Label = FARO_TEXT("Editor", "MenuEliminar", "&Eliminar"),
+                       .Description = FARO_TEXT("Editor", "DescEliminar", "Elimina del nivel los actores seleccionados."),
+                       .DefaultChord = Chord(VK_DELETE),
+                       .Context = ViewportEditContext,
+                       .Execute = Edit(EViewportEditAction::DeleteSelection),
+                       .CanExecute = CanEdit(EViewportEditAction::DeleteSelection)});
+        AddMenu("Editar", "Editar.Transformar", FARO_TEXT("Editor", "MenuTransformar", "&Transformar"));
+        Add("Editar.Transformar", {.Id = "Gizmo.Mover",
+                                   .Label = FARO_TEXT("Editor", "MenuGizmoMover", "&Mover"),
+                                   .Description = FARO_TEXT("Editor", "DescGizmoMover",
+                                                            "Gizmo de mover: flechas para arrastrar la selección por un eje y un cuadrado central para moverla en el plano de la pantalla."),
+                                   .DefaultChord = Chord('W'),
+                                   .Context = ViewportEditContext,
+                                   .Execute = Edit(EViewportEditAction::ModeTranslate),
+                                   .CanExecute = CanEdit(EViewportEditAction::ModeTranslate),
+                                   .IsChecked = EditChecked(EViewportEditAction::ModeTranslate)});
+        Add("Editar.Transformar", {.Id = "Gizmo.Rotar",
+                                   .Label = FARO_TEXT("Editor", "MenuGizmoRotar", "&Rotar"),
+                                   .Description = FARO_TEXT("Editor", "DescGizmoRotar",
+                                                            "Gizmo de rotar: un anillo por eje; arrastrarlo gira la selección alrededor de ese eje."),
+                                   .DefaultChord = Chord('E'),
+                                   .Context = ViewportEditContext,
+                                   .Execute = Edit(EViewportEditAction::ModeRotate),
+                                   .CanExecute = CanEdit(EViewportEditAction::ModeRotate),
+                                   .IsChecked = EditChecked(EViewportEditAction::ModeRotate)});
+        Add("Editar.Transformar", {.Id = "Gizmo.Escalar",
+                                   .Label = FARO_TEXT("Editor", "MenuGizmoEscalar", "&Escalar"),
+                                   .Description = FARO_TEXT("Editor", "DescGizmoEscalar",
+                                                            "Gizmo de escalar: un cubo por eje para estirar en ese eje y un cubo central para escalar en los tres."),
+                                   .DefaultChord = Chord('R'),
+                                   .Context = ViewportEditContext,
+                                   .Execute = Edit(EViewportEditAction::ModeScale),
+                                   .CanExecute = CanEdit(EViewportEditAction::ModeScale),
+                                   .IsChecked = EditChecked(EViewportEditAction::ModeScale)});
+        Commands.AddMenuSeparator("Editar.Transformar");
+        Add("Editar.Transformar", {.Id = "Gizmo.EspacioLocal",
+                                   .Label = FARO_TEXT("Editor", "MenuEspacioLocal", "Ejes &locales del actor"),
+                                   .Description = FARO_TEXT("Editor", "DescEspacioLocal",
+                                                            "Alterna entre ejes del mundo y ejes del propio actor para mover y rotar (escalar usa siempre los del actor)."),
+                                   .DefaultChord = Chord('L'),
+                                   .Context = ViewportEditContext,
+                                   .Execute = Edit(EViewportEditAction::ToggleLocalSpace),
+                                   .CanExecute = CanEdit(EViewportEditAction::ToggleLocalSpace),
+                                   .IsChecked = EditChecked(EViewportEditAction::ToggleLocalSpace)});
+        Add("Editar.Transformar", {.Id = "Gizmo.Rejilla",
+                                   .Label = FARO_TEXT("Editor", "MenuAjusteRejilla", "Ajuste a re&jilla"),
+                                   .Description = FARO_TEXT("Editor", "DescAjusteRejilla",
+                                                            "Alterna el ajuste: mover de 10 en 10 centímetros, rotar de 15 en 15 grados y escalar de 0,25 en 0,25."),
+                                   .DefaultChord = Chord('G'),
+                                   .Context = ViewportEditContext,
+                                   .Execute = Edit(EViewportEditAction::ToggleSnap),
+                                   .CanExecute = CanEdit(EViewportEditAction::ToggleSnap),
+                                   .IsChecked = EditChecked(EViewportEditAction::ToggleSnap)});
+        Commands.AddMenuSeparator("Editar");
         Add("Editar", {.Id = "Editar.Preferencias",
                        .Label = FARO_TEXT("Editor", "MenuPreferencias", "&Preferencias..."),
                        .Description = FARO_TEXT("Editor", "DescPreferencias",
@@ -325,6 +431,33 @@ namespace Faro::Editor
                 {"Camara.Alejar", FARO_TEXT("Editor", "MenuAlejarCamara", "A&lejar"),
                  FARO_TEXT("Editor", "DescAlejarCamara", "Aleja la cámara del objeto (también con la rueda del ratón)."),
                  Chord(VK_NEXT), EViewportCameraAction::ZoomOut, true},
+                // Desplazar (Ctrl + flecha) y mirar alrededor sin moverse (Mayús + flecha), 06A:
+                // las mismas acciones que el botón central y el derecho del ratón.
+                {"Camara.DesplazarIzquierda", FARO_TEXT("Editor", "MenuDesplazarIzquierda", "Desplazar a la i&zquierda"),
+                 FARO_TEXT("Editor", "DescDesplazarIzquierda", "Mueve la cámara hacia su izquierda sin girarla (también con el botón central del ratón)."),
+                 Chord(VK_LEFT, Ctrl), EViewportCameraAction::PanLeft, true},
+                {"Camara.DesplazarDerecha", FARO_TEXT("Editor", "MenuDesplazarDerecha", "Desplazar a la derec&ha"),
+                 FARO_TEXT("Editor", "DescDesplazarDerecha", "Mueve la cámara hacia su derecha sin girarla."),
+                 Chord(VK_RIGHT, Ctrl), EViewportCameraAction::PanRight, true},
+                {"Camara.DesplazarArriba", FARO_TEXT("Editor", "MenuDesplazarArriba", "Des&plazar hacia arriba"),
+                 FARO_TEXT("Editor", "DescDesplazarArriba", "Sube la cámara sin girarla."),
+                 Chord(VK_UP, Ctrl), EViewportCameraAction::PanUp, true},
+                {"Camara.DesplazarAbajo", FARO_TEXT("Editor", "MenuDesplazarAbajo", "Desplazar hacia aba&jo"),
+                 FARO_TEXT("Editor", "DescDesplazarAbajo", "Baja la cámara sin girarla."),
+                 Chord(VK_DOWN, Ctrl), EViewportCameraAction::PanDown, true},
+                {"Camara.MirarIzquierda", FARO_TEXT("Editor", "MenuMirarIzquierda", "Mirar a la izquierda"),
+                 FARO_TEXT("Editor", "DescMirarIzquierda",
+                           "Gira la mirada 15 grados a la izquierda sin mover la cámara (también con el botón derecho del ratón)."),
+                 Chord(VK_LEFT, Shift), EViewportCameraAction::LookLeft, true},
+                {"Camara.MirarDerecha", FARO_TEXT("Editor", "MenuMirarDerecha", "Mirar a la derecha"),
+                 FARO_TEXT("Editor", "DescMirarDerecha", "Gira la mirada 15 grados a la derecha sin mover la cámara."),
+                 Chord(VK_RIGHT, Shift), EViewportCameraAction::LookRight, true},
+                {"Camara.MirarArriba", FARO_TEXT("Editor", "MenuMirarArriba", "Mirar hacia arriba"),
+                 FARO_TEXT("Editor", "DescMirarArriba", "Levanta la mirada 10 grados sin mover la cámara."),
+                 Chord(VK_UP, Shift), EViewportCameraAction::LookUp, true},
+                {"Camara.MirarAbajo", FARO_TEXT("Editor", "MenuMirarAbajo", "Mirar hacia abajo"),
+                 FARO_TEXT("Editor", "DescMirarAbajo", "Baja la mirada 10 grados sin mover la cámara."),
+                 Chord(VK_DOWN, Shift), EViewportCameraAction::LookDown, true},
                 {"Camara.Proyeccion", FARO_TEXT("Editor", "MenuProyeccionOrtografica", "Proyección &ortográfica"),
                  FARO_TEXT("Editor", "DescProyeccionOrtografica",
                            "Alterna entre perspectiva y proyección ortográfica (sin deformación por la distancia)."),
@@ -363,7 +496,7 @@ namespace Faro::Editor
                 {
                     Info.IsChecked = [this] { return Context.IsViewportOrthographic && Context.IsViewportOrthographic(); };
                 }
-                if (Entry.Action >= EViewportCameraAction::ViewPerspective)
+                if (Entry.Action >= EViewportCameraAction::ViewPerspective && Entry.Action <= EViewportCameraAction::ViewSide)
                 {
                     if (Entry.Action == EViewportCameraAction::ViewPerspective)
                     {
@@ -395,6 +528,22 @@ namespace Faro::Editor
                         .Label = FARO_TEXT("Editor", "MenuAnadirActor", "&Añadir actor vacío"),
                         .Description = FARO_TEXT("Editor", "DescAnadirActor", "Añade al nivel un actor sin componentes."),
                         .Execute = NotYet("Actores.AnadirVacio")});
+        Add("Actores", {.Id = "Actores.CrearMalla",
+                        .Label = FARO_TEXT("Editor", "MenuCrearActorMalla", "&Crear actor con malla"),
+                        .Description = FARO_TEXT("Editor", "DescCrearActorMalla",
+                                                 "Crea un actor con la malla de muestra en el suelo, en el centro de la vista, y lo selecciona."),
+                        .DefaultChord = Chord(VK_INSERT),
+                        .Context = ViewportEditContext,
+                        .Execute = Edit(EViewportEditAction::CreateActor),
+                        .CanExecute = CanEdit(EViewportEditAction::CreateActor)});
+        Add("Actores", {.Id = "Actores.Encuadrar",
+                        .Label = FARO_TEXT("Editor", "MenuEncuadrar", "E&ncuadrar la selección"),
+                        .Description = FARO_TEXT("Editor", "DescEncuadrar",
+                                                 "Acerca la cámara hasta que la selección ocupa la vista; sin selección, encuadra todo el nivel."),
+                        .DefaultChord = Chord('F'),
+                        .Context = ViewportEditContext,
+                        .Execute = Edit(EViewportEditAction::FrameSelection),
+                        .CanExecute = CanEdit(EViewportEditAction::FrameSelection)});
 
         AddMenu(Root, "Construir", FARO_TEXT("Editor", "MenuConstruir", "&Construir"));
         Add("Construir", {.Id = "Construir.Todo",
@@ -452,6 +601,26 @@ namespace Faro::Editor
         Commands.AddSubmenu("Panel", "Ver.Tamano");
         Commands.AddMenuSeparator("Panel");
         Commands.AddMenuCommand("Panel", "Herramientas.Paleta");
+
+        // Menú contextual del viewport (06A): clic derecho sin arrastrar, Mayús+F10 o tecla
+        // Aplicación. Primero lo de editar; después, lo mismo que el de los demás paneles.
+        Commands.AddMenu("Viewport", FText());
+        Commands.AddMenuCommand("Viewport", "Actores.CrearMalla");
+        Commands.AddMenuCommand("Viewport", "Editar.Eliminar");
+        Commands.AddMenuSeparator("Viewport");
+        Commands.AddMenuCommand("Viewport", "Editar.SeleccionarTodo");
+        Commands.AddMenuCommand("Viewport", "Editar.Deseleccionar");
+        Commands.AddMenuCommand("Viewport", "Editar.ActorSiguiente");
+        Commands.AddMenuCommand("Viewport", "Editar.ActorAnterior");
+        Commands.AddMenuCommand("Viewport", "Actores.Encuadrar");
+        Commands.AddSubmenu("Viewport", "Editar.Transformar");
+        Commands.AddSubmenu("Viewport", "Ver.Camara");
+        Commands.AddMenuSeparator("Viewport");
+        Commands.AddSubmenu("Viewport", "Ver.Mover");
+        Commands.AddMenuCommand("Viewport", "Ver.OcultarActivo");
+        Commands.AddSubmenu("Viewport", "Ver.Tamano");
+        Commands.AddMenuSeparator("Viewport");
+        Commands.AddMenuCommand("Viewport", "Herramientas.Paleta");
     }
 
     void FEditorMainWindow::LoadShortcuts()

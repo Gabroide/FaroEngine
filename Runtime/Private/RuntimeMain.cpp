@@ -16,6 +16,8 @@
 // Etapa 04A: la parte superior de la ventana es una ventana hija con la escena de demostración
 // dibujada con Direct3D 11 (FSceneViewport). El panel de estado queda como franja GDI inferior.
 // Etapa 04B: esa ventana muestra la malla de muestra (Content/Meshes/Muestra.gltf) si carga.
+// Etapa 05C: la escena es un nivel de prueba con un personaje en tercera persona (GameDemo.h),
+// controlado con teclado, ratón o mando. F5 pausa el juego; F7 lee el estado del personaje.
 #include <windows.h>
 
 #include <algorithm>
@@ -23,6 +25,7 @@
 #include <string>
 
 #include "EngineLoop.h"
+#include "GameDemo.h"
 #include "InputDemo.h"
 #include "FaroBuild.h"
 #include "Log.h"
@@ -88,6 +91,9 @@ namespace
         // Pausa propia (F5), además de "reducir animaciones": todo lo que se mueve se puede parar.
         void SetPaused(bool bInPaused) noexcept { bPaused = bInPaused; }
         [[nodiscard]] bool IsPaused() const noexcept { return bPaused; }
+
+        // Nivel de prueba (05C): si está, la escena lo describe y su estado entra en el texto.
+        void SetGame(const FGameDemo* InGame) noexcept { Game = InGame; }
 
         void SetSceneWindow(HWND InSceneWindow, bool bInSceneAvailable, bool bInShowingMesh)
         {
@@ -203,6 +209,14 @@ namespace
             const FString Fps = bIncludeFps ? FString::Printf("Fotogramas por segundo: {:.0f}.\n", Loop.GetAverageFps()) : FString();
             const FString Scene =
                 !bSceneAvailable ? FARO_TEXT("Runtime", "EscenaNoDisponible", "Escena 3D: no disponible, Direct3D 11 no arrancó.").ToString()
+                : Game != nullptr && bShowingMesh
+                    ? FString::Printf("{}{}\n{}",
+                                      FARO_TEXT("Runtime", "EscenaJuego",
+                                                "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño; "
+                                                "hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales.")
+                                          .ToString(),
+                                      bPaused ? FARO_TEXT("Runtime", "JuegoEnPausaSufijo", " Juego en pausa.").ToString() : FString(),
+                                      Game->BuildStatusText(bIncludeFps))
                 : bShowingMesh
                     ? (bPaused ? FARO_TEXT("Runtime", "MallaEnPausa", "Escena 3D: un faro con franjas rojas y blancas, en pausa.")
                                : Settings.bReduceMotion
@@ -224,7 +238,8 @@ namespace
                 "Ventana: {} por {} píxeles, {} PPP ({} %){}.\n"
                 "{}\n"
                 "{}\n\n"
-                "F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar la animación. Alt+Espacio: menú de la ventana.",
+                "F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar el juego y la animación. F7: leer el estado del personaje. "
+                "Alt+Espacio: menú de la ventana.",
                 FARO_CONFIG_NAME, FSystemSettings::Describe(Settings),
                 Scene, bPaused ? "en pausa" : Settings.bReduceMotion ? "quieta (animaciones reducidas)" : "en movimiento", Window.GetClientWidth(),
                 Window.GetClientHeight(), Window.GetDpi(), static_cast<int32>(Window.GetDpiScale() * 100.0f + 0.5f),
@@ -236,6 +251,7 @@ namespace
         FWindow& Window;
         FEngineLoop& Loop;
         const FInputDemo& Input;
+        const FGameDemo* Game = nullptr;
         HFONT Font = nullptr;
         HWND SceneWindow = nullptr;
         bool bSceneAvailable = false;
@@ -346,17 +362,18 @@ int main()
     Loop.SetWindow(&Window);
 
     FInputDemo Input;
+    FGameDemo Game;
     FStatusPanel Panel(Window, Loop, Input);
     AccessibilityKit::FAccessibleWindowRoot Accessible(Window.GetNativeHandle());
     // F5 (o el menú de sistema): pausar o reanudar todo lo que se mueve. Se anuncia el estado.
     auto TogglePause = [&] {
         Panel.SetPaused(!Panel.IsPaused());
-        Accessible.Announce(Panel.IsPaused() ? FARO_TEXT("Runtime", "AnimacionEnPausa", "Animación en pausa.").ToString()
-                                             : FARO_TEXT("Runtime", "AnimacionReanudada", "Animación reanudada.").ToString(),
+        Accessible.Announce(Panel.IsPaused() ? FARO_TEXT("Runtime", "JuegoEnPausa", "Juego y animación en pausa.").ToString()
+                                             : FARO_TEXT("Runtime", "JuegoReanudado", "Juego y animación reanudados.").ToString(),
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Animacion");
         Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility(), false));
     };
-    Window.SetMessageHook([&Accessible, &TogglePause](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
+    Window.SetMessageHook([&Accessible, &TogglePause, &Game](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
         // Bit 30 de LParam: la tecla ya estaba pulsada (autorrepetición); solo cuenta la primera.
         if (Message == WM_KEYDOWN && WParam == VK_F5 && (LParam & (1 << 30)) == 0)
         {
@@ -364,9 +381,16 @@ int main()
             OutResult = 0;
             return true;
         }
+        // F7: leer el estado del personaje (posición, estado y baliza más cercana).
+        if (Message == WM_KEYDOWN && WParam == VK_F7 && (LParam & (1 << 30)) == 0)
+        {
+            Game.AnnounceStatus();
+            OutResult = 0;
+            return true;
+        }
         return Accessible.HandleMessage(Message, WParam, LParam, OutResult);
     });
-    Window.AddSystemMenuCommand(FARO_TEXT("Runtime", "MenuPausarAnimacion", "&Pausar o reanudar animación\tF5").ToString(),
+    Window.AddSystemMenuCommand(FARO_TEXT("Runtime", "MenuPausarJuego", "&Pausar o reanudar el juego\tF5").ToString(),
                                 [&TogglePause] { TogglePause(); });
 
     // Escena 3D en una ventana hija encima de la franja de estado.
@@ -412,6 +436,27 @@ int main()
         RefreshDescription();
         FARO_LOG(LogRuntime, Log, "Acción activa: {}.", Input.DescribeActiveActions());
     });
+    // Nivel de prueba (05C). Necesita la entrada iniciada (presta su Input Mapping al jugador).
+    if (bSceneAvailable && SceneViewport.IsShowingMesh() &&
+        Game.Initialize(Window, Input, [&](const FString& Message, FGameDemo::ECue Cue) {
+            if (Cue != FGameDemo::ECue::None)
+            {
+                AccessibilityKit::PlayCue(Cue == FGameDemo::ECue::Warning ? AccessibilityKit::EAnnounceCue::Warning
+                                                                          : AccessibilityKit::EAnnounceCue::Success);
+            }
+            Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Juego");
+        }))
+    {
+        Panel.SetGame(&Game);
+        Game.OnStatusChanged.Add([&] { RefreshDescription(); });
+        // Start y LB del mando: las mismas funciones que F5 y F7.
+        Input.OnPauseRequested.Add([&TogglePause] { TogglePause(); });
+        Input.OnReadStatusRequested.Add([&Game] { Game.AnnounceStatus(); });
+    }
+    else
+    {
+        FARO_LOG(LogRuntime, Warning, "El nivel de prueba no está disponible (sin escena 3D o sin malla): se muestra la escena de 04B.");
+    }
     // La entrada se lee al principio del fotograma, antes de la lógica del juego.
     Loop.OnPreTick.Add([&Input](double) { Input.Tick(); });
     UpdateTitle(Window, Accessible, Input);
@@ -421,6 +466,8 @@ int main()
 
     Loop.OnFixedTick.Add([&Panel](double Step) { Panel.FixedTick(Step); });
     Loop.OnTick.Add([&](double Delta) {
+        Game.Tick(Delta, Panel.IsPaused());
+        Game.UpdateScene(SceneViewport.GetMeshScene());
         SceneViewport.Tick(Delta, !FSystemSettings::Get().ShouldReduceMotion() && !Panel.IsPaused());
         Shaders.PollHotReload();
     });
@@ -477,6 +524,7 @@ int main()
     SceneViewport.Shutdown();
     Shaders.Shutdown();
     RenderDevice.Shutdown();
+    Game.Shutdown();
     Input.Shutdown();
     Window.SetMessageHook(nullptr);
     FLog::RemoveSink(ConsoleSink);

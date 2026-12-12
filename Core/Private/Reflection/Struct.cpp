@@ -71,8 +71,18 @@ namespace Faro
         FReflectionRegistry::RegisterStruct(*this);
     }
 
+    void UStruct::SetAccessibilityMetadata(FText InDisplayName, FText InDescription)
+    {
+        DisplayNameOverride = std::move(InDisplayName);
+        Description = std::move(InDescription);
+    }
+
     FText UStruct::GetDisplayName() const
     {
+        if (!DisplayNameOverride.IsEmpty())
+        {
+            return DisplayNameOverride;
+        }
         return FText::FromKey("Tipos", Name.ToString(), Name.ToString());
     }
 

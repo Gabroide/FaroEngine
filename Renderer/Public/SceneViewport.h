@@ -10,6 +10,9 @@
 // Desde 04C la escena se dibuja en una textura intermedia y FPostProcess la lleva a la swap
 // chain aplicando el filtro de daltonismo y el anti-parpadeo. Si el post-proceso falta (shader
 // sin compilar), se dibuja directamente en la swap chain, sin filtros.
+// Desde 06A, para el editor: una superposición (gizmos, selección) dibujada encima de la escena
+// antes del post-proceso (así el filtro de daltonismo también la corrige) y la selección con el
+// ratón por búfer de identificadores (FPickingPass) sobre las instancias de la malla.
 #pragma once
 
 #include <chrono>
@@ -17,6 +20,8 @@
 
 #include "DemoScene.h"
 #include "MeshScene.h"
+#include "OverlayRenderer.h"
+#include "PickingPass.h"
 #include "PostProcess.h"
 #include "SwapChain.h"
 
@@ -59,6 +64,16 @@ namespace Faro::Renderer
         // Se mide sin anti-parpadeo (alteraría el historial) y la espera a la GPU tiene tope.
         double MeasureFrameMilliseconds(const FSceneStyle& Style, uint32 Frames = 120);
 
+        // --- Editor (06A) ---------------------------------------------------------------------
+        // Tandas a dibujar encima de la escena en cada fotograma (vacío = nada) hasta que se cambien.
+        void SetOverlay(TArray<FOverlayBatch> Batches) { OverlayBatches = std::move(Batches); }
+        // Índices de las instancias de la malla visibles en Rect (píxeles de la vista) con la
+        // vista-proyección dada. false si no hay malla o el búfer de selección no está disponible.
+        bool PickInstances(const FMatrix44& ViewProjection, FPickRect Rect, TArray<uint32>& OutIndices);
+        [[nodiscard]] bool HasPicking() const noexcept { return Picking.IsValid() && IsShowingMesh(); }
+        [[nodiscard]] uint32 GetWidth() const noexcept { return PendingWidth; }
+        [[nodiscard]] uint32 GetHeight() const noexcept { return PendingHeight; }
+
         // Anti-parpadeo: avisar de un cambio de contenido y saber si el fundido sigue en curso.
         void RestartAntiFlickerSettle() noexcept { PostProcess.RestartSettle(); }
         [[nodiscard]] bool IsAntiFlickerSettling() const noexcept { return PostProcess.IsSettling(); }
@@ -76,6 +91,9 @@ namespace Faro::Renderer
         FDemoScene Scene;
         FMeshScene MeshScene;
         FPostProcess PostProcess;
+        FOverlayRenderer Overlay;
+        FPickingPass Picking;
+        TArray<FOverlayBatch> OverlayBatches;
         FString MeshError;
         // Intervalos entre fotogramas seguidos (solo tiene sentido mientras se dibuja sin parar).
         static constexpr uint32 FrameSampleCount = 60;

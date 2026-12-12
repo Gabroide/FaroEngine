@@ -7,6 +7,7 @@
 // ejecuta, el resto de actores del nivel ya existen y tienen sus valores del archivo.
 #include <format>
 
+#include "Components/ActorComponent.h"
 #include "FileSystem/VirtualFileSystem.h"
 #include "GameFramework/World.h"
 #include "Reflection/Registry.h"
@@ -39,7 +40,8 @@ namespace Faro
         FJsonValue Actors = FJsonValue::MakeArray();
         for (const AActor* Actor : Level.GetActors())
         {
-            if (Actor == nullptr || Actor->IsPendingKill())
+            // Los transitorios (GameMode, controladores, pawn del jugador...) los recrea la partida.
+            if (Actor == nullptr || Actor->IsPendingKill() || Actor->IsTransient())
             {
                 continue;
             }
@@ -50,6 +52,21 @@ namespace Faro
             // dynamic_cast<const void*>: dirección del objeto completo, la que espera la
             // reflexión cuando se le pasa la clase real.
             Entry.Add("Properties", FJsonSerializer::StructToJson(Class, dynamic_cast<const void*>(Actor), false));
+            // Componentes: solo sus propiedades, por nombre. Los componentes los crea el
+            // constructor del actor (o la carga los busca por nombre); el enganche no se guarda.
+            if (!Actor->GetComponents().empty())
+            {
+                FJsonValue Components = FJsonValue::MakeObject();
+                for (const UActorComponent* Component : Actor->GetComponents())
+                {
+                    if (Component != nullptr && !Component->IsBeingDestroyed())
+                    {
+                        Components.Add(Component->GetName().ToString().View(),
+                                       FJsonSerializer::StructToJson(Component->GetClass(), dynamic_cast<const void*>(Component), false));
+                    }
+                }
+                Entry.Add("Components", std::move(Components));
+            }
             Actors.Add(std::move(Entry));
         }
         Root.Add("Actors", std::move(Actors));
@@ -133,6 +150,28 @@ namespace Faro
                     Error = std::format("Actor {} ({}): {}", Actor->GetName(), Class->GetName(), PropertyError);
                 }
             }
+            if (const FJsonValue* Components = Entry.Find("Components"); Components != nullptr && Error.IsEmpty())
+            {
+                for (int32 ComponentIndex = 0; ComponentIndex < Components->Num() && Error.IsEmpty(); ++ComponentIndex)
+                {
+                    const FString& ComponentName = Components->GetKey(ComponentIndex);
+                    UActorComponent* Component = Actor->FindComponentByName(FName(ComponentName));
+                    if (Component == nullptr)
+                    {
+                        // Como con las clases desconocidas: un componente que ya no existe no
+                        // impide abrir el nivel.
+                        FARO_LOG(LogWorld, Warning, "Se omite el componente {} de {}: el actor ya no lo tiene.", ComponentName,
+                                 Actor->GetName());
+                        continue;
+                    }
+                    FString PropertyError;
+                    if (!FJsonSerializer::JsonToStruct(Components->GetChild(ComponentIndex), Component->GetClass(),
+                                                       dynamic_cast<void*>(Component), &PropertyError))
+                    {
+                        Error = std::format("Actor {}, componente {}: {}", Actor->GetName(), ComponentName, PropertyError);
+                    }
+                }
+            }
         }
 
         if (!Error.IsEmpty())
@@ -140,8 +179,7 @@ namespace Faro
             // Deshacer: ninguno empezó a jugar, así que no hay EndPlay que llamar.
             for (AActor* Actor : Spawned)
             {
-                Actor->bBeingDestroyed = true;
-                Actor->MarkPendingKill();
+                Actor->MarkActorAsGarbage();
                 Level.RemoveActor(Actor);
             }
             SetError(OutError, std::format("No se pudo cargar el nivel {}. {}", Level.GetName(), Error));

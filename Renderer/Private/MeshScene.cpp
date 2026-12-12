@@ -155,11 +155,35 @@ namespace Faro::Renderer
         Lighting.Sky.FogDensity = 0.25f / Radius;
     }
 
+    float FMeshScene::GetShadowRadius() const noexcept
+    {
+        if (bExternalView && ExternalFocusRadius > 0.0f)
+        {
+            return ExternalFocusRadius;
+        }
+        if (ShadowFocusRadius > 0.0f)
+        {
+            return ShadowFocusRadius;
+        }
+        return FMath::Max(Mesh.GetData().GetBoundsRadius(), 1.0f) * ShadowRadiusScale;
+    }
+
     FMatrix44 FMeshScene::GetShadowMatrix() const noexcept
     {
-        const FMeshData& Data = Mesh.GetData();
-        return MakeDirectionalShadowMatrix(Lighting.Sun.Direction, Data.GetBoundsCenter(),
-                                           FMath::Max(Data.GetBoundsRadius(), 1.0f) * ShadowRadiusScale);
+        // Con vista externa la sombra se centra en el foco (el jugador): un nivel entero no cabe
+        // en un solo mapa de sombras con detalle suficiente (sin cascadas, ver deuda de 04C).
+        const FVector3 Center = bExternalView              ? ExternalFocus
+                                : ShadowFocusRadius > 0.0f ? ShadowFocusCenter
+                                                           : Mesh.GetData().GetBoundsCenter();
+        return MakeDirectionalShadowMatrix(Lighting.Sun.Direction, Center, GetShadowRadius());
+    }
+
+    void FMeshScene::SetExternalView(const FCamera& InCamera, const FVector3& Focus, float FocusRadius) noexcept
+    {
+        bExternalView = true;
+        ExternalCamera = InCamera;
+        ExternalFocus = Focus;
+        ExternalFocusRadius = FocusRadius;
     }
 
     bool FMeshScene::Initialize(FRenderDevice& Device, FShaderLibrary& Shaders)
@@ -291,15 +315,12 @@ namespace Faro::Renderer
         Context->IASetIndexBuffer(Mesh.GetIndexBuffer().Get(), DXGI_FORMAT_R32_UINT, 0);
     }
 
-    void FMeshScene::RenderShadow(ID3D11DeviceContext* Context, const FMatrix44& World, const FMatrix44& ShadowMatrix)
+    void FMeshScene::RenderShadow(ID3D11DeviceContext* Context, const TArray<FMatrix44>& Worlds, const FMatrix44& ShadowMatrix)
     {
         if (!ShadowProgram->IsValid())
         {
             return;
         }
-        FShadowConstants Data;
-        Data.WorldLightViewProj = World * ShadowMatrix;
-        ShadowConstants.Update(Context, &Data, sizeof(Data));
         ShadowMap.BeginRender(Context);
         ShadowProgram->Bind(Context);
         ShadowState.Bind(Context);
@@ -307,7 +328,13 @@ namespace Faro::Renderer
         Context->VSSetConstantBuffers(0, 1, Buffers);
         Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         BindMeshBuffers(Context);
-        Context->DrawIndexed(static_cast<UINT>(Mesh.GetData().Indices.size()), 0, 0);
+        for (const FMatrix44& World : Worlds)
+        {
+            FShadowConstants Data;
+            Data.WorldLightViewProj = World * ShadowMatrix;
+            ShadowConstants.Update(Context, &Data, sizeof(Data));
+            Context->DrawIndexed(static_cast<UINT>(Mesh.GetData().Indices.size()), 0, 0);
+        }
     }
 
     void FMeshScene::RenderSky(ID3D11DeviceContext* Context, float Aspect)
@@ -345,9 +372,19 @@ namespace Faro::Renderer
         {
             return;
         }
-        Orbit.Apply(Camera);
+        if (bExternalView)
+        {
+            Camera = ExternalCamera;
+        }
+        else
+        {
+            Orbit.Apply(Camera);
+        }
         const float Aspect = static_cast<float>(Target.GetWidth()) / static_cast<float>(Target.GetHeight());
-        const FMatrix44 World = GetWorldMatrix();
+        // Una matriz por copia de la malla (sin instancias: la de la plataforma giratoria).
+        // Con el modo de instancias (editor, 06A) una lista vacía es un nivel vacío: no se dibuja malla.
+        const TArray<FMatrix44> Worlds = (Instances.empty() && !bInstancesOnly) ? TArray<FMatrix44>{GetWorldMatrix()} : Instances;
+        const FMatrix44 World = Worlds.empty() ? FMatrix44::Identity : Worlds.front();
         const FMatrix44 ViewProjection = Camera.GetViewProjection(Aspect);
         const bool bLit = !Style.bHighContrast;
         const bool bShadows = bLit && Style.bShadows && Lighting.Sun.bCastShadows && HasShadows();
@@ -356,7 +393,7 @@ namespace Faro::Renderer
         // 1. Sombra (cambia el destino de dibujo: después se vuelve a fijar el de la escena).
         if (bShadows)
         {
-            RenderShadow(Context, World, ShadowMatrix);
+            RenderShadow(Context, Worlds, ShadowMatrix);
         }
         Target.Bind(Context);
 
@@ -384,7 +421,7 @@ namespace Faro::Renderer
         {
             // Desplazamiento por la normal de 1,5 texels (en unidades del mundo) y sesgo pequeño
             // en profundidad normalizada: juntos quitan el acné sin despegar la sombra del objeto.
-            const float ShadowRadius = FMath::Max(Mesh.GetData().GetBoundsRadius(), 1.0f) * ShadowRadiusScale;
+            const float ShadowRadius = GetShadowRadius();
             PackOptions.ShadowTexelSize = 1.0f / static_cast<float>(ShadowMap.GetSize());
             PackOptions.ShadowNormalOffset = 1.5f * 2.0f * ShadowRadius / static_cast<float>(ShadowMap.GetSize());
             PackOptions.ShadowBias = 0.0005f;
@@ -412,25 +449,37 @@ namespace Faro::Renderer
             Context->PSSetShaderResources(0, MaterialTextureSlotCount, Views);
         };
 
+        // Distancia de la cámara a lo que mira (para el grosor del contorno en pantalla).
+        const float FocusDistance = bExternalView ? FMath::Max(FVector3::Distance(Camera.Position, ExternalFocus), 1.0f) : Orbit.Distance;
         if (Style.bHighContrast)
         {
             // Unidades del mundo por píxel a la distancia del objetivo (alto visible / alto en
             // píxeles): el contorno mide lo mismo en pantalla se acerque o se aleje la cámara.
             const float VisibleHeight = Camera.Projection == ECameraProjection::Orthographic
                                             ? Camera.OrthoHeight
-                                            : 2.0f * Orbit.Distance * FMath::Tan(FMath::DegreesToRadians(Camera.FieldOfViewY) * 0.5f);
+                                            : 2.0f * FocusDistance * FMath::Tan(FMath::DegreesToRadians(Camera.FieldOfViewY) * 0.5f);
             Object.OutlineWidth = FMath::Max(Style.LinePixels, 1.0f) * VisibleHeight / static_cast<float>(Target.GetHeight());
-            ObjectConstants.Update(Context, &Object, sizeof(Object));
             OutlineState.Bind(Context);
             BindMeshBuffers(Context);
-            Context->DrawIndexed(static_cast<UINT>(Mesh.GetData().Indices.size()), 0, 0);
+            for (const FMatrix44& InstanceWorld : Worlds)
+            {
+                Object.WorldViewProj = InstanceWorld * ViewProjection;
+                Object.World = InstanceWorld;
+                ObjectConstants.Update(Context, &Object, sizeof(Object));
+                Context->DrawIndexed(static_cast<UINT>(Mesh.GetData().Indices.size()), 0, 0);
+            }
         }
         else if (Style.bSkyAndFog && GroundVertices.IsValid())
         {
             // El suelo no gira con la plataforma: matriz de mundo identidad.
             FMeshObjectConstants GroundObject = Object;
-            GroundObject.WorldViewProj = ViewProjection;
-            GroundObject.World = FMatrix44();
+            // Escala horizontal alrededor del centro de la malla (el suelo se construyó centrado en él).
+            const FVector3 GroundCenter = Mesh.GetData().GetBoundsCenter();
+            const FMatrix44 GroundWorld = FMatrix44::MakeTranslation(FVector3(-GroundCenter.X, -GroundCenter.Y, 0.0f)) *
+                                          FMatrix44::MakeScale(FVector3(GroundScale, GroundScale, 1.0f)) *
+                                          FMatrix44::MakeTranslation(FVector3(GroundCenter.X, GroundCenter.Y, 0.0f));
+            GroundObject.WorldViewProj = GroundWorld * ViewProjection;
+            GroundObject.World = GroundWorld;
             ObjectConstants.Update(Context, &GroundObject, sizeof(GroundObject));
             FMaterialConstants GroundMaterial = {};
             CopyColor(GroundMaterial.BaseColor, GroundColor);
@@ -448,35 +497,40 @@ namespace Faro::Renderer
             Context->DrawIndexed(6, 0, 0);
         }
         Object.OutlineWidth = 0.0f;
-        ObjectConstants.Update(Context, &Object, sizeof(Object));
         SolidState.Bind(Context);
         BindMeshBuffers(Context);
 
-        for (const FMeshSection& Section : Mesh.GetData().Sections)
+        for (const FMatrix44& InstanceWorld : Worlds)
         {
-            const FMaterialParameters Params = Mesh.GetSectionMaterial(Section, BaseMaterial).Resolve();
-            FMaterialConstants Material = {};
-            CopyColor(Material.BaseColor, Params.BaseColor);
-            CopyColor(Material.Emissive, {Params.Emissive.R * Params.EmissiveStrength, Params.Emissive.G * Params.EmissiveStrength,
-                                          Params.Emissive.B * Params.EmissiveStrength, 1.0f});
-            Material.Metallic = Params.Metallic;
-            Material.Roughness = Params.Roughness;
-            Material.NormalScale = Params.NormalScale;
-            MaterialConstants.Update(Context, &Material, sizeof(Material));
-
-            ID3D11ShaderResourceView* Views[MaterialTextureSlotCount] = {};
-            for (uint32 Slot = 0; Slot < MaterialTextureSlotCount; ++Slot)
+            Object.WorldViewProj = InstanceWorld * ViewProjection;
+            Object.World = InstanceWorld;
+            ObjectConstants.Update(Context, &Object, sizeof(Object));
+            for (const FMeshSection& Section : Mesh.GetData().Sections)
             {
-                const FTexture2D* Texture = Params.Textures[Slot];
-                // Sin textura (o sin subir): la neutra del material, que no altera el factor.
-                if (Texture == nullptr || !Texture->IsValid())
+                const FMaterialParameters Params = Mesh.GetSectionMaterial(Section, BaseMaterial).Resolve();
+                FMaterialConstants Material = {};
+                CopyColor(Material.BaseColor, Params.BaseColor);
+                CopyColor(Material.Emissive, {Params.Emissive.R * Params.EmissiveStrength, Params.Emissive.G * Params.EmissiveStrength,
+                                              Params.Emissive.B * Params.EmissiveStrength, 1.0f});
+                Material.Metallic = Params.Metallic;
+                Material.Roughness = Params.Roughness;
+                Material.NormalScale = Params.NormalScale;
+                MaterialConstants.Update(Context, &Material, sizeof(Material));
+
+                ID3D11ShaderResourceView* Views[MaterialTextureSlotCount] = {};
+                for (uint32 Slot = 0; Slot < MaterialTextureSlotCount; ++Slot)
                 {
-                    Texture = &BaseMaterial.GetFallbackTexture(static_cast<EMaterialTextureSlot>(Slot));
+                    const FTexture2D* Texture = Params.Textures[Slot];
+                    // Sin textura (o sin subir): la neutra del material, que no altera el factor.
+                    if (Texture == nullptr || !Texture->IsValid())
+                    {
+                        Texture = &BaseMaterial.GetFallbackTexture(static_cast<EMaterialTextureSlot>(Slot));
+                    }
+                    Views[Slot] = Texture->GetView();
                 }
-                Views[Slot] = Texture->GetView();
+                Context->PSSetShaderResources(0, MaterialTextureSlotCount, Views);
+                Context->DrawIndexed(Section.IndexCount, Section.FirstIndex, 0);
             }
-            Context->PSSetShaderResources(0, MaterialTextureSlotCount, Views);
-            Context->DrawIndexed(Section.IndexCount, Section.FirstIndex, 0);
         }
         // El mapa de sombras sale de los shaders: el siguiente fotograma lo usará como destino.
         FShadowMap::UnbindFromShaders(Context);

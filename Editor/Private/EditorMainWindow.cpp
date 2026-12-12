@@ -1062,8 +1062,18 @@ namespace Faro::Editor
             }
         }
 
+        // Arrastre o vuelo en el viewport (06A): las teclas son suyas (W, A, S, D mueven la
+        // cámara y Esc cancela), no atajos del editor.
+        const bool bViewportCapturing = Context.IsViewportCapturingInput && Context.IsViewportCapturingInput();
+        if (bViewportCapturing && Message.message == WM_KEYDOWN && Message.wParam == VK_ESCAPE && GetCapture() != nullptr)
+        {
+            // Directo a la ventana con la captura (la vista): IsDialogMessage se comería el Esc.
+            SendMessageW(GetCapture(), WM_KEYDOWN, VK_ESCAPE, 0);
+            return true;
+        }
+
         // Atajos del registro de comandos. Con Alt pulsado las teclas llegan como WM_SYSKEYDOWN.
-        if (Message.message == WM_KEYDOWN || Message.message == WM_SYSKEYDOWN)
+        if (!bViewportCapturing && (Message.message == WM_KEYDOWN || Message.message == WM_SYSKEYDOWN))
         {
             const UINT Key = static_cast<UINT>(Message.wParam);
             const bool bModifierKey = Key == VK_SHIFT || Key == VK_CONTROL || Key == VK_MENU || Key == VK_LWIN || Key == VK_RWIN;
@@ -1274,6 +1284,7 @@ namespace Faro::Editor
         POINT Screen = {GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
 
         int Zone = -1;
+        bool bViewportMenu = false;
         for (int Index = 0; Index < DockZoneCount; ++Index)
         {
             Zone = ZoneTabs[Index] == Source ? Index : Zone;
@@ -1330,6 +1341,7 @@ namespace Faro::Editor
             {
                 ActiveZone = Placement->Zone;
             }
+            bViewportMenu = Owner->GetId() == EEditorPanelId::Viewport;
             if (bKeyboard)
             {
                 RECT Rect = {};
@@ -1337,7 +1349,8 @@ namespace Faro::Editor
                 Screen = {Rect.left + Context.Px(8.0f), Rect.top + Context.Px(8.0f)};
             }
         }
-        ShowPopupMenu("Panel", Screen);
+        // El viewport tiene su propio menú (órdenes de edición y, al final, las del panel).
+        ShowPopupMenu(bViewportMenu ? "Viewport" : "Panel", Screen);
     }
 
     LRESULT FEditorMainWindow::HandleMessage(UINT Message, WPARAM WParam, LPARAM LParam)
