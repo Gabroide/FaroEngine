@@ -27,6 +27,12 @@ FARO_TEST(EditorPreferences, SanitizeLlevaALosLimites)
     Prefs.FontFace = FString("Un nombre de fuente demasiado largo para LOGFONT");
     Prefs.Sanitize();
     FARO_EXPECT(Prefs.FontFace.IsEmpty());
+    // Pasos del teclado del viewport (06B): al valor más cercano que ofrece el diálogo.
+    Prefs.ViewportMoveStep = 12;
+    Prefs.ViewportRotateStep = -4;
+    Prefs.ViewportScaleStep = 1000;
+    FARO_EXPECT(Prefs.Sanitize());
+    FARO_EXPECT(Prefs.ViewportMoveStep == 10 && Prefs.ViewportRotateStep == 1 && Prefs.ViewportScaleStep == 100);
 }
 
 FARO_TEST(EditorPreferences, JsonIdaYVuelta)

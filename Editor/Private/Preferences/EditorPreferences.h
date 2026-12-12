@@ -26,6 +26,8 @@ namespace Faro::Editor
     FARO_ENUM(EViewportContrastMode, uint8, Off, Contours, Silhouettes);
     FARO_ENUM(EViewportColorVision, uint8, None, Protanopia, Deuteranopia, Tritanopia);
     FARO_ENUM(EViewportColorFilter, uint8, Simulate, Correct);
+    // Orden en que Tab recorre los actores del viewport (06B); mismo orden que ETraversalOrder.
+    FARO_ENUM(EViewportTraversalOrder, uint8, Distance, Name);
 
     // Límites de los valores (también los ofrece el diálogo de preferencias).
     inline constexpr int32 MinFontScalePercent = 100;
@@ -38,6 +40,11 @@ namespace Faro::Editor
     inline constexpr int32 MinViewportLinePixels = 1;
     inline constexpr int32 MaxViewportLinePixels = 8;
     inline constexpr int32 DefaultViewportLinePixels = 3;
+    // Pasos del teclado en el viewport (06B): valores que ofrece el diálogo. El paso fino (con
+    // Ctrl) es la décima parte. Un archivo con otro valor se lleva al más cercano de la lista.
+    inline constexpr int32 ViewportMoveSteps[] = {1, 5, 10, 25, 50, 100};        // cm
+    inline constexpr int32 ViewportRotateSteps[] = {1, 5, 10, 15, 30, 45, 90};   // grados
+    inline constexpr int32 ViewportScaleSteps[] = {1, 5, 10, 25, 50, 100};       // % de escala
 
     struct FEditorPreferences
     {
@@ -64,6 +71,11 @@ namespace Faro::Editor
         FARO_PROPERTY("Viewport", bool, bViewportAntiFlicker) = false;
         FARO_PROPERTY("Viewport", bool, bViewportShadows) = true;
         FARO_PROPERTY("Viewport", bool, bViewportSkyAndFog) = true;
+        // Edición con teclado (06B).
+        FARO_PROPERTY("Viewport", EViewportTraversalOrder, ViewportTraversal) = EViewportTraversalOrder::Distance;
+        FARO_PROPERTY("Viewport", int32, ViewportMoveStep) = 10;
+        FARO_PROPERTY("Viewport", int32, ViewportRotateStep) = 15;
+        FARO_PROPERTY("Viewport", int32, ViewportScaleStep) = 10;
 
         // Lleva los valores a sus límites (un archivo editado a mano puede traer cualquier cosa).
         // Devuelve true si cambió algo.
@@ -71,6 +83,20 @@ namespace Faro::Editor
         // Resuelve "seguir a Windows" con lo que diga el sistema.
         [[nodiscard]] bool ShouldReduceMotion(bool bSystemReduceMotion) const noexcept;
     };
+
+    // Valor de la lista más cercano a Value (el primero si empatan).
+    template <size_t N>
+    [[nodiscard]] constexpr int32 NearestStep(const int32 (&Steps)[N], int32 Value) noexcept
+    {
+        int32 Best = Steps[0];
+        for (const int32 Step : Steps)
+        {
+            const int32 Distance = Step > Value ? Step - Value : Value - Step;
+            const int32 BestDistance = Best > Value ? Best - Value : Value - Best;
+            Best = Distance < BestDistance ? Step : Best;
+        }
+        return Best;
+    }
 
     // Colores con nombre que usa el editor para lo que pinta él mismo.
     enum class EThemeColor : uint8

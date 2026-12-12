@@ -4,20 +4,18 @@
 > si crece, resume las etapas antiguas en una línea cada una.
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **06B**.
+Ninguna en curso. Siguiente: **06C**.
 
 ## Etapas completadas
-- **00–01C** — Solución y `Faro.props`; Core: tipos, registro, memoria, matemáticas, pruebas, cadenas, FText, JSON, reflexión, serialización, VFS.
-- **02A–02B** — Plataforma: ventana PMv2, ajustes de accesibilidad en vivo, bucle, job system, UIA mínima, Raw Input, XInput, Input Mapping.
-- **03A–03C** — Editor: ventana Win32, paneles en zonas, Comandos/atajos/paleta, anuncios con verbosidad e historial,
-  Preferencias, F1 contextual, tabla de atajos exportada. Revisión a11y hecha.
-- **04A–04C** — Renderer: D3D11, swap chain flip, shaders con recarga en caliente, glTF/OBJ, PBR, cámara en órbita,
-  sol con sombras, cielo/niebla, vistas Alt+1..4, post-proceso (daltonismo, anti-parpadeo), alto contraste del
-  viewport, 16 órdenes en Ver > Modos visuales, medida de rendimiento. Revisión a11y hecha.
-- **05A–05C** — Framework: `UObject` con GC, `UWorld`, `AActor`, niveles JSON, componentes, delegados, temporizadores,
-  Gameplay Tags; GameMode, controladores, HUD, Pawn/Character; nivel en tercera persona en el Runtime. Revisión a11y.
+- **00–02B** — Solución, Core (tipos, memoria, matemáticas, cadenas, JSON, reflexión, VFS) y Plataforma (ventana, bucle, jobs, entrada).
+- **03A–03C** — Editor Win32: paneles, Comandos/atajos/paleta, anuncios, Preferencias, F1 contextual. Revisión a11y.
+- **04A–04C** — Renderer D3D11: shaders en caliente, glTF/OBJ, PBR, sombras, cielo, vistas, post-proceso accesible. Revisión a11y.
+- **05A–05C** — Framework: UObject+GC, mundo, actores, componentes, delegados, GameMode/Pawn/Character. Revisión a11y.
 - **06A** — Viewport I: mundo del editor, selección por búfer de IDs (clic, Ctrl+clic, recuadro), gizmos mover/rotar/
   escalar (local/mundo, rejilla), cámara con ratón (vuelo, órbita, desplazar), todo como Comandos. Revisión a11y. 192 pruebas.
+- **06B** — Viewport II: edición solo con teclado (Tab recorre actores, Ctrl+F busca, flechas/RePág/AvPág dan pasos
+  configurables, Ctrl+T transformación exacta, Alt+flechas orbitan la selección, Alt+1..7, duplicar, agrupar, suelo/
+  superficie), todo anunciado. 199 pruebas.
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes, rutas `Binaries/` e `Intermediate/`), `.editorconfig`.
@@ -43,12 +41,13 @@ Ninguna en curso. Siguiente: **06B**.
 - Content/Meshes: `Muestra.gltf/.bin`, `Muestra_Torre.png` (generados por `tools/generar_muestra_gltf.py`).
 - AccessibilityKit/Public: `AccessibleWindowRoot.h`, `AccessibleSplitter.h`, `AccessibleControls.h`, `Announcer.h`.
 - Content: `Localization/es.json`, `en.json` (espacios `Plataforma`, `Editor`, `Accesibilidad`, `Renderer`, `Runtime`…).
-- Editor/Private/Viewport (06A, puros, también en Tests): `ViewportView.h`, `Gizmo.h/.cpp`, `EditorWorld.h/.cpp`.
+- Editor/Private/Viewport (06A–06B, puros, también en Tests): `ViewportView.h`, `Gizmo.h/.cpp`, `EditorWorld.h/.cpp`,
+  `KeyboardEdit.h/.cpp`.
   Renderer: `OverlayRenderer.h` (`Overlay.hlsl`), `PickingPass.h` (`Picking.hlsl`).
 - Editor/Private: `EditorMain.cpp` (bucle `PeekMessage` + `Tick` + `MsgWaitForMultipleObjectsEx`), `EditorContext.h`,
   `EditorMainWindow.h/.cpp` (`Tick`), `Layout/EditorLayout`, `Panels/EditorPanel` (virtual `Tick(dt)` → espera en ms),
   `Panels/{Viewport,Outliner,ContentBrowser,OutputLog}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`,
-  `Commands/{EditorCommands,CommandPalette}`, `Dialogs/{TextViewer,Preferences}Dialog`, `Preferences/{EditorPreferences,EditorTheme}`.
+  `Commands/{EditorCommands,CommandPalette}`, `Dialogs/{TextViewer,Preferences,FindActor,Transform}Dialog`, `Preferences/{EditorPreferences,EditorTheme}`.
   Config en `Saved/Config/{EditorLayout,EditorAccessibility}.json`. `Editor.exe --exportar-atajos <archivo.md>`.
 - Runtime: `RuntimeMain.cpp` (ventana hija de escena + franja GDI, F5 pausa, F7 estado), `InputDemo.h/.cpp`, `GameDemo.h/.cpp`.
 - Tests/Private: `TestsMain.cpp`, `TestFramework.h/.cpp`, `*Tests.cpp` (… `RendererTests`, `MeshTests`, `LightingTests` con WARP). Tests compila
@@ -89,6 +88,10 @@ Ninguna en curso. Siguiente: **06B**.
 - Editor 06A: `FViewportView` (`Project`, `ScreenRay`, `WorldPerPixel`), `HitTestGizmo`, `FGizmoDrag`, `ApplyGizmoDelta`,
   `BuildGizmoGeometry`, `AddThickLine/AddBoxOutline/AddScreenRectangle`, `SnapValue`; `FEditorWorld`, `FEditorSelection`;
   contexto `ViewportEdit/CanViewportEdit/IsViewportEditChecked/IsViewportCapturingInput` (`EViewportEditAction`).
+- Editor 06B: `ETraversalOrder`, `SortForTraversal`, `StepTraversal`, `NaturalLess`, `FilterActorsByName`, `FNudgeSteps`,
+  `GetNudgeAmount`, `ApplyNudge`, `FWorldBox`, `ComputeFloor/SurfaceOffset`, `TryParse/FormatEditorNumber`,
+  `DescribeMoved/Rotated/ScaledTo`; `FEditorWorld::DuplicateActors/GroupActors/UngroupActors/ExpandToGroups/
+  SelectWithGroup`; preferencias `ViewportTraversal/Move/Rotate/ScaleStep` + `NearestStep`; `EViewPreset::Bottom/Back/LeftSide`.
 - Editor (privado): `FEditorLayout`, `FEditorPanel` (`Tick`), `FEditorContext` (`Announce`, `bViewportAnimationPaused`,
   `ViewportCamera(EViewportCameraAction)`, `HasViewportCamera`, `IsViewportOrthographic`, `IsViewportViewActive`,
   `Preferences`, `SavePreferences`, `RedrawViewport`, `DescribeViewportPerformance`),
@@ -121,30 +124,26 @@ Ninguna en curso. Siguiente: **06B**.
 - Viewport (06A): mundo del editor sin jugar; selección = búfer de IDs solo al hacer clic; gizmo calculado desde el
   inicio del arrastre, en píxeles de pantalla, escala siempre local; superposición CPU → `FOverlayRenderer` antes del
   post-proceso; durante un gesto las teclas son de la vista (sin atajos, Esc cancela). Letras X/Y/Z en las asas.
+- Viewport (06B): flechas solas = paso a la selección en ejes del gizmo (sin selección, cámara); órbita/acercar con Alt
+  alrededor de la selección; Tab es orden siempre habilitada y sale del viewport tras el último; grupos en memoria en
+  `FEditorWorld`; pasos de listas fijas, fino = 1/10; transformación exacta solo al principal.
 
 ## Deuda técnica / pendientes
 - El registro usa `std::string` internamente. `FARO_IMPLEMENT_*` en una `.lib` no se ejecuta si nadie usa ese `.obj`.
 - Reflexión sin GC; structs/listas no son parámetro de funciones reflejadas. Serialización sin polimorfismo.
-- `/Game` sin montar. `TArray` no pasa por `FMemory`. Ningún exe escribe registro. Sin `.vcxproj.filters`.
-- `FTransform` con escala no uniforme + rotación no es exacto. Asignadores y delegados no seguros entre hilos.
+- `/Game` sin montar; `TArray` fuera de `FMemory`; ningún exe escribe registro; `FTransform` no uniforme inexacto; nada seguro entre hilos.
 - Runtime: texto de la franja en GDI (hasta DirectWrite) y se recorta si la ventana es pequeña; F11/Alt+Intro, F2-F7
   no son Comandos; no usa `FAnnouncer`; textos anteriores a 04A y `Describe` aún no son `FText`. Sin prueba con lectores.
 - Entrada: sin UI de remapeo (12D); nombres en `FString`; letras por VK; sin acordes; un jugador.
-- Editor (03A–03C): órdenes futuras "no disponible"; sin paneles flotantes; Content Browser lee en el hilo de UI;
-  idioma no cambia en vivo; paleta y visor sin `WM_DPICHANGED`; esquema oscuro parcial; señales sin límite.
-- Renderer (04A): un dispositivo por viewport; no anima en bucles modales; "reducir animaciones" no se anuncia;
-  ventana de imagen con elemento UIA propio; sin MSAA ni sRGB; pérdida de dispositivo probada solo simulada.
-- Renderer (04B–04C): sin sRGB, Draco, skinning ni morph; cgltf con `fopen` (rutas no ASCII fallan); OBJ convexos;
-  carga en hilo de UI; una sola luz con sombra; niebla nula en ortográfica; luces y cielo sin UI. Bajas a11y: Esc no
-  cancela arrastre, plurales, atajos de una letra, grupos excluyentes como casillas, anuncios por fragmentos.
-- Framework (05A–05B): referencias entre actores y enganche entre componentes no se guardan en JSON; GC sin incremental
-  ni hilos (punteros olvidados solo se detectan en Debug); brazo sin colisión; un solo sol; `Relative*` a mano exige
-  `UpdateComponentToWorld`; etiquetas de JSON sin traducir.
-- Framework (05C): movimiento sin colisión ni física (09); suelo plano; un jugador local, sin red; el Runtime dibuja
-  todas las mallas con la muestra; ratón no capturado, «mirar con ratón» no se guarda; solo ratón no retrocede.
-  Bajas a11y: altura de cámara salta al agacharse; sin mallas vuelve la plataforma giratoria; mnemónicos en inglés.
+- Editor (03A–03C): sin paneles flotantes; idioma no cambia en vivo; paleta/visor sin `WM_DPICHANGED`; esquema oscuro parcial.
+- Renderer (04A–04C): un dispositivo por viewport; sin sRGB/MSAA/skinning; cgltf con `fopen`; carga en hilo de UI; una luz con
+  sombra; luces y cielo sin UI. Bajas a11y: plurales, atajos de una letra, grupos excluyentes como casillas.
+- Framework (05A–05C): referencias entre actores no se guardan; GC sin incremental; sin colisión ni física (09); un jugador;
+  el Runtime dibuja todo con la muestra; «mirar con ratón» no se guarda; mnemónicos en inglés.
 - Viewport (06A): todas las mallas son la muestra; sin deshacer (borrar varios pide confirmación); nivel solo en
-  memoria (sin abrir/guardar); Outliner y Detalles sin sincronizar; teclado no transforma ni vuela (06B); el gesto solo
-  se cancela con Esc; Mover/Rotar/Escalar como casillas; un cursor para todas las asas; rejilla fija (10 cm, 15°, 0,25).
-- Pendiente (03A–06A): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
+  memoria (sin abrir/guardar); Outliner y Detalles sin sincronizar; el gesto solo se cancela con Esc;
+  Mover/Rotar/Escalar como casillas; un cursor para todas las asas; rejilla fija (10 cm, 15°, 0,25).
+- Viewport (06B): Ctrl+T solo al principal; grupos sin guardar; superficie por cajas; trasera sin letra de acceso;
+  sin deshacer. Ctrl+Mayús+D (daltonismo) choca con «Describir escena» de 06C: reasignar uno.
+- Pendiente (03A–06B): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
   ver el giro con animaciones activadas (en el equipo de desarrollo están reducidas); 60 FPS con Ctrl+Mayús+R en GPU real.

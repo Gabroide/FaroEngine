@@ -54,6 +54,8 @@
     <ClCompile Include="..\Editor\Private\Layout\EditorLayout.cpp" />
     <ClCompile Include="..\Editor\Private\Viewport\Gizmo.cpp" />
     <ClCompile Include="..\Editor\Private\Viewport\EditorWorld.cpp" />
+    <ClCompile Include="..\Editor\Private\Viewport\KeyboardEdit.cpp" />
+    <ClCompile Include="Private\KeyboardEditTests.cpp" />
     <ClCompile Include="..\Editor\Private\Commands\EditorCommands.cpp" />
     <ClCompile Include="..\AccessibilityKit\Private\Announcer.cpp" />
     <ClCompile Include="Private\AnnouncerTests.cpp" />

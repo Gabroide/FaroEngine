@@ -136,6 +136,13 @@ namespace Faro::Renderer
         // Cámara en +Y: Objetivo - Delante(yaw) · distancia, con Delante(-90) = -Y.
         case EViewPreset::Side:
             return {-90.0f, 0.0f, ECameraProjection::Orthographic};
+        // Las opuestas (06B): desde abajo, desde detrás (-X) y desde la izquierda (-Y).
+        case EViewPreset::Bottom:
+            return {0.0f, -MaxPitch, ECameraProjection::Orthographic};
+        case EViewPreset::Back:
+            return {0.0f, 0.0f, ECameraProjection::Orthographic};
+        case EViewPreset::LeftSide:
+            return {90.0f, 0.0f, ECameraProjection::Orthographic};
         case EViewPreset::Perspective:
         case EViewPreset::Free:
         default:
@@ -145,7 +152,8 @@ namespace Faro::Renderer
 
     EViewPreset DetectViewPreset(const FOrbitCamera& Orbit, ECameraProjection Projection) noexcept
     {
-        constexpr EViewPreset Candidates[] = {EViewPreset::Perspective, EViewPreset::Top, EViewPreset::Front, EViewPreset::Side};
+        constexpr EViewPreset Candidates[] = {EViewPreset::Perspective, EViewPreset::Top, EViewPreset::Front, EViewPreset::Side,
+                                               EViewPreset::Bottom, EViewPreset::Back, EViewPreset::LeftSide};
         for (const EViewPreset Candidate : Candidates)
         {
             const FViewPresetPose Pose = GetViewPresetPose(Candidate);

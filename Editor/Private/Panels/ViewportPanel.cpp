@@ -29,9 +29,15 @@
 //   - Alt + izquierdo orbita, botón central (o Alt + central) desplaza, Alt + derecho acerca y
 //     aleja, la rueda acerca. Esc cancela cualquier arrastre (un gizmo devuelve el actor a su sitio).
 // Lo que se hace con ratón también es una orden del registro (Editar, Actores, menú contextual,
-// paleta); la edición completa solo con teclado es de 06B. La selección se hace con el búfer de
-// identificadores (FPickingPass) y los gizmos y la caja de selección se dibujan como
-// superposición (Viewport/Gizmo.h); al soltar se anuncia el resultado.
+// paleta). La selección se hace con el búfer de identificadores (FPickingPass) y los gizmos y la
+// caja de selección se dibujan como superposición (Viewport/Gizmo.h); al soltar se anuncia el
+// resultado.
+//
+// Edición solo con teclado (06B): Tab/Mayús+Tab recorren los actores (por distancia o nombre)
+// y dejan salir el foco tras el último; Ctrl+F busca por nombre; flechas y Re Pág/Av Pág dan un
+// paso en X, Y, Z con el gizmo activo (Ctrl, paso fino); Ctrl+T abre la transformación exacta;
+// Alt+flechas orbitan alrededor de la selección; Ctrl+D duplica, Ctrl+G agrupa, Fin apoya en el
+// suelo y Mayús+Fin en la superficie de debajo. La lógica pura está en Viewport/KeyboardEdit.h.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -41,6 +47,8 @@
 #include "AccessibleControls.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Actor.h"
+#include "Dialogs/FindActorDialog.h"
+#include "Dialogs/TransformDialog.h"
 #include "Paths.h"
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorPreferences.h"
@@ -49,6 +57,7 @@
 #include "SystemSettings.h"
 #include "Viewport/EditorWorld.h"
 #include "Viewport/Gizmo.h"
+#include "Viewport/KeyboardEdit.h"
 
 namespace Faro::Editor
 {
@@ -94,7 +103,8 @@ namespace Faro::Editor
             switch (Message)
             {
             case WM_GETDLGCODE:
-                // Las flechas son de la cámara; Tab sigue saliendo (sin trampa de foco).
+                // Las flechas son de la vista. Tab es una orden del registro (recorre los actores)
+                // que deja salir el foco tras el último: nunca hay trampa de foco.
                 return DLGC_WANTARROWS | DLGC_WANTCHARS;
             case WM_SETFOCUS:
             case WM_KILLFOCUS:
@@ -316,11 +326,16 @@ namespace Faro::Editor
                                        "rejilla. Botón derecho mantenido para mirar y volar con W, A, S, D, Q y E; Alt con el botón "
                                        "izquierdo orbita, el botón central desplaza y la rueda acerca. F encuadra la selección, "
                                        "Insertar crea un actor, Supr elimina la selección, Ctrl+A selecciona todo, N y Mayús+N recorren los "
-                                       "actores uno a uno y Esc quita la selección. Con el foco aquí: flechas para orbitar, Ctrl+flechas "
-                                       "para desplazar, Mayús+flechas para mirar alrededor, Re Pág y Av Pág para acercar, P para la proyección, "
-                                       "Inicio para restablecer la cámara e I para oír qué se ve. Las mismas órdenes están en los "
-                                       "menús Editar, Actores y Ver, en el menú contextual (clic derecho sin mover o Mayús+F10) y en "
-                                       "la paleta. Esc vuelve aquí desde cualquier panel.")
+                                       "actores uno a uno y Esc quita la selección. Solo con teclado: Tab y Mayús+Tab recorren los actores "
+                                       "(tras el último, el foco sale de la vista), Ctrl+F busca un actor por nombre, las flechas mueven la "
+                                       "selección en X e Y y Re Pág y Av Pág en Z (con Ctrl, un paso fino; con el gizmo de rotar o escalar, "
+                                       "giran o escalan en ese eje), Ctrl+T abre la transformación exacta, Ctrl+D duplica, Ctrl+G agrupa, "
+                                       "Ctrl+Mayús+G desagrupa, Fin apoya en el suelo y Mayús+Fin en la superficie de debajo. Cámara: "
+                                       "Alt+flechas orbitan alrededor de la selección, Alt+Re Pág y Alt+Av Pág acercan y alejan, "
+                                       "Ctrl+Mayús+flechas desplazan, Mayús+flechas miran alrededor, Alt+1 a Alt+7 eligen la vista, P cambia "
+                                       "la proyección, Inicio restablece la cámara e I dice qué se ve. Sin nada seleccionado, las flechas "
+                                       "mueven la cámara. Las mismas órdenes están en los menús Editar, Actores y Ver, en el menú "
+                                       "contextual (clic derecho sin mover o Mayús+F10) y en la paleta. Esc vuelve aquí desde cualquier panel.")
                                  .ToString());
                 SurfaceRoot = std::make_unique<AccessibilityKit::FAccessibleWindowRoot>(Surface);
                 SurfaceRoot->SetName(Name);
@@ -400,6 +415,16 @@ namespace Faro::Editor
                 }
                 Renderer::FMeshScene& Scene = Viewport.GetMeshScene();
                 Renderer::FOrbitCamera& Orbit = Scene.GetOrbit();
+                // Atajo con Alt (orbitar, acercar, vistas): al soltar Alt no debe abrirse la barra de menús.
+                if (GetKeyState(VK_MENU) < 0)
+                {
+                    bAltGesture = true;
+                }
+                // Orbitar y acercar giran alrededor de la selección (06B), no del último punto mirado.
+                if (Action <= EViewportCameraAction::ZoomOut)
+                {
+                    CenterOrbitOnSelection();
+                }
                 FString Text;
                 switch (Action)
                 {
@@ -469,6 +494,9 @@ namespace Faro::Editor
                 case EViewportCameraAction::ViewTop:
                 case EViewportCameraAction::ViewFront:
                 case EViewportCameraAction::ViewSide:
+                case EViewportCameraAction::ViewBottom:
+                case EViewportCameraAction::ViewBack:
+                case EViewportCameraAction::ViewLeft:
                     Scene.SetViewPreset(ToViewPreset(Action));
                     Text = ViewPresetName(ToViewPreset(Action));
                     break;
@@ -1006,7 +1034,7 @@ namespace Faro::Editor
                     return;
                 }
                 const TArray<AActor*> Before = EditorWorld.GetSelection().Get();
-                EditorWorld.GetSelection().ApplyClick(PickAt(Pixel), bMouseControl);
+                EditorWorld.ApplyClickWithGroups(PickAt(Pixel), bMouseControl);
                 OnSelectionChanged(Before);
             }
 
@@ -1036,7 +1064,7 @@ namespace Faro::Editor
                     return;
                 }
                 const TArray<AActor*> Before = EditorWorld.GetSelection().Get();
-                EditorWorld.GetSelection().ApplyBox(Hits, bMouseControl);
+                EditorWorld.ApplyBoxWithGroups(Hits, bMouseControl);
                 OnSelectionChanged(Before);
             }
 
@@ -1049,6 +1077,7 @@ namespace Faro::Editor
                 {
                     return;
                 }
+                TraversalActor = EditorWorld.GetSelection().GetPrimary(); // Tab sigue desde lo elegido con el ratón
                 UpdateDescription();
                 Context.Announce({.Text = DescribeSelection(),
                                   .Importance = AccessibilityKit::EAnnounceImportance::Normal,
@@ -1130,14 +1159,35 @@ namespace Faro::Editor
             // --- Órdenes del registro (menú, atajos, paleta, menú contextual) ----------------------
             [[nodiscard]] bool CanEdit(EViewportEditAction Action) const
             {
+                // Tab siempre responde: sin mundo, deja salir el foco (nunca queda atrapado).
+                if (Action == EViewportEditAction::TraverseNext || Action == EViewportEditAction::TraversePrevious)
+                {
+                    return true;
+                }
+                // Flechas: sin mundo (solo la malla de muestra) siguen moviendo la cámara.
+                if (IsNudge(Action) && !HasWorld())
+                {
+                    return Context.HasViewportCamera && Context.HasViewportCamera();
+                }
                 if (!HasWorld())
                 {
                     return false;
                 }
+                const FEditorSelection& Selection = EditorWorld.GetSelection();
                 switch (Action)
                 {
                 case EViewportEditAction::DeleteSelection:
-                    return !EditorWorld.GetSelection().IsEmpty();
+                case EViewportEditAction::ExactTransform:
+                case EViewportEditAction::Duplicate:
+                case EViewportEditAction::AlignToFloor:
+                case EViewportEditAction::SnapToSurface:
+                    return !Selection.IsEmpty();
+                case EViewportEditAction::Group:
+                    return Selection.Num() >= 2;
+                case EViewportEditAction::Ungroup:
+                    return std::any_of(Selection.Get().begin(), Selection.Get().end(),
+                                       [this](const AActor* Actor) { return EditorWorld.FindGroup(Actor) != INDEX_NONE; });
+                case EViewportEditAction::FindActor:
                 case EViewportEditAction::FrameSelection:
                 case EViewportEditAction::SelectAll:
                 case EViewportEditAction::SelectNext:
@@ -1173,10 +1223,91 @@ namespace Faro::Editor
                 {
                     return;
                 }
+                if (Action == EViewportEditAction::TraverseNext || Action == EViewportEditAction::TraversePrevious)
+                {
+                    Traverse(Action == EViewportEditAction::TraverseNext);
+                    return;
+                }
+                if (IsNudge(Action))
+                {
+                    OnNudge(Action);
+                    return;
+                }
                 FEditorSelection& Selection = EditorWorld.GetSelection();
                 FString Text;
                 switch (Action)
                 {
+                case EViewportEditAction::TraverseNext:
+                case EViewportEditAction::TraversePrevious:
+                case EViewportEditAction::NudgeXPositive:
+                case EViewportEditAction::NudgeXNegative:
+                case EViewportEditAction::NudgeYPositive:
+                case EViewportEditAction::NudgeYNegative:
+                case EViewportEditAction::NudgeZPositive:
+                case EViewportEditAction::NudgeZNegative:
+                case EViewportEditAction::NudgeXPositiveFine:
+                case EViewportEditAction::NudgeXNegativeFine:
+                case EViewportEditAction::NudgeYPositiveFine:
+                case EViewportEditAction::NudgeYNegativeFine:
+                case EViewportEditAction::NudgeZPositiveFine:
+                case EViewportEditAction::NudgeZNegativeFine:
+                    return; // tratadas arriba
+                case EViewportEditAction::FindActor:
+                {
+                    const auto Describe = [](const AActor* Actor) {
+                        return FString::Printf("{}. {}", Actor->GetName().ToString(), DescribeLocation(*Actor));
+                    };
+                    AActor* Found = RunFindActorDialog(GetAncestor(Surface, GA_ROOT), EditorWorld.GetAllActors(), Describe, Context.Font,
+                                                       Context.DpiScale);
+                    SetFocus(Surface); // el diálogo devuelve el foco a la vista, donde se seguirá editando
+                    if (Found == nullptr)
+                    {
+                        Text = FARO_TEXT("Editor", "BuscarActorCancelado", "Búsqueda cancelada; la selección no cambia.").ToString();
+                        break;
+                    }
+                    EditorWorld.SelectWithGroup(Found);
+                    TraversalActor = Found;
+                    Text = DescribeSelection();
+                    break;
+                }
+                case EViewportEditAction::ExactTransform:
+                    Text = RunExactTransform();
+                    break;
+                case EViewportEditAction::Duplicate:
+                {
+                    // Desplazadas un paso de mover en X e Y: no quedan escondidas dentro del original.
+                    const float Step = static_cast<float>(MakeNudgeSteps().Move);
+                    const TArray<AActor*> Copies = EditorWorld.DuplicateActors(Selection.Get(), {Step, Step, 0.0f});
+                    if (Copies.empty())
+                    {
+                        Text = FARO_TEXT("Editor", "DuplicarFallo", "No se pudo duplicar; el motivo está en el registro.").ToString();
+                        break;
+                    }
+                    Selection.Set(Copies);
+                    TraversalActor = Selection.GetPrimary();
+                    SyncScene();
+                    Text = FormatText(FARO_TEXT("Editor", "Duplicados", "Duplicados {} actores: {}, seleccionados. {}"), Copies.size(),
+                                      JoinNames(NamesOf(Copies)), DescribeLocation(*Selection.GetPrimary()));
+                    break;
+                }
+                case EViewportEditAction::Group:
+                {
+                    const int32 Count = EditorWorld.GroupActors(Selection.Get());
+                    Text = FormatText(FARO_TEXT("Editor", "Agrupados",
+                                                "Agrupados {} actores: {}. Elegir cualquiera de ellos selecciona el grupo entero."),
+                                      Count, JoinNames(NamesOf(Selection.Get())));
+                    break;
+                }
+                case EViewportEditAction::Ungroup:
+                {
+                    const int32 Count = EditorWorld.UngroupActors(Selection.Get());
+                    Text = FormatText(FARO_TEXT("Editor", "Desagrupados", "Deshechos {} grupos. Los actores siguen seleccionados."), Count);
+                    break;
+                }
+                case EViewportEditAction::AlignToFloor:
+                case EViewportEditAction::SnapToSurface:
+                    Text = DropSelection(Action == EViewportEditAction::SnapToSurface);
+                    break;
                 case EViewportEditAction::ModeTranslate:
                 case EViewportEditAction::ModeRotate:
                 case EViewportEditAction::ModeScale:
@@ -1217,7 +1348,8 @@ namespace Faro::Editor
                     const ptrdiff_t Count = static_cast<ptrdiff_t>(All.size());
                     ptrdiff_t Index = Found == All.end() ? (Action == EViewportEditAction::SelectNext ? -1 : 0) : Found - All.begin();
                     Index = (Index + (Action == EViewportEditAction::SelectNext ? 1 : Count - 1)) % Count;
-                    Selection.Set({All[static_cast<size_t>(Index)]});
+                    EditorWorld.SelectWithGroup(All[static_cast<size_t>(Index)]);
+                    TraversalActor = Selection.GetPrimary();
                     Text = DescribeSelection();
                     break;
                 }
@@ -1244,6 +1376,7 @@ namespace Faro::Editor
                         Names.push_back(Actor->GetName().ToString());
                     }
                     const int32 Count = EditorWorld.DestroyActors(Doomed);
+                    TraversalActor = nullptr;
                     SyncScene();
                     // Aún no hay deshacer (llegará con las transacciones): se dice para que nadie lo dé por supuesto.
                     Text = FormatText(FARO_TEXT("Editor", "ActoresEliminados", "Eliminados {} actores: {}. Todavía no se puede deshacer."), Count,
@@ -1275,6 +1408,223 @@ namespace Faro::Editor
                                   .ActivityId = "Faro.Edicion"});
             }
 
+            // --- Edición con teclado (06B) ---------------------------------------------------------
+            [[nodiscard]] static bool IsNudge(EViewportEditAction Action) noexcept
+            {
+                return Action >= EViewportEditAction::NudgeXPositive && Action <= EViewportEditAction::NudgeZNegativeFine;
+            }
+
+            [[nodiscard]] FNudgeSteps MakeNudgeSteps() const
+            {
+                FNudgeSteps Steps;
+                if (const FEditorPreferences* Prefs = Context.Preferences)
+                {
+                    Steps.Move = static_cast<float>(Prefs->ViewportMoveStep);
+                    Steps.RotateDegrees = static_cast<float>(Prefs->ViewportRotateStep);
+                    Steps.Scale = static_cast<float>(Prefs->ViewportScaleStep) / 100.0f;
+                }
+                return Steps;
+            }
+
+            [[nodiscard]] static std::vector<FString> NamesOf(const TArray<AActor*>& Actors)
+            {
+                std::vector<FString> Names;
+                for (const AActor* Actor : Actors)
+                {
+                    Names.push_back(Actor->GetName().ToString());
+                }
+                return Names;
+            }
+
+            // Orbitar y acercar con teclado giran alrededor del centro de la selección.
+            void CenterOrbitOnSelection()
+            {
+                FVector3 Center;
+                float Radius = 0.0f;
+                if (HasWorld() && ComputeBounds(EditorWorld.GetSelection().Get(), Center, Radius))
+                {
+                    Viewport.GetMeshScene().GetOrbit().Target = Center;
+                }
+            }
+
+            // Tab / Mayús+Tab. Al pasar del último (o del primero) el foco sale de la vista hacia
+            // el control siguiente o anterior de la ventana, como en cualquier lista de Windows.
+            void Traverse(bool bForward)
+            {
+                TArray<AActor*> Order;
+                if (HasWorld())
+                {
+                    const ETraversalOrder SortBy = Context.Preferences != nullptr && Context.Preferences->ViewportTraversal == EViewportTraversalOrder::Name
+                                                       ? ETraversalOrder::Name
+                                                       : ETraversalOrder::Distance;
+                    Order = SortForTraversal(EditorWorld.GetAllActors(), SortBy, MakeView().Camera.Position);
+                }
+                const auto Found = std::find(Order.begin(), Order.end(), TraversalActor);
+                const int32 Current = Found == Order.end() ? INDEX_NONE : static_cast<int32>(Found - Order.begin());
+                const int32 Next = StepTraversal(static_cast<int32>(Order.size()), Current, bForward);
+                if (Next == INDEX_NONE)
+                {
+                    TraversalActor = nullptr;
+                    HWND Root = GetAncestor(Surface, GA_ROOT);
+                    HWND Target = GetNextDlgTabItem(Root, Surface, bForward ? FALSE : TRUE);
+                    if (Target != nullptr && Target != Surface)
+                    {
+                        SetFocus(Target); // el lector anuncia el control que recibe el foco
+                    }
+                    return;
+                }
+                AActor* Chosen = Order[static_cast<size_t>(Next)];
+                TraversalActor = Chosen;
+                EditorWorld.SelectWithGroup(Chosen);
+                HoverAxis = EGizmoAxis::None;
+                bNeedsFrame = true;
+                UpdateDescription();
+                Context.Announce({.Text = FormatText(FARO_TEXT("Editor", "RecorridoPosicion", "{} ({} de {})"), DescribeSelection(), Next + 1,
+                                                     Order.size()),
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Normal,
+                                  .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                  .ActivityId = "Faro.Seleccion"});
+            }
+
+            // Flechas y Re Pág/Av Pág. Sin selección, la cámara (lo que hacían antes de 06B).
+            void OnNudge(EViewportEditAction Action)
+            {
+                const int32 Offset = static_cast<int32>(Action) - static_cast<int32>(EViewportEditAction::NudgeXPositive);
+                const bool bFine = Offset >= 6;
+                const int32 Direction = Offset % 6; // X+, X-, Y+, Y-, Z+, Z-
+                const ENudgeAxis Axis = static_cast<ENudgeAxis>(Direction / 2);
+                const float Sign = (Direction % 2) == 0 ? 1.0f : -1.0f;
+                if (!HasWorld() || EditorWorld.GetSelection().IsEmpty())
+                {
+                    static constexpr EViewportCameraAction Normal[6] = {EViewportCameraAction::OrbitUp,    EViewportCameraAction::OrbitDown,
+                                                                        EViewportCameraAction::OrbitRight, EViewportCameraAction::OrbitLeft,
+                                                                        EViewportCameraAction::ZoomIn,     EViewportCameraAction::ZoomOut};
+                    static constexpr EViewportCameraAction Fine[6] = {EViewportCameraAction::PanUp,    EViewportCameraAction::PanDown,
+                                                                      EViewportCameraAction::PanRight, EViewportCameraAction::PanLeft,
+                                                                      EViewportCameraAction::ZoomIn,   EViewportCameraAction::ZoomOut};
+                    OnCameraAction((bFine ? Fine : Normal)[Direction]);
+                    return;
+                }
+                FEditorSelection& Selection = EditorWorld.GetSelection();
+                AActor* Primary = Selection.GetPrimary();
+                const FTransform Pivot = Primary->GetActorTransform();
+                const float Amount = GetNudgeAmount(MakeNudgeSteps(), Gizmo.Mode, bFine) * Sign;
+                for (AActor* Actor : Selection.Get())
+                {
+                    Actor->SetActorTransform(ApplyNudge(Actor->GetActorTransform(), Pivot.Translation, Pivot.Rotation, Gizmo, Axis, Amount));
+                }
+                SyncScene();
+                HoverAxis = EGizmoAxis::None;
+                UpdateDescription();
+                FString Text = DescribeKeyboardResult(*Primary, Gizmo.Mode);
+                if (Selection.Num() > 1)
+                {
+                    Text = FString::Printf("{} {}", Text,
+                                           FormatText(FARO_TEXT("Editor", "ResultadoVarios", "Con él cambiaron otros {} actores."), Selection.Num() - 1));
+                }
+                Context.Announce({.Text = Text,
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Normal,
+                                  .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                  .ActivityId = "Faro.Edicion"});
+            }
+
+            [[nodiscard]] static FString DescribeKeyboardResult(const AActor& Actor, EGizmoMode Mode)
+            {
+                const FString Name = Actor.GetName().ToString();
+                switch (Mode)
+                {
+                case EGizmoMode::Translate:
+                    return DescribeMovedTo(Name, Actor.GetActorLocation());
+                case EGizmoMode::Rotate:
+                    return DescribeRotatedTo(Name, Actor.GetActorRotation());
+                case EGizmoMode::Scale:
+                default:
+                    return DescribeScaledTo(Name, Actor.GetActorScale3D());
+                }
+            }
+
+            // Ctrl+T: valores exactos del actor principal (los demás seleccionados no cambian).
+            FString RunExactTransform()
+            {
+                FEditorSelection& Selection = EditorWorld.GetSelection();
+                AActor* Primary = Selection.GetPrimary();
+                const FString Name = Primary->GetName().ToString();
+                FTransformDialogValues Values;
+                Values.Location = Primary->GetActorLocation();
+                Values.Rotation = Primary->GetActorRotation();
+                Values.Scale = Primary->GetActorScale3D();
+                const FString Subject = Selection.Num() > 1
+                                            ? FormatText(FARO_TEXT("Editor", "TransformacionPrincipal", "{} (el principal; los otros {} no cambian)"), Name,
+                                                         Selection.Num() - 1)
+                                            : Name;
+                const bool bAccepted = RunTransformDialog(GetAncestor(Surface, GA_ROOT), Subject, Values, Context.Font, Context.DpiScale);
+                SetFocus(Surface);
+                if (!bAccepted)
+                {
+                    return FARO_TEXT("Editor", "TransformacionCancelada", "Transformación cancelada; nada cambió.").ToString();
+                }
+                Primary->SetActorLocation(Values.Location);
+                Primary->SetActorRotation(Values.Rotation);
+                Primary->SetActorScale3D(Values.Scale);
+                SyncScene();
+                const FRotator Rotation = Primary->GetActorRotation();
+                const FVector3 Scale = Primary->GetActorScale3D();
+                return FString::Printf("{} {}", DescribeMovedTo(Name, Primary->GetActorLocation()),
+                                       FormatText(FARO_TEXT("Editor", "TransformacionResto",
+                                                            "Cabeceo {}, guiñada {}, alabeo {} grados. Escala X {}, Y {}, Z {}."),
+                                                  FormatNumber(Rotation.Pitch), FormatNumber(Rotation.Yaw), FormatNumber(Rotation.Roll),
+                                                  FormatNumber(Scale.X), FormatNumber(Scale.Y), FormatNumber(Scale.Z)));
+            }
+
+            [[nodiscard]] FWorldBox GetActorBox(const AActor& Actor)
+            {
+                FVector3 Corners[8];
+                GetActorCorners(Actor, Corners);
+                FWorldBox Box{Corners[0], Corners[0]};
+                for (const FVector3& Corner : Corners)
+                {
+                    Box.Min = {FMath::Min(Box.Min.X, Corner.X), FMath::Min(Box.Min.Y, Corner.Y), FMath::Min(Box.Min.Z, Corner.Z)};
+                    Box.Max = {FMath::Max(Box.Max.X, Corner.X), FMath::Max(Box.Max.Y, Corner.Y), FMath::Max(Box.Max.Z, Corner.Z)};
+                }
+                return Box;
+            }
+
+            // Fin (suelo) y Mayús+Fin (superficie de debajo). Cada actor seleccionado cae por su
+            // cuenta; los seleccionados no sirven de apoyo entre sí (se mueven a la vez).
+            FString DropSelection(bool bOntoSurface)
+            {
+                FEditorSelection& Selection = EditorWorld.GetSelection();
+                TArray<FWorldBox> Others;
+                if (bOntoSurface)
+                {
+                    for (const AActor* Actor : EditorWorld.GetAllActors())
+                    {
+                        if (!Selection.Contains(Actor))
+                        {
+                            Others.push_back(GetActorBox(*Actor));
+                        }
+                    }
+                }
+                for (AActor* Actor : Selection.Get())
+                {
+                    const FWorldBox Box = GetActorBox(*Actor);
+                    const float Offset = bOntoSurface ? ComputeSurfaceOffset(Box, Others) : ComputeFloorOffset(Box);
+                    Actor->SetActorLocation(Actor->GetActorLocation() + FVector3(0.0f, 0.0f, Offset));
+                }
+                SyncScene();
+                const AActor* Primary = Selection.GetPrimary();
+                FString Text = FString::Printf("{} {}",
+                                               bOntoSurface ? FARO_TEXT("Editor", "AjustadoSuperficie", "Apoyado en la superficie de debajo.").ToString()
+                                                            : FARO_TEXT("Editor", "AlineadoSuelo", "Apoyado en el suelo.").ToString(),
+                                               DescribeMovedTo(Primary->GetName().ToString(), Primary->GetActorLocation()));
+                if (Selection.Num() > 1)
+                {
+                    Text = FString::Printf("{} {}", Text,
+                                           FormatText(FARO_TEXT("Editor", "ResultadoVarios", "Con él cambiaron otros {} actores."), Selection.Num() - 1));
+                }
+                return Text;
+            }
+
             // Donde la mirada toca el suelo (Z = 0), si está a una distancia razonable; si no, bajo
             // el punto que mira la cámara. Con ajuste a rejilla, en la rejilla.
             [[nodiscard]] FVector3 GetSpawnLocation()
@@ -1304,15 +1654,7 @@ namespace Faro::Editor
 
             // --- Textos ---------------------------------------------------------------------------
             // Número legible: entero si lo es (a una décima), si no con un decimal y la coma del idioma.
-            [[nodiscard]] static FString FormatNumber(float Value)
-            {
-                const float Rounded = std::round(Value * 10.0f) / 10.0f;
-                if (FMath::Abs(Rounded - std::round(Rounded)) < 0.05f)
-                {
-                    return FString::Printf("{}", static_cast<long>(std::lround(Rounded)));
-                }
-                return FString::Printf("{:.1f}", Rounded).Replace(".", FARO_TEXT("Editor", "SeparadorDecimal", ",").ToString().View());
-            }
+            [[nodiscard]] static FString FormatNumber(float Value) { return FormatEditorNumber(Value); }
 
             // "Faro_1, Faro_2 y 3 más": los primeros nombres; el resto, contado.
             [[nodiscard]] static FString JoinNames(const std::vector<FString>& Names)
@@ -1454,6 +1796,10 @@ namespace Faro::Editor
             // Hubo un gesto con Alt: al soltar Alt no debe activarse la barra de menús.
             bool bAltGesture = false;
             float FlySpeed = DefaultFlySpeed;
+            // Último actor elegido con Tab (o con el ratón, la búsqueda o N). Solo se compara, nunca
+            // se usa sin buscarlo antes entre los actores vivos. Se olvida al recibir el foco: entrar
+            // en la vista con Tab empieza por el primero.
+            const AActor* TraversalActor = nullptr;
 
             [[nodiscard]] static Renderer::EViewPreset ToViewPreset(EViewportCameraAction Action) noexcept
             {
@@ -1467,6 +1813,12 @@ namespace Faro::Editor
                     return Renderer::EViewPreset::Front;
                 case EViewportCameraAction::ViewSide:
                     return Renderer::EViewPreset::Side;
+                case EViewportCameraAction::ViewBottom:
+                    return Renderer::EViewPreset::Bottom;
+                case EViewportCameraAction::ViewBack:
+                    return Renderer::EViewPreset::Back;
+                case EViewportCameraAction::ViewLeft:
+                    return Renderer::EViewPreset::LeftSide;
                 default:
                     return Renderer::EViewPreset::Free;
                 }
@@ -1484,6 +1836,12 @@ namespace Faro::Editor
                     return FARO_TEXT("Editor", "VistaFrontal", "Vista frontal, desde delante.").ToString();
                 case Renderer::EViewPreset::Side:
                     return FARO_TEXT("Editor", "VistaLateral", "Vista lateral, desde la derecha.").ToString();
+                case Renderer::EViewPreset::Bottom:
+                    return FARO_TEXT("Editor", "VistaInferior", "Vista inferior, desde abajo.").ToString();
+                case Renderer::EViewPreset::Back:
+                    return FARO_TEXT("Editor", "VistaTrasera", "Vista trasera, desde detrás.").ToString();
+                case Renderer::EViewPreset::LeftSide:
+                    return FARO_TEXT("Editor", "VistaIzquierda", "Vista lateral, desde la izquierda.").ToString();
                 case Renderer::EViewPreset::Free:
                 default:
                     return FString();
@@ -1797,6 +2155,9 @@ namespace Faro::Editor
                 return true;
             case WM_CAPTURECHANGED:
                 Owner->CancelMouseOp();
+                return false;
+            case WM_SETFOCUS:
+                Owner->TraversalActor = nullptr; // Tab al entrar empieza por el primero
                 return false;
             case WM_KEYDOWN:
                 if (WParam == VK_ESCAPE && Owner->MouseOp != FViewportPanel::EMouseOp::None)

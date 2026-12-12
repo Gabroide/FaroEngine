@@ -418,3 +418,23 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Revisión a11y**: órdenes de cámara Desplazar/Mirar (`EViewportCameraAction::Pan*`, `Look*`) reutilizan `Pan` y
   `FlyLook` con pasos equivalentes en píxeles; `SelectNext/SelectPrevious` recorren `GetAllActors` desde el principal.
   Las asas llevan la letra del eje como geometría (sin fuentes en la superposición).
+
+## Etapa 06B — Viewport II: selección y transformación por teclado
+- **Dónde**: lógica pura en Editor `Private/Viewport/KeyboardEdit.h/.cpp` (también en Tests: orden natural,
+  recorrido, filtro por nombre, paso y `ApplyNudge`, apoyo en suelo/superficie con `FWorldBox`, números con coma
+  o punto, frases de anuncio). Grupos y duplicados en `FEditorWorld`. Diálogos `Dialogs/{FindActor,Transform}Dialog`.
+  Renderer: `EViewPreset::Bottom/Back/LeftSide`.
+- **Teclas de la vista**: en el contexto «Viewport», flechas y Re Pág/Av Pág solas dan un paso a la selección con
+  el gizmo activo (ejes del gizmo, mundo o actor); sin selección siguen moviendo la cámara. Orbitar/acercar pasan
+  a Alt (alrededor del centro de la selección) y desplazar a Ctrl+Mayús. Soltar Alt tras estos atajos no abre la
+  barra de menús.
+- **Tab sin trampa**: Tab/Mayús+Tab son órdenes del registro siempre habilitadas; tras el último actor el foco sale
+  al control siguiente de la ventana. El último actor recorrido se guarda solo para comparar (se busca entre los
+  vivos) y se olvida al recibir el foco.
+- **Grupos**: listas de actores en `FEditorWorld` (solo en memoria); elegir un miembro selecciona el grupo
+  (`ApplyClickWithGroups`, `SelectWithGroup`); duplicar un grupo entero crea un grupo nuevo; un grupo de uno se
+  disuelve. Duplicados con el primer nombre `Faro_N` libre, desplazados un paso en X e Y.
+- **Pasos**: en `FEditorPreferences` (`ViewportTraversal`, `ViewportMove/Rotate/ScaleStep`) restringidos a listas
+  fijas (`NearestStep`); paso fino = décima parte. La rejilla del ratón no afecta al teclado.
+- **Transformación exacta**: solo el actor principal; un valor inválido no cierra el diálogo y devuelve el foco
+  al cuadro.

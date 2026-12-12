@@ -33,7 +33,7 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+Coma | Preferencias de accesibilidad (Editar > Preferencias) | Editor |
 | Ctrl+N / Ctrl+O / Ctrl+S | Nuevo nivel / Abrir nivel / Guardar (aún "no disponible") | Editor |
 | Ctrl+Z / Ctrl+Y | Deshacer / Rehacer (en un cuadro de texto actúan sobre el texto) | Editor |
-| Alt+1 … Alt+4 | Vista en perspectiva, superior, frontal o lateral (Ver > Cámara del viewport) | Editor, foco en el viewport |
+| Alt+1 … Alt+7 | Vista en perspectiva, superior, frontal, lateral derecha, inferior, trasera o lateral izquierda (Ver > Cámara del viewport) | Editor, foco en el viewport |
 | Ctrl+Mayús+C | Siguiente modo de alto contraste del viewport: desactivado, contornos, siluetas (Ver > Modos visuales) | Editor |
 | Ctrl+Mayús+D | Siguiente filtro de daltonismo: ninguno, protanopía, deuteranopía, tritanopía (Ver > Modos visuales) | Editor |
 | Ctrl+Mayús+Más / Ctrl+Mayús+Menos | Contornos y líneas del viewport más gruesos / más finos, de 1 a 8 px (Ver > Modos visuales) | Editor |
@@ -45,11 +45,18 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+A / Esc | Seleccionar todo / quitar la selección (Editar) | Editor, foco en el viewport |
 | Supr / Insertar | Eliminar la selección (pide confirmación si son varios) / crear actor con malla | Editor, foco en el viewport |
 | F | Encuadrar la selección (Actores) | Editor, foco en el viewport |
-| Ctrl+Flechas / Mayús+Flechas | Desplazar la cámara / mirar alrededor (Ver > Cámara del viewport) | Editor, foco en el viewport |
+| Ctrl+Mayús+Flechas / Mayús+Flechas | Desplazar la cámara / mirar alrededor (Ver > Cámara del viewport) | Editor, foco en el viewport |
 | Clic / Ctrl+clic / arrastrar en el vacío | Seleccionar / añadir o quitar / seleccionar con recuadro | Editor, viewport |
 | Arrastrar un asa del gizmo (Esc cancela) | Mover, rotar o escalar la selección | Editor, viewport |
 | Botón der. mantenido + W A S D Q E / rueda | Mirar y volar / velocidad de vuelo | Editor, viewport |
 | Alt + botón izq. / botón central / Alt + botón der. o rueda | Orbitar / desplazar / acercar | Editor, viewport |
+| Tab / Mayús+Tab | Recorrer actores por distancia o nombre; tras el último sale del viewport (Editar) | Editor, foco en el viewport |
+| Ctrl+F | Buscar actor por nombre (Editar) | Editor |
+| Flechas / Re Pág, Av Pág (Ctrl = paso fino) | Mover, girar o escalar la selección en X, Y / Z según el gizmo; sin selección, cámara (Editar > Transformar) | Editor, foco en el viewport |
+| Ctrl+T | Transformación exacta (Editar > Transformar) | Editor, foco en el viewport |
+| Alt+Flechas / Alt+Re Pág, Av Pág | Orbitar alrededor de la selección / acercar o alejar (Ver > Cámara del viewport) | Editor, foco en el viewport |
+| Ctrl+D / Ctrl+G / Ctrl+Mayús+G | Duplicar / agrupar / desagrupar (Actores) | Editor, foco en el viewport |
+| Fin / Mayús+Fin | Alinear con el suelo / ajustar a la superficie de debajo (Actores) | Editor, foco en el viewport |
 
 ## Comportamiento por etapa
 (cada etapa añade aquí su sección)
@@ -284,6 +291,32 @@ lector de pantalla y limitaciones conocidas.
 |---|---|---|
 | Deshacer | Ctrl+Z | Deshace el último cambio. |
 | Rehacer | Ctrl+Y | Rehace el último cambio deshecho. |
+| Seleccionar todo | Ctrl+A | Selecciona todos los actores del nivel. |
+| Quitar la selección | Esc | Deja el nivel sin ningún actor seleccionado. |
+| Seleccionar actor siguiente | N | Selecciona solo el siguiente actor del nivel (después del último vuelve al primero). |
+| Seleccionar actor anterior | Mayús+N | Selecciona solo el actor anterior del nivel. |
+| Eliminar | Supr | Elimina del nivel los actores seleccionados. |
+| Transformar: Mover | W | Gizmo de mover: flechas para arrastrar la selección por un eje y un cuadrado central para moverla en el plano de la pantalla. |
+| Transformar: Rotar | E | Gizmo de rotar: un anillo por eje; arrastrarlo gira la selección alrededor de ese eje. |
+| Transformar: Escalar | R | Gizmo de escalar: un cubo por eje para estirar en ese eje y un cubo central para escalar en los tres. |
+| Transformar: Ejes locales del actor | L | Alterna entre ejes del mundo y ejes del propio actor para mover y rotar (escalar usa siempre los del actor). |
+| Transformar: Ajuste a rejilla | G | Alterna el ajuste: mover de 10 en 10 centímetros, rotar de 15 en 15 grados y escalar de 0,25 en 0,25. |
+| Transformar: Transformación exacta | Ctrl+T | Escribe la posición en centímetros, la rotación en grados y la escala del actor principal. |
+| Transformar: Paso con el teclado: Paso en X positivo (delante) | Flecha arriba | Mueve, gira o escala la selección un paso en el eje X, según el gizmo activo. Sin selección, orbita la cámara. |
+| Transformar: Paso con el teclado: Paso en X negativo (detrás) | Flecha abajo | Un paso en el eje X en sentido negativo. |
+| Transformar: Paso con el teclado: Paso en Y positivo (derecha) | Flecha derecha | Un paso en el eje Y en sentido positivo. |
+| Transformar: Paso con el teclado: Paso en Y negativo (izquierda) | Flecha izquierda | Un paso en el eje Y en sentido negativo. |
+| Transformar: Paso con el teclado: Paso en Z positivo (arriba) | Re Pág | Un paso en el eje Z hacia arriba. Sin selección, acerca la cámara. |
+| Transformar: Paso con el teclado: Paso en Z negativo (abajo) | Av Pág | Un paso en el eje Z hacia abajo. Sin selección, aleja la cámara. |
+| Transformar: Paso con el teclado: Paso fino en X positivo | Ctrl+Flecha arriba | Como el paso normal, pero la décima parte. Sin selección, desplaza la cámara. |
+| Transformar: Paso con el teclado: Paso fino en X negativo | Ctrl+Flecha abajo | Como el paso normal, pero la décima parte. Sin selección, desplaza la cámara. |
+| Transformar: Paso con el teclado: Paso fino en Y positivo | Ctrl+Flecha derecha | Como el paso normal, pero la décima parte. Sin selección, desplaza la cámara. |
+| Transformar: Paso con el teclado: Paso fino en Y negativo | Ctrl+Flecha izquierda | Como el paso normal, pero la décima parte. Sin selección, desplaza la cámara. |
+| Transformar: Paso con el teclado: Paso fino en Z positivo | Ctrl+Re Pág | Como el paso normal, pero la décima parte. Sin selección, desplaza la cámara. |
+| Transformar: Paso con el teclado: Paso fino en Z negativo | Ctrl+Av Pág | Como el paso normal, pero la décima parte. Sin selección, desplaza la cámara. |
+| Recorrer actores hacia delante | Tab | Selecciona el siguiente actor en el orden elegido en Preferencias (distancia o nombre). Tras el último, el foco sale de la vista. |
+| Recorrer actores hacia atrás | Mayús+Tab | Selecciona el actor anterior en el orden de recorrido. Antes del primero, el foco sale de la vista. |
+| Buscar actor | Ctrl+F | Busca un actor por su nombre y lo selecciona. |
 | Preferencias | Ctrl+Coma | Abre las preferencias de accesibilidad: verbosidad, fuente, foco, sonidos, animaciones y colores. |
 
 ##### Ver
@@ -317,12 +350,20 @@ lector de pantalla y limitaciones conocidas.
 | Pestaña anterior | Ctrl+Mayús+Tab | Muestra la pestaña anterior de la zona activa. |
 | Menú contextual | Mayús+F10 (lo resuelve Windows) | Abre el menú contextual del elemento con el foco (también con la tecla Aplicación). |
 | Pausar animación del viewport | Ctrl+Mayús+A | Detiene o reanuda el giro de la escena del viewport. |
-| Cámara del viewport: Orbitar a la izquierda | Flecha izquierda | Gira la cámara 15 grados a la izquierda alrededor del objeto. |
-| Cámara del viewport: Orbitar a la derecha | Flecha derecha | Gira la cámara 15 grados a la derecha alrededor del objeto. |
-| Cámara del viewport: Orbitar hacia arriba | Flecha arriba | Sube la cámara 10 grados para ver el objeto más desde arriba. |
-| Cámara del viewport: Orbitar hacia abajo | Flecha abajo | Baja la cámara 10 grados para ver el objeto más desde abajo. |
-| Cámara del viewport: Acercar | Re Pág | Acerca la cámara al objeto (también con la rueda del ratón). |
-| Cámara del viewport: Alejar | Av Pág | Aleja la cámara del objeto (también con la rueda del ratón). |
+| Cámara del viewport: Orbitar a la izquierda | Alt+Flecha izquierda | Gira la cámara 15 grados a la izquierda alrededor de la selección (o del punto que mira). |
+| Cámara del viewport: Orbitar a la derecha | Alt+Flecha derecha | Gira la cámara 15 grados a la derecha alrededor de la selección. |
+| Cámara del viewport: Orbitar hacia arriba | Alt+Flecha arriba | Sube la cámara 10 grados para ver la selección más desde arriba. |
+| Cámara del viewport: Orbitar hacia abajo | Alt+Flecha abajo | Baja la cámara 10 grados para ver la selección más desde abajo. |
+| Cámara del viewport: Acercar | Alt+Re Pág | Acerca la cámara al objeto (también con la rueda del ratón). |
+| Cámara del viewport: Alejar | Alt+Av Pág | Aleja la cámara del objeto (también con la rueda del ratón). |
+| Cámara del viewport: Desplazar a la izquierda | Ctrl+Mayús+Flecha izquierda | Mueve la cámara hacia su izquierda sin girarla (también con el botón central del ratón). |
+| Cámara del viewport: Desplazar a la derecha | Ctrl+Mayús+Flecha derecha | Mueve la cámara hacia su derecha sin girarla. |
+| Cámara del viewport: Desplazar hacia arriba | Ctrl+Mayús+Flecha arriba | Sube la cámara sin girarla. |
+| Cámara del viewport: Desplazar hacia abajo | Ctrl+Mayús+Flecha abajo | Baja la cámara sin girarla. |
+| Cámara del viewport: Mirar a la izquierda | Mayús+Flecha izquierda | Gira la mirada 15 grados a la izquierda sin mover la cámara (también con el botón derecho del ratón). |
+| Cámara del viewport: Mirar a la derecha | Mayús+Flecha derecha | Gira la mirada 15 grados a la derecha sin mover la cámara. |
+| Cámara del viewport: Mirar hacia arriba | Mayús+Flecha arriba | Levanta la mirada 10 grados sin mover la cámara. |
+| Cámara del viewport: Mirar hacia abajo | Mayús+Flecha abajo | Baja la mirada 10 grados sin mover la cámara. |
 | Cámara del viewport: Proyección ortográfica | P | Alterna entre perspectiva y proyección ortográfica (sin deformación por la distancia). |
 | Cámara del viewport: Restablecer cámara | Inicio | Vuelve a encuadrar el objeto entero, visto de tres cuartos. |
 | Cámara del viewport: Describir vista | I | Lee qué se ve, desde dónde y con qué proyección. |
@@ -330,6 +371,9 @@ lector de pantalla y limitaciones conocidas.
 | Cámara del viewport: Vista superior | Alt+2 | Vista ortográfica desde arriba, con el eje X hacia arriba en pantalla. |
 | Cámara del viewport: Vista frontal | Alt+3 | Vista ortográfica desde delante (desde el eje X positivo). |
 | Cámara del viewport: Vista lateral | Alt+4 | Vista ortográfica desde la derecha (desde el eje Y positivo). |
+| Cámara del viewport: Vista inferior | Alt+5 | Vista ortográfica desde abajo, a través del suelo. |
+| Cámara del viewport: Vista trasera | Alt+6 | Vista ortográfica desde detrás (desde el eje X negativo). |
+| Cámara del viewport: Vista lateral izquierda | Alt+7 | Vista ortográfica desde la izquierda (desde el eje Y negativo). |
 | Modos visuales del viewport: Siguiente modo de alto contraste | Ctrl+Mayús+C | Pasa por los modos de alto contraste del viewport: desactivado, contornos y siluetas. |
 | Modos visuales del viewport: Alto contraste desactivado | sin atajo | Colores normales de la escena (salvo si Windows tiene el alto contraste activo). |
 | Modos visuales del viewport: Alto contraste con contornos | sin atajo | Solo los colores de primer plano y fondo: cada objeto con un contorno y sus zonas claras resaltadas. |
@@ -353,6 +397,13 @@ lector de pantalla y limitaciones conocidas.
 | Orden | Atajo | Descripción |
 |---|---|---|
 | Añadir actor vacío | sin atajo | Añade al nivel un actor sin componentes. |
+| Crear actor con malla | Insert | Crea un actor con la malla de muestra en el suelo, en el centro de la vista, y lo selecciona. |
+| Encuadrar la selección | F | Acerca la cámara hasta que la selección ocupa la vista; sin selección, encuadra todo el nivel. |
+| Duplicar | Ctrl+D | Crea una copia de cada actor seleccionado, desplazada un paso de mover en X y en Y, y selecciona las copias. |
+| Agrupar | Ctrl+G | Agrupa los actores seleccionados: a partir de ahora, elegir uno selecciona todo el grupo. |
+| Desagrupar | Ctrl+Mayús+G | Deshace los grupos de los actores seleccionados. |
+| Alinear con el suelo | Fin | Baja o sube cada actor seleccionado hasta que su base toca el suelo (altura 0). |
+| Ajustar a la superficie de debajo | Mayús+Fin | Deja caer cada actor seleccionado hasta apoyarlo en el actor que tiene debajo o, si no hay ninguno, en el suelo. |
 
 ##### Construir
 
@@ -582,6 +633,35 @@ completa solo con teclado (mover un actor con flechas, elegir eje sin ratón) es
   `MessageBox` estándar, leído por cualquier lector.
 - **Sin movimiento propio**: con el mundo del editor la escena ya no gira; nada se anima sin que el usuario lo pida.
 
+### Etapa 06B — Viewport II: selección y transformación por teclado
+La escena se edita entera sin ratón. Todo son Comandos del registro (menú, atajo reasignable y paleta), en el
+contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese panel.
+- **Elegir actor**: Tab y Mayús+Tab recorren los actores por distancia a la cámara o por nombre (orden natural:
+  Faro_2 antes que Faro_10), a elegir en Preferencias. Se anuncia la selección y la posición («Seleccionado
+  Faro_2. En X 0, Y 300, Z 0 centímetros. (2 de 3)»). **Sin trampa de foco**: tras el último (o antes del
+  primero) el foco sale al control siguiente de la ventana, como en una lista de Windows; al volver a entrar se
+  empieza por el primero. Las órdenes de Tab están siempre habilitadas, también si Direct3D no arrancó. Ctrl+F
+  abre **Buscar actor**: cuadro de búsqueda y lista filtrada (como la paleta), número de resultados en una
+  etiqueta y anunciado con retraso, flechas sin salir del cuadro, Intro selecciona, Esc cancela.
+- **Mover, girar y escalar con flechas**: arriba/abajo = eje X, derecha/izquierda = eje Y, Re Pág/Av Pág = eje Z;
+  con el gizmo de rotar giran alrededor de ese eje y con el de escalar cambian la escala de ese eje. Ctrl da un
+  paso fino (la décima parte). Los pasos (1–100 cm, 1–90°, 1–100 %) están en Preferencias. Los ejes son los del
+  gizmo (mundo o actor), así lo que se oye y lo que se ve coinciden. Cada paso se anuncia con el valor final
+  («Faro_3 movido a X 150, Y 0, Z 50 centímetros.»); mantener la tecla interrumpe el anuncio anterior.
+  Sin nada seleccionado, las flechas mueven la cámara como antes.
+- **Transformación exacta** (Ctrl+T): nueve cuadros con etiqueta visible y letra de acceso (Alt+X, Alt+Y…), la
+  unidad escrita a su derecha y en el nombre accesible («Posición X, en centímetros»). Coma o punto decimal. Un
+  valor no numérico o una escala ≤ 0 no cierra el diálogo: se anuncia cuál, suena el aviso y el foco vuelve a ese
+  cuadro con el texto marcado. Con varios seleccionados, el título dice que solo cambia el principal.
+- **Cámara con teclado**: Alt+flechas orbitan **alrededor de la selección**, Alt+Re Pág/Av Pág acercan y alejan,
+  Ctrl+Mayús+flechas desplazan, Mayús+flechas miran. Alt+1..7: perspectiva, superior, frontal, lateral derecha,
+  inferior, trasera y lateral izquierda (se anuncia cuál). Soltar Alt tras estos atajos no abre la barra de menús.
+- **Duplicar, agrupar y apoyar**: Ctrl+D duplica (copias desplazadas un paso, seleccionadas); Ctrl+G agrupa y
+  Ctrl+Mayús+G desagrupa (elegir un actor del grupo, con ratón, Tab, N o búsqueda, selecciona el grupo entero);
+  Fin apoya en el suelo y Mayús+Fin en la superficie del actor de debajo. Todo se anuncia con el resultado.
+- **Preferencias**: el diálogo gana cuatro cuadros combinados etiquetados (orden de Tab y los tres pasos), con
+  ayuda F1.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -638,3 +718,9 @@ completa solo con teclado (mover un actor con flechas, elegir eje sin ratón) es
   se marcan como casillas, no como botones de opción. Las frases de recuento no distinguen singular y plural.
   Un gesto de ratón solo se cancela con Esc (no con el otro botón). Esc sin selección vuelve a anunciar «Nada
   seleccionado». El cursor es el mismo para las tres asas. No se ha probado con lectores.
+- Etapa 06B: la transformación exacta solo cambia el actor principal. Los grupos y duplicados viven en memoria
+  (el nivel aún no se guarda). «Ajustar a superficie» usa las cajas de los actores, no la malla exacta. El ajuste
+  a rejilla no se aplica a los pasos del teclado (el paso es la rejilla del teclado). Sin deshacer. La vista
+  trasera no tiene letra de acceso en el menú (todas las letras de su nombre están ya usadas). El
+  diálogo de preferencias se titula «de accesibilidad» aunque ya incluye los pasos del viewport. No se ha
+  probado con lectores.

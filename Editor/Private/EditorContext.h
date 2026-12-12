@@ -47,6 +47,10 @@ namespace Faro::Editor
         LookRight,
         LookUp,
         LookDown,
+        // Vistas opuestas (06B): Alt+5..7.
+        ViewBottom,
+        ViewBack,
+        ViewLeft,
     };
 
     // Edición en el viewport (06A): órdenes del menú Editar/Actores, del menú contextual del
@@ -66,6 +70,31 @@ namespace Faro::Editor
         // Recorrer los actores uno a uno: elegir uno concreto sin ratón.
         SelectNext,
         SelectPrevious,
+        // Edición solo con teclado (06B). Tab/Mayús+Tab recorren los actores y, al pasar del
+        // último o del primero, dejan salir el foco de la vista (sin trampa de foco).
+        TraverseNext,
+        TraversePrevious,
+        FindActor,
+        // Flechas (X, Y) y Re Pág/Av Pág (Z); "Fine" = con Ctrl, la décima parte del paso.
+        // Sin selección mueven la cámara, como antes de 06B.
+        NudgeXPositive,
+        NudgeXNegative,
+        NudgeYPositive,
+        NudgeYNegative,
+        NudgeZPositive,
+        NudgeZNegative,
+        NudgeXPositiveFine,
+        NudgeXNegativeFine,
+        NudgeYPositiveFine,
+        NudgeYNegativeFine,
+        NudgeZPositiveFine,
+        NudgeZNegativeFine,
+        ExactTransform,
+        Duplicate,
+        Group,
+        Ungroup,
+        AlignToFloor,
+        SnapToSurface,
     };
 
     struct FEditorContext

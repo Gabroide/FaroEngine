@@ -80,6 +80,10 @@ namespace Faro::Renderer
         Top,
         Front,
         Side,
+        // 06B: las tres caras opuestas (Alt+5..7 en el editor).
+        Bottom,
+        Back,
+        LeftSide,
     };
 
     struct FViewPresetPose

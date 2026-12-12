@@ -77,11 +77,41 @@ namespace Faro::Editor
         // Los saca de la selección, los destruye y recoge la basura. Devuelve cuántos destruyó.
         int32 DestroyActors(const TArray<AActor*>& Actors);
 
+        // Copias con la malla de muestra, la misma rotación y escala, desplazadas Offset y con el
+        // primer nombre "Faro_N" libre. Si se duplica un grupo entero, las copias forman otro.
+        // Devuelve las copias en el mismo orden (las que no se pudieron crear se omiten).
+        TArray<AActor*> DuplicateActors(const TArray<AActor*>& Actors, const FVector3& Offset);
+
+        // --- Grupos (06B) ----------------------------------------------------------------------
+        // Un grupo se selecciona entero: tocar cualquiera de sus actores (clic, recuadro, Tab o
+        // búsqueda) selecciona todos. Viven en memoria, como el propio nivel del editor.
+        // Agrupar saca a los actores de los grupos en que estuvieran. Hacen falta dos o más:
+        // devuelve cuántos quedaron en el grupo nuevo (0 si no se agrupó).
+        int32 GroupActors(const TArray<AActor*>& Actors);
+        // Deshace los grupos de esos actores. Devuelve cuántos grupos se deshicieron.
+        int32 UngroupActors(const TArray<AActor*>& Actors);
+        [[nodiscard]] int32 FindGroup(const AActor* Actor) const;
+        [[nodiscard]] size_t GetGroupCount() const noexcept { return Groups.size(); }
+        [[nodiscard]] const TArray<AActor*>& GetGroupMembers(int32 Group) const { return Groups[static_cast<size_t>(Group)]; }
+        // Completa la lista con los demás miembros de sus grupos. El último de la entrada sigue
+        // siendo el último (el principal de la selección).
+        [[nodiscard]] TArray<AActor*> ExpandToGroups(const TArray<AActor*>& Actors) const;
+        // Clic respetando grupos: como FEditorSelection::ApplyClick, pero con todo el grupo;
+        // Ctrl+clic sobre un actor de un grupo seleccionado quita el grupo entero.
+        void ApplyClickWithGroups(AActor* Hit, bool bToggle);
+        void ApplyBoxWithGroups(const TArray<AActor*>& Hits, bool bAdd);
+        // Selección de uno solo (Tab, búsqueda, N): el actor y su grupo, con el actor de principal.
+        void SelectWithGroup(AActor* Actor);
+
         [[nodiscard]] FEditorSelection& GetSelection() noexcept { return Selection; }
         [[nodiscard]] const FEditorSelection& GetSelection() const noexcept { return Selection; }
 
     private:
+        [[nodiscard]] FName MakeFreeName() const;
+        void RemoveFromGroups(const AActor* Actor);
+
         UWorld* World = nullptr;
         FEditorSelection Selection;
+        TArray<TArray<AActor*>> Groups;
     };
 }

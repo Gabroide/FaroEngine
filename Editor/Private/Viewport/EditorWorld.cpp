@@ -101,6 +101,7 @@ namespace Faro::Editor
     void FEditorWorld::Shutdown()
     {
         Selection.Clear();
+        Groups.clear();
         if (World != nullptr)
         {
             World->DestroyWorld();
@@ -143,17 +144,8 @@ namespace Faro::Editor
         {
             return nullptr;
         }
-        // Nombre legible y estable para anunciarlo: el primer "Faro_N" libre.
         FActorSpawnParameters Parameters;
-        for (int32 Number = 1;; ++Number)
-        {
-            const FName Candidate(FString::Printf("Faro_{}", Number));
-            if (World->FindActor(Candidate) == nullptr)
-            {
-                Parameters.Name = Candidate;
-                break;
-            }
-        }
+        Parameters.Name = MakeFreeName();
         AActor* Actor = World->SpawnActorDeferred(AActor::StaticClass(), Location, FRotator::Zero, Parameters);
         if (Actor == nullptr)
         {
@@ -172,6 +164,7 @@ namespace Faro::Editor
         for (AActor* Actor : Actors)
         {
             Selection.Remove(Actor);
+            RemoveFromGroups(Actor);
             if (Actor != nullptr && Actor->Destroy())
             {
                 ++Count;
@@ -182,5 +175,189 @@ namespace Faro::Editor
             FGarbageCollector::Collect();
         }
         return Count;
+    }
+
+    // Nombre legible y estable para anunciarlo: el primer "Faro_N" libre.
+    FName FEditorWorld::MakeFreeName() const
+    {
+        for (int32 Number = 1;; ++Number)
+        {
+            const FName Candidate(FString::Printf("Faro_{}", Number));
+            if (World->FindActor(Candidate) == nullptr)
+            {
+                return Candidate;
+            }
+        }
+    }
+
+    TArray<AActor*> FEditorWorld::DuplicateActors(const TArray<AActor*>& Actors, const FVector3& Offset)
+    {
+        TArray<AActor*> Copies;
+        TArray<AActor*> Sources; // fuente de cada copia creada (mismo índice)
+        for (AActor* Source : Actors)
+        {
+            if (Source == nullptr)
+            {
+                continue;
+            }
+            FTransform Transform = Source->GetActorTransform();
+            Transform.Translation = Transform.Translation + Offset;
+            AActor* Copy = SpawnMeshActor(Transform.Translation);
+            if (Copy == nullptr)
+            {
+                continue;
+            }
+            Copy->SetActorTransform(Transform); // rotación exacta, sin pasar por ángulos
+            Copies.push_back(Copy);
+            Sources.push_back(Source);
+        }
+        // Grupos copiados enteros: las copias de sus miembros forman un grupo nuevo.
+        const size_t GroupCountBefore = Groups.size();
+        for (size_t Group = 0; Group < GroupCountBefore; ++Group)
+        {
+            TArray<AActor*> NewMembers;
+            for (const AActor* Member : Groups[Group])
+            {
+                const auto Found = std::find(Sources.begin(), Sources.end(), Member);
+                if (Found == Sources.end())
+                {
+                    NewMembers.clear();
+                    break;
+                }
+                NewMembers.push_back(Copies[static_cast<size_t>(Found - Sources.begin())]);
+            }
+            if (NewMembers.size() >= 2)
+            {
+                Groups.push_back(std::move(NewMembers));
+            }
+        }
+        return Copies;
+    }
+
+    void FEditorWorld::RemoveFromGroups(const AActor* Actor)
+    {
+        for (TArray<AActor*>& Members : Groups)
+        {
+            Members.erase(std::remove(Members.begin(), Members.end(), Actor), Members.end());
+        }
+        // Un grupo de uno ya no agrupa nada.
+        Groups.erase(std::remove_if(Groups.begin(), Groups.end(), [](const TArray<AActor*>& Members) { return Members.size() < 2; }),
+                     Groups.end());
+    }
+
+    int32 FEditorWorld::GroupActors(const TArray<AActor*>& Actors)
+    {
+        TArray<AActor*> Members;
+        for (AActor* Actor : Actors)
+        {
+            if (Actor != nullptr && std::find(Members.begin(), Members.end(), Actor) == Members.end())
+            {
+                Members.push_back(Actor);
+            }
+        }
+        if (Members.size() < 2)
+        {
+            return 0;
+        }
+        for (const AActor* Actor : Members)
+        {
+            RemoveFromGroups(Actor);
+        }
+        Groups.push_back(Members);
+        return static_cast<int32>(Members.size());
+    }
+
+    int32 FEditorWorld::UngroupActors(const TArray<AActor*>& Actors)
+    {
+        int32 Count = 0;
+        for (const AActor* Actor : Actors)
+        {
+            const int32 Group = FindGroup(Actor);
+            if (Group != INDEX_NONE)
+            {
+                Groups.erase(Groups.begin() + Group);
+                ++Count;
+            }
+        }
+        return Count;
+    }
+
+    int32 FEditorWorld::FindGroup(const AActor* Actor) const
+    {
+        for (size_t Group = 0; Group < Groups.size(); ++Group)
+        {
+            if (std::find(Groups[Group].begin(), Groups[Group].end(), Actor) != Groups[Group].end())
+            {
+                return static_cast<int32>(Group);
+            }
+        }
+        return INDEX_NONE;
+    }
+
+    TArray<AActor*> FEditorWorld::ExpandToGroups(const TArray<AActor*>& Actors) const
+    {
+        TArray<AActor*> Result;
+        const auto AddUnique = [&Result](AActor* Actor) {
+            if (std::find(Result.begin(), Result.end(), Actor) == Result.end())
+            {
+                Result.push_back(Actor);
+            }
+        };
+        for (AActor* Actor : Actors)
+        {
+            if (Actor == nullptr)
+            {
+                continue;
+            }
+            const int32 Group = FindGroup(Actor);
+            if (Group != INDEX_NONE)
+            {
+                for (AActor* Member : Groups[static_cast<size_t>(Group)])
+                {
+                    if (Member != Actor)
+                    {
+                        AddUnique(Member);
+                    }
+                }
+            }
+            // El propio actor, después de su grupo: si ya estaba, se lleva al final.
+            Result.erase(std::remove(Result.begin(), Result.end(), Actor), Result.end());
+            Result.push_back(Actor);
+        }
+        return Result;
+    }
+
+    void FEditorWorld::ApplyClickWithGroups(AActor* Hit, bool bToggle)
+    {
+        if (bToggle && Hit != nullptr && Selection.Contains(Hit))
+        {
+            for (AActor* Member : ExpandToGroups({Hit}))
+            {
+                Selection.Remove(Member);
+            }
+            return;
+        }
+        if (bToggle)
+        {
+            TArray<AActor*> Current = Selection.Get();
+            for (AActor* Member : ExpandToGroups({Hit}))
+            {
+                Current.erase(std::remove(Current.begin(), Current.end(), Member), Current.end());
+                Current.push_back(Member);
+            }
+            Selection.Set(Current);
+            return;
+        }
+        Selection.Set(Hit != nullptr ? ExpandToGroups({Hit}) : TArray<AActor*>{});
+    }
+
+    void FEditorWorld::ApplyBoxWithGroups(const TArray<AActor*>& Hits, bool bAdd)
+    {
+        Selection.ApplyBox(ExpandToGroups(Hits), bAdd);
+    }
+
+    void FEditorWorld::SelectWithGroup(AActor* Actor)
+    {
+        Selection.Set(Actor != nullptr ? ExpandToGroups({Actor}) : TArray<AActor*>{});
     }
 }

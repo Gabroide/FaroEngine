@@ -34,6 +34,10 @@ namespace Faro::Editor
             IdFocus,
             IdSounds,
             IdMotion,
+            IdTraversal,
+            IdMoveStep,
+            IdRotateStep,
+            IdScaleStep,
             IdApply = 120,
             IdReset,
         };
@@ -44,7 +48,7 @@ namespace Faro::Editor
             HWND Label = nullptr;
             HWND Control = nullptr;
         };
-        constexpr int RowCount = 7;
+        constexpr int RowCount = 11;
 
         struct FDialogState
         {
@@ -119,6 +123,26 @@ namespace Faro::Editor
             return std::max(0, static_cast<int>(SendMessageW(Combo, CB_GETCURSEL, 0, 0)));
         }
 
+        // Pasos del viewport (06B): índice en la lista ↔ valor.
+        template <size_t N>
+        WPARAM StepIndex(const int32 (&Steps)[N], int32 Value)
+        {
+            for (size_t Index = 0; Index < N; ++Index)
+            {
+                if (Steps[Index] == Value)
+                {
+                    return Index;
+                }
+            }
+            return 0;
+        }
+
+        template <size_t N>
+        int32 StepAt(const int32 (&Steps)[N], HWND Combo)
+        {
+            return Steps[std::min(static_cast<size_t>(GetSelection(Combo)), N - 1)];
+        }
+
         // Preferencias -> controles.
         void ShowValues(FDialogState& State, const FEditorPreferences& Prefs)
         {
@@ -136,6 +160,10 @@ namespace Faro::Editor
             SendMessageW(State.Rows[4].Control, CB_SETCURSEL, static_cast<WPARAM>(Prefs.FocusThickness - MinFocusThicknessDip), 0);
             SendMessageW(State.Rows[5].Control, BM_SETCHECK, Prefs.bUiSounds ? BST_CHECKED : BST_UNCHECKED, 0);
             SendMessageW(State.Rows[6].Control, CB_SETCURSEL, static_cast<WPARAM>(Prefs.ReduceMotion), 0);
+            SendMessageW(State.Rows[7].Control, CB_SETCURSEL, static_cast<WPARAM>(Prefs.ViewportTraversal), 0);
+            SendMessageW(State.Rows[8].Control, CB_SETCURSEL, StepIndex(ViewportMoveSteps, Prefs.ViewportMoveStep), 0);
+            SendMessageW(State.Rows[9].Control, CB_SETCURSEL, StepIndex(ViewportRotateSteps, Prefs.ViewportRotateStep), 0);
+            SendMessageW(State.Rows[10].Control, CB_SETCURSEL, StepIndex(ViewportScaleSteps, Prefs.ViewportScaleStep), 0);
         }
 
         // Controles -> preferencias.
@@ -150,6 +178,10 @@ namespace Faro::Editor
             Prefs.FocusThickness = MinFocusThicknessDip + GetSelection(State.Rows[4].Control);
             Prefs.bUiSounds = SendMessageW(State.Rows[5].Control, BM_GETCHECK, 0, 0) == BST_CHECKED;
             Prefs.ReduceMotion = static_cast<EReduceMotionMode>(GetSelection(State.Rows[6].Control));
+            Prefs.ViewportTraversal = static_cast<EViewportTraversalOrder>(GetSelection(State.Rows[7].Control));
+            Prefs.ViewportMoveStep = StepAt(ViewportMoveSteps, State.Rows[8].Control);
+            Prefs.ViewportRotateStep = StepAt(ViewportRotateSteps, State.Rows[9].Control);
+            Prefs.ViewportScaleStep = StepAt(ViewportScaleSteps, State.Rows[10].Control);
             Prefs.Sanitize();
             return Prefs;
         }
@@ -535,6 +567,37 @@ namespace Faro::Editor
         AddItem(State.Rows[6].Control, FARO_TEXT("Editor", "PrefAnimSistema", "Seguir a Windows").ToString());
         AddItem(State.Rows[6].Control, FARO_TEXT("Editor", "PrefAnimSiempre", "Reducir siempre").ToString());
         AddItem(State.Rows[6].Control, FARO_TEXT("Editor", "PrefAnimNunca", "No reducir").ToString());
+
+        // Edición del viewport con teclado (06B).
+        State.Rows[7] = CreateComboRow(State, FARO_TEXT("Editor", "PrefOrdenTab", "&Orden de Tab en el viewport:"), IdTraversal,
+                                       FARO_TEXT("Editor", "PrefOrdenTabAyuda",
+                                                 "Con el foco en la vista 3D, Tab y Mayús+Tab recorren los actores: del más cercano "
+                                                 "a la cámara al más lejano, o por nombre."));
+        AddItem(State.Rows[7].Control, FARO_TEXT("Editor", "PrefOrdenDistancia", "Por distancia a la cámara").ToString());
+        AddItem(State.Rows[7].Control, FARO_TEXT("Editor", "PrefOrdenNombre", "Por nombre").ToString());
+        State.Rows[8] = CreateComboRow(State, FARO_TEXT("Editor", "PrefPasoMover", "Paso al &mover con flechas:"), IdMoveStep,
+                                       FARO_TEXT("Editor", "PrefPasoMoverAyuda",
+                                                 "Distancia que mueve cada flecha o Re Pág/Av Pág con el gizmo de mover. Con Ctrl, "
+                                                 "la décima parte."));
+        for (const int32 Step : ViewportMoveSteps)
+        {
+            AddItem(State.Rows[8].Control, FormatText(FARO_TEXT("Editor", "PrefPasoCm", "{} centímetros"), Step));
+        }
+        State.Rows[9] = CreateComboRow(State, FARO_TEXT("Editor", "PrefPasoRotar", "Paso al g&irar:"), IdRotateStep,
+                                       FARO_TEXT("Editor", "PrefPasoRotarAyuda",
+                                                 "Ángulo que gira cada pulsación con el gizmo de rotar. Con Ctrl, la décima parte."));
+        for (const int32 Step : ViewportRotateSteps)
+        {
+            AddItem(State.Rows[9].Control, FormatText(FARO_TEXT("Editor", "PrefPasoGrados", "{} grados"), Step));
+        }
+        State.Rows[10] = CreateComboRow(State, FARO_TEXT("Editor", "PrefPasoEscalar", "Paso al es&calar:"), IdScaleStep,
+                                        FARO_TEXT("Editor", "PrefPasoEscalarAyuda",
+                                                  "Cuánto cambia la escala de un eje en cada pulsación con el gizmo de escalar. Con "
+                                                  "Ctrl, la décima parte."));
+        for (const int32 Step : ViewportScaleSteps)
+        {
+            AddItem(State.Rows[10].Control, FormatText(FARO_TEXT("Editor", "PrefPasoPorcentaje", "{} %"), Step));
+        }
 
         // --- Botones (orden de Tab: Aceptar, Cancelar, Aplicar, Restablecer) ------------------
         State.OkButton = CreateControl(State, L"BUTTON", FARO_TEXT("Editor", "PrefAceptar", "Aceptar").ToString(),
