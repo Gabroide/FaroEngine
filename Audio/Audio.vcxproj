@@ -43,9 +43,11 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Public\AudioModule.h" />
+    <ClInclude Include="Public\AudioCues.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\AudioModule.cpp" />
+    <ClCompile Include="Private\AudioCues.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Platform\Platform.vcxproj">

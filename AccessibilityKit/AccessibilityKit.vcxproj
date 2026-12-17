@@ -46,6 +46,7 @@
     <ClInclude Include="Public\AccessibleControls.h" />
     <ClInclude Include="Public\AccessibleSplitter.h" />
     <ClInclude Include="Public\AccessibleWindowRoot.h" />
+    <ClInclude Include="Public\AccessibleScene.h" />
     <ClInclude Include="Public\Announcer.h" />
   </ItemGroup>
   <ItemGroup>
@@ -53,6 +54,7 @@
     <ClCompile Include="Private\AccessibleControls.cpp" />
     <ClCompile Include="Private\AccessibleSplitter.cpp" />
     <ClCompile Include="Private\AccessibleWindowRoot.cpp" />
+    <ClCompile Include="Private\AccessibleScene.cpp" />
     <ClCompile Include="Private\Announcer.cpp" />
     <ClCompile Include="Private\AnnounceOutput.cpp" />
   </ItemGroup>

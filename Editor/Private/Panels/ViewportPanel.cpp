@@ -38,13 +38,24 @@
 // paso en X, Y, Z con el gizmo activo (Ctrl, paso fino); Ctrl+T abre la transformación exacta;
 // Alt+flechas orbitan alrededor de la selección; Ctrl+D duplica, Ctrl+G agrupa, Fin apoya en el
 // suelo y Mayús+Fin en la superficie de debajo. La lógica pura está en Viewport/KeyboardEdit.h.
+//
+// La escena para quien no la ve (06C): la superficie es un fragmento raíz UIA
+// (AccessibilityKit::FAccessibleScene) con un hijo por actor, en el orden de Tab, con nombre,
+// tipo, dirección respecto a la cámara, rectángulo en pantalla y patrón de selección; el panel
+// es su ISceneItemSource. Ctrl+Mayús+D describe la escena y Ctrl+Mayús+I la selección (textos en
+// Viewport/SceneDescription.h). Sonidos opcionales con Audio::FAudioCues: tono al saltar de
+// rejilla, aviso de solape y un tono situado que dice dónde está lo seleccionado.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <string>
+#include <unordered_map>
 #include <windowsx.h>
 
 #include "AccessibleControls.h"
+#include "AccessibleScene.h"
+#include "AudioCues.h"
+#include "Components/ActorComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "Dialogs/FindActorDialog.h"
@@ -58,6 +69,7 @@
 #include "Viewport/EditorWorld.h"
 #include "Viewport/Gizmo.h"
 #include "Viewport/KeyboardEdit.h"
+#include "Viewport/SceneDescription.h"
 
 namespace Faro::Editor
 {
@@ -86,10 +98,10 @@ namespace Faro::Editor
         // Ratón (y Esc o Alt durante un gesto) sobre la superficie. Definida tras el panel.
         bool HandleSurfaceMouse(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam, LRESULT& OutResult);
 
-        // Superficie enfocable. Guarda su FAccessibleWindowRoot en GWLP_USERDATA.
+        // Superficie enfocable. Guarda su FAccessibleScene en GWLP_USERDATA.
         LRESULT CALLBACK SurfaceWindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam)
         {
-            auto* Root = reinterpret_cast<AccessibilityKit::FAccessibleWindowRoot*>(GetWindowLongPtrW(Window, GWLP_USERDATA));
+            auto* Root = reinterpret_cast<AccessibilityKit::FAccessibleScene*>(GetWindowLongPtrW(Window, GWLP_USERDATA));
             intptr_t UiaResult = 0;
             if (Root != nullptr && Root->HandleMessage(Message, WParam, LParam, UiaResult))
             {
@@ -176,7 +188,7 @@ namespace Faro::Editor
             return {GetRValue(Color) / 255.0f, GetGValue(Color) / 255.0f, GetBValue(Color) / 255.0f, 1.0f};
         }
 
-        class FViewportPanel final : public FEditorPanel
+        class FViewportPanel final : public FEditorPanel, public AccessibilityKit::ISceneItemSource
         {
         public:
             using FEditorPanel::FEditorPanel;
@@ -195,6 +207,13 @@ namespace Faro::Editor
                 Context.CanViewportEdit = nullptr;
                 Context.IsViewportEditChecked = nullptr;
                 Context.IsViewportCapturingInput = nullptr;
+                // La raíz UIA deja de preguntar a este panel antes de que desaparezcan los actores.
+                if (Surface != nullptr && IsWindow(Surface))
+                {
+                    SetWindowLongPtrW(Surface, GWLP_USERDATA, 0);
+                }
+                SurfaceRoot.reset();
+                Audio::FAudioCues::Get().Shutdown();
                 EditorWorld.Shutdown();
                 Viewport.Shutdown();
                 Shaders.Shutdown();
@@ -334,11 +353,15 @@ namespace Faro::Editor
                                        "Alt+flechas orbitan alrededor de la selección, Alt+Re Pág y Alt+Av Pág acercan y alejan, "
                                        "Ctrl+Mayús+flechas desplazan, Mayús+flechas miran alrededor, Alt+1 a Alt+7 eligen la vista, P cambia "
                                        "la proyección, Inicio restablece la cámara e I dice qué se ve. Sin nada seleccionado, las flechas "
-                                       "mueven la cámara. Las mismas órdenes están en los menús Editar, Actores y Ver, en el menú "
+                                       "mueven la cámara. Ctrl+Mayús+D describe la escena (cuántos actores hay y dónde está cada uno "
+                                       "respecto a la cámara) y Ctrl+Mayús+I la selección (tipo, transformación, tamaño, componentes y "
+                                       "solapes). El navegador de objetos del lector de pantalla lista los actores y permite "
+                                       "seleccionarlos. Las mismas órdenes están en los menús Editar, Actores y Ver, en el menú "
                                        "contextual (clic derecho sin mover o Mayús+F10) y en la paleta. Esc vuelve aquí desde cualquier panel.")
                                  .ToString());
-                SurfaceRoot = std::make_unique<AccessibilityKit::FAccessibleWindowRoot>(Surface);
+                SurfaceRoot = std::make_unique<AccessibilityKit::FAccessibleScene>(Surface, *this);
                 SurfaceRoot->SetName(Name);
+                SurfaceRoot->SetLocalizedType(FARO_TEXT("Editor", "ViewportTipoUia", "escena 3D").ToString());
                 SetWindowLongPtrW(Surface, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(SurfaceRoot.get()));
 
                 RenderWindow = CreateWindowExW(0, RenderClassName, L"", WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, Surface, nullptr,
@@ -708,6 +731,7 @@ namespace Faro::Editor
                 }
                 Scene.SetInstances(std::move(Worlds));
                 bNeedsFrame = true;
+                InvalidateUiaCache();
             }
 
             // Superposición de cada fotograma: cajas de la selección, gizmo y recuadro.
@@ -1123,13 +1147,22 @@ namespace Faro::Editor
                     DragStarts.push_back(Actor->GetActorTransform());
                 }
                 LastDelta = {};
+                DragOverlapsBefore = PrimaryOverlaps();
                 Context.SetStatus(DescribeHandle(Gizmo.Mode, Axis), false);
                 return true;
             }
 
             void UpdateGizmoDrag(const FVector2& Pixel)
             {
+                const FGizmoDelta Previous = LastDelta;
                 LastDelta = Drag.Update(MakeView(), Pixel);
+                // Con rejilla, el valor salta de paso en paso: cada salto puede sonar (06C).
+                if (Gizmo.bSnap && (!(LastDelta.Translation - Previous.Translation).IsNearlyZero() ||
+                                    FMath::Abs(LastDelta.AngleDegrees - Previous.AngleDegrees) > 1.e-3f ||
+                                    !(LastDelta.ScaleFactor - Previous.ScaleFactor).IsNearlyZero()))
+                {
+                    PlaySnapTick();
+                }
                 const FVector3 PivotLocation = Drag.GetStartPivot().Translation;
                 for (size_t Index = 0; Index < DragActors.size(); ++Index)
                 {
@@ -1148,7 +1181,7 @@ namespace Faro::Editor
                 UpdateDescription();
                 if (bChanged)
                 {
-                    Context.Announce({.Text = DescribeDragResult(),
+                    Context.Announce({.Text = AppendOverlapNote(DescribeDragResult(), DragOverlapsBefore),
                                       .Importance = AccessibilityKit::EAnnounceImportance::Normal,
                                       .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
                                       .Cue = AccessibilityKit::EAnnounceCue::Success,
@@ -1161,6 +1194,11 @@ namespace Faro::Editor
             {
                 // Tab siempre responde: sin mundo, deja salir el foco (nunca queda atrapado).
                 if (Action == EViewportEditAction::TraverseNext || Action == EViewportEditAction::TraversePrevious)
+                {
+                    return true;
+                }
+                // Describir siempre responde: sin nivel, lo dice (una orden muda confunde más).
+                if (Action == EViewportEditAction::DescribeScene || Action == EViewportEditAction::DescribeSelection)
                 {
                     return true;
                 }
@@ -1233,10 +1271,18 @@ namespace Faro::Editor
                     OnNudge(Action);
                     return;
                 }
+                if (Action == EViewportEditAction::DescribeScene || Action == EViewportEditAction::DescribeSelection)
+                {
+                    AnnounceDescription(Action == EViewportEditAction::DescribeScene);
+                    return;
+                }
                 FEditorSelection& Selection = EditorWorld.GetSelection();
+                const TArray<FString> OverlapsBefore = PrimaryOverlaps();
                 FString Text;
                 switch (Action)
                 {
+                case EViewportEditAction::DescribeScene:
+                case EViewportEditAction::DescribeSelection:
                 case EViewportEditAction::TraverseNext:
                 case EViewportEditAction::TraversePrevious:
                 case EViewportEditAction::NudgeXPositive:
@@ -1399,6 +1445,15 @@ namespace Faro::Editor
                                            DescribeCamera());
                     break;
                 }
+                // Lo que mueve o crea actores dice si ahora se solapan (06C). Un actor nuevo parte
+                // sin solapes conocidos: si nace dentro de otro, se dice.
+                if (Action == EViewportEditAction::ExactTransform || Action == EViewportEditAction::AlignToFloor ||
+                    Action == EViewportEditAction::SnapToSurface || Action == EViewportEditAction::Duplicate ||
+                    Action == EViewportEditAction::CreateActor)
+                {
+                    const bool bNewActors = Action == EViewportEditAction::Duplicate || Action == EViewportEditAction::CreateActor;
+                    Text = AppendOverlapNote(Text, bNewActors ? TArray<FString>{} : OverlapsBefore);
+                }
                 HoverAxis = EGizmoAxis::None;
                 bNeedsFrame = true;
                 UpdateDescription();
@@ -1508,6 +1563,7 @@ namespace Faro::Editor
                 FEditorSelection& Selection = EditorWorld.GetSelection();
                 AActor* Primary = Selection.GetPrimary();
                 const FTransform Pivot = Primary->GetActorTransform();
+                const TArray<FString> OverlapsBefore = PrimaryOverlaps();
                 const float Amount = GetNudgeAmount(MakeNudgeSteps(), Gizmo.Mode, bFine) * Sign;
                 for (AActor* Actor : Selection.Get())
                 {
@@ -1522,6 +1578,7 @@ namespace Faro::Editor
                     Text = FString::Printf("{} {}", Text,
                                            FormatText(FARO_TEXT("Editor", "ResultadoVarios", "Con él cambiaron otros {} actores."), Selection.Num() - 1));
                 }
+                Text = AppendOverlapNote(Text, OverlapsBefore);
                 Context.Announce({.Text = Text,
                                   .Importance = AccessibilityKit::EAnnounceImportance::Normal,
                                   .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
@@ -1800,6 +1857,419 @@ namespace Faro::Editor
             // se usa sin buscarlo antes entre los actores vivos. Se olvida al recibir el foco: entrar
             // en la vista con Tab empieza por el primero.
             const AActor* TraversalActor = nullptr;
+            // Solapes del principal al empezar un arrastre del gizmo (para decir solo los nuevos).
+            TArray<FString> DragOverlapsBefore;
+
+            // =====================================================================================
+            // La escena para quien no la ve (06C)
+            // =====================================================================================
+            // Identificadores UIA estables: un número por actor que no se reutiliza (un actor
+            // nuevo en la misma dirección de memoria que uno borrado recibe otro número).
+            std::unordered_map<const AActor*, uint64> ActorIds;
+            uint64 NextActorId = 1;
+            // Lo último que se comunicó a UIA, para avisar solo de cambios reales.
+            TArray<AActor*> UiaActors;
+            TArray<AActor*> UiaSelection;
+            // Lo último comunicado de cada actor: si cambia, se avisa a quien lo tenga en caché.
+            struct FUiaActorState
+            {
+                FTransform Transform;
+                bool bSelected = false;
+            };
+            std::unordered_map<const AActor*, FUiaActorState> UiaActorStates;
+            // Caché para UIA: un lector pide decenas de propiedades por actor seguidas; se calculan
+            // una vez. La lista se rehace al cambiar los actores (SyncScene, SyncAccessibility) y
+            // los datos de cada actor caducan enseguida (la cámara puede haberse movido).
+            static constexpr ULONGLONG UiaInfoLifetimeMs = 250;
+            bool bUiaCacheValid = false;
+            TArray<AActor*> UiaCacheActors;
+            std::unordered_map<uint64, int32> UiaCacheIndex;
+            struct FUiaCachedInfo
+            {
+                AccessibilityKit::FSceneItemInfo Info;
+                ULONGLONG Time = 0;
+            };
+            std::unordered_map<uint64, FUiaCachedInfo> UiaInfoCache;
+
+            void InvalidateUiaCache()
+            {
+                bUiaCacheValid = false;
+                UiaInfoCache.clear();
+            }
+
+            const TArray<AActor*>& GetUiaActors()
+            {
+                if (!bUiaCacheValid)
+                {
+                    UiaCacheActors = HasWorld() ? EditorWorld.GetAllActors() : TArray<AActor*>{};
+                    UiaCacheIndex.clear();
+                    for (size_t Index = 0; Index < UiaCacheActors.size(); ++Index)
+                    {
+                        UiaCacheIndex[IdOf(UiaCacheActors[Index])] = static_cast<int32>(Index);
+                    }
+                    bUiaCacheValid = true;
+                }
+                return UiaCacheActors;
+            }
+
+            [[nodiscard]] FSceneCamera MakeSceneCamera()
+            {
+                const FViewportView View = MakeView();
+                FSceneCamera Camera;
+                Camera.Position = View.Camera.Position;
+                Camera.Forward = View.Camera.GetForward();
+                Camera.Right = View.Camera.GetRight();
+                Camera.Up = View.Camera.GetUp();
+                return Camera;
+            }
+
+            [[nodiscard]] FSceneActorInfo MakeActorInfo(const AActor& Actor, bool bWithDetails)
+            {
+                FSceneActorInfo Info;
+                Info.Name = Actor.GetName().ToString();
+                Info.Box = GetActorBox(Actor);
+                Info.Transform = Actor.GetActorTransform();
+                Info.bSelected = EditorWorld.GetSelection().Contains(&Actor);
+                if (bWithDetails)
+                {
+                    Info.TypeName = Actor.GetClass().GetDisplayName().ToString();
+                    for (const UActorComponent* Component : Actor.GetComponents())
+                    {
+                        if (Component != nullptr)
+                        {
+                            Info.Components.push_back(FString::Printf("{} ({})", Component->GetName().ToString(),
+                                                                      Component->GetClass().GetDisplayName().ToString()));
+                        }
+                    }
+                }
+                return Info;
+            }
+
+            [[nodiscard]] TArray<FSceneActorInfo> GatherSceneInfo(const TArray<AActor*>& Actors, bool bWithDetails)
+            {
+                TArray<FSceneActorInfo> Infos;
+                Infos.reserve(Actors.size());
+                for (const AActor* Actor : Actors)
+                {
+                    Infos.push_back(MakeActorInfo(*Actor, bWithDetails));
+                }
+                return Infos;
+            }
+
+            // Con quién se solapa ahora el actor principal (vacío sin selección).
+            [[nodiscard]] TArray<FString> PrimaryOverlaps()
+            {
+                const AActor* Primary = HasWorld() ? EditorWorld.GetSelection().GetPrimary() : nullptr;
+                if (Primary == nullptr)
+                {
+                    return {};
+                }
+                const TArray<AActor*> Actors = EditorWorld.GetAllActors();
+                const auto Found = std::find(Actors.begin(), Actors.end(), Primary);
+                if (Found == Actors.end())
+                {
+                    return {};
+                }
+                return FindOverlappingNames(GatherSceneInfo(Actors, false), static_cast<size_t>(Found - Actors.begin()));
+            }
+
+            // Añade "Se solapa con…" o "Ya no se solapa…" si cambió respecto a Before, con su aviso
+            // sonoro opcional. El texto se dice siempre: el sonido solo lo acompaña.
+            [[nodiscard]] FString AppendOverlapNote(const FString& Text, const TArray<FString>& Before)
+            {
+                const TArray<FString> After = PrimaryOverlaps();
+                const FString Note = DescribeOverlapChange(Before, After);
+                if (Note.IsEmpty())
+                {
+                    return Text;
+                }
+                if (!After.empty() && IsSoundEnabled(&FEditorPreferences::bViewportOverlapSound))
+                {
+                    Audio::FAudioCues::Get().PlayTone({.FrequencyHz = 196.0f, .DurationSeconds = 0.2f, .Pan = PrimaryPan(), .Gain = 0.55f});
+                }
+                return Text.IsEmpty() ? Note : FString::Printf("{} {}", Text, Note);
+            }
+
+            // Los sonidos del viewport necesitan su casilla Y los sonidos de interfaz (interruptor general).
+            [[nodiscard]] bool IsSoundEnabled(bool FEditorPreferences::*Flag) const
+            {
+                const FEditorPreferences* Prefs = Context.Preferences;
+                return Prefs != nullptr && Prefs->bUiSounds && Prefs->*Flag;
+            }
+
+            [[nodiscard]] float PrimaryPan()
+            {
+                const AActor* Primary = HasWorld() ? EditorWorld.GetSelection().GetPrimary() : nullptr;
+                if (Primary == nullptr)
+                {
+                    return 0.0f;
+                }
+                const FSceneCamera Camera = MakeSceneCamera();
+                return ComputeSpatialCue(GetBoxCenter(GetActorBox(*Primary)) - Camera.Position, Camera).Pan;
+            }
+
+            void PlaySnapTick()
+            {
+                if (IsSoundEnabled(&FEditorPreferences::bViewportSnapSound))
+                {
+                    Audio::FAudioCues::Get().PlayTone({.FrequencyHz = 1320.0f, .DurationSeconds = 0.03f, .Pan = PrimaryPan(), .Gain = 0.3f});
+                }
+            }
+
+            // Tono situado donde está el actor: izquierda o derecha, agudo arriba, grave y suave detrás.
+            void PlaySpatialCue(const AActor& Actor)
+            {
+                if (!IsSoundEnabled(&FEditorPreferences::bViewportSpatialSound))
+                {
+                    return;
+                }
+                const FSceneCamera Camera = MakeSceneCamera();
+                const FSpatialCue Cue = ComputeSpatialCue(GetBoxCenter(GetActorBox(Actor)) - Camera.Position, Camera);
+                Audio::FAudioCues::Get().PlayTone(
+                    {.FrequencyHz = 660.0f * Cue.Pitch, .DurationSeconds = 0.14f, .Pan = Cue.Pan, .Gain = 0.5f * Cue.Gain});
+            }
+
+            // Ctrl+Mayús+D y Ctrl+Mayús+I. Las pidió la persona: se dicen con cualquier verbosidad.
+            void AnnounceDescription(bool bScene)
+            {
+                if (!HasWorld())
+                {
+                    Context.Announce({.Text = FARO_TEXT("Editor", "DescribirSinNivel",
+                                                        "La vista 3D no tiene ningún nivel cargado; no hay actores que describir. "
+                                                        "La descripción de la vista (NVDA+Tab) explica qué muestra.")
+                                                  .ToString(),
+                                      .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                      .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                      .ActivityId = "Faro.Descripcion"});
+                    return;
+                }
+                const TArray<AActor*> Actors = EditorWorld.GetAllActors();
+                const TArray<FSceneActorInfo> Infos = GatherSceneInfo(Actors, true);
+                const FSceneCamera Camera = MakeSceneCamera();
+                FString Text;
+                if (bScene)
+                {
+                    Text = DescribeScene(Infos, Camera);
+                }
+                else
+                {
+                    TArray<size_t> Selected;
+                    for (const AActor* Actor : EditorWorld.GetSelection().Get())
+                    {
+                        const auto Found = std::find(Actors.begin(), Actors.end(), Actor);
+                        if (Found != Actors.end())
+                        {
+                            Selected.push_back(static_cast<size_t>(Found - Actors.begin()));
+                        }
+                    }
+                    Text = DescribeSelectionDetails(Infos, Selected, Camera);
+                    if (const AActor* Primary = EditorWorld.GetSelection().GetPrimary())
+                    {
+                        PlaySpatialCue(*Primary);
+                    }
+                }
+                Context.Announce({.Text = Text,
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                  .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                  .ActivityId = "Faro.Descripcion"});
+            }
+
+            // Lleva a UIA los cambios de actores y de selección. Se llama desde UpdateDescription,
+            // por donde pasa todo cambio de la escena; si nada cambió, no hace nada.
+            void SyncAccessibility()
+            {
+                if (!SurfaceRoot)
+                {
+                    return;
+                }
+                InvalidateUiaCache(); // se llama tras cualquier cambio: nada viejo para UIA
+                const TArray<AActor*> Actors = HasWorld() ? EditorWorld.GetAllActors() : TArray<AActor*>{};
+                for (auto It = ActorIds.begin(); It != ActorIds.end();)
+                {
+                    It = std::find(Actors.begin(), Actors.end(), It->first) == Actors.end() ? ActorIds.erase(It) : std::next(It);
+                }
+                if (Actors != UiaActors)
+                {
+                    UiaActors = Actors;
+                    SurfaceRoot->NotifyStructureChanged();
+                }
+                const TArray<AActor*> Selection = HasWorld() ? EditorWorld.GetSelection().Get() : TArray<AActor*>{};
+                if (Selection != UiaSelection)
+                {
+                    const AActor* OldPrimary = UiaSelection.empty() ? nullptr : UiaSelection.back();
+                    UiaSelection = Selection;
+                    SurfaceRoot->NotifySelectionChanged();
+                    if (!Selection.empty() && Selection.back() != OldPrimary)
+                    {
+                        PlaySpatialCue(*Selection.back());
+                    }
+                }
+                // Cambios de cada actor (selección, posición): eventos de propiedad para quien
+                // guarde el elemento. Solo aquí, tras cada orden, nunca en cada fotograma de un arrastre.
+                for (auto It = UiaActorStates.begin(); It != UiaActorStates.end();)
+                {
+                    It = std::find(Actors.begin(), Actors.end(), It->first) == Actors.end() ? UiaActorStates.erase(It) : std::next(It);
+                }
+                const FEditorSelection& Current = EditorWorld.GetSelection();
+                for (const AActor* Actor : Actors)
+                {
+                    const FUiaActorState Now{Actor->GetActorTransform(), Current.Contains(Actor)};
+                    const auto [It, bInserted] = UiaActorStates.try_emplace(Actor, Now);
+                    if (bInserted)
+                    {
+                        continue; // actor nuevo: ya lo cubre el cambio de estructura
+                    }
+                    const bool bSelectionChanged = It->second.bSelected != Now.bSelected;
+                    const bool bMoved = !(It->second.Transform.Translation - Now.Transform.Translation).IsNearlyZero() ||
+                                        !(It->second.Transform.Scale3D - Now.Transform.Scale3D).IsNearlyZero() ||
+                                        !It->second.Transform.Rotation.Equals(Now.Transform.Rotation);
+                    if (bSelectionChanged || bMoved)
+                    {
+                        It->second = Now;
+                        SurfaceRoot->NotifyItemChanged(IdOf(Actor), bSelectionChanged, bMoved);
+                    }
+                }
+            }
+
+            [[nodiscard]] uint64 IdOf(const AActor* Actor)
+            {
+                const auto [It, bInserted] = ActorIds.try_emplace(Actor, NextActorId);
+                if (bInserted)
+                {
+                    ++NextActorId;
+                }
+                return It->second;
+            }
+
+            [[nodiscard]] AActor* FindActorById(uint64 ItemId)
+            {
+                if (!HasWorld())
+                {
+                    return nullptr;
+                }
+                const TArray<AActor*>& Actors = GetUiaActors();
+                const auto Found = UiaCacheIndex.find(ItemId);
+                return Found != UiaCacheIndex.end() ? Actors[static_cast<size_t>(Found->second)] : nullptr;
+            }
+
+            // Rectángulo en pantalla de la caja del actor, recortado a la imagen. false si no se ve.
+            bool GetScreenRect(const AActor& Actor, AccessibilityKit::FSceneItemInfo& OutInfo)
+            {
+                if (!IsWindowVisible(RenderWindow))
+                {
+                    return false;
+                }
+                const FViewportView View = MakeView();
+                FVector3 Corners[8];
+                GetActorCorners(Actor, Corners);
+                float MinX = View.Width;
+                float MinY = View.Height;
+                float MaxX = 0.0f;
+                float MaxY = 0.0f;
+                bool bAny = false;
+                for (const FVector3& Corner : Corners)
+                {
+                    FVector2 Pixel;
+                    if (View.Project(Corner, Pixel)) // las esquinas detrás de la cámara no cuentan
+                    {
+                        MinX = FMath::Min(MinX, Pixel.X);
+                        MinY = FMath::Min(MinY, Pixel.Y);
+                        MaxX = FMath::Max(MaxX, Pixel.X);
+                        MaxY = FMath::Max(MaxY, Pixel.Y);
+                        bAny = true;
+                    }
+                }
+                MinX = FMath::Max(MinX, 0.0f);
+                MinY = FMath::Max(MinY, 0.0f);
+                MaxX = FMath::Min(MaxX, View.Width);
+                MaxY = FMath::Min(MaxY, View.Height);
+                if (!bAny || MaxX - MinX < 1.0f || MaxY - MinY < 1.0f)
+                {
+                    return false;
+                }
+                POINT Origin{0, 0};
+                ClientToScreen(RenderWindow, &Origin);
+                OutInfo.Left = Origin.x + static_cast<int32>(MinX);
+                OutInfo.Top = Origin.y + static_cast<int32>(MinY);
+                OutInfo.Width = static_cast<int32>(MaxX - MinX);
+                OutInfo.Height = static_cast<int32>(MaxY - MinY);
+                return true;
+            }
+
+        public:
+            // --- AccessibilityKit::ISceneItemSource ------------------------------------------------
+            // Los hijos UIA van en el orden estable del nivel (no en el de Tab, que depende de la
+            // cámara): el navegador de objetos no debe barajarse mientras se recorre.
+            int32 GetSceneItemCount() override
+            {
+                return static_cast<int32>(GetUiaActors().size());
+            }
+
+            uint64 GetSceneItemId(int32 Index) override
+            {
+                const TArray<AActor*>& Actors = GetUiaActors();
+                return Index >= 0 && static_cast<size_t>(Index) < Actors.size() ? IdOf(Actors[static_cast<size_t>(Index)]) : 0;
+            }
+
+            int32 FindSceneItemIndex(uint64 ItemId) override
+            {
+                GetUiaActors();
+                const auto Found = UiaCacheIndex.find(ItemId);
+                return Found != UiaCacheIndex.end() ? Found->second : -1;
+            }
+
+            bool GetSceneItemInfo(uint64 ItemId, AccessibilityKit::FSceneItemInfo& OutInfo) override
+            {
+                const AActor* Actor = FindActorById(ItemId);
+                if (Actor == nullptr)
+                {
+                    return false;
+                }
+                const ULONGLONG Now = GetTickCount64();
+                const auto Cached = UiaInfoCache.find(ItemId);
+                if (Cached != UiaInfoCache.end() && Now - Cached->second.Time < UiaInfoLifetimeMs)
+                {
+                    OutInfo = Cached->second.Info;
+                    return true;
+                }
+                const FSceneActorInfo Info = MakeActorInfo(*Actor, true);
+                OutInfo.Name = Info.Name;
+                OutInfo.TypeName = Info.TypeName;
+                OutInfo.HelpText = DescribeActorForAccessibility(Info, MakeSceneCamera());
+                OutInfo.bSelected = Info.bSelected;
+                OutInfo.bOnScreen = GetScreenRect(*Actor, OutInfo);
+                UiaInfoCache[ItemId] = {OutInfo, Now};
+                return true;
+            }
+
+            void SelectSceneItem(uint64 ItemId, AccessibilityKit::ESceneSelectOp Op) override
+            {
+                AActor* Actor = FindActorById(ItemId);
+                if (Actor == nullptr)
+                {
+                    return;
+                }
+                FEditorSelection& Selection = EditorWorld.GetSelection();
+                const TArray<AActor*> Before = Selection.Get();
+                switch (Op)
+                {
+                case AccessibilityKit::ESceneSelectOp::Replace:
+                    EditorWorld.SelectWithGroup(Actor);
+                    break;
+                case AccessibilityKit::ESceneSelectOp::Add:
+                    if (!Selection.Contains(Actor))
+                    {
+                        TArray<AActor*> Wanted = Selection.Get();
+                        Wanted.push_back(Actor);
+                        Selection.Set(EditorWorld.ExpandToGroups(Wanted));
+                    }
+                    break;
+                case AccessibilityKit::ESceneSelectOp::Remove:
+                    Selection.Remove(Actor);
+                    break;
+                }
+                OnSelectionChanged(Before);
+            }
 
             [[nodiscard]] static Renderer::EViewPreset ToViewPreset(EViewportCameraAction Action) noexcept
             {
@@ -2037,6 +2507,7 @@ namespace Faro::Editor
                     Text = FString::Printf("{} {}", Text, Visual);
                 }
                 SurfaceRoot->SetDescription(Text);
+                SyncAccessibility();
             }
 
             // Solo los modos distintos de los de serie (la descripción no crece si no se tocan).
@@ -2113,7 +2584,7 @@ namespace Faro::Editor
             HWND Surface = nullptr;
             HWND RenderWindow = nullptr;
             std::wstring MessageText; // vive mientras la superficie (la usa WM_PAINT)
-            std::unique_ptr<AccessibilityKit::FAccessibleWindowRoot> SurfaceRoot;
+            std::unique_ptr<AccessibilityKit::FAccessibleScene> SurfaceRoot;
             Renderer::FRenderDevice Device;
             Renderer::FShaderLibrary Shaders;
             Renderer::FSceneViewport Viewport;

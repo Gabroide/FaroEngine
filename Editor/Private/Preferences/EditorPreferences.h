@@ -76,6 +76,11 @@ namespace Faro::Editor
         FARO_PROPERTY("Viewport", int32, ViewportMoveStep) = 10;
         FARO_PROPERTY("Viewport", int32, ViewportRotateStep) = 15;
         FARO_PROPERTY("Viewport", int32, ViewportScaleStep) = 10;
+        // Sonidos del viewport (06C), opcionales y apagados de serie. Solo suenan si además
+        // están activados los sonidos de interfaz; cada uno acompaña a un texto anunciado.
+        FARO_PROPERTY("Viewport", bool, bViewportSnapSound) = false;    // tono al saltar de rejilla
+        FARO_PROPERTY("Viewport", bool, bViewportOverlapSound) = false; // aviso grave de solape
+        FARO_PROPERTY("Viewport", bool, bViewportSpatialSound) = false; // dónde está la selección
 
         // Lleva los valores a sus límites (un archivo editado a mano puede traer cualquier cosa).
         // Devuelve true si cambió algo.

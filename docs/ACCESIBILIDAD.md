@@ -35,7 +35,9 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+Z / Ctrl+Y | Deshacer / Rehacer (en un cuadro de texto actúan sobre el texto) | Editor |
 | Alt+1 … Alt+7 | Vista en perspectiva, superior, frontal, lateral derecha, inferior, trasera o lateral izquierda (Ver > Cámara del viewport) | Editor, foco en el viewport |
 | Ctrl+Mayús+C | Siguiente modo de alto contraste del viewport: desactivado, contornos, siluetas (Ver > Modos visuales) | Editor |
-| Ctrl+Mayús+D | Siguiente filtro de daltonismo: ninguno, protanopía, deuteranopía, tritanopía (Ver > Modos visuales) | Editor |
+| Ctrl+Mayús+K | Siguiente filtro de daltonismo: ninguno, protanopía, deuteranopía, tritanopía (Ver > Modos visuales) | Editor |
+| Ctrl+Mayús+D | Describir escena: actores, el más cercano y dirección respecto a la cámara (Ver) | Editor, foco en el viewport |
+| Ctrl+Mayús+I | Describir selección: tipo, transformación, tamaño, componentes y solapes (Ver) | Editor, foco en el viewport |
 | Ctrl+Mayús+Más / Ctrl+Mayús+Menos | Contornos y líneas del viewport más gruesos / más finos, de 1 a 8 px (Ver > Modos visuales) | Editor |
 | Ctrl+Mayús+B | Anti-parpadeo: el brillo cambia de forma gradual (Ver > Modos visuales) | Editor |
 | Ctrl+Mayús+R | Medir y anunciar el rendimiento del viewport (Ver > Modos visuales) | Editor |
@@ -378,7 +380,7 @@ lector de pantalla y limitaciones conocidas.
 | Modos visuales del viewport: Alto contraste desactivado | sin atajo | Colores normales de la escena (salvo si Windows tiene el alto contraste activo). |
 | Modos visuales del viewport: Alto contraste con contornos | sin atajo | Solo los colores de primer plano y fondo: cada objeto con un contorno y sus zonas claras resaltadas. |
 | Modos visuales del viewport: Alto contraste con siluetas | sin atajo | Cada objeto relleno del color de primer plano sobre el fondo, sin detalles. |
-| Modos visuales del viewport: Siguiente filtro de daltonismo | Ctrl+Mayús+D | Pasa por ninguno, protanopía, deuteranopía y tritanopía. |
+| Modos visuales del viewport: Siguiente filtro de daltonismo | Ctrl+Mayús+K | Pasa por ninguno, protanopía, deuteranopía y tritanopía. |
 | Modos visuales del viewport: Daltonismo: ninguno | sin atajo | Simula o corrige ese tipo de daltonismo en la imagen del viewport. |
 | Modos visuales del viewport: Daltonismo: protanopía (rojo) | sin atajo | Simula o corrige ese tipo de daltonismo en la imagen del viewport. |
 | Modos visuales del viewport: Daltonismo: deuteranopía (verde) | sin atajo | Simula o corrige ese tipo de daltonismo en la imagen del viewport. |
@@ -390,6 +392,11 @@ lector de pantalla y limitaciones conocidas.
 | Modos visuales del viewport: Sombras | sin atajo | Muestra u oculta la sombra que proyecta el sol. |
 | Modos visuales del viewport: Cielo y niebla | sin atajo | Muestra el cielo de fondo, el suelo y la niebla de la distancia, o solo el objeto sobre un fondo liso. |
 | Modos visuales del viewport: Anunciar rendimiento | Ctrl+Mayús+R | Dice cuántos fotogramas por segundo dibuja el viewport y cuánto tarda cada uno. |
+| Sonidos del viewport: Tono al ajustar a la rejilla | sin atajo | Suena un tono corto cada vez que el gizmo salta al siguiente paso de la rejilla. |
+| Sonidos del viewport: Aviso de solape | sin atajo | Suena un tono grave cuando el actor movido empieza a meterse dentro de otro. |
+| Sonidos del viewport: Sonido espacial de la selección | sin atajo | Al cambiar la selección suena un tono a la izquierda o a la derecha, más agudo si está por encima de la cámara y más grave y bajo si está detrás o lejos. |
+| Describir escena | Ctrl+Mayús+D | Dice cuántos actores hay, cuál es el más cercano y dónde está cada uno respecto a la cámara (por ejemplo, 3 metros a la izquierda y 1 por encima). |
+| Describir selección | Ctrl+Mayús+I | Dice el tipo, la posición, la rotación, la escala, el tamaño y los componentes del actor seleccionado, y con qué actores se solapa. |
 | Restablecer distribución | sin atajo | Vuelve a colocar los paneles como al instalar el editor. |
 
 ##### Actores
@@ -497,7 +504,7 @@ lector de pantalla y limitaciones conocidas.
 - **Grosor de contornos y líneas** (Ctrl+Mayús+Más / Ctrl+Mayús+Menos, de 1 a 8 px, por defecto 3 px, × escala
   del monitor): hoy mueve el contorno de alto contraste; los gizmos (etapas futuras) deben leer el mismo valor
   (`FSceneStyle::LinePixels`). El anuncio dice el valor y avisa al llegar al mínimo o al máximo.
-- **Daltonismo** (Ctrl+Mayús+D cicla; órdenes directas por tipo): protanopía, deuteranopía y tritanopía, en
+- **Daltonismo** (Ctrl+Mayús+K cicla desde 06C; antes Ctrl+Mayús+D; órdenes directas por tipo): protanopía, deuteranopía y tritanopía, en
   **simulación** (revisar que nada dependa solo del color) o **corrección** (orden "Corregir el daltonismo en
   vez de simularlo"). Matrices de Machado (2009) y daltonización de Fidaner en `ColorVision.h`; blanco,
   negro y grises no cambian (probado). Con alto contraste la corrección no se aplica (bajaría el contraste de
@@ -661,6 +668,29 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
   Fin apoya en el suelo y Mayús+Fin en la superficie del actor de debajo. Todo se anuncia con el resultado.
 - **Preferencias**: el diálogo gana cuatro cuadros combinados etiquetados (orden de Tab y los tres pasos), con
   ayuda F1.
+
+### Etapa 06C — Viewport III: UIA de la escena, descripciones y audio
+- La superficie del viewport es un fragmento raíz UIA (`FAccessibleScene`): un hijo por actor (elemento de lista,
+  tipo localizado «actor», ayuda con dirección y posición, rectángulo en pantalla, posición en el conjunto), en el
+  orden estable del nivel. Patrón Selection en la vista y SelectionItem en cada actor: el lector puede seleccionar.
+- Ctrl+Mayús+D describe la escena y Ctrl+Mayús+I la selección (importancia esencial). Direcciones en orden fijo:
+  delante/detrás, derecha/izquierda, encima/debajo («3 metros a la izquierda y 1 por encima»).
+- Al mover o crear se anuncia «Se solapa con…» / «Ya no se solapa…» (texto siempre).
+- Sonidos opcionales (Ver > Sonidos del viewport y Preferencias, apagados de serie, requieren Sonidos de interfaz):
+  tono al saltar de rejilla, aviso grave de solape y tono espacial (paneo, tono y volumen) al cambiar la selección.
+- La vista es una lista UIA con tipo localizado «escena 3D»: el lector dice «elemento 2 de 5» y «seleccionado».
+  El AutomationId de cada actor es `Faro.Actor.<n>`, estable aunque se renombre.
+- Proveedores con `ProviderOptions_UseComThreading`: UIA los llama en el hilo de la UI (STA), el que edita la escena.
+- Tras cada orden se lanzan eventos de propiedad por actor (seleccionado, ayuda con la nueva posición) y de
+  selección y estructura; nunca en cada fotograma de un arrastre. Los datos se guardan en caché 250 ms.
+- Ctrl+Mayús+D/I sin nivel cargado no callan: dicen que no hay actores que describir.
+- Daltonismo pasa de Ctrl+Mayús+D a Ctrl+Mayús+K.
+- Prueba automática con un cliente IUIAutomation real (lista, tipo, posición en el conjunto, Select y patrón
+  Selection); pendiente la prueba manual con NVDA/JAWS/Narrador.
+- Limitaciones: ids UIA por puntero (un actor nuevo en la dirección de uno borrado antes de sincronizar heredaría
+  su id); audio sin recuperación si cambia el dispositivo y con arranque perezoso; tono de solape grave (196 Hz) poco
+  audible en portátiles; plurales fijos («1 seleccionados»); la ayuda del viewport escribe los atajos a mano;
+  no se comprobó si la hija «Imagen de la escena» sigue en el árbol UIA.
 
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única

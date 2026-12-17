@@ -38,6 +38,9 @@ namespace Faro::Editor
             IdMoveStep,
             IdRotateStep,
             IdScaleStep,
+            IdSnapSound,
+            IdOverlapSound,
+            IdSpatialSound,
             IdApply = 120,
             IdReset,
         };
@@ -48,7 +51,7 @@ namespace Faro::Editor
             HWND Label = nullptr;
             HWND Control = nullptr;
         };
-        constexpr int RowCount = 11;
+        constexpr int RowCount = 14;
 
         struct FDialogState
         {
@@ -164,6 +167,9 @@ namespace Faro::Editor
             SendMessageW(State.Rows[8].Control, CB_SETCURSEL, StepIndex(ViewportMoveSteps, Prefs.ViewportMoveStep), 0);
             SendMessageW(State.Rows[9].Control, CB_SETCURSEL, StepIndex(ViewportRotateSteps, Prefs.ViewportRotateStep), 0);
             SendMessageW(State.Rows[10].Control, CB_SETCURSEL, StepIndex(ViewportScaleSteps, Prefs.ViewportScaleStep), 0);
+            SendMessageW(State.Rows[11].Control, BM_SETCHECK, Prefs.bViewportSnapSound ? BST_CHECKED : BST_UNCHECKED, 0);
+            SendMessageW(State.Rows[12].Control, BM_SETCHECK, Prefs.bViewportOverlapSound ? BST_CHECKED : BST_UNCHECKED, 0);
+            SendMessageW(State.Rows[13].Control, BM_SETCHECK, Prefs.bViewportSpatialSound ? BST_CHECKED : BST_UNCHECKED, 0);
         }
 
         // Controles -> preferencias.
@@ -182,6 +188,9 @@ namespace Faro::Editor
             Prefs.ViewportMoveStep = StepAt(ViewportMoveSteps, State.Rows[8].Control);
             Prefs.ViewportRotateStep = StepAt(ViewportRotateSteps, State.Rows[9].Control);
             Prefs.ViewportScaleStep = StepAt(ViewportScaleSteps, State.Rows[10].Control);
+            Prefs.bViewportSnapSound = SendMessageW(State.Rows[11].Control, BM_GETCHECK, 0, 0) == BST_CHECKED;
+            Prefs.bViewportOverlapSound = SendMessageW(State.Rows[12].Control, BM_GETCHECK, 0, 0) == BST_CHECKED;
+            Prefs.bViewportSpatialSound = SendMessageW(State.Rows[13].Control, BM_GETCHECK, 0, 0) == BST_CHECKED;
             Prefs.Sanitize();
             return Prefs;
         }
@@ -597,6 +606,33 @@ namespace Faro::Editor
         for (const int32 Step : ViewportScaleSteps)
         {
             AddItem(State.Rows[10].Control, FormatText(FARO_TEXT("Editor", "PrefPasoPorcentaje", "{} %"), Step));
+        }
+
+        // Sonidos del viewport (06C): casillas, como Sonidos de interfaz, que es su interruptor general.
+        const struct
+        {
+            int Row;
+            int Id;
+            FText Label;
+            FText Help;
+        } SoundRows[] = {
+            {11, IdSnapSound, FARO_TEXT("Editor", "PrefSonidoRejilla", "Tono al saltar de re&jilla en el viewport"),
+             FARO_TEXT("Editor", "PrefSonidoRejillaAyuda",
+                       "Un tono corto cada vez que el gizmo salta al siguiente paso de la rejilla. Necesita Sonidos de interfaz.")},
+            {12, IdOverlapSound, FARO_TEXT("Editor", "PrefSonidoSolape", "Aviso sonoro de so&lape entre actores"),
+             FARO_TEXT("Editor", "PrefSonidoSolapeAyuda",
+                       "Un tono grave cuando el actor movido se mete dentro de otro; el solape también se anuncia con texto. "
+                       "Necesita Sonidos de interfaz.")},
+            {13, IdSpatialSound, FARO_TEXT("Editor", "PrefSonidoEspacial", "So&nido espacial de la selección"),
+             FARO_TEXT("Editor", "PrefSonidoEspacialAyuda",
+                       "Al cambiar la selección suena un tono a la izquierda o a la derecha según dónde esté el actor, más agudo "
+                       "si está por encima de la cámara y más suave si está detrás o lejos. Necesita Sonidos de interfaz.")},
+        };
+        for (const auto& Entry : SoundRows)
+        {
+            State.Rows[Entry.Row].Control =
+                CreateControl(State, L"BUTTON", Entry.Label.ToString(), WS_TABSTOP | BS_AUTOCHECKBOX, Entry.Id);
+            AccessibilityKit::SetContextHelp(State.Rows[Entry.Row].Control, Entry.Help.ToString());
         }
 
         // --- Botones (orden de Tab: Aceptar, Cancelar, Aplicar, Restablecer) ------------------

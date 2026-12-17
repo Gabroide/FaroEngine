@@ -95,6 +95,9 @@ namespace Faro::Editor
         Ungroup,
         AlignToFloor,
         SnapToSurface,
+        // Descripciones habladas (06C): la escena entera y la selección en detalle.
+        DescribeScene,
+        DescribeSelection,
     };
 
     struct FEditorContext

@@ -438,3 +438,24 @@ Core ← Tests (y el resto según lo que se pruebe)
   fijas (`NearestStep`); paso fino = décima parte. La rejilla del ratón no afecta al teclado.
 - **Transformación exacta**: solo el actor principal; un valor inválido no cierra el diálogo y devuelve el foco
   al cuadro.
+
+## Etapa 06C — Viewport III: UIA de la escena, descripciones y audio
+- **Dónde**: AccessibilityKit `Public/AccessibleScene.h` (`FAccessibleScene`, `ISceneItemSource`, `FSceneItemInfo`,
+  `ESceneSelectOp`); textos puros en Editor `Private/Viewport/SceneDescription.h/.cpp` (también en Tests); audio en
+  `Audio/Public/AudioCues.h` (`FAudioCues`, `FToneDesc`, `ComputePanGains`). Pruebas `SceneDescriptionTests`,
+  `AccessibleSceneTests` (cliente IUIAutomation real en otro hilo; Tests compila `AccessibleScene.cpp`).
+- **Escena en UIA**: la superficie del viewport es un fragmento raíz (lista, tipo localizado) cuyos hijos son los
+  actores en el orden estable del nivel (no el de Tab, que depende de la cámara). AccessibilityKit no conoce
+  actores: la ventana dueña implementa `ISceneItemSource` y los hijos solo guardan su id y preguntan cada vez.
+- **Hilos**: `ProviderOptions_UseComThreading` en todos los proveedores de la escena; el hilo de la UI es STA
+  (EditorMain), así que la fuente se consulta en el mismo hilo que edita el mundo, sin cerrojos.
+- **Ids y caché**: id UIA = contador por actor (no se reutiliza); el panel guarda la lista de actores y un mapa
+  id→índice (se invalidan en `SyncScene` y `SyncAccessibility`) y los datos de cada actor 250 ms.
+- **Eventos**: `SyncAccessibility` (al final de `UpdateDescription`, por donde pasa todo cambio) lanza estructura,
+  selección y eventos de propiedad por actor solo si cambiaron; el arrastre del gizmo no los lanza por fotograma.
+- **Descripciones**: direcciones respecto a la cámara en orden fijo delante/detrás, derecha/izquierda,
+  encima/debajo, una unidad por frase (la del componente mayor); solape = interpenetración > 0,5 cm en los tres
+  ejes (apoyarse no cuenta); el solape se anuncia solo cuando cambia.
+- **Audio provisional**: tonos senoidales XAudio2 (voz mono por tono, paneo con la matriz de salida, envolvente
+  contra chasquidos), arranque perezoso, mudo sin dispositivo. Lo sustituirá el sistema de audio de la etapa 10.
+  Tres preferencias apagadas de serie y subordinadas a `bUiSounds`; cada sonido acompaña a un texto.

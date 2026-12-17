@@ -56,8 +56,12 @@
     <ClCompile Include="..\Editor\Private\Viewport\EditorWorld.cpp" />
     <ClCompile Include="..\Editor\Private\Viewport\KeyboardEdit.cpp" />
     <ClCompile Include="Private\KeyboardEditTests.cpp" />
+    <ClCompile Include="..\Editor\Private\Viewport\SceneDescription.cpp" />
+    <ClCompile Include="Private\SceneDescriptionTests.cpp" />
+    <ClCompile Include="Private\AccessibleSceneTests.cpp" />
     <ClCompile Include="..\Editor\Private\Commands\EditorCommands.cpp" />
     <ClCompile Include="..\AccessibilityKit\Private\Announcer.cpp" />
+    <ClCompile Include="..\AccessibilityKit\Private\AccessibleScene.cpp" />
     <ClCompile Include="Private\AnnouncerTests.cpp" />
     <ClCompile Include="..\Editor\Private\Preferences\EditorPreferences.cpp" />
     <ClCompile Include="Private\EditorPreferencesTests.cpp" />

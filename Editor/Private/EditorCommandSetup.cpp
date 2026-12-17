@@ -626,6 +626,27 @@ namespace Faro::Editor
         // guardan en las preferencias al momento y se anuncian con la misma actividad, de modo
         // que pulsar varias veces seguidas solo deja oír el último estado.
         AddMenu("Ver", "Ver.Visual", FARO_TEXT("Editor", "MenuModosVisuales", "Mo&dos visuales del viewport"));
+        AddMenu("Ver", "Ver.Sonidos", FARO_TEXT("Editor", "MenuSonidosViewport", "Sonidos del vie&wport"));
+        // Descripciones habladas de la escena (06C), en el contexto del viewport como el resto
+        // de la edición; desde el menú y la paleta funcionan con el foco en cualquier panel.
+        Add("Ver", {.Id = "Ver.DescribirEscena",
+                    .Label = FARO_TEXT("Editor", "MenuDescribirEscena", "Describir esce&na"),
+                    .Description = FARO_TEXT("Editor", "DescDescribirEscena",
+                                             "Dice cuántos actores hay, cuál es el más cercano y dónde está cada uno respecto a la cámara "
+                                             "(por ejemplo, 3 metros a la izquierda y 1 por encima)."),
+                    .DefaultChord = Chord('D', Ctrl | Shift),
+                    .Context = FName("Viewport"),
+                    .Execute = Edit(EViewportEditAction::DescribeScene),
+                    .CanExecute = CanEdit(EViewportEditAction::DescribeScene)});
+        Add("Ver", {.Id = "Ver.DescribirSeleccion",
+                    .Label = FARO_TEXT("Editor", "MenuDescribirSeleccion", "Describir se&lección"),
+                    .Description = FARO_TEXT("Editor", "DescDescribirSeleccion",
+                                             "Dice el tipo, la posición, la rotación, la escala, el tamaño y los componentes del actor "
+                                             "seleccionado, y con qué actores se solapa."),
+                    .DefaultChord = Chord('I', Ctrl | Shift),
+                    .Context = FName("Viewport"),
+                    .Execute = Edit(EViewportEditAction::DescribeSelection),
+                    .CanExecute = CanEdit(EViewportEditAction::DescribeSelection)});
         RegisterViewportVisualCommands();
 
         Add("Ver", {.Id = "Ver.Restablecer",
@@ -1284,7 +1305,8 @@ namespace Faro::Editor
                            .Label = FARO_TEXT("Editor", "MenuDaltonismoSiguiente", "Siguiente &filtro de daltonismo"),
                            .Description = FARO_TEXT("Editor", "DescDaltonismoSiguiente",
                                                     "Pasa por ninguno, protanopía, deuteranopía y tritanopía."),
-                           .DefaultChord = Chord('D', Ctrl | Shift),
+                           // Ctrl+Mayús+D es «Describir escena» (06C): el daltonismo pasa a la K.
+                           .DefaultChord = Chord('K', Ctrl | Shift),
                            .Execute = [this, AnnounceColorVision] {
                                Preferences.ViewportColorVision =
                                    static_cast<EViewportColorVision>((static_cast<int>(Preferences.ViewportColorVision) + 1) % 4);
@@ -1420,5 +1442,55 @@ namespace Faro::Editor
                                }
                            },
                            .CanExecute = [this] { return static_cast<bool>(Context.DescribeViewportPerformance); }});
+
+        // Sonidos del viewport (06C). Solo suenan con los sonidos de interfaz activados; si están
+        // apagados, la orden lo dice en vez de prometer algo que no se va a oír.
+        struct FSoundEntry
+        {
+            const char* Id;
+            FText Label;
+            FText Description;
+            FText On;
+            FText Off;
+            bool FEditorPreferences::*Flag;
+        };
+        const FSoundEntry Sounds[] = {
+            {"Sonidos.Rejilla", FARO_TEXT("Editor", "MenuSonidoRejilla", "Tono al ajustar a la &rejilla"),
+             FARO_TEXT("Editor", "DescSonidoRejilla", "Suena un tono corto cada vez que el gizmo salta al siguiente paso de la rejilla."),
+             FARO_TEXT("Editor", "SonidoRejillaSi", "Tono de rejilla activado."),
+             FARO_TEXT("Editor", "SonidoRejillaNo", "Tono de rejilla desactivado."), &FEditorPreferences::bViewportSnapSound},
+            {"Sonidos.Solape", FARO_TEXT("Editor", "MenuSonidoSolape", "Aviso de &solape"),
+             FARO_TEXT("Editor", "DescSonidoSolape", "Suena un tono grave cuando el actor movido empieza a meterse dentro de otro."),
+             FARO_TEXT("Editor", "SonidoSolapeSi", "Aviso de solape activado."),
+             FARO_TEXT("Editor", "SonidoSolapeNo", "Aviso de solape desactivado."), &FEditorPreferences::bViewportOverlapSound},
+            {"Sonidos.Espacial", FARO_TEXT("Editor", "MenuSonidoEspacial", "Sonido &espacial de la selección"),
+             FARO_TEXT("Editor", "DescSonidoEspacial",
+                       "Al cambiar la selección suena un tono a la izquierda o a la derecha, más agudo si está por encima de la "
+                       "cámara y más grave y bajo si está detrás o lejos."),
+             FARO_TEXT("Editor", "SonidoEspacialSi", "Sonido espacial activado."),
+             FARO_TEXT("Editor", "SonidoEspacialNo", "Sonido espacial desactivado."), &FEditorPreferences::bViewportSpatialSound},
+        };
+        for (const FSoundEntry& Entry : Sounds)
+        {
+            Add("Ver.Sonidos", {.Id = FName(Entry.Id),
+                                .Label = Entry.Label,
+                                .Description = Entry.Description,
+                                .Execute =
+                                    [this, ApplyVisual, Entry]
+                                {
+                                    bool& Flag = Preferences.*Entry.Flag;
+                                    Flag = !Flag;
+                                    FString Text = (Flag ? Entry.On : Entry.Off).ToString();
+                                    if (Flag && !Preferences.bUiSounds)
+                                    {
+                                        Text = FString::Printf("{} {}", Text,
+                                                               FARO_TEXT("Editor", "SonidosInterfazApagados",
+                                                                         "No se oirá hasta activar Sonidos de interfaz en Preferencias.")
+                                                                   .ToString());
+                                    }
+                                    ApplyVisual(Text);
+                                },
+                                .IsChecked = [this, Flag = Entry.Flag] { return Preferences.*Flag; }});
+        }
     }
 }

@@ -4,18 +4,17 @@
 > si crece, resume las etapas antiguas en una línea cada una.
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **06C**.
+Ninguna en curso. Siguiente: **07A**.
 
 ## Etapas completadas
 - **00–02B** — Solución, Core (tipos, memoria, matemáticas, cadenas, JSON, reflexión, VFS) y Plataforma (ventana, bucle, jobs, entrada).
 - **03A–03C** — Editor Win32: paneles, Comandos/atajos/paleta, anuncios, Preferencias, F1 contextual. Revisión a11y.
 - **04A–04C** — Renderer D3D11: shaders en caliente, glTF/OBJ, PBR, sombras, cielo, vistas, post-proceso accesible. Revisión a11y.
 - **05A–05C** — Framework: UObject+GC, mundo, actores, componentes, delegados, GameMode/Pawn/Character. Revisión a11y.
-- **06A** — Viewport I: mundo del editor, selección por búfer de IDs (clic, Ctrl+clic, recuadro), gizmos mover/rotar/
-  escalar (local/mundo, rejilla), cámara con ratón (vuelo, órbita, desplazar), todo como Comandos. Revisión a11y. 192 pruebas.
-- **06B** — Viewport II: edición solo con teclado (Tab recorre actores, Ctrl+F busca, flechas/RePág/AvPág dan pasos
-  configurables, Ctrl+T transformación exacta, Alt+flechas orbitan la selección, Alt+1..7, duplicar, agrupar, suelo/
-  superficie), todo anunciado. 199 pruebas.
+- **06A–06B** — Viewport: selección por IDs, gizmos, cámara con ratón; edición solo con teclado (Tab, Ctrl+F, pasos,
+  Ctrl+T, Alt+flechas, Alt+1..7, duplicar, agrupar, suelo/superficie). Revisión a11y.
+- **06C** — Viewport III: actores como hijos UIA (lista, SelectionItem), Ctrl+Mayús+D/I describen escena y selección
+  con direcciones respecto a la cámara, avisos de solape, sonidos XAudio2 opcionales. Revisión a11y. 207 pruebas.
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes, rutas `Binaries/` e `Intermediate/`), `.editorconfig`.
@@ -39,10 +38,10 @@ Ninguna en curso. Siguiente: **06C**.
   `PostProcess.h`. Shaders `Content/Shaders/{Basic,MeshPBR,ShadowDepth,Sky,PostProcess}.hlsl` →
   `Binaries/<p>/<c>/Shaders/<Nombre>_VS.cso`/`_PS.cso` (bloque `CustomBuild` en `Renderer.vcxproj`; copiarlo).
 - Content/Meshes: `Muestra.gltf/.bin`, `Muestra_Torre.png` (generados por `tools/generar_muestra_gltf.py`).
-- AccessibilityKit/Public: `AccessibleWindowRoot.h`, `AccessibleSplitter.h`, `AccessibleControls.h`, `Announcer.h`.
+- AccessibilityKit/Public: `AccessibleWindowRoot.h`, `AccessibleScene.h`, `AccessibleSplitter.h`, `AccessibleControls.h`, `Announcer.h`.
 - Content: `Localization/es.json`, `en.json` (espacios `Plataforma`, `Editor`, `Accesibilidad`, `Renderer`, `Runtime`…).
-- Editor/Private/Viewport (06A–06B, puros, también en Tests): `ViewportView.h`, `Gizmo.h/.cpp`, `EditorWorld.h/.cpp`,
-  `KeyboardEdit.h/.cpp`.
+- Editor/Private/Viewport (06A–06C, puros, también en Tests): `ViewportView.h`, `Gizmo`, `EditorWorld`, `KeyboardEdit`,
+  `SceneDescription`. AccessibilityKit `AccessibleScene.h`; Audio `AudioCues.h` (XAudio2, provisional hasta 10).
   Renderer: `OverlayRenderer.h` (`Overlay.hlsl`), `PickingPass.h` (`Picking.hlsl`).
 - Editor/Private: `EditorMain.cpp` (bucle `PeekMessage` + `Tick` + `MsgWaitForMultipleObjectsEx`), `EditorContext.h`,
   `EditorMainWindow.h/.cpp` (`Tick`), `Layout/EditorLayout`, `Panels/EditorPanel` (virtual `Tick(dt)` → espera en ms),
@@ -83,15 +82,15 @@ Ninguna en curso. Siguiente: **06C**.
   `SetInputEnabled`, `CenterView`, `GetViewCamera`, `bMouseLookEnabled`), `AHUD::BuildLines`, `APawn` (`AddMovementInput`,
   `ConsumeMovementInputVector`), `ACharacter` (`Jump`, `Crouch/UnCrouch`), `UCharacterMovementComponent` (eventos
   `OnJumped/OnLanded/OnCrouchChanged/OnHitBoundary`), `AActor::IsTransient`. Renderer: `FMeshScene::SetExternalView/SetInstances`.
-- Renderer 06A: `FOverlayRenderer`/`FOverlayBatch`/`FOverlayVertex`, `FPickingPass::Pick`/`FPickRect`,
-  `FSceneViewport::SetOverlay/PickInstances/HasPicking`, `FMeshScene::SetInstancesOnly/SetShadowFocus`.
-- Editor 06A: `FViewportView` (`Project`, `ScreenRay`, `WorldPerPixel`), `HitTestGizmo`, `FGizmoDrag`, `ApplyGizmoDelta`,
-  `BuildGizmoGeometry`, `AddThickLine/AddBoxOutline/AddScreenRectangle`, `SnapValue`; `FEditorWorld`, `FEditorSelection`;
-  contexto `ViewportEdit/CanViewportEdit/IsViewportEditChecked/IsViewportCapturingInput` (`EViewportEditAction`).
+- Renderer 06A: `FOverlayRenderer`, `FPickingPass::Pick`, `FSceneViewport::SetOverlay/PickInstances`, `FMeshScene::SetInstancesOnly/SetShadowFocus`.
+- Editor 06A: `FViewportView`, `HitTestGizmo`, `FGizmoDrag`, `ApplyGizmoDelta`, `BuildGizmoGeometry`, `SnapValue`; `FEditorWorld`,
+  `FEditorSelection`; contexto `ViewportEdit/CanViewportEdit/IsViewportEditChecked/IsViewportCapturingInput` (`EViewportEditAction`).
 - Editor 06B: `ETraversalOrder`, `SortForTraversal`, `StepTraversal`, `NaturalLess`, `FilterActorsByName`, `FNudgeSteps`,
   `GetNudgeAmount`, `ApplyNudge`, `FWorldBox`, `ComputeFloor/SurfaceOffset`, `TryParse/FormatEditorNumber`,
   `DescribeMoved/Rotated/ScaledTo`; `FEditorWorld::DuplicateActors/GroupActors/UngroupActors/ExpandToGroups/
   SelectWithGroup`; preferencias `ViewportTraversal/Move/Rotate/ScaleStep` + `NearestStep`; `EViewPreset::Bottom/Back/LeftSide`.
+- Editor 06C: `FAccessibleScene` + `ISceneItemSource`; `FSceneCamera`, `FSceneActorInfo`, `Describe{Offset,Distance,Scene,
+  SelectionDetails,OverlapChange}`, `BoxesOverlap`, `ComputeSpatialCue`; `Audio::FAudioCues`; prefs `bViewport*Sound`.
 - Editor (privado): `FEditorLayout`, `FEditorPanel` (`Tick`), `FEditorContext` (`Announce`, `bViewportAnimationPaused`,
   `ViewportCamera(EViewportCameraAction)`, `HasViewportCamera`, `IsViewportOrthographic`, `IsViewportViewActive`,
   `Preferences`, `SavePreferences`, `RedrawViewport`, `DescribeViewportPerformance`),
@@ -121,12 +120,13 @@ Ninguna en curso. Siguiente: **06C**.
   `AddReferencedObjects`); transformación mundial propagada en el acto; temporizadores deterministas; etiquetas por `FName`;
   GameMode opcional, lo que crea es transitorio; controlador consulta acciones por nombre; orden PrePhysics →
   DuringPhysics → PostPhysics. Detalle en ARQUITECTURA.md.
-- Viewport (06A): mundo del editor sin jugar; selección = búfer de IDs solo al hacer clic; gizmo calculado desde el
-  inicio del arrastre, en píxeles de pantalla, escala siempre local; superposición CPU → `FOverlayRenderer` antes del
-  post-proceso; durante un gesto las teclas son de la vista (sin atajos, Esc cancela). Letras X/Y/Z en las asas.
+- Viewport (06A): mundo del editor sin jugar; selección por búfer de IDs al hacer clic; gizmo en píxeles, escala local;
+  superposición CPU → `FOverlayRenderer` antes del post-proceso; durante un gesto las teclas son de la vista (Esc cancela).
 - Viewport (06B): flechas solas = paso a la selección en ejes del gizmo (sin selección, cámara); órbita/acercar con Alt
   alrededor de la selección; Tab es orden siempre habilitada y sale del viewport tras el último; grupos en memoria en
   `FEditorWorld`; pasos de listas fijas, fino = 1/10; transformación exacta solo al principal.
+- Viewport (06C): hijos UIA en orden del nivel, `UseComThreading` (UI STA), ids por contador, caché 250 ms; eventos
+  solo en `SyncAccessibility`; direcciones delante/derecha/encima en orden fijo; sonidos apagados de serie.
 
 ## Deuda técnica / pendientes
 - El registro usa `std::string` internamente. `FARO_IMPLEMENT_*` en una `.lib` no se ejecuta si nadie usa ese `.obj`.
@@ -140,10 +140,10 @@ Ninguna en curso. Siguiente: **06C**.
   sombra; luces y cielo sin UI. Bajas a11y: plurales, atajos de una letra, grupos excluyentes como casillas.
 - Framework (05A–05C): referencias entre actores no se guardan; GC sin incremental; sin colisión ni física (09); un jugador;
   el Runtime dibuja todo con la muestra; «mirar con ratón» no se guarda; mnemónicos en inglés.
-- Viewport (06A): todas las mallas son la muestra; sin deshacer (borrar varios pide confirmación); nivel solo en
-  memoria (sin abrir/guardar); Outliner y Detalles sin sincronizar; el gesto solo se cancela con Esc;
+- Viewport (06A): mallas = la muestra; sin deshacer; nivel solo en memoria; Outliner y Detalles sin sincronizar;
   Mover/Rotar/Escalar como casillas; un cursor para todas las asas; rejilla fija (10 cm, 15°, 0,25).
-- Viewport (06B): Ctrl+T solo al principal; grupos sin guardar; superficie por cajas; trasera sin letra de acceso;
-  sin deshacer. Ctrl+Mayús+D (daltonismo) choca con «Describir escena» de 06C: reasignar uno.
-- Pendiente (03A–06B): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
+- Viewport (06B): Ctrl+T solo al principal; grupos sin guardar; superficie por cajas; trasera sin letra; sin deshacer.
+- Viewport (06C): ids UIA por puntero hasta sincronizar; audio sin recuperación de dispositivo; tono de solape grave;
+  plurales fijos; ayuda con atajos escritos a mano; sin comprobar si «Imagen de la escena» sigue en el árbol UIA.
+- Pendiente (03A–06C): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
   ver el giro con animaciones activadas (en el equipo de desarrollo están reducidas); 60 FPS con Ctrl+Mayús+R en GPU real.
