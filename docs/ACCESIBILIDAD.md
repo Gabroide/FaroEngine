@@ -53,8 +53,13 @@ lector de pantalla y limitaciones conocidas.
 | Botón der. mantenido + W A S D Q E / rueda | Mirar y volar / velocidad de vuelo | Editor, viewport |
 | Alt + botón izq. / botón central / Alt + botón der. o rueda | Orbitar / desplazar / acercar | Editor, viewport |
 | Tab / Mayús+Tab | Recorrer actores por distancia o nombre; tras el último sale del viewport (Editar) | Editor, foco en el viewport |
-| Ctrl+F | Buscar actor por nombre (Editar) | Editor |
+| Ctrl+F | Buscar actor por nombre (Editar) | Editor, foco en el viewport |
 | Flechas / Re Pág, Av Pág (Ctrl = paso fino) | Mover, girar o escalar la selección en X, Y / Z según el gizmo; sin selección, cámara (Editar > Transformar) | Editor, foco en el viewport |
+| Ctrl+F / Ctrl+M / Ctrl+R | Buscar propiedad / solo modificadas / restablecer el valor de serie (Editar > Detalles del actor) | Editor, foco en Detalles |
+| Ctrl+Av Pág / Ctrl+Re Pág | Categoría siguiente / anterior (Editar > Detalles del actor) | Editor, foco en Detalles |
+| Ctrl+Mayús+Flecha arriba / abajo | Plegar / desplegar todas las categorías (Editar > Detalles del actor) | Editor, foco en Detalles |
+| Intro / Esc | Aplicar / descartar lo escrito en un campo | Editor, campo de Detalles |
+| Flechas arriba y abajo / Re Pág, Av Pág (Ctrl + flecha = paso fino) | Cambiar un número un paso / diez pasos | Editor, campo numérico de Detalles |
 | Ctrl+T | Transformación exacta (Editar > Transformar) | Editor, foco en el viewport |
 | Alt+Flechas / Alt+Re Pág, Av Pág | Orbitar alrededor de la selección / acercar o alejar (Ver > Cámara del viewport) | Editor, foco en el viewport |
 | Ctrl+D / Ctrl+G / Ctrl+Mayús+G | Duplicar / agrupar / desagrupar (Actores) | Editor, foco en el viewport |
@@ -319,6 +324,16 @@ lector de pantalla y limitaciones conocidas.
 | Recorrer actores hacia delante | Tab | Selecciona el siguiente actor en el orden elegido en Preferencias (distancia o nombre). Tras el último, el foco sale de la vista. |
 | Recorrer actores hacia atrás | Mayús+Tab | Selecciona el actor anterior en el orden de recorrido. Antes del primero, el foco sale de la vista. |
 | Buscar actor | Ctrl+F | Busca un actor por su nombre y lo selecciona. |
+| Detalles del actor: Buscar propiedad | Ctrl+F | Lleva al cuadro de búsqueda del panel Detalles. |
+| Detalles del actor: Solo modificadas | Ctrl+M | Muestra solo las propiedades con un valor distinto del de serie. |
+| Detalles del actor: Restablecer valor | Ctrl+R | Devuelve su valor de serie a la propiedad con el foco. |
+| Detalles del actor: Categoría siguiente | Ctrl+Av Pág | Lleva el foco a la cabecera de la categoría siguiente. |
+| Detalles del actor: Categoría anterior | Ctrl+Re Pág | Lleva el foco a la cabecera de la categoría anterior. |
+| Detalles del actor: Plegar todas las categorías | Ctrl+Mayús+Flecha arriba | Pliega todas las categorías: solo quedan sus cabeceras. |
+| Detalles del actor: Desplegar todas las categorías | Ctrl+Mayús+Flecha abajo | Despliega todas las categorías y muestra sus propiedades. |
+| Detalles del actor: Cortar | Ctrl+X (lo resuelve Windows) | Corta el texto seleccionado del campo con el foco. |
+| Detalles del actor: Copiar | Ctrl+C (lo resuelve Windows) | Copia el texto seleccionado del campo con el foco. |
+| Detalles del actor: Pegar | Ctrl+V (lo resuelve Windows) | Pega el texto del portapapeles en el campo con el foco. |
 | Preferencias | Ctrl+Coma | Abre las preferencias de accesibilidad: verbosidad, fuente, foco, sonidos, animaciones y colores. |
 
 ##### Ver
@@ -692,6 +707,30 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
   audible en portátiles; plurales fijos («1 seleccionados»); la ayuda del viewport escribe los atajos a mano;
   no se comprobó si la hija «Imagen de la escena» sigue en el árbol UIA.
 
+### Etapa 07A — Detalles I: propiedades editables
+- El panel se genera por reflexión: cada propiedad de un actor y de sus componentes tiene su campo, con nombre, unidad,
+  límites y paso tomados de los metadatos. Son controles nativos: cuadro de edición (números, textos, colores, archivos),
+  casilla y cuadro combinado. Las estructuras se reparten en campos («Ubicación X», «Rotación, guiñada»).
+- El lector oye «Ubicación X, cuadro de edición, 150 centímetros»: el nombre es el accesible, la unidad va en el valor y
+  el rol lo pone el lector. F1 da además límites, paso y, si está modificada, el valor de serie.
+- Cada categoría es una cabecera plegable (`FAccessibleExpander`): botón UIA con ExpandCollapse e Invoke y nivel de
+  encabezado 2. Intro, Espacio o clic la cambian; derecha despliega, izquierda pliega, arriba y abajo van de una a otra.
+- En un campo: Intro aplica, Esc descarta lo escrito (sin cambios, Esc vuelve al viewport) y salir también aplica. Un valor
+  no válido se anuncia y no atrapa el foco: al salir vuelve el anterior. Si se ajusta a un límite, se dice.
+- Números: flechas arriba y abajo, un paso (Ctrl, la décima parte); Re Pág y Av Pág, diez. Con ratón, los botones de subir
+  y bajar. La rueda solo desplaza el panel: nunca cambia un valor.
+- Las propiedades modificadas llevan un asterisco (no solo color). Búsqueda sin tildes ni mayúsculas y «Solo modificadas»;
+  el número de resultados se anuncia al dejar de escribir. La fila con el foco nunca se oculta al filtrar.
+- Color: hexadecimal en el propio panel y diálogo con colores por nombre, tono, saturación y brillo, canales y opacidad;
+  el resultado siempre va también en palabras («naranja, #FF8000»). Archivos: diálogo con búsqueda, como Buscar actor.
+- Foco de 3 px o más (Preferencias) alrededor del campo y el panel se desplaza solo para mostrarlo. Si algún nombre no cabe
+  junto a su campo, las etiquetas pasan encima: lo que se cortaría es el final, que distingue X de Y.
+- Ningún filtro ni plegado oculta el control con el foco: pasa antes a la cabecera o al cuadro de búsqueda.
+- El menú contextual es el mismo en todas las filas e incluye cortar, copiar y pegar. Con varios actores seleccionados se
+  anuncia al llegar al panel que solo se edita el principal.
+- Comprobado con un cliente IUIAutomation real sobre el editor: ningún control sin nombre, foco, edición, errores,
+  plegado, filtros y los dos diálogos. Pendiente la prueba manual con NVDA, JAWS y Narrador.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -754,3 +793,12 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
   trasera no tiene letra de acceso en el menú (todas las letras de su nombre están ya usadas). El
   diálogo de preferencias se titula «de accesibilidad» aunque ya incluye los pasos del viewport. No se ha
   probado con lectores.
+- Etapa 07A: sin deshacer (07B). Con varios actores seleccionados solo se edita el principal (el panel lo dice).
+  Cambiar el archivo de la malla se guarda en el actor, pero el viewport sigue dibujando la de muestra. Las listas solo
+  añaden y quitan por el final. Dos componentes pueden tener campos con el mismo nombre («Ubicación relativa X»): los
+  distingue la cabecera de su categoría, no el campo. Los controles de giro no reciben el foco (las flechas hacen lo
+  mismo). Las categorías plegadas no se recuerdan al cerrar el editor. El editor aún no puede crear luces ni cámaras, así
+  que el diálogo de color no es alcanzable todavía salvo por código. Los controles de giro exponen un valor 0 por UIA (el
+  valor real está en su cuadro). Mantener una flecha en un límite repite el aviso y su sonido. El eco de las flechas y los
+  recuentos se dicen también con verbosidad mínima. Los diálogos no se recolocan con `WM_DPICHANGED`. No se ha probado
+  con lectores.

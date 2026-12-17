@@ -8,6 +8,7 @@
 //  - Tooltip: descripción larga (se expone como HelpText por UI Automation).
 //  - Units: unidades en palabras completas ("centímetros", no "cm"): un lector de pantalla
 //    lee mal las abreviaturas.
+//  - AssetExtensions: la propiedad es una referencia a un archivo de contenido.
 //  - Min, Max, Step: rango y paso para los controles numéricos (RangeValue en UIA).
 //
 // Se escriben encadenados dentro de FARO_PROPERTY:
@@ -32,6 +33,9 @@ namespace Faro
         std::optional<double> MinValue;
         std::optional<double> MaxValue;
         std::optional<double> StepValue;
+        // No vacío = la propiedad (FString) es la ruta de un asset con una de estas extensiones,
+        // separadas por ";" ("gltf;obj"). El editor ofrece un buscador además del texto.
+        FString AssetExtensionList;
         bool bReadOnly = false;
 
         // Constructores encadenables (estilo "builder").
@@ -69,6 +73,11 @@ namespace Faro
         FPropertyMeta& Step(double Value)
         {
             StepValue = Value;
+            return *this;
+        }
+        FPropertyMeta& AssetExtensions(FString Extensions)
+        {
+            AssetExtensionList = std::move(Extensions);
             return *this;
         }
         // Visible en el editor pero no editable (SetValue lo rechaza).

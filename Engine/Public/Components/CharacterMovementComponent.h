@@ -22,6 +22,7 @@
 #pragma once
 
 #include "Components/ActorComponent.h"
+#include "PropertyUnits.h"
 #include "Delegate.h"
 #include "Math/Vector3.h"
 
@@ -43,29 +44,40 @@ namespace Faro
         UCharacterMovementComponent();
 
         FARO_PROPERTY("Andar", float, MaxWalkSpeed,
+                      .Units(PropertyUnits::CentimetersPerSecond()).Step(10)
                       .Min(0).Tooltip(FARO_TEXT("Movimiento", "MaxWalkSpeed.Tooltip", "Velocidad máxima andando, en cm/s."))) = 450.0f;
         FARO_PROPERTY("Andar", float, MaxWalkSpeedCrouched,
+                      .Units(PropertyUnits::CentimetersPerSecond()).Step(10)
                       .Min(0).Tooltip(FARO_TEXT("Movimiento", "MaxWalkSpeedCrouched.Tooltip", "Velocidad máxima agachado, en cm/s."))) = 200.0f;
         FARO_PROPERTY("Andar", float, MaxAcceleration,
+                      .Units(PropertyUnits::CentimetersPerSecondSquared()).Step(50)
                       .Min(0).Tooltip(FARO_TEXT("Movimiento", "MaxAcceleration.Tooltip", "Aceleración al empezar a moverse, en cm/s²."))) = 2000.0f;
         FARO_PROPERTY("Andar", float, BrakingDeceleration,
+                      .Units(PropertyUnits::CentimetersPerSecondSquared()).Step(50)
                       .Min(0).Tooltip(FARO_TEXT("Movimiento", "BrakingDeceleration.Tooltip", "Frenada al soltar la dirección, en cm/s²."))) = 2400.0f;
         FARO_PROPERTY("Saltar", float, JumpZVelocity,
+                      .Units(PropertyUnits::CentimetersPerSecond()).Step(10)
                       .Min(0).Tooltip(FARO_TEXT("Movimiento", "JumpZVelocity.Tooltip", "Velocidad vertical al saltar, en cm/s."))) = 450.0f;
         FARO_PROPERTY("Saltar", float, GravityZ,
+                      .Units(PropertyUnits::CentimetersPerSecondSquared()).Step(10)
                       .Tooltip(FARO_TEXT("Movimiento", "GravityZ.Tooltip", "Gravedad, en cm/s² (negativa hacia abajo)."))) = -980.0f;
         FARO_PROPERTY("Saltar", float, AirControl,
+                      .Step(0.05)
                       .Range(0.0, 1.0).Tooltip(FARO_TEXT("Movimiento", "AirControl.Tooltip", "Control de la dirección en el aire, de 0 a 1."))) = 0.35f;
         FARO_PROPERTY("Suelo", float, GroundZ,
+                      .Units(PropertyUnits::Centimeters())
                       .Tooltip(FARO_TEXT("Movimiento", "GroundZ.Tooltip", "Altura del suelo plano provisional, en cm."))) = 0.0f;
         FARO_PROPERTY("Suelo", FVector3, WalkableCenter,
+                      .Units(PropertyUnits::Centimeters()).Step(10)
                       .Tooltip(FARO_TEXT("Movimiento", "WalkableCenter.Tooltip", "Centro del área caminable (solo X e Y).")));
         FARO_PROPERTY("Suelo", float, WalkableHalfExtent,
+                      .Units(PropertyUnits::Centimeters()).Step(10)
                       .Min(0).Tooltip(FARO_TEXT("Movimiento", "WalkableHalfExtent.Tooltip",
                                                 "Mitad del lado del área caminable, en cm. 0 = sin límite."))) = 0.0f;
         FARO_PROPERTY("Rotación", bool, bOrientRotationToMovement,
                       .Tooltip(FARO_TEXT("Movimiento", "bOrientRotationToMovement.Tooltip", "Si es verdadero, el personaje gira hacia donde anda."))) = true;
         FARO_PROPERTY("Rotación", float, RotationRate,
+                      .Units(PropertyUnits::DegreesPerSecond()).Step(10)
                       .Min(0).Tooltip(FARO_TEXT("Movimiento", "RotationRate.Tooltip", "Velocidad de giro hacia la dirección de marcha, en grados/s."))) =
             540.0f;
 

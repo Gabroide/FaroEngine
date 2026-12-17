@@ -1072,6 +1072,19 @@ namespace Faro::Editor
             return true;
         }
 
+        // Esc en un panel que tiene algo que cancelar (07A: lo escrito en un campo de Detalles).
+        if (Message.message == WM_KEYDOWN && Message.wParam == VK_ESCAPE && !bShift && !bControl &&
+            !ShouldLeaveKeyToControl({VK_ESCAPE, 0}, Message.hwnd))
+        {
+            for (const auto& Panel : Panels)
+            {
+                if (Panel && Panel->Contains(Message.hwnd) && Panel->HandleEscape())
+                {
+                    return true;
+                }
+            }
+        }
+
         // Atajos del registro de comandos. Con Alt pulsado las teclas llegan como WM_SYSKEYDOWN.
         if (!bViewportCapturing && (Message.message == WM_KEYDOWN || Message.message == WM_SYSKEYDOWN))
         {
@@ -1284,7 +1297,7 @@ namespace Faro::Editor
         POINT Screen = {GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
 
         int Zone = -1;
-        bool bViewportMenu = false;
+        const char* Menu = "Panel";
         for (int Index = 0; Index < DockZoneCount; ++Index)
         {
             Zone = ZoneTabs[Index] == Source ? Index : Zone;
@@ -1341,7 +1354,9 @@ namespace Faro::Editor
             {
                 ActiveZone = Placement->Zone;
             }
-            bViewportMenu = Owner->GetId() == EEditorPanelId::Viewport;
+            Menu = Owner->GetId() == EEditorPanelId::Viewport  ? "Viewport"
+                   : Owner->GetId() == EEditorPanelId::Details ? "Details"
+                                                               : "Panel";
             if (bKeyboard)
             {
                 RECT Rect = {};
@@ -1349,8 +1364,8 @@ namespace Faro::Editor
                 Screen = {Rect.left + Context.Px(8.0f), Rect.top + Context.Px(8.0f)};
             }
         }
-        // El viewport tiene su propio menú (órdenes de edición y, al final, las del panel).
-        ShowPopupMenu(bViewportMenu ? "Viewport" : "Panel", Screen);
+        // Viewport y Detalles tienen su propio menú (sus órdenes y, al final, las del panel).
+        ShowPopupMenu(Menu, Screen);
     }
 
     LRESULT FEditorMainWindow::HandleMessage(UINT Message, WPARAM WParam, LPARAM LParam)

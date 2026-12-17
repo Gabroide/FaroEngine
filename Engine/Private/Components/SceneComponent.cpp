@@ -101,6 +101,12 @@ namespace Faro
         SetRelativeFromWorld(NewTransform);
     }
 
+    void USceneComponent::PostEditChangeProperty(FName PropertyName)
+    {
+        Super::PostEditChangeProperty(PropertyName);
+        UpdateComponentToWorld();
+    }
+
     void USceneComponent::UpdateComponentToWorld()
     {
         const FTransform Relative = GetRelativeTransform();

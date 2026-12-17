@@ -183,6 +183,12 @@ namespace Faro
         UpdateChildTransforms();
     }
 
+    void USpringArmComponent::PostEditChangeProperty(FName PropertyName)
+    {
+        Super::PostEditChangeProperty(PropertyName);
+        ResetLag();
+    }
+
     void USpringArmComponent::OnRegister()
     {
         Super::OnRegister();

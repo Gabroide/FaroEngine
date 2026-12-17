@@ -57,6 +57,9 @@
     <ClCompile Include="..\Editor\Private\Viewport\KeyboardEdit.cpp" />
     <ClCompile Include="Private\KeyboardEditTests.cpp" />
     <ClCompile Include="..\Editor\Private\Viewport\SceneDescription.cpp" />
+    <ClCompile Include="Private\DetailsTests.cpp" />
+    <ClCompile Include="..\Editor\Private\Details\ColorText.cpp" />
+    <ClCompile Include="..\Editor\Private\Details\DetailsModel.cpp" />
     <ClCompile Include="Private\SceneDescriptionTests.cpp" />
     <ClCompile Include="Private\AccessibleSceneTests.cpp" />
     <ClCompile Include="..\Editor\Private\Commands\EditorCommands.cpp" />

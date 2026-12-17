@@ -246,6 +246,7 @@ namespace Faro::Editor
             {
                 Theme::DrawFocusFrame(Dc, Client, 1, EThemeColor::Border);
             }
+            OnPaint(Dc);
             EndPaint(Hwnd, &Paint);
             return 0;
         }

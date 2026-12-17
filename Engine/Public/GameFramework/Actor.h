@@ -32,6 +32,7 @@
 #include "Math/Transform.h"
 #include "Math/Vector3.h"
 #include "Object/Object.h"
+#include "PropertyUnits.h"
 
 namespace Faro
 {
@@ -59,9 +60,12 @@ namespace Faro
                                      "Objeto que vive en un nivel, tiene posición y se compone de componentes."))
     public:
         // --- Propiedades reflejadas (se guardan en el nivel) -------------------------------
-        FARO_PROPERTY("Transformación", FVector3, Location, .Tooltip(FARO_TEXT("Actor", "Location.Tooltip", "Posición en centímetros.")));
-        FARO_PROPERTY("Transformación", FRotator, Rotation, .Tooltip(FARO_TEXT("Actor", "Rotation.Tooltip", "Orientación en grados.")));
-        FARO_PROPERTY("Transformación", FVector3, Scale, .Tooltip(FARO_TEXT("Actor", "Scale.Tooltip", "Escala en cada eje."))) = FVector3::One;
+        FARO_PROPERTY("Transformación", FVector3, Location, .Units(PropertyUnits::Centimeters()).Step(10)
+                      .Tooltip(FARO_TEXT("Actor", "Location.Tooltip", "Posición en centímetros.")));
+        FARO_PROPERTY("Transformación", FRotator, Rotation, .Units(PropertyUnits::Degrees()).Step(5)
+                      .Tooltip(FARO_TEXT("Actor", "Rotation.Tooltip", "Orientación en grados.")));
+        FARO_PROPERTY("Transformación", FVector3, Scale, .Min(0.01).Step(0.1)
+                      .Tooltip(FARO_TEXT("Actor", "Scale.Tooltip", "Escala en cada eje."))) = FVector3::One;
         FARO_PROPERTY("Tick", bool, bCanEverTick, .Tooltip(FARO_TEXT("Actor", "bCanEverTick.Tooltip", "Si es falso, el actor nunca hace tick."))) = true;
         FARO_PROPERTY("Tick", ETickGroup, TickGroup, .Tooltip(FARO_TEXT("Actor", "TickGroup.Tooltip", "Momento del fotograma en que hace tick."))) =
             ETickGroup::DuringPhysics;
@@ -130,6 +134,8 @@ namespace Faro
         void DetachFromActor();
 
         void AddReferencedObjects(FReferenceCollector& Collector) override;
+        // Location, Rotation y Scale se aplican a la raíz (si no, la siguiente sincronización los pisaría).
+        void PostEditChangeProperty(FName PropertyName) override;
 
         // Activa o pausa el tick sin destruir (además de bCanEverTick).
         void SetActorTickEnabled(bool bEnabled) noexcept { bTickEnabled = bEnabled; }

@@ -8,6 +8,7 @@
 
 #include "Camera.h"
 #include "Components/SceneComponent.h"
+#include "PropertyUnits.h"
 
 namespace Faro
 {
@@ -24,12 +25,16 @@ namespace Faro
                       .Tooltip(FARO_TEXT("Componente", "ProjectionMode.Tooltip", "Perspectiva (con profundidad) u ortográfica (plana)."))) =
             ECameraProjectionMode::Perspective;
         FARO_PROPERTY("Cámara", float, FieldOfView,
+                      .Units(PropertyUnits::Degrees())
                       .Range(5, 170).Step(1).Tooltip(FARO_TEXT("Componente", "FieldOfView.Tooltip", "Ángulo de visión vertical en grados."))) = 60.0f;
         FARO_PROPERTY("Cámara", float, OrthoHeight,
+                      .Units(PropertyUnits::Centimeters()).Step(10)
                       .Min(1).Tooltip(FARO_TEXT("Componente", "OrthoHeight.Tooltip", "Alto visible en centímetros (solo ortográfica)."))) = 200.0f;
         FARO_PROPERTY("Cámara", float, NearClip,
+                      .Units(PropertyUnits::Centimeters())
                       .Min(0.01f).Tooltip(FARO_TEXT("Componente", "NearClip.Tooltip", "Distancia mínima visible en centímetros."))) = 1.0f;
         FARO_PROPERTY("Cámara", float, FarClip,
+                      .Units(PropertyUnits::Centimeters()).Step(100)
                       .Min(1).Tooltip(FARO_TEXT("Componente", "FarClip.Tooltip", "Distancia máxima visible en centímetros."))) = 10000.0f;
 
         [[nodiscard]] Renderer::FCamera GetCameraView() const;

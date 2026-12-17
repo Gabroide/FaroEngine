@@ -70,6 +70,11 @@
     <ClCompile Include="Private\Dialogs\PreferencesDialog.cpp" />
     <ClCompile Include="Private\Panels\ViewportPanel.cpp" />
     <ClCompile Include="Private\Panels\OutlinerPanel.cpp" />
+    <ClCompile Include="Private\Dialogs\AssetPickerDialog.cpp" />
+    <ClCompile Include="Private\Dialogs\ColorDialog.cpp" />
+    <ClCompile Include="Private\Details\ColorText.cpp" />
+    <ClCompile Include="Private\Details\DetailsModel.cpp" />
+    <ClCompile Include="Private\Panels\DetailsPanel.cpp" />
     <ClCompile Include="Private\Panels\ContentBrowserPanel.cpp" />
     <ClCompile Include="Private\Panels\OutputLogPanel.cpp" />
   </ItemGroup>
@@ -81,6 +86,10 @@
     <ClInclude Include="Private\Viewport\SceneDescription.h" />
     <ClInclude Include="Private\Dialogs\TransformDialog.h" />
     <ClInclude Include="Private\Dialogs\FindActorDialog.h" />
+    <ClInclude Include="Private\Dialogs\AssetPickerDialog.h" />
+    <ClInclude Include="Private\Dialogs\ColorDialog.h" />
+    <ClInclude Include="Private\Details\ColorText.h" />
+    <ClInclude Include="Private\Details\DetailsModel.h" />
     <ClInclude Include="Private\EditorContext.h" />
     <ClInclude Include="Private\EditorMainWindow.h" />
     <ClInclude Include="Private\Commands\EditorCommands.h" />

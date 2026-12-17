@@ -23,6 +23,7 @@
 
 #include "Delegate.h"
 #include "GameFramework/Actor.h"
+#include "PropertyUnits.h"
 
 namespace Faro
 {
@@ -42,9 +43,11 @@ namespace Faro
         AController();
 
         FARO_PROPERTY("Control", float, MinPitch,
+                      .Units(PropertyUnits::Degrees())
                       .Range(-89.0, 0.0).Tooltip(FARO_TEXT("Controller", "MinPitch.Tooltip", "Inclinación mínima de la vista, en grados (mirar abajo)."))) =
             -70.0f;
         FARO_PROPERTY("Control", float, MaxPitch,
+                      .Units(PropertyUnits::Degrees())
                       .Range(0.0, 89.0).Tooltip(FARO_TEXT("Controller", "MaxPitch.Tooltip", "Inclinación máxima de la vista, en grados (mirar arriba)."))) =
             50.0f;
 
@@ -89,12 +92,15 @@ namespace Faro
 
         // --- Opciones de la vista (se exponen para la futura pantalla de opciones, 12D) --------
         FARO_PROPERTY("Entrada", float, MouseSensitivity,
+                      .Step(0.05)
                       .Range(0.05, 10.0).Tooltip(FARO_TEXT("Controller", "MouseSensitivity.Tooltip", "Grados por unidad de la acción Mirar (ratón)."))) =
             1.5f;
         FARO_PROPERTY("Entrada", float, LookYawRate,
+                      .Units(PropertyUnits::DegreesPerSecond()).Step(10)
                       .Range(10.0, 720.0).Tooltip(FARO_TEXT("Controller", "LookYawRate.Tooltip", "Giro horizontal con palanca o teclas, en grados por segundo."))) =
             120.0f;
         FARO_PROPERTY("Entrada", float, LookPitchRate,
+                      .Units(PropertyUnits::DegreesPerSecond()).Step(10)
                       .Range(10.0, 720.0).Tooltip(FARO_TEXT("Controller", "LookPitchRate.Tooltip", "Giro vertical con palanca o teclas, en grados por segundo."))) =
             80.0f;
         FARO_PROPERTY("Entrada", bool, bInvertLookY,
@@ -105,9 +111,11 @@ namespace Faro
                       .Tooltip(FARO_TEXT("Controller", "bMouseLookEnabled.Tooltip", "Si es falso, mover el ratón no gira la vista."))) = true;
         // Zona muerta por fotograma de la acción Mirar (unidades de la acción): filtra temblores pequeños.
         FARO_PROPERTY("Entrada", float, MouseLookDeadZone,
+                      .Step(0.05)
                       .Range(0.0, 5.0).Tooltip(FARO_TEXT("Controller", "MouseLookDeadZone.Tooltip",
                                                          "Movimiento mínimo del ratón por fotograma para girar la vista."))) = 0.15f;
         FARO_PROPERTY("Entrada", float, DefaultViewPitch,
+                      .Units(PropertyUnits::Degrees())
                       .Range(-89.0, 89.0).Tooltip(FARO_TEXT("Controller", "DefaultViewPitch.Tooltip", "Inclinación al centrar la cámara, en grados."))) =
             -15.0f;
 

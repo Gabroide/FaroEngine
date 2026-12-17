@@ -459,3 +459,23 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Audio provisional**: tonos senoidales XAudio2 (voz mono por tono, paneo con la matriz de salida, envolvente
   contra chasquidos), arranque perezoso, mudo sin dispositivo. Lo sustituirá el sistema de audio de la etapa 10.
   Tres preferencias apagadas de serie y subordinadas a `bUiSounds`; cada sonido acompaña a un texto.
+
+### Etapa 07A — Detalles por reflexión
+- **Modelo sin ventanas** (`Editor/Private/Details/DetailsModel.h/.cpp`, también en Tests): `FDetailsModel::SetActor`
+  recorre las propiedades del actor y de sus componentes y produce filas (`FDetailsRow`: objeto débil + ruta de propiedades
+  e índices). Las estructuras se aplanan (X/Y/Z, cabeceo/guiñada/alabeo, campos anidados) y las listas añaden una fila por
+  elemento. La ruta se resuelve en cada lectura o escritura: si el objeto o el elemento ya no existe, falla con un
+  mensaje. El panel solo crea controles, uno por `EDetailsEditor`.
+- **Metadatos**: `FPropertyMeta` gana `AssetExtensions("gltf;glb;obj")`; las unidades comunes están en
+  `Engine/Public/PropertyUnits.h`. Los nombres traducidos salen de la tabla (espacio = clase, clave = propiedad); una
+  prueba falla si a una propiedad de actor o componente le falta el suyo en español o en inglés.
+- **Aplicar un cambio**: escribir una propiedad por reflexión no ejecuta sus funciones `Set*`; después se llama a
+  `UObject::PostEditChangeProperty(Nombre)`, que cada clase redefine (el actor mueve su raíz, el componente propaga su
+  transformación). Es también el punto donde 07B registrará el cambio para deshacer.
+- **Valores de serie**: se comparan con una instancia recién creada de la clase (`FDetailsDefaults`), con los componentes
+  que pone su constructor.
+- **Selección**: el panel pregunta en su `Tick` (`FEditorContext::GetSelectedActors`) y avisa con `OnActorEdited`; así no
+  hay suscripciones que mantener al recrear paneles. Si el actor nuevo tiene la misma firma de filas, se reutilizan los
+  controles.
+- **`FEditorPanel::HandleEscape`**: Esc se ofrece al panel con el foco antes de buscar una orden (descartar lo escrito);
+  si no lo usa, sigue siendo «volver al viewport».

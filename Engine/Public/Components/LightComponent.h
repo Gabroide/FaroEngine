@@ -10,6 +10,7 @@
 #pragma once
 
 #include "Components/SceneComponent.h"
+#include "PropertyUnits.h"
 #include "Lighting.h"
 #include "Math/Color.h"
 
@@ -33,11 +34,14 @@ namespace Faro
         FARO_PROPERTY("Luz", float, Intensity,
                       .Min(0).Step(0.1f).Tooltip(FARO_TEXT("Componente", "Intensity.Tooltip", "Brillo de la luz."))) = 1.0f;
         FARO_PROPERTY("Luz", float, AttenuationRadius,
+                      .Units(PropertyUnits::Centimeters()).Step(10)
                       .Min(1).Tooltip(FARO_TEXT("Componente", "AttenuationRadius.Tooltip",
                                                 "Distancia en centímetros a la que la luz se apaga del todo (puntual y foco)."))) = 1000.0f;
         FARO_PROPERTY("Luz", float, InnerConeAngle,
+                      .Units(PropertyUnits::Degrees())
                       .Range(0, 89).Tooltip(FARO_TEXT("Componente", "InnerConeAngle.Tooltip", "Semiángulo con luz plena, en grados (foco)."))) = 20.0f;
         FARO_PROPERTY("Luz", float, OuterConeAngle,
+                      .Units(PropertyUnits::Degrees())
                       .Range(1, 89).Tooltip(FARO_TEXT("Componente", "OuterConeAngle.Tooltip", "Semiángulo donde la luz se apaga, en grados (foco)."))) = 30.0f;
         FARO_PROPERTY("Luz", bool, bCastShadows,
                       .Tooltip(FARO_TEXT("Componente", "bCastShadows.Tooltip", "Si es verdadero, proyecta sombras (solo el sol, por ahora)."))) = true;

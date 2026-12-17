@@ -18,6 +18,7 @@
 #pragma once
 
 #include "Components/SceneComponent.h"
+#include "PropertyUnits.h"
 
 namespace Faro
 {
@@ -31,10 +32,13 @@ namespace Faro
         USpringArmComponent();
 
         FARO_PROPERTY("Brazo", float, TargetArmLength,
+                      .Units(PropertyUnits::Centimeters()).Step(10)
                       .Min(0).Tooltip(FARO_TEXT("Componente", "TargetArmLength.Tooltip", "Longitud del brazo en centímetros."))) = 300.0f;
         FARO_PROPERTY("Brazo", FVector3, SocketOffset,
+                      .Units(PropertyUnits::Centimeters()).Step(10)
                       .Tooltip(FARO_TEXT("Componente", "SocketOffset.Tooltip", "Desplazamiento del extremo, en los ejes del brazo.")));
         FARO_PROPERTY("Brazo", FVector3, TargetOffset,
+                      .Units(PropertyUnits::Centimeters()).Step(10)
                       .Tooltip(FARO_TEXT("Componente", "TargetOffset.Tooltip", "Desplazamiento del origen, en los ejes del mundo.")));
         FARO_PROPERTY("Retardo", bool, bEnableCameraLag,
                       .Tooltip(FARO_TEXT("Componente", "bEnableCameraLag.Tooltip", "Si es verdadero, el extremo sigue al origen con suavidad."))) = false;
@@ -55,6 +59,9 @@ namespace Faro
 
         // Coloca el extremo en el sitio deseado al instante (tras un teletransporte, por ejemplo).
         void ResetLag();
+
+        // Al editar la longitud o los desplazamientos, los hijos se recolocan en el acto.
+        void PostEditChangeProperty(FName PropertyName) override;
 
     protected:
         void OnRegister() override;

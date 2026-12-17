@@ -135,6 +135,27 @@ namespace Faro
         }
     }
 
+    void AActor::PostEditChangeProperty(FName PropertyName)
+    {
+        Super::PostEditChangeProperty(PropertyName);
+        // Copias: los Set... sincronizan estas mismas variables mientras se ejecutan.
+        if (PropertyName == FName("Location"))
+        {
+            const FVector3 NewLocation = Location;
+            SetActorLocation(NewLocation);
+        }
+        else if (PropertyName == FName("Rotation"))
+        {
+            const FRotator NewRotation = Rotation;
+            SetActorRotation(NewRotation);
+        }
+        else if (PropertyName == FName("Scale"))
+        {
+            const FVector3 NewScale = Scale;
+            SetActorScale3D(NewScale);
+        }
+    }
+
     void AActor::SyncPropertiesFromRoot()
     {
         const FTransform& World = RootComponent->GetComponentTransform();

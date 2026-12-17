@@ -311,6 +311,81 @@ namespace Faro::Editor
                        .Context = ViewportEditContext,
                        .Execute = Edit(EViewportEditAction::FindActor),
                        .CanExecute = CanEdit(EViewportEditAction::FindActor)});
+
+        // Panel Detalles (07A). Los atajos valen con el foco en el panel; desde el menú o la paleta
+        // funcionan siempre, y primero muestran el panel y le dan el foco.
+        AddMenu("Editar", "Editar.Detalles", FARO_TEXT("Editor", "MenuDetalles", "Detalles del act&or"));
+        struct FDetailsCommand
+        {
+            const char* Id;
+            FText Label;
+            FText Description;
+            FKeyChord DefaultChord;
+            EDetailsAction Action;
+            bool bAllowRepeat = false;
+            bool bNativeChord = false;
+        };
+        const FDetailsCommand DetailsCommands[] = {
+            {"Detalles.Buscar", FARO_TEXT("Editor", "MenuDetBuscar", "&Buscar propiedad"),
+             FARO_TEXT("Editor", "DescDetBuscar", "Lleva al cuadro de búsqueda del panel Detalles."), Chord('F', Ctrl), EDetailsAction::Search},
+            {"Detalles.SoloModificadas", FARO_TEXT("Editor", "MenuDetSoloModificadas", "Solo modi&ficadas"),
+             FARO_TEXT("Editor", "DescDetSoloModificadas", "Muestra solo las propiedades con un valor distinto del de serie."), Chord('M', Ctrl),
+             EDetailsAction::ToggleOnlyModified},
+            {"Detalles.Restablecer", FARO_TEXT("Editor", "MenuDetRestablecer", "&Restablecer valor"),
+             FARO_TEXT("Editor", "DescDetRestablecer", "Devuelve su valor de serie a la propiedad con el foco."), Chord('R', Ctrl),
+             EDetailsAction::ResetValue},
+            {"Detalles.CategoriaSiguiente", FARO_TEXT("Editor", "MenuDetCategoriaSiguiente", "Categoría &siguiente"),
+             FARO_TEXT("Editor", "DescDetCategoriaSiguiente", "Lleva el foco a la cabecera de la categoría siguiente."), Chord(VK_NEXT, Ctrl),
+             EDetailsAction::NextCategory, true},
+            {"Detalles.CategoriaAnterior", FARO_TEXT("Editor", "MenuDetCategoriaAnterior", "Categoría &anterior"),
+             FARO_TEXT("Editor", "DescDetCategoriaAnterior", "Lleva el foco a la cabecera de la categoría anterior."), Chord(VK_PRIOR, Ctrl),
+             EDetailsAction::PreviousCategory, true},
+            {"Detalles.PlegarTodo", FARO_TEXT("Editor", "MenuDetPlegar", "P&legar todas las categorías"),
+             FARO_TEXT("Editor", "DescDetPlegar", "Pliega todas las categorías: solo quedan sus cabeceras."), Chord(VK_UP, Ctrl | Shift),
+             EDetailsAction::CollapseAll},
+            {"Detalles.DesplegarTodo", FARO_TEXT("Editor", "MenuDetDesplegar", "&Desplegar todas las categorías"),
+             FARO_TEXT("Editor", "DescDetDesplegar", "Despliega todas las categorías y muestra sus propiedades."), Chord(VK_DOWN, Ctrl | Shift),
+             EDetailsAction::ExpandAll},
+            // Las teclas las resuelve el propio cuadro de texto.
+            {"Detalles.Cortar", FARO_TEXT("Editor", "MenuDetCortar", "&Cortar"),
+             FARO_TEXT("Editor", "DescDetCortar", "Corta el texto seleccionado del campo con el foco."), Chord('X', Ctrl), EDetailsAction::CutText,
+             false, true},
+            {"Detalles.Copiar", FARO_TEXT("Editor", "MenuDetCopiar", "Cop&iar"),
+             FARO_TEXT("Editor", "DescDetCopiar", "Copia el texto seleccionado del campo con el foco."), Chord('C', Ctrl), EDetailsAction::CopyText,
+             false, true},
+            {"Detalles.Pegar", FARO_TEXT("Editor", "MenuDetPegar", "P&egar"),
+             FARO_TEXT("Editor", "DescDetPegar", "Pega el texto del portapapeles en el campo con el foco."), Chord('V', Ctrl),
+             EDetailsAction::PasteText, false, true},
+        };
+        for (const FDetailsCommand& Details : DetailsCommands)
+        {
+            const EDetailsAction Action = Details.Action;
+            FCommandInfo Command{.Id = Details.Id,
+                                   .Label = Details.Label,
+                                   .Description = Details.Description,
+                                   .DefaultChord = Details.DefaultChord,
+                                   .Context = FName("Details"),
+                                   .bAllowRepeat = Details.bAllowRepeat,
+                                   .bNativeChord = Details.bNativeChord,
+                                   .Execute =
+                                       [this, Action]
+                                   {
+                                       if (GetActiveContext() != FName("Details"))
+                                       {
+                                           GoToPanel(EEditorPanelId::Details);
+                                       }
+                                       if (Context.DetailsAction)
+                                       {
+                                           Context.DetailsAction(Action);
+                                       }
+                                   },
+                                   .CanExecute = [this, Action] { return Context.CanDetailsAction && Context.CanDetailsAction(Action); }};
+            if (Action == EDetailsAction::ToggleOnlyModified)
+            {
+                Command.IsChecked = [this] { return Context.IsDetailsOnlyModified && Context.IsDetailsOnlyModified(); };
+            }
+            Add("Editar.Detalles", std::move(Command));
+        }
         Commands.AddMenuSeparator("Editar");
         Add("Editar", {.Id = "Editar.Preferencias",
                        .Label = FARO_TEXT("Editor", "MenuPreferencias", "&Preferencias..."),
@@ -794,6 +869,25 @@ namespace Faro::Editor
         Commands.AddSubmenu("Viewport", "Ver.Tamano");
         Commands.AddMenuSeparator("Viewport");
         Commands.AddMenuCommand("Viewport", "Herramientas.Paleta");
+
+        // Menú contextual de Detalles (07A): actúa sobre la fila pulsada o con el foco.
+        Commands.AddMenu("Details", FText());
+        Commands.AddMenuCommand("Details", "Detalles.Cortar");
+        Commands.AddMenuCommand("Details", "Detalles.Copiar");
+        Commands.AddMenuCommand("Details", "Detalles.Pegar");
+        Commands.AddMenuSeparator("Details");
+        Commands.AddMenuCommand("Details", "Detalles.Restablecer");
+        Commands.AddMenuSeparator("Details");
+        Commands.AddMenuCommand("Details", "Detalles.Buscar");
+        Commands.AddMenuCommand("Details", "Detalles.SoloModificadas");
+        Commands.AddMenuCommand("Details", "Detalles.PlegarTodo");
+        Commands.AddMenuCommand("Details", "Detalles.DesplegarTodo");
+        Commands.AddMenuSeparator("Details");
+        Commands.AddSubmenu("Details", "Ver.Mover");
+        Commands.AddMenuCommand("Details", "Ver.OcultarActivo");
+        Commands.AddSubmenu("Details", "Ver.Tamano");
+        Commands.AddMenuSeparator("Details");
+        Commands.AddMenuCommand("Details", "Herramientas.Paleta");
     }
 
     void FEditorMainWindow::LoadShortcuts()

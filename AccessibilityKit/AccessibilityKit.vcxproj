@@ -45,6 +45,7 @@
     <ClInclude Include="Public\AccessibilityKitModule.h" />
     <ClInclude Include="Public\AccessibleControls.h" />
     <ClInclude Include="Public\AccessibleSplitter.h" />
+    <ClInclude Include="Public\AccessibleExpander.h" />
     <ClInclude Include="Public\AccessibleWindowRoot.h" />
     <ClInclude Include="Public\AccessibleScene.h" />
     <ClInclude Include="Public\Announcer.h" />
@@ -53,6 +54,7 @@
     <ClCompile Include="Private\AccessibilityKitModule.cpp" />
     <ClCompile Include="Private\AccessibleControls.cpp" />
     <ClCompile Include="Private\AccessibleSplitter.cpp" />
+    <ClCompile Include="Private\AccessibleExpander.cpp" />
     <ClCompile Include="Private\AccessibleWindowRoot.cpp" />
     <ClCompile Include="Private\AccessibleScene.cpp" />
     <ClCompile Include="Private\Announcer.cpp" />

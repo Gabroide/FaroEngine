@@ -4,17 +4,17 @@
 > si crece, resume las etapas antiguas en una línea cada una.
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **07A**.
+Ninguna en curso. Siguiente: **07B**.
 
 ## Etapas completadas
 - **00–02B** — Solución, Core (tipos, memoria, matemáticas, cadenas, JSON, reflexión, VFS) y Plataforma (ventana, bucle, jobs, entrada).
 - **03A–03C** — Editor Win32: paneles, Comandos/atajos/paleta, anuncios, Preferencias, F1 contextual. Revisión a11y.
 - **04A–04C** — Renderer D3D11: shaders en caliente, glTF/OBJ, PBR, sombras, cielo, vistas, post-proceso accesible. Revisión a11y.
 - **05A–05C** — Framework: UObject+GC, mundo, actores, componentes, delegados, GameMode/Pawn/Character. Revisión a11y.
-- **06A–06B** — Viewport: selección por IDs, gizmos, cámara con ratón; edición solo con teclado (Tab, Ctrl+F, pasos,
-  Ctrl+T, Alt+flechas, Alt+1..7, duplicar, agrupar, suelo/superficie). Revisión a11y.
-- **06C** — Viewport III: actores como hijos UIA (lista, SelectionItem), Ctrl+Mayús+D/I describen escena y selección
-  con direcciones respecto a la cámara, avisos de solape, sonidos XAudio2 opcionales. Revisión a11y. 207 pruebas.
+- **06A–06C** — Viewport: selección por IDs, gizmos, cámara; edición solo con teclado; actores como hijos UIA,
+  descripciones habladas (Ctrl+Mayús+D/I), avisos de solape y sonidos opcionales. Revisión a11y.
+- **07A** — Detalles por reflexión: un campo por propiedad del actor principal y sus componentes, categorías plegables,
+  búsqueda, «Solo modificadas», restablecer, diálogos de color y de archivo. Revisión a11y. 215 pruebas.
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes, rutas `Binaries/` e `Intermediate/`), `.editorconfig`.
@@ -38,23 +38,23 @@ Ninguna en curso. Siguiente: **07A**.
   `PostProcess.h`. Shaders `Content/Shaders/{Basic,MeshPBR,ShadowDepth,Sky,PostProcess}.hlsl` →
   `Binaries/<p>/<c>/Shaders/<Nombre>_VS.cso`/`_PS.cso` (bloque `CustomBuild` en `Renderer.vcxproj`; copiarlo).
 - Content/Meshes: `Muestra.gltf/.bin`, `Muestra_Torre.png` (generados por `tools/generar_muestra_gltf.py`).
-- AccessibilityKit/Public: `AccessibleWindowRoot.h`, `AccessibleScene.h`, `AccessibleSplitter.h`, `AccessibleControls.h`, `Announcer.h`.
+- AccessibilityKit/Public: `AccessibleWindowRoot.h`, `AccessibleScene.h`, `Accessible{Splitter,Expander,Controls}.h`, `Announcer.h`.
 - Content: `Localization/es.json`, `en.json` (espacios `Plataforma`, `Editor`, `Accesibilidad`, `Renderer`, `Runtime`…).
 - Editor/Private/Viewport (06A–06C, puros, también en Tests): `ViewportView.h`, `Gizmo`, `EditorWorld`, `KeyboardEdit`,
   `SceneDescription`. AccessibilityKit `AccessibleScene.h`; Audio `AudioCues.h` (XAudio2, provisional hasta 10).
   Renderer: `OverlayRenderer.h` (`Overlay.hlsl`), `PickingPass.h` (`Picking.hlsl`).
+- Editor/Private/Details (07A, puros, también en Tests): `DetailsModel`, `ColorText`. Engine/Public `PropertyUnits.h`.
 - Editor/Private: `EditorMain.cpp` (bucle `PeekMessage` + `Tick` + `MsgWaitForMultipleObjectsEx`), `EditorContext.h`,
   `EditorMainWindow.h/.cpp` (`Tick`), `Layout/EditorLayout`, `Panels/EditorPanel` (virtual `Tick(dt)` → espera en ms),
-  `Panels/{Viewport,Outliner,ContentBrowser,OutputLog}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`,
-  `Commands/{EditorCommands,CommandPalette}`, `Dialogs/{TextViewer,Preferences,FindActor,Transform}Dialog`, `Preferences/{EditorPreferences,EditorTheme}`.
+  `Panels/{Viewport,Outliner,Details,ContentBrowser,OutputLog}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`,
+  `Commands/{EditorCommands,CommandPalette}`, `Dialogs/{TextViewer,Preferences,FindActor,Transform,Color,AssetPicker}Dialog`, `Preferences/{EditorPreferences,EditorTheme}`.
   Config en `Saved/Config/{EditorLayout,EditorAccessibility}.json`. `Editor.exe --exportar-atajos <archivo.md>`.
 - Runtime: `RuntimeMain.cpp` (ventana hija de escena + franja GDI, F5 pausa, F7 estado), `InputDemo.h/.cpp`, `GameDemo.h/.cpp`.
 - Tests/Private: `TestsMain.cpp`, `TestFramework.h/.cpp`, `*Tests.cpp` (… `RendererTests`, `MeshTests`, `LightingTests` con WARP). Tests compila
   directamente `EditorLayout.cpp`, `EditorCommands.cpp`, `EditorPreferences.cpp` y `Announcer.cpp`.
 
 ## APIs públicas relevantes
-- `FARO_DEBUG/DEVELOPMENT/RELEASE` (0/1), `FARO_CONFIG_NAME`. `int8`…`uint64`, `check`, `ensure`, `verify`.
-- `FARO_DECLARE/DEFINE_LOG_CATEGORY`, `FARO_LOG(Cat, Nivel, Fmt, ...)`; sinks consola, archivo, memoria.
+- `FARO_DEBUG/DEVELOPMENT/RELEASE` (0/1), `check`, `ensure`, `verify`, `FARO_LOG(Cat, Nivel, Fmt, ...)`; sinks consola, archivo, memoria.
 - `FMemory`, `FLinearAllocator`, `TPoolAllocator<T>`. Matemáticas en `Faro::` (`FVector*`, `FQuat`, `FMatrix44` filas
   y V·M, `FTransform`, `FColor` BGRA, `FLinearColor::ContrastRatio`). Pruebas `FARO_TEST/EXPECT/EXPECT_NEAR`.
 - `FString`, `FName`, `FText` (`FARO_TEXT(Ns, Clave, Fuente)`), `FTextLocalization`, `FJsonValue`, `FPaths`.
@@ -91,6 +91,9 @@ Ninguna en curso. Siguiente: **07A**.
   SelectWithGroup`; preferencias `ViewportTraversal/Move/Rotate/ScaleStep` + `NearestStep`; `EViewPreset::Bottom/Back/LeftSide`.
 - Editor 06C: `FAccessibleScene` + `ISceneItemSource`; `FSceneCamera`, `FSceneActorInfo`, `Describe{Offset,Distance,Scene,
   SelectionDetails,OverlapChange}`, `BoxesOverlap`, `ComputeSpatialCue`; `Audio::FAudioCues`; prefs `bViewport*Sound`.
+- Editor 07A: `FDetailsModel` (`SetActor`, `SetFromText/Bool/Choice/Color`, `StepNumber`, `ResetToDefault`, `Filter`), `RunColorDialog`,
+  `RunAssetPickerDialog`, `FAccessibleExpander`, `FEditorPanel::HandleEscape/OnPaint`; contexto `GetSelectedActors/OnActorEdited/
+  DetailsAction`. `UObject::PostEditChangeProperty` (tras escribir por reflexión), `FPropertyMeta::AssetExtensions`.
 - Editor (privado): `FEditorLayout`, `FEditorPanel` (`Tick`), `FEditorContext` (`Announce`, `bViewportAnimationPaused`,
   `ViewportCamera(EViewportCameraAction)`, `HasViewportCamera`, `IsViewportOrthographic`, `IsViewportViewActive`,
   `Preferences`, `SavePreferences`, `RedrawViewport`, `DescribeViewportPerformance`),
@@ -100,14 +103,11 @@ Ninguna en curso. Siguiente: **07A**.
 ## Decisiones de diseño
 - Toolset v145, SDK 10.0; bibliotecas estáticas, GUID fijos; `Faro.props` tras `Microsoft.Cpp.props`; solo
   `Public/` de dependencias declaradas. `/utf-8`, `/Zc:preprocessor`, `UNICODE`, avisos como errores también al enlazar.
-- `Faro::<Modulo>` para funciones libres; checks en Debug/Development; memoria rastreada solo en Debug.
-- Ejes X delante, Y derecha, Z arriba; cm; grados; matrices por filas. Registro en frases legibles en voz
-  alta; UTF-8 (UTF-16 solo en la frontera Win32); idioma por defecto "es".
+- Checks en Debug/Development; memoria rastreada solo en Debug. Ejes X delante, Y derecha, Z arriba; cm; grados; matrices por filas. UTF-8 (UTF-16 solo en la frontera Win32); idioma "es".
 - Reflexión por `__COUNTER__` + sobrecargas `FaroMember(TMemberIndex<N>)`. Serialización: enums por nombre.
 - Rutas virtuales UTF-8 que empiezan por el punto de montaje; se rechazan `..` y `:`.
 - Job system: cola única con mutex. `FFrameTimer` puro; paso fijo 60 Hz. Pantalla completa sin bordes.
-- Platform no depende de AccessibilityKit: la UIA entra por `FWindow::SetMessageHook`.
-- Entrada: dispositivos en Platform, Input Mapping en Engine; Raw Input sin `RIDEV_NOLEGACY`.
+- Platform no depende de AccessibilityKit (`FWindow::SetMessageHook`). Entrada: dispositivos en Platform, Input Mapping en Engine; Raw Input sin `RIDEV_NOLEGACY`.
 - Editor: bucle `PreTranslateMessage` → `IsDialogMessageW` → despacho → `TrackFocus`; orden Z = orden de Tab;
   comandos con id Win32 41000 + índice; atajos JSON invariantes; anuncios: decisión pura (`FAnnouncer::Process`)
   separada de la salida UIA; alto contraste de Windows manda sobre el esquema; tema = estado de proceso (`Theme::`).
@@ -127,6 +127,8 @@ Ninguna en curso. Siguiente: **07A**.
   `FEditorWorld`; pasos de listas fijas, fino = 1/10; transformación exacta solo al principal.
 - Viewport (06C): hijos UIA en orden del nivel, `UseComThreading` (UI STA), ids por contador, caché 250 ms; eventos
   solo en `SyncAccessibility`; direcciones delante/derecha/encima en orden fijo; sonidos apagados de serie.
+- Detalles (07A): modelo puro (filas = objeto débil + ruta) y panel que solo crea controles nativos; se reutilizan si coincide
+  la firma; la selección se consulta en `Tick`. Intro o salir aplica, Esc descarta; valor no válido no atrapa el foco.
 
 ## Deuda técnica / pendientes
 - El registro usa `std::string` internamente. `FARO_IMPLEMENT_*` en una `.lib` no se ejecuta si nadie usa ese `.obj`.
@@ -134,16 +136,15 @@ Ninguna en curso. Siguiente: **07A**.
 - `/Game` sin montar; `TArray` fuera de `FMemory`; ningún exe escribe registro; `FTransform` no uniforme inexacto; nada seguro entre hilos.
 - Runtime: texto de la franja en GDI (hasta DirectWrite) y se recorta si la ventana es pequeña; F11/Alt+Intro, F2-F7
   no son Comandos; no usa `FAnnouncer`; textos anteriores a 04A y `Describe` aún no son `FText`. Sin prueba con lectores.
-- Entrada: sin UI de remapeo (12D); nombres en `FString`; letras por VK; sin acordes; un jugador.
-- Editor (03A–03C): sin paneles flotantes; idioma no cambia en vivo; paleta/visor sin `WM_DPICHANGED`; esquema oscuro parcial.
+- Entrada: sin UI de remapeo (12D); letras por VK; sin acordes. Editor (03A–03C): sin paneles flotantes; idioma no cambia en vivo; paleta/visor sin `WM_DPICHANGED`; esquema oscuro parcial.
 - Renderer (04A–04C): un dispositivo por viewport; sin sRGB/MSAA/skinning; cgltf con `fopen`; carga en hilo de UI; una luz con
   sombra; luces y cielo sin UI. Bajas a11y: plurales, atajos de una letra, grupos excluyentes como casillas.
 - Framework (05A–05C): referencias entre actores no se guardan; GC sin incremental; sin colisión ni física (09); un jugador;
   el Runtime dibuja todo con la muestra; «mirar con ratón» no se guarda; mnemónicos en inglés.
-- Viewport (06A): mallas = la muestra; sin deshacer; nivel solo en memoria; Outliner y Detalles sin sincronizar;
+- Viewport (06A): mallas = la muestra; sin deshacer; nivel solo en memoria; Outliner sin sincronizar;
   Mover/Rotar/Escalar como casillas; un cursor para todas las asas; rejilla fija (10 cm, 15°, 0,25).
-- Viewport (06B): Ctrl+T solo al principal; grupos sin guardar; superficie por cajas; trasera sin letra; sin deshacer.
-- Viewport (06C): ids UIA por puntero hasta sincronizar; audio sin recuperación de dispositivo; tono de solape grave;
+- Viewport (06B–06C): Ctrl+T solo al principal; grupos sin guardar; superficie por cajas; trasera sin letra; ids UIA por puntero hasta sincronizar; audio sin recuperación de dispositivo; tono de solape grave;
   plurales fijos; ayuda con atajos escritos a mano; sin comprobar si «Imagen de la escena» sigue en el árbol UIA.
-- Pendiente (03A–06C): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
+- Detalles (07A): sin deshacer (07B); solo el principal; la malla elegida no se dibuja; listas solo por el final; sin crear luces.
+- Pendiente (03A–07A): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
   ver el giro con animaciones activadas (en el equipo de desarrollo están reducidas); 60 FPS con Ctrl+Mayús+R en GPU real.

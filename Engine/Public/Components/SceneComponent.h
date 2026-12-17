@@ -22,6 +22,7 @@
 #pragma once
 
 #include "Components/ActorComponent.h"
+#include "PropertyUnits.h"
 #include "Containers/Array.h"
 #include "Delegate.h"
 #include "Math/Transform.h"
@@ -47,10 +48,13 @@ namespace Faro
                                      "Componente con posición, rotación y escala. Se engancha a otros y se mueve con ellos."))
     public:
         FARO_PROPERTY("Transformación", FVector3, RelativeLocation,
+                      .Units(PropertyUnits::Centimeters()).Step(10)
                       .Tooltip(FARO_TEXT("Componente", "RelativeLocation.Tooltip", "Posición respecto al padre, en centímetros.")));
         FARO_PROPERTY("Transformación", FRotator, RelativeRotation,
+                      .Units(PropertyUnits::Degrees()).Step(5)
                       .Tooltip(FARO_TEXT("Componente", "RelativeRotation.Tooltip", "Orientación respecto al padre, en grados.")));
         FARO_PROPERTY("Transformación", FVector3, RelativeScale3D,
+                      .Min(0.01).Step(0.1)
                       .Tooltip(FARO_TEXT("Componente", "RelativeScale3D.Tooltip", "Escala respecto al padre."))) = FVector3::One;
         FARO_PROPERTY("Representación", bool, bVisible,
                       .Tooltip(FARO_TEXT("Componente", "bVisible.Tooltip", "Si es falso, no se dibuja ni ilumina."))) = true;
@@ -107,6 +111,8 @@ namespace Faro
         TMulticastDelegate<USceneComponent*> OnTransformUpdated;
 
         void AddReferencedObjects(FReferenceCollector& Collector) override;
+        // Recalcula la transformación mundial y la de los hijos.
+        void PostEditChangeProperty(FName PropertyName) override;
 
     protected:
         void OnRegister() override;

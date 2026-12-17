@@ -126,6 +126,11 @@ namespace Faro
         // declara el Outer: un objeto mantiene vivo a su contenedor, no al revés.
         virtual void AddReferencedObjects(FReferenceCollector& Collector);
 
+        // El editor acaba de escribir por reflexión la propiedad PropertyName (la de primer nivel,
+        // aunque se cambiara un campo interior). La reflexión escribe la variable a secas, sin pasar
+        // por ningún Set...: quien tenga estado derivado de ella lo rehace aquí.
+        virtual void PostEditChangeProperty(FName PropertyName) { static_cast<void>(PropertyName); }
+
     protected:
         // Tras NewObject, con Name y Outer ya asignados (en el constructor aún no lo están).
         virtual void PostInitProperties() {}

@@ -30,6 +30,7 @@ namespace Faro
                                      "Dibuja un modelo 3D que no se deforma, como una roca, un edificio o un faro."))
     public:
         FARO_PROPERTY("Malla", FString, MeshPath,
+                      .AssetExtensions("gltf;glb;obj")
                       .Tooltip(FARO_TEXT("Componente", "MeshPath.Tooltip", "Ruta del modelo (glTF u OBJ), por ejemplo /Engine/Meshes/Muestra.gltf.")));
         FARO_PROPERTY("Representación", bool, bCastShadow,
                       .Tooltip(FARO_TEXT("Componente", "bCastShadow.Tooltip", "Si es verdadero, la malla proyecta sombra."))) = true;

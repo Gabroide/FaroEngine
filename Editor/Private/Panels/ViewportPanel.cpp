@@ -207,6 +207,8 @@ namespace Faro::Editor
                 Context.CanViewportEdit = nullptr;
                 Context.IsViewportEditChecked = nullptr;
                 Context.IsViewportCapturingInput = nullptr;
+                Context.GetSelectedActors = nullptr;
+                Context.OnActorEdited = nullptr;
                 // La raíz UIA deja de preguntar a este panel antes de que desaparezcan los actores.
                 if (Surface != nullptr && IsWindow(Surface))
                 {
@@ -420,6 +422,16 @@ namespace Faro::Editor
                 Context.CanViewportEdit = [this](EViewportEditAction Action) { return CanEdit(Action); };
                 Context.IsViewportEditChecked = [this](EViewportEditAction Action) { return IsEditChecked(Action); };
                 Context.IsViewportCapturingInput = [this] { return MouseOp != EMouseOp::None; };
+                Context.GetSelectedActors = [this] {
+                    return HasWorld() ? EditorWorld.GetSelection().Get() : TArray<AActor*>{};
+                };
+                Context.OnActorEdited = [this] {
+                    if (HasWorld())
+                    {
+                        SyncScene();
+                        UpdateDescription();
+                    }
+                };
                 if (bRendererStarted && Viewport.IsShowingMesh())
                 {
                     StartEditorWorld();

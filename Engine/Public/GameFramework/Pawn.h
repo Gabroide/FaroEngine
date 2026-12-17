@@ -15,6 +15,7 @@
 #pragma once
 
 #include "GameFramework/Actor.h"
+#include "PropertyUnits.h"
 
 namespace Faro
 {
@@ -33,6 +34,7 @@ namespace Faro
                       .Tooltip(FARO_TEXT("Pawn", "bUseControllerRotationYaw.Tooltip",
                                          "Si es verdadero, el cuerpo gira siempre hacia donde mira el controlador."))) = false;
         FARO_PROPERTY("Pawn", float, BaseEyeHeight,
+                      .Units(PropertyUnits::Centimeters())
                       .Min(0).Tooltip(FARO_TEXT("Pawn", "BaseEyeHeight.Tooltip", "Altura de los ojos sobre los pies, en centímetros."))) = 160.0f;
 
         [[nodiscard]] AController* GetController() const noexcept { return Controller; }

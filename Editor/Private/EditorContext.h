@@ -17,6 +17,11 @@
 
 FARO_DECLARE_LOG_CATEGORY(LogEditor);
 
+namespace Faro
+{
+    class AActor;
+}
+
 namespace Faro::Editor
 {
     struct FEditorLayout;
@@ -100,6 +105,22 @@ namespace Faro::Editor
         DescribeSelection,
     };
 
+    // Órdenes del panel Detalles (07A).
+    enum class EDetailsAction : uint8
+    {
+        Search,
+        ToggleOnlyModified,
+        ResetValue,
+        NextCategory,
+        PreviousCategory,
+        CollapseAll,
+        ExpandAll,
+        // Texto del campo: el menú contextual del panel sustituye al que trae Windows.
+        CutText,
+        CopyText,
+        PasteText,
+    };
+
     struct FEditorContext
     {
         HFONT Font = nullptr;
@@ -132,6 +153,14 @@ namespace Faro::Editor
         std::function<bool(EViewportEditAction Action)> CanViewportEdit;
         std::function<bool(EViewportEditAction Action)> IsViewportEditChecked;
         std::function<bool()> IsViewportCapturingInput;
+        // Detalles (07A). El viewport da la selección (el último es el principal, el que se edita) y
+        // atiende OnActorEdited, que hay que llamar tras cambiar un actor desde fuera de la vista.
+        std::function<TArray<AActor*>()> GetSelectedActors;
+        std::function<void()> OnActorEdited;
+        // Las instala el panel Detalles, para las órdenes del menú Editar > Detalles.
+        std::function<void(EDetailsAction Action)> DetailsAction;
+        std::function<bool(EDetailsAction Action)> CanDetailsAction;
+        std::function<bool()> IsDetailsOnlyModified;
         // Muestra el texto en la barra de estado y, si bAnnounce, lo anuncia por UIA con
         // importancia normal (se dice salvo con verbosidad mínima; siempre queda en el historial).
         std::function<void(const FString& Text, bool bAnnounce)> SetStatus;

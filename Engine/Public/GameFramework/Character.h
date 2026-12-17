@@ -15,6 +15,7 @@
 #pragma once
 
 #include "GameFramework/Pawn.h"
+#include "PropertyUnits.h"
 
 namespace Faro
 {
@@ -34,12 +35,15 @@ namespace Faro
         ACharacter();
 
         FARO_PROPERTY("Personaje", float, StandingHeight,
+                      .Units(PropertyUnits::Centimeters())
                       .Min(1).Tooltip(FARO_TEXT("Character", "StandingHeight.Tooltip", "Altura de pie, en centímetros."))) = 180.0f;
         FARO_PROPERTY("Personaje", float, CrouchedHeight,
+                      .Units(PropertyUnits::Centimeters())
                       .Min(1).Tooltip(FARO_TEXT("Character", "CrouchedHeight.Tooltip", "Altura agachado, en centímetros."))) = 110.0f;
         // Altura de la malla sin escalar (la de Content/Meshes/Muestra.gltf mide 275 cm): con ella
         // se calcula la escala para que la malla mida StandingHeight.
         FARO_PROPERTY("Personaje", float, MeshNativeHeight,
+                      .Units(PropertyUnits::Centimeters())
                       .Min(1).Tooltip(FARO_TEXT("Character", "MeshNativeHeight.Tooltip", "Altura de la malla sin escalar, en centímetros."))) = 275.0f;
 
         // Órdenes del jugador (o de una IA). Jump pide un salto; si está agachado, primero se levanta.

@@ -43,6 +43,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Public\EngineModule.h" />
+    <ClInclude Include="Public\PropertyUnits.h" />
     <ClInclude Include="Public\EngineLoop.h" />
     <ClInclude Include="Public\Input\InputMapping.h" />
     <ClInclude Include="Public\Object\Object.h" />

@@ -38,7 +38,11 @@ namespace Faro::Editor
 
         // Pone el foco en el último control usado del panel o, si no hay, en el primero.
         void FocusContent();
-        void RememberFocus(HWND Focused);
+        // Se llama cada vez que el foco llega a un control del panel.
+        virtual void RememberFocus(HWND Focused);
+        // Esc con el foco en el panel, antes que las órdenes: true si el panel la ha usado (por
+        // ejemplo, para descartar lo escrito en un campo). Si no, Esc vuelve al viewport.
+        [[nodiscard]] virtual bool HandleEscape() { return false; }
         [[nodiscard]] bool Contains(HWND Window) const;
 
         // Tras cambiar fuente o DPI: aplica la fuente a los hijos y recoloca.
@@ -63,6 +67,8 @@ namespace Faro::Editor
         virtual void OnLayout(const RECT& Inner) = 0;
         // Mensajes propios (WM_COMMAND, WM_NOTIFY, WM_TIMER…). bHandled = true si se atendió.
         virtual LRESULT OnMessage(UINT Message, WPARAM WParam, LPARAM LParam, bool& bHandled);
+        // Dibujo propio del panel, sobre el fondo y el marco (los controles hijos quedan encima).
+        virtual void OnPaint(HDC Dc) { (void)Dc; }
         [[nodiscard]] virtual FText GetDescription() const = 0;
 
         // Crea un control hijo con nombre accesible (anotación dinámica) y la fuente actual.
