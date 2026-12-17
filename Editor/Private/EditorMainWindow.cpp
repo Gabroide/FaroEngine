@@ -14,6 +14,7 @@
 #include "FileSystem/VirtualFileSystem.h"
 #include "Preferences/EditorTheme.h"
 #include "PlatformTime.h"
+#include "Transactions/TransactionHistory.h"
 #include "Serialization/Serialization.h"
 #include "SystemSettings.h"
 
@@ -1037,8 +1038,30 @@ namespace Faro::Editor
         }
     }
 
+    bool FEditorMainWindow::OwnsTextUndo(HWND Window) const
+    {
+        // Un cuadro de solo lectura no tiene nada que deshacer, y un campo de Detalles solo mientras
+        // haya algo escrito sin aplicar.
+        if (!IsTextInput(Window) || (GetWindowLongPtrW(Window, GWL_STYLE) & ES_READONLY) != 0)
+        {
+            return false;
+        }
+        for (const auto& Panel : Panels)
+        {
+            if (Panel && Panel->Contains(Window))
+            {
+                return Panel->OwnsTextUndo(Window);
+            }
+        }
+        return true;
+    }
+
     bool FEditorMainWindow::PreTranslateMessage(const MSG& Message)
     {
+        // Tecla mantenida, o botón de subir/bajar mantenido (el control repite con un temporizador).
+        const bool bKeyDown = Message.message == WM_KEYDOWN || Message.message == WM_SYSKEYDOWN;
+        Context.bInputRepeat = (bKeyDown && (Message.lParam & (1 << 30)) != 0) || Message.message == WM_TIMER;
+
         if (Hwnd == nullptr || (Message.hwnd != Hwnd && !IsChild(Hwnd, Message.hwnd)))
         {
             return false;
@@ -1096,7 +1119,7 @@ namespace Faro::Editor
                 Chord.Key = static_cast<uint16>(Key);
                 Chord.Modifiers = static_cast<uint8>((bControl ? FKeyChord::Control : 0) | (bShift ? FKeyChord::Shift : 0) |
                                                      (GetKeyState(VK_MENU) < 0 ? FKeyChord::Alt : 0));
-                const int32 Index = Commands.FindByChord(Chord, GetActiveContext(), IsTextInput(Message.hwnd));
+                const int32 Index = Commands.FindByChord(Chord, GetActiveContext(), OwnsTextUndo(Message.hwnd));
                 if (Index != INDEX_NONE && !ShouldLeaveKeyToControl(Chord, Message.hwnd))
                 {
                     // Mantener la tecla solo repite las órdenes que lo admiten (F6, tamaño);
@@ -1153,6 +1176,11 @@ namespace Faro::Editor
             {
                 Wait = std::min(Wait, Panel->Tick(Delta));
             }
+        }
+        if (const uint64 Revision = Context.History != nullptr ? Context.History->GetRevision() : 0; Revision != LastHistoryRevision)
+        {
+            LastHistoryRevision = Revision;
+            UpdateToolbarState(); // un arrastre o un campo no pasan por ExecuteCommand
         }
         return Wait;
     }
@@ -1356,6 +1384,7 @@ namespace Faro::Editor
             }
             Menu = Owner->GetId() == EEditorPanelId::Viewport  ? "Viewport"
                    : Owner->GetId() == EEditorPanelId::Details ? "Details"
+                   : Owner->GetId() == EEditorPanelId::History ? "History"
                                                                : "Panel";
             if (bKeyboard)
             {

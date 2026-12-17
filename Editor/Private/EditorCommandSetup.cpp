@@ -22,6 +22,7 @@
 #include "PlatformTime.h"
 #include "Serialization/Serialization.h"
 #include "SystemSettings.h"
+#include "Transactions/TransactionHistory.h"
 
 namespace Faro::Editor
 {
@@ -36,7 +37,7 @@ namespace Faro::Editor
         constexpr FKeyChord Chord(uint16 Key, uint8 Modifiers = 0) { return FKeyChord{Key, Modifiers}; }
 
         // Nombre de contexto de cada panel (para atajos que solo valen en un panel).
-        constexpr const char* PanelContextNames[EditorPanelCount] = {"Viewport", "Outliner", "Details", "ContentBrowser", "OutputLog"};
+        constexpr const char* PanelContextNames[EditorPanelCount] = {"Viewport", "Outliner", "Details", "ContentBrowser", "OutputLog", "History"};
         constexpr const char* ZoneIdNames[DockZoneCount] = {"Izquierda", "Centro", "Derecha", "Abajo", "AbajoDerecha"};
     }
 
@@ -48,6 +49,20 @@ namespace Faro::Editor
             return FName(PanelContextNames[static_cast<int>(Active)]);
         }
         return FName("Global");
+    }
+
+    void FEditorMainWindow::StepHistory(int32 Delta)
+    {
+        // Lo escrito en un campo y sin aplicar (los botones de la barra no quitan el foco) se aplica
+        // antes: así deshacer lo deshace, en vez de dejarlo a medias.
+        if (Context.CommitPendingEdits)
+        {
+            Context.CommitPendingEdits();
+        }
+        if (Context.History != nullptr && Context.GoToHistory)
+        {
+            Context.GoToHistory(Context.History->GetPosition() + Delta);
+        }
     }
 
     void FEditorMainWindow::RegisterCommands()
@@ -100,13 +115,37 @@ namespace Faro::Editor
                        .Description = FARO_TEXT("Editor", "TbDeshacerAyuda", "Deshace el último cambio."),
                        .DefaultChord = Chord('Z', Ctrl),
                        .bTextInputPassThrough = true,
-                       .Execute = NotYet("Editar.Deshacer")});
+                       .Execute = [this] { StepHistory(-1); },
+                       .CanExecute = [this] { return Context.History != nullptr && Context.History->CanUndo(); },
+                       .Subject = [this] { return Context.History != nullptr ? Context.History->GetUndoLabel() : FString(); },
+                       .DisabledText = FARO_TEXT("Editor", "NadaQueDeshacer", "No hay nada que deshacer.")});
         Add("Editar", {.Id = "Editar.Rehacer",
                        .Label = FARO_TEXT("Editor", "MenuRehacer", "&Rehacer"),
                        .Description = FARO_TEXT("Editor", "TbRehacerAyuda", "Rehace el último cambio deshecho."),
                        .DefaultChord = Chord('Y', Ctrl),
                        .bTextInputPassThrough = true,
-                       .Execute = NotYet("Editar.Rehacer")});
+                       .Execute = [this] { StepHistory(1); },
+                       .CanExecute = [this] { return Context.History != nullptr && Context.History->CanRedo(); },
+                       .Subject = [this] { return Context.History != nullptr ? Context.History->GetRedoLabel() : FString(); },
+                       .DisabledText = FARO_TEXT("Editor", "NadaQueRehacer", "No hay nada que rehacer.")});
+        Add("Editar", {.Id = "Editar.IrAPuntoHistorial",
+                       .Label = FARO_TEXT("Editor", "MenuPuntoHistorial", "Ir al punto elegido del &historial"),
+                       .Description = FARO_TEXT("Editor", "DescPuntoHistorial",
+                                                "Deshace o rehace de una vez hasta el cambio elegido en la lista del panel Historial."),
+                       .DefaultChord = Chord(VK_RETURN),
+                       .Context = FName("History"),
+                       .bNativeChord = true, // la atiende la lista del panel
+                       .Execute =
+                           [this]
+                       {
+                           if (Context.GoToSelectedHistory)
+                           {
+                               Context.GoToSelectedHistory();
+                           }
+                       },
+                       .CanExecute = [this] { return Context.CanGoToSelectedHistory && Context.CanGoToSelectedHistory(); },
+                       .DisabledText = FARO_TEXT("Editor", "PuntoHistorialActual",
+                                                 "Elige antes, en el panel Historial, un punto distinto del actual.")});
         Commands.AddMenuSeparator("Editar");
 
         // Edición del viewport (06A). Atajos en el contexto "Viewport", como en Unreal: W, E y R
@@ -420,7 +459,7 @@ namespace Faro::Editor
         }
         Commands.AddMenuSeparator("Ver");
 
-        // Ir a un panel: Ctrl+1..5, y Esc para volver al viewport desde cualquier sitio.
+        // Ir a un panel: Ctrl+1..6, y Esc para volver al viewport desde cualquier sitio.
         AddMenu("Ver", "Ver.IrA", FARO_TEXT("Editor", "MenuIrAPanel", "&Ir a panel"));
         for (int Index = 0; Index < EditorPanelCount; ++Index)
         {
@@ -870,6 +909,18 @@ namespace Faro::Editor
         Commands.AddMenuSeparator("Viewport");
         Commands.AddMenuCommand("Viewport", "Herramientas.Paleta");
 
+        // Menú contextual del Historial (07B): actúa sobre el punto pulsado o elegido.
+        Commands.AddMenu("History", FText());
+        Commands.AddMenuCommand("History", "Editar.IrAPuntoHistorial");
+        Commands.AddMenuCommand("History", "Editar.Deshacer");
+        Commands.AddMenuCommand("History", "Editar.Rehacer");
+        Commands.AddMenuSeparator("History");
+        Commands.AddSubmenu("History", "Ver.Mover");
+        Commands.AddMenuCommand("History", "Ver.OcultarActivo");
+        Commands.AddSubmenu("History", "Ver.Tamano");
+        Commands.AddMenuSeparator("History");
+        Commands.AddMenuCommand("History", "Herramientas.Paleta");
+
         // Menú contextual de Detalles (07A): actúa sobre la fila pulsada o con el foco.
         Commands.AddMenu("Details", FText());
         Commands.AddMenuCommand("Details", "Detalles.Cortar");
@@ -945,6 +996,30 @@ namespace Faro::Editor
         }
     }
 
+    std::wstring FEditorMainWindow::MakeMenuText(int32 Index) const
+    {
+        const FCommand& Command = Commands.Get(Index);
+        std::string Label(Command.Label.ToString().View());
+        if (const FString Subject = Command.Subject ? Command.Subject() : FString(); !Subject.IsEmpty())
+        {
+            Label += ": ";
+            for (const char Character : Subject.View())
+            {
+                Label += Character;
+                if (Character == '&')
+                {
+                    Label += '&'; // en un menú, un & suelto sería una letra de acceso
+                }
+            }
+        }
+        if (Command.Chord.IsValid())
+        {
+            Label += '\t';
+            Label += Command.Chord.ToDisplayString().View();
+        }
+        return FString(std::move(Label)).ToWide();
+    }
+
     HMENU FEditorMainWindow::BuildMenu(FName Menu, bool bPopup) const
     {
         HMENU Handle = bPopup ? CreatePopupMenu() : CreateMenu();
@@ -971,14 +1046,7 @@ namespace Faro::Editor
             {
                 // El atajo tras un tabulador: Windows lo alinea a la derecha y los lectores lo
                 // leen como atajo del elemento. Es el atajo vigente, no uno escrito a mano.
-                const FCommand& Command = Commands.Get(Item.Command);
-                std::string Label(Command.Label.ToString().View());
-                if (Command.Chord.IsValid())
-                {
-                    Label += '\t';
-                    Label += Command.Chord.ToDisplayString().View();
-                }
-                AppendMenuW(Handle, MF_STRING, static_cast<UINT_PTR>(CommandIdBase + Item.Command), FString(Label).ToWide().c_str());
+                AppendMenuW(Handle, MF_STRING, static_cast<UINT_PTR>(CommandIdBase + Item.Command), MakeMenuText(Item.Command).c_str());
                 break;
             }
             }
@@ -998,6 +1066,15 @@ namespace Faro::Editor
             if (Id == static_cast<UINT>(-1) || Index < 0 || Index >= Commands.Num())
             {
                 continue;
+            }
+            if (Commands.Get(Index).Subject)
+            {
+                std::wstring Text = MakeMenuText(Index);
+                MENUITEMINFOW Info = {};
+                Info.cbSize = sizeof(Info);
+                Info.fMask = MIIM_STRING;
+                Info.dwTypeData = Text.data();
+                SetMenuItemInfoW(Menu, static_cast<UINT>(Position), TRUE, &Info);
             }
             EnableMenuItem(Menu, static_cast<UINT>(Position), MF_BYPOSITION | (Commands.IsEnabled(Index) ? MF_ENABLED : MF_GRAYED));
             CheckMenuItem(Menu, static_cast<UINT>(Position), MF_BYPOSITION | (Commands.IsChecked(Index) ? MF_CHECKED : MF_UNCHECKED));
@@ -1020,7 +1097,10 @@ namespace Faro::Editor
         if (!Commands.Execute(Index))
         {
             // Lo pidió el usuario: se dice siempre (esencial), con la señal de aviso.
-            Notify({.Text = FormatText(FARO_TEXT("Editor", "OrdenNoHabilitada", "«{}» no está disponible ahora."), Commands.GetDisplayPath(Index)),
+            const FText Reason = Index >= 0 && Index < Commands.Num() ? Commands.Get(Index).DisabledText : FText();
+            Notify({.Text = !Reason.IsEmpty() ? Reason.ToString()
+                                              : FormatText(FARO_TEXT("Editor", "OrdenNoHabilitada", "«{}» no está disponible ahora."),
+                                                           Commands.GetDisplayPath(Index)),
                     .Importance = AccessibilityKit::EAnnounceImportance::Essential,
                     .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
                     .Cue = AccessibilityKit::EAnnounceCue::Warning,

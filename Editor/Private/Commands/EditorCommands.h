@@ -71,6 +71,11 @@ namespace Faro::Editor
         // Opcionales: sin ellos, siempre habilitado y sin marca.
         std::function<bool()> CanExecute;
         std::function<bool()> IsChecked;
+        // Opcional: sobre qué actuaría ahora ("Mover Faro_3"). El menú lo añade al nombre al abrirse:
+        // "Deshacer: Mover Faro_3". Vacío = solo el nombre.
+        std::function<FString()> Subject;
+        // Opcional: qué decir si se pide cuando no está disponible, en vez del aviso general.
+        FText DisabledText;
     };
 
     struct FCommand : FCommandInfo

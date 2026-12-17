@@ -471,7 +471,7 @@ Core ← Tests (y el resto según lo que se pruebe)
   prueba falla si a una propiedad de actor o componente le falta el suyo en español o en inglés.
 - **Aplicar un cambio**: escribir una propiedad por reflexión no ejecuta sus funciones `Set*`; después se llama a
   `UObject::PostEditChangeProperty(Nombre)`, que cada clase redefine (el actor mueve su raíz, el componente propaga su
-  transformación). Es también el punto donde 07B registrará el cambio para deshacer.
+  transformación). Deshacer (07B) no se registra aquí, sino en quien inicia el cambio.
 - **Valores de serie**: se comparan con una instancia recién creada de la clase (`FDetailsDefaults`), con los componentes
   que pone su constructor.
 - **Selección**: el panel pregunta en su `Tick` (`FEditorContext::GetSelectedActors`) y avisa con `OnActorEdited`; así no
@@ -479,3 +479,18 @@ Core ← Tests (y el resto según lo que se pruebe)
   controles.
 - **`FEditorPanel::HandleEscape`**: Esc se ofrece al panel con el foco antes de buscar una orden (descartar lo escrito);
   si no lo usa, sigue siendo «volver al viewport».
+
+### Etapa 07B — Transacciones
+- **Instantáneas, no órdenes inversas** (`Editor/Private/Transactions`, también en Tests): `FActorSnapshot` guarda en binario
+  las propiedades reflejadas del actor y de sus componentes. Cada transacción lleva el antes y el después de los actores
+  tocados, más el orden del nivel, los grupos y la selección. Una operación nueva no necesita código propio para deshacerse
+  y los decimales vuelven exactos, bit a bit.
+- **Identidad por nombre**: deshacer un borrado crea otro objeto con el mismo `FName`. Nadie debe guardar punteros a actores
+  entre pasos (usar `TWeakObjectPtr` o el nombre).
+- **Uso**: `FScopedTransaction` alrededor del cambio, nombrando los actores que se van a tocar; si nada cambia, no queda
+  paso. Las anidadas amplían la exterior. Los gestos largos (gizmo) usan `Begin`/`End`, y `Cancel` restaura el antes.
+- **Tecla mantenida**: `FEditorContext::bInputRepeat` + misma clave de fusión + misma selección amplían el último paso.
+- **Dueño**: el historial vive en el panel del viewport junto a `FEditorWorld`; los demás paneles lo ven por
+  `FEditorContext::History` y detectan cambios comparando `GetRevision()` en su `Tick`.
+- **Quién atiende Ctrl+Z**: `FEditorPanel::OwnsTextUndo` decide si es del cuadro de texto o del nivel.
+- **`FCommandInfo::Subject`** añade al menú sobre qué actúa la orden; `DisabledText` dice por qué no está disponible.

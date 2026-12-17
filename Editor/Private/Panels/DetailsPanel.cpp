@@ -31,6 +31,7 @@
 #include "Dialogs/ColorDialog.h"
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorTheme.h"
+#include "Transactions/TransactionHistory.h"
 
 namespace Faro::Editor
 {
@@ -83,6 +84,7 @@ namespace Faro::Editor
                 Context.DetailsAction = nullptr;
                 Context.CanDetailsAction = nullptr;
                 Context.IsDetailsOnlyModified = nullptr;
+                Context.CommitPendingEdits = nullptr;
                 if (Hwnd != nullptr)
                 {
                     // La ventana sobrevive a esta parte del objeto (la destruye la clase base): que no
@@ -167,6 +169,12 @@ namespace Faro::Editor
                 return true;
             }
 
+            bool OwnsTextUndo(HWND Focused) override
+            {
+                const int32 Row = RowOf(Focused);
+                return Row == INDEX_NONE || IsDirty(Row); // el cuadro de búsqueda sí es dueño de su texto
+            }
+
             // Mensajes de la zona desplazable y de los controles de las filas (uso interno).
             LRESULT HandleScrollMessage(UINT Message, WPARAM WParam, LPARAM LParam);
             bool HandleRowControlMessage(HWND Control, UINT Message, WPARAM WParam, LPARAM LParam, LRESULT& OutResult);
@@ -204,6 +212,12 @@ namespace Faro::Editor
                 Context.DetailsAction = [this](EDetailsAction Action) { OnAction(Action); };
                 Context.CanDetailsAction = [this](EDetailsAction Action) { return CanAct(Action); };
                 Context.IsDetailsOnlyModified = [this] { return IsOnlyModified(); };
+                Context.CommitPendingEdits = [this] {
+                    if (const int32 Row = RowOf(GetFocus()); Row != INDEX_NONE && IsDirty(Row))
+                    {
+                        Commit(Row, false);
+                    }
+                };
                 Bind(nullptr);
             }
 
@@ -373,6 +387,18 @@ namespace Faro::Editor
             void Commit(int32 Index, bool bStay);
             void Step(int32 Index, double Steps);
             void OnRowButton(int32 Index, int Part);
+            // Aplica un cambio apuntándolo en el historial: "Cambiar Ubicación X de Faro_3". Con
+            // MergeKey, mantener la tecla o el botón es un solo paso.
+            template <typename TChange>
+            FDetailsEditResult Record(const FDetailsRow& Row, const TChange& Change, const FString& MergeKey = {})
+            {
+                AActor* const Actor = Model.GetActor();
+                const FString Label = Actor != nullptr ? FormatText(FARO_TEXT("Editor", "HistCambiar", "Cambiar {} de {}"), Row.Name,
+                                                                    Actor->GetName().ToString())
+                                                       : FString();
+                const FScopedTransaction Transaction(Context.History, Label, {Actor}, MergeKey, Context.bInputRepeat);
+                return Change();
+            }
             void ReportResult(const FDetailsEditResult& Result, bool bAnnounceSuccess);
 
             // --- Filtro, categorías y distribución ----------------------------------------------------
@@ -727,6 +753,10 @@ namespace Faro::Editor
                     {
                         SetWindowTextW(Ui.Editor, Wide.c_str());
                         Ui.Shown = Wide;
+                        if (GetFocus() == Ui.Editor)
+                        {
+                            SendMessageW(Ui.Editor, EM_SETSEL, 0, -1); // tras deshacer, escribir sustituye el valor
+                        }
                     }
                 }
                 else
@@ -815,7 +845,7 @@ namespace Faro::Editor
             if (IsDirty(Index))
             {
                 const FDetailsRow& Row = GetRow(Index);
-                const FDetailsEditResult Result = Model.SetFromText(Row, FString::FromWide(GetText(Ui.Editor)));
+                const FDetailsEditResult Result = Record(Row, [&] { return Model.SetFromText(Row, FString::FromWide(GetText(Ui.Editor))); });
                 if (Result.bSuccess || !bStay)
                 {
                     RestoreText(Index); // deja de estar "sin aplicar"; RefreshAll pone el valor nuevo
@@ -844,18 +874,23 @@ namespace Faro::Editor
         void FDetailsPanel::Step(int32 Index, double Steps)
         {
             const FDetailsRow& Row = GetRow(Index);
-            if (IsDirty(Index))
-            {
-                // El paso parte de lo escrito; si no es un número, Commit lo dice y no se suma nada.
-                const FDetailsEditResult Typed = Model.SetFromText(Row, FString::FromWide(GetText(GetUi(Index).Editor)));
-                if (!Typed.bSuccess)
-                {
-                    ReportResult(Typed, true);
-                    return;
-                }
-                RestoreText(Index);
-            }
-            const FDetailsEditResult Result = Model.StepNumber(Row, Steps);
+            // Lo escrito y el paso, juntos: para quien edita es un único cambio.
+            const FDetailsEditResult Result = Record(
+                Row,
+                [&] {
+                    if (IsDirty(Index))
+                    {
+                        // El paso parte de lo escrito; si no es un número, se dice y no se suma nada.
+                        FDetailsEditResult Typed = Model.SetFromText(Row, FString::FromWide(GetText(GetUi(Index).Editor)));
+                        if (!Typed.bSuccess)
+                        {
+                            return Typed;
+                        }
+                        RestoreText(Index);
+                    }
+                    return Model.StepNumber(Row, Steps);
+                },
+                FString::Printf("Detalles.{}.{}", Index, Steps > 0.0 ? 1 : 0));
             ReportResult(Result, false);
             SendMessageW(GetUi(Index).Editor, EM_SETSEL, 0, -1);
             if (Result.bSuccess && !Result.bAdjusted)
@@ -879,7 +914,7 @@ namespace Faro::Editor
                 FLinearColor Color = Model.GetColor(Row);
                 if (RunColorDialog(Owner, Row.Name, Color, Context.Font, Context.DpiScale))
                 {
-                    ReportResult(Model.SetColor(Row, Color), true);
+                    ReportResult(Record(Row, [&] { return Model.SetColor(Row, Color); }), true);
                 }
             }
             else if (Row.Editor == EDetailsEditor::Asset)
@@ -887,13 +922,13 @@ namespace Faro::Editor
                 FString Path = Model.GetValueText(Row);
                 if (RunAssetPickerDialog(Owner, Row.Name, Row.GetLeaf().GetMeta().AssetExtensionList, Path, Context.Font, Context.DpiScale))
                 {
-                    ReportResult(Model.SetFromText(Row, Path), true);
+                    ReportResult(Record(Row, [&] { return Model.SetFromText(Row, Path); }), true);
                 }
             }
             else if (Row.Editor == EDetailsEditor::List)
             {
                 // Las filas se rehacen en el siguiente Tick, no aquí: este botón aún está en uso.
-                ReportResult(Part == PartButton ? Model.AddListElement(Row) : Model.RemoveListElement(Row), true);
+                ReportResult(Record(Row, [&] { return Part == PartButton ? Model.AddListElement(Row) : Model.RemoveListElement(Row); }), true);
                 PostMessageW(Hwnd, WM_NULL, 0, 0);
             }
         }
@@ -1274,7 +1309,8 @@ namespace Faro::Editor
                 else if (Data.Editor == EDetailsEditor::Checkbox && Code == BN_CLICKED)
                 {
                     // El lector ya dice el estado nuevo de la casilla.
-                    const FDetailsEditResult Result = Model.SetBool(Data, SendMessageW(GetUi(Row).Editor, BM_GETCHECK, 0, 0) == BST_CHECKED);
+                    const bool bChecked = SendMessageW(GetUi(Row).Editor, BM_GETCHECK, 0, 0) == BST_CHECKED;
+                    const FDetailsEditResult Result = Record(Data, [&] { return Model.SetBool(Data, bChecked); });
                     ReportResult(Result, false);
                     if (!Result.bSuccess)
                     {
@@ -1286,7 +1322,7 @@ namespace Faro::Editor
                     const auto Choice = static_cast<int32>(SendMessageW(GetUi(Row).Editor, CB_GETCURSEL, 0, 0));
                     if (Choice != Model.GetChoice(Data))
                     {
-                        const FDetailsEditResult Result = Model.SetChoice(Data, Choice);
+                        const FDetailsEditResult Result = Record(Data, [&] { return Model.SetChoice(Data, Choice); });
                         ReportResult(Result, false);
                         if (!Result.bSuccess)
                         {
@@ -1510,7 +1546,7 @@ namespace Faro::Editor
                 {
                     RestoreText(Row); // lo escrito sin aplicar se descarta: se ha pedido el de serie
                 }
-                ReportResult(Model.ResetToDefault(GetRow(Row)), true);
+                ReportResult(Record(GetRow(Row), [&] { return Model.ResetToDefault(GetRow(Row)); }), true);
                 break;
             }
             case EDetailsAction::CutText:

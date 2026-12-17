@@ -26,6 +26,7 @@ namespace Faro::Editor
 {
     struct FEditorLayout;
     struct FEditorPreferences;
+    class FTransactionHistory;
 
     enum class EViewportCameraAction : uint8
     {
@@ -157,6 +158,18 @@ namespace Faro::Editor
         // atiende OnActorEdited, que hay que llamar tras cambiar un actor desde fuera de la vista.
         std::function<TArray<AActor*>()> GetSelectedActors;
         std::function<void()> OnActorEdited;
+        // Deshacer y rehacer (07B). History es nulo si no hay nivel. Los paneles registran sus cambios
+        // en él (FScopedTransaction); para recorrerlo se llama a GoToHistory, que además repinta la
+        // vista y lo anuncia. CommitPendingEdits aplica lo escrito en un campo y aún sin aplicar.
+        FTransactionHistory* History = nullptr;
+        std::function<void(int32 Position)> GoToHistory;
+        std::function<void()> CommitPendingEdits;
+        // Las instala el panel Historial: ir al punto elegido en su lista.
+        std::function<void()> GoToSelectedHistory;
+        std::function<bool()> CanGoToSelectedHistory;
+        // El mensaje en curso es la repetición de una tecla o de un botón mantenidos: los cambios
+        // que provoque amplían el paso anterior del historial en vez de añadir otro.
+        bool bInputRepeat = false;
         // Las instala el panel Detalles, para las órdenes del menú Editar > Detalles.
         std::function<void(EDetailsAction Action)> DetailsAction;
         std::function<bool(EDetailsAction Action)> CanDetailsAction;

@@ -4,17 +4,17 @@
 > si crece, resume las etapas antiguas en una línea cada una.
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **07B**.
+Ninguna en curso. Siguiente: **07C**.
 
 ## Etapas completadas
 - **00–02B** — Solución, Core (tipos, memoria, matemáticas, cadenas, JSON, reflexión, VFS) y Plataforma (ventana, bucle, jobs, entrada).
 - **03A–03C** — Editor Win32: paneles, Comandos/atajos/paleta, anuncios, Preferencias, F1 contextual. Revisión a11y.
 - **04A–04C** — Renderer D3D11: shaders en caliente, glTF/OBJ, PBR, sombras, cielo, vistas, post-proceso accesible. Revisión a11y.
 - **05A–05C** — Framework: UObject+GC, mundo, actores, componentes, delegados, GameMode/Pawn/Character. Revisión a11y.
-- **06A–06C** — Viewport: selección por IDs, gizmos, cámara; edición solo con teclado; actores como hijos UIA,
-  descripciones habladas (Ctrl+Mayús+D/I), avisos de solape y sonidos opcionales. Revisión a11y.
-- **07A** — Detalles por reflexión: un campo por propiedad del actor principal y sus componentes, categorías plegables,
-  búsqueda, «Solo modificadas», restablecer, diálogos de color y de archivo. Revisión a11y. 215 pruebas.
+- **06A–06C** — Viewport: selección por IDs, gizmos, edición por teclado, actores UIA, descripciones habladas, sonidos. Revisión a11y.
+- **07A** — Detalles por reflexión: campos por propiedad, categorías, búsqueda, restablecer, diálogos. Revisión a11y.
+- **07B** — Deshacer/rehacer (Ctrl+Z/Ctrl+Y) de todo cambio del viewport y de Detalles; panel Historial (Ctrl+6).
+  Eliminar ya no pide confirmación. Revisión a11y. 224 pruebas.
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes, rutas `Binaries/` e `Intermediate/`), `.editorconfig`.
@@ -44,9 +44,10 @@ Ninguna en curso. Siguiente: **07B**.
   `SceneDescription`. AccessibilityKit `AccessibleScene.h`; Audio `AudioCues.h` (XAudio2, provisional hasta 10).
   Renderer: `OverlayRenderer.h` (`Overlay.hlsl`), `PickingPass.h` (`Picking.hlsl`).
 - Editor/Private/Details (07A, puros, también en Tests): `DetailsModel`, `ColorText`. Engine/Public `PropertyUnits.h`.
+- Editor/Private/Transactions (07B, puros, también en Tests): `ActorSnapshot`, `TransactionHistory`.
 - Editor/Private: `EditorMain.cpp` (bucle `PeekMessage` + `Tick` + `MsgWaitForMultipleObjectsEx`), `EditorContext.h`,
   `EditorMainWindow.h/.cpp` (`Tick`), `Layout/EditorLayout`, `Panels/EditorPanel` (virtual `Tick(dt)` → espera en ms),
-  `Panels/{Viewport,Outliner,Details,ContentBrowser,OutputLog}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`,
+  `Panels/{Viewport,Outliner,Details,ContentBrowser,OutputLog,History}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`,
   `Commands/{EditorCommands,CommandPalette}`, `Dialogs/{TextViewer,Preferences,FindActor,Transform,Color,AssetPicker}Dialog`, `Preferences/{EditorPreferences,EditorTheme}`.
   Config en `Saved/Config/{EditorLayout,EditorAccessibility}.json`. `Editor.exe --exportar-atajos <archivo.md>`.
 - Runtime: `RuntimeMain.cpp` (ventana hija de escena + franja GDI, F5 pausa, F7 estado), `InputDemo.h/.cpp`, `GameDemo.h/.cpp`.
@@ -59,15 +60,11 @@ Ninguna en curso. Siguiente: **07B**.
   y V·M, `FTransform`, `FColor` BGRA, `FLinearColor::ContrastRatio`). Pruebas `FARO_TEST/EXPECT/EXPECT_NEAR`.
 - `FString`, `FName`, `FText` (`FARO_TEXT(Ns, Clave, Fuente)`), `FTextLocalization`, `FJsonValue`, `FPaths`.
 - Reflexión `FARO_CLASS/STRUCT/PROPERTY/FUNCTION/ENUM`; `FJsonSerializer`, `FBinarySerializer`; `FVirtualFileSystem`.
-- `TArray<T>` (= `std::vector`), `TMulticastDelegate<Args...>` (`Add`, `Remove`, `Broadcast`), `FJobSystem`.
-- `FPlatformTime`, `FFrameTimer`, `FWindow` (`SetMessageHook`, `AddSystemMenuCommand`, eventos), `FSystemSettings`,
-  `FEngineLoop` (`OnPreTick/OnFixedTick/OnTick/OnPostTick/OnRender`), `FKey`, `FInputDevice`, `FInputMapper`.
+- `TArray<T>` (= `std::vector`), `TMulticastDelegate<Args...>`, `FJobSystem`, `FPlatformTime`, `FFrameTimer`, `FWindow`, `FSystemSettings`, `FEngineLoop`, `FKey`, `FInputDevice`, `FInputMapper`.
 - AccessibilityKit: `FAccessibleWindowRoot` (`SetName/SetDescription/Announce/HandleMessage`), `FAccessibleSplitter`,
   `SetAccessibleName`, `SetAccessibleHelpText`, `SetContextHelp`, `Announce(FAnnounceRequest)`, `PlayCue`, `FAnnouncer`.
-- Renderer (`Faro::Renderer`): `TComPtr<T>`, `FRenderDevice` (pérdida simulada, `OnDeviceLost/Restored`), `FGpuBuffer`,
-  `FTexture2D`, `FSampler`, `FRenderTarget`, `FPipelineState`, `FSwapChain`, `FShaderLibrary` (recarga en caliente),
-  `FDemoScene`, `FSceneViewport`. Detalle en ARQUITECTURA.md.
-- Renderer 04B–04C: `FTextureData`, `FMeshData`/`ImportMesh`, `FMaterial[Instance]`, `FCamera`/`FOrbitCamera`, `FStaticMesh`,
+- Renderer (`Faro::Renderer`): `TComPtr<T>`, `FRenderDevice` (`OnDeviceLost/Restored`), `FGpuBuffer`, `FTexture2D`, `FSampler`,
+  `FRenderTarget`, `FPipelineState`, `FSwapChain`, `FShaderLibrary`, `FDemoScene`, `FSceneViewport`, `FTextureData`, `FMeshData`/`ImportMesh`, `FMaterial[Instance]`, `FCamera`/`FOrbitCamera`, `FStaticMesh`,
   `FMeshScene`, `FSceneLighting`/`PackLighting`, `FShadowMap`, `FPostProcess`, `EViewPreset`, `FSceneStyle`. Ver ARQUITECTURA.md.
 - Engine 05A: `UObject` (`IsA`, `AddToRoot`, `MarkPendingKill`, `AddReferencedObjects`), `NewObject<T>`, `Cast<T>`,
   `IsValid`, `FGarbageCollector::Collect`, `TWeakObjectPtr<T>`; `UWorld` (`CreateWorld/DestroyWorld`, `BeginPlay`, `Tick`,
@@ -76,14 +73,10 @@ Ninguna en curso. Siguiente: **07B**.
   `AActor::CreateDefaultSubobject<T>/AddComponent/SetRootComponent/FindComponentByClass`; `GatherWorldRenderScene`;
   `USpringArmComponent::SetReduceMotion`; `TDynamicDelegate`; `FTimerManager` (`UWorld::GetTimerManager`); `FGameplayTag`.
   Core: `TDelegate<R(Args...)>`, `TMulticastDelegate::AddRaw/RemoveAll`, `FARO_ACCESSIBILITY`, `UStruct::GetDescription`.
-- Engine 05C: `UWorld::SetGameModeClass/GetAuthGameMode/GetGameState/GetFirstPlayerController`; `AGameModeBase` (clases
-  `const UClass*`, `StartPlay`, `Login`, `RestartPlayer`, `FindPlayerStart`), `APlayerStart`, `AGameStateBase`, `APlayerState`,
-  `AController` (`Possess/UnPossess`, `Get/SetControlRotation`, `AddYaw/PitchInput`), `APlayerController` (`SetInputMapper`,
-  `SetInputEnabled`, `CenterView`, `GetViewCamera`, `bMouseLookEnabled`), `AHUD::BuildLines`, `APawn` (`AddMovementInput`,
-  `ConsumeMovementInputVector`), `ACharacter` (`Jump`, `Crouch/UnCrouch`), `UCharacterMovementComponent` (eventos
-  `OnJumped/OnLanded/OnCrouchChanged/OnHitBoundary`), `AActor::IsTransient`. Renderer: `FMeshScene::SetExternalView/SetInstances`.
-- Renderer 06A: `FOverlayRenderer`, `FPickingPass::Pick`, `FSceneViewport::SetOverlay/PickInstances`, `FMeshScene::SetInstancesOnly/SetShadowFocus`.
-- Editor 06A: `FViewportView`, `HitTestGizmo`, `FGizmoDrag`, `ApplyGizmoDelta`, `BuildGizmoGeometry`, `SnapValue`; `FEditorWorld`,
+- Engine 05C: `UWorld::SetGameModeClass/GetAuthGameMode/GetFirstPlayerController`; `AGameModeBase`, `APlayerStart`, `AGameStateBase`,
+  `APlayerState`, `AController` (`Possess`), `APlayerController` (`SetInputMapper`), `AHUD::BuildLines`, `APawn` (`AddMovementInput`),
+  `ACharacter` (`Jump`, `Crouch`), `UCharacterMovementComponent` (eventos), `AActor::IsTransient`; `FMeshScene::SetInstances`.
+- 06A: `FOverlayRenderer`, `FPickingPass::Pick`, `FSceneViewport::SetOverlay/PickInstances`; `FViewportView`, `HitTestGizmo`, `FGizmoDrag`, `ApplyGizmoDelta`, `BuildGizmoGeometry`, `SnapValue`; `FEditorWorld`,
   `FEditorSelection`; contexto `ViewportEdit/CanViewportEdit/IsViewportEditChecked/IsViewportCapturingInput` (`EViewportEditAction`).
 - Editor 06B: `ETraversalOrder`, `SortForTraversal`, `StepTraversal`, `NaturalLess`, `FilterActorsByName`, `FNudgeSteps`,
   `GetNudgeAmount`, `ApplyNudge`, `FWorldBox`, `ComputeFloor/SurfaceOffset`, `TryParse/FormatEditorNumber`,
@@ -94,6 +87,9 @@ Ninguna en curso. Siguiente: **07B**.
 - Editor 07A: `FDetailsModel` (`SetActor`, `SetFromText/Bool/Choice/Color`, `StepNumber`, `ResetToDefault`, `Filter`), `RunColorDialog`,
   `RunAssetPickerDialog`, `FAccessibleExpander`, `FEditorPanel::HandleEscape/OnPaint`; contexto `GetSelectedActors/OnActorEdited/
   DetailsAction`. `UObject::PostEditChangeProperty` (tras escribir por reflexión), `FPropertyMeta::AssetExtensions`.
+- Editor 07B: `FTransactionHistory` (`Begin/End/Cancel`, `Undo/Redo/GoTo`, `GetRevision`), `FScopedTransaction`, `MakeChangeLabel`,
+  `FEditorPanel::OwnsTextUndo`, `FCommandInfo::{Subject,DisabledText}`, `ULevel::SortActors`; contexto `History/GoToHistory/
+  CommitPendingEdits/bInputRepeat`. Todo cambio nuevo del nivel debe ir dentro de un `FScopedTransaction`.
 - Editor (privado): `FEditorLayout`, `FEditorPanel` (`Tick`), `FEditorContext` (`Announce`, `bViewportAnimationPaused`,
   `ViewportCamera(EViewportCameraAction)`, `HasViewportCamera`, `IsViewportOrthographic`, `IsViewportViewActive`,
   `Preferences`, `SavePreferences`, `RedrawViewport`, `DescribeViewportPerformance`),
@@ -106,8 +102,7 @@ Ninguna en curso. Siguiente: **07B**.
 - Checks en Debug/Development; memoria rastreada solo en Debug. Ejes X delante, Y derecha, Z arriba; cm; grados; matrices por filas. UTF-8 (UTF-16 solo en la frontera Win32); idioma "es".
 - Reflexión por `__COUNTER__` + sobrecargas `FaroMember(TMemberIndex<N>)`. Serialización: enums por nombre.
 - Rutas virtuales UTF-8 que empiezan por el punto de montaje; se rechazan `..` y `:`.
-- Job system: cola única con mutex. `FFrameTimer` puro; paso fijo 60 Hz. Pantalla completa sin bordes.
-- Platform no depende de AccessibilityKit (`FWindow::SetMessageHook`). Entrada: dispositivos en Platform, Input Mapping en Engine; Raw Input sin `RIDEV_NOLEGACY`.
+- Job system: cola única con mutex; paso fijo 60 Hz. Platform no depende de AccessibilityKit (`FWindow::SetMessageHook`). Entrada: dispositivos en Platform, Input Mapping en Engine; Raw Input sin `RIDEV_NOLEGACY`.
 - Editor: bucle `PreTranslateMessage` → `IsDialogMessageW` → despacho → `TrackFocus`; orden Z = orden de Tab;
   comandos con id Win32 41000 + índice; atajos JSON invariantes; anuncios: decisión pura (`FAnnouncer::Process`)
   separada de la salida UIA; alto contraste de Windows manda sobre el esquema; tema = estado de proceso (`Theme::`).
@@ -129,6 +124,8 @@ Ninguna en curso. Siguiente: **07B**.
   solo en `SyncAccessibility`; direcciones delante/derecha/encima en orden fijo; sonidos apagados de serie.
 - Detalles (07A): modelo puro (filas = objeto débil + ruta) y panel que solo crea controles nativos; se reutilizan si coincide
   la firma; la selección se consulta en `Tick`. Intro o salir aplica, Esc descarta; valor no válido no atrapa el foco.
+- Transacciones (07B): instantánea binaria de los actores tocados, antes y después; identidad por nombre (deshacer un
+  borrado crea otro objeto); orden, grupos y selección incluidos; repetición de tecla = un paso; 200 cambios en memoria.
 
 ## Deuda técnica / pendientes
 - El registro usa `std::string` internamente. `FARO_IMPLEMENT_*` en una `.lib` no se ejecuta si nadie usa ese `.obj`.
@@ -141,10 +138,12 @@ Ninguna en curso. Siguiente: **07B**.
   sombra; luces y cielo sin UI. Bajas a11y: plurales, atajos de una letra, grupos excluyentes como casillas.
 - Framework (05A–05C): referencias entre actores no se guardan; GC sin incremental; sin colisión ni física (09); un jugador;
   el Runtime dibuja todo con la muestra; «mirar con ratón» no se guarda; mnemónicos en inglés.
-- Viewport (06A): mallas = la muestra; sin deshacer; nivel solo en memoria; Outliner sin sincronizar;
+- Viewport (06A): mallas = la muestra; nivel solo en memoria; Outliner sin sincronizar;
   Mover/Rotar/Escalar como casillas; un cursor para todas las asas; rejilla fija (10 cm, 15°, 0,25).
 - Viewport (06B–06C): Ctrl+T solo al principal; grupos sin guardar; superficie por cajas; trasera sin letra; ids UIA por puntero hasta sincronizar; audio sin recuperación de dispositivo; tono de solape grave;
   plurales fijos; ayuda con atajos escritos a mano; sin comprobar si «Imagen de la escena» sigue en el árbol UIA.
-- Detalles (07A): sin deshacer (07B); solo el principal; la malla elegida no se dibuja; listas solo por el final; sin crear luces.
-- Pendiente (03A–07A): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
+- Detalles (07A): solo el principal; la malla elegida no se dibuja; listas solo por el final; sin crear luces.
+- Transacciones (07B): se pierden al cerrar; nombres no cambian de idioma en vivo. Esc choca entre «Quitar la selección» y
+  «Volver al viewport» (aviso al arrancar, anterior a 07B).
+- Pendiente (03A–07B): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
   ver el giro con animaciones activadas (en el equipo de desarrollo están reducidas); 60 FPS con Ctrl+Mayús+R en GPU real.

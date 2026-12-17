@@ -25,14 +25,15 @@ lector de pantalla y limitaciones conocidas.
 | Flechas, Re Pág, Av Pág, Inicio, Fin | Mover el separador enfocado | Editor, sobre un separador |
 | Mayús+F10 / tecla Aplicación / clic derecho | Menú contextual del panel o pestaña (mover, ocultar, tamaño, paleta) | Editor, sobre una pestaña o un panel |
 | Ctrl+Mayús+P | Paleta de comandos (Herramientas > Paleta) | Editor |
-| Ctrl+1 … Ctrl+5 | Ir al Viewport, World Outliner, Detalles, Content Browser u Output Log (Ver > Ir al panel) | Editor |
+| Ctrl+1 … Ctrl+6 | Ir al Viewport, World Outliner, Detalles, Content Browser, Output Log o Historial (Ver > Ir al panel) | Editor |
 | Esc | Volver al viewport (salvo lista desplegada o edición de etiqueta) | Editor |
 | F1 | Ayuda del control o panel con el foco (Ayuda > Ayuda del elemento con el foco); también en Preferencias | Editor |
 | Ctrl+F1 | Lista de atajos generada del registro y avisos del archivo de atajos (Ayuda > Atajos) | Editor |
 | Ctrl+Mayús+H | Historial de anuncios (Ayuda > Historial de anuncios) | Editor |
 | Ctrl+Coma | Preferencias de accesibilidad (Editar > Preferencias) | Editor |
 | Ctrl+N / Ctrl+O / Ctrl+S | Nuevo nivel / Abrir nivel / Guardar (aún "no disponible") | Editor |
-| Ctrl+Z / Ctrl+Y | Deshacer / Rehacer (en un cuadro de texto actúan sobre el texto) | Editor |
+| Ctrl+Z / Ctrl+Y | Deshacer / Rehacer el último cambio del nivel (en un cuadro con texto sin aplicar actúan sobre el texto) | Editor |
+| Intro / doble clic | Ir al punto elegido: deshace o rehace de una vez hasta ahí | Editor, lista del panel Historial |
 | Alt+1 … Alt+7 | Vista en perspectiva, superior, frontal, lateral derecha, inferior, trasera o lateral izquierda (Ver > Cámara del viewport) | Editor, foco en el viewport |
 | Ctrl+Mayús+C | Siguiente modo de alto contraste del viewport: desactivado, contornos, siluetas (Ver > Modos visuales) | Editor |
 | Ctrl+Mayús+K | Siguiente filtro de daltonismo: ninguno, protanopía, deuteranopía, tritanopía (Ver > Modos visuales) | Editor |
@@ -230,7 +231,7 @@ lector de pantalla y limitaciones conocidas.
   muestra y se anuncia 450 ms después de la última tecla (no tapa el eco de escritura). Ratón: clic y
   Ejecutar, o doble clic. Esc, Cancelar y el botón de cerrar salen siempre; el foco vuelve a donde estaba
   antes de ejecutar.
-- **Navegación**: F6/Mayús+F6 entre paneles, Ctrl+1..5 a cada panel (lo muestra si estaba oculto), Esc vuelve
+- **Navegación**: F6/Mayús+F6 entre paneles, Ctrl+1..6 a cada panel (lo muestra si estaba oculto), Esc vuelve
   al viewport (salvo si cierra una lista desplegada o cancela el cambio de nombre en una lista o un árbol).
 - **Menús contextuales**: Mayús+F10 y la tecla Aplicación los resuelve el control con el foco; si no tiene
   menú propio, sube al panel y se muestra el menú "Panel" (mover, ocultar, tamaño, paleta). Sobre una
@@ -298,6 +299,7 @@ lector de pantalla y limitaciones conocidas.
 |---|---|---|
 | Deshacer | Ctrl+Z | Deshace el último cambio. |
 | Rehacer | Ctrl+Y | Rehace el último cambio deshecho. |
+| Ir al punto elegido del historial | Intro (lo resuelve Windows) | Deshace o rehace de una vez hasta el cambio elegido en la lista del panel Historial. |
 | Seleccionar todo | Ctrl+A | Selecciona todos los actores del nivel. |
 | Quitar la selección | Esc | Deja el nivel sin ningún actor seleccionado. |
 | Seleccionar actor siguiente | N | Selecciona solo el siguiente actor del nivel (después del último vuelve al primero). |
@@ -345,11 +347,13 @@ lector de pantalla y limitaciones conocidas.
 | Detalles | sin atajo | Muestra u oculta el panel Detalles. |
 | Content Browser | sin atajo | Muestra u oculta el panel Content Browser. |
 | Output Log | sin atajo | Muestra u oculta el panel Output Log. |
+| Historial | sin atajo | Muestra u oculta el panel Historial. |
 | Ir a panel: Viewport | Ctrl+1 | Lleva el foco al panel Viewport; si estaba oculto, lo muestra. |
 | Ir a panel: World Outliner | Ctrl+2 | Lleva el foco al panel World Outliner; si estaba oculto, lo muestra. |
 | Ir a panel: Detalles | Ctrl+3 | Lleva el foco al panel Detalles; si estaba oculto, lo muestra. |
 | Ir a panel: Content Browser | Ctrl+4 | Lleva el foco al panel Content Browser; si estaba oculto, lo muestra. |
 | Ir a panel: Output Log | Ctrl+5 | Lleva el foco al panel Output Log; si estaba oculto, lo muestra. |
+| Ir a panel: Historial | Ctrl+6 | Lleva el foco al panel Historial; si estaba oculto, lo muestra. |
 | Ir a panel: Volver al viewport | Esc | Devuelve el foco al viewport desde cualquier panel. |
 | Mover panel activo a: Izquierda | sin atajo | Mueve el panel activo a la zona Izquierda. |
 | Mover panel activo a: Centro | sin atajo | Mueve el panel activo a la zona Centro. |
@@ -731,6 +735,22 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
 - Comprobado con un cliente IUIAutomation real sobre el editor: ningún control sin nombre, foco, edición, errores,
   plegado, filtros y los dos diálogos. Pendiente la prueba manual con NVDA, JAWS y Narrador.
 
+### Etapa 07B — Deshacer y rehacer
+- **Qué se puede deshacer**: todo lo que cambia el nivel desde el viewport (gizmo, flechas, transformación exacta,
+  crear, duplicar, eliminar, agrupar, desagrupar, apoyar) y cualquier campo de Detalles. Mantener una flecha o un botón de
+  subir y bajar es un solo cambio; un arrastre, también. Cancelar un arrastre con Esc no deja rastro.
+- **Anuncios**: «Deshacer: Mover Faro_3», «Rehacer: Eliminar 5 actores», siempre (importancia esencial); con verbosidad
+  detallada se añade lo que queda seleccionado. Sin nada que deshacer se dice «No hay nada que deshacer.». El menú Editar
+  nombra el cambio en la propia orden; los botones de la barra salen desactivados si no hay nada.
+- **La selección vuelve** con cada paso, para seguir trabajando donde se estaba. Seleccionar no crea pasos.
+- **Ctrl+Z en un campo**: si hay algo escrito sin aplicar, deshace el texto; si no, el último cambio del nivel. En los
+  cuadros de solo lectura, siempre el nivel. El valor que cambia al deshacer queda seleccionado para sustituirlo.
+- **Panel Historial** (Ctrl+6; pestaña junto al World Outliner): lista nativa con el estado escrito en cada línea
+  («aplicado», «actual», «deshecho»), nunca solo con color. Las flechas solo la recorren; Intro, doble clic, «Ir a este
+  punto» o el menú contextual llevan el nivel a ese punto. Un botón con el foco no se
+  desactiva hasta que el foco sale de él: si ya no puede hacer nada, al pulsarlo dice por qué.
+- **Eliminar ya no pide confirmación**: se puede deshacer, y el anuncio lo dice.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -793,7 +813,7 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
   trasera no tiene letra de acceso en el menú (todas las letras de su nombre están ya usadas). El
   diálogo de preferencias se titula «de accesibilidad» aunque ya incluye los pasos del viewport. No se ha
   probado con lectores.
-- Etapa 07A: sin deshacer (07B). Con varios actores seleccionados solo se edita el principal (el panel lo dice).
+- Etapa 07A: con varios actores seleccionados solo se edita el principal (el panel lo dice).
   Cambiar el archivo de la malla se guarda en el actor, pero el viewport sigue dibujando la de muestra. Las listas solo
   añaden y quitan por el final. Dos componentes pueden tener campos con el mismo nombre («Ubicación relativa X»): los
   distingue la cabecera de su categoría, no el campo. Los controles de giro no reciben el foco (las flechas hacen lo
@@ -802,3 +822,6 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
   valor real está en su cuadro). Mantener una flecha en un límite repite el aviso y su sonido. El eco de las flechas y los
   recuentos se dicen también con verbosidad mínima. Los diálogos no se recolocan con `WM_DPICHANGED`. No se ha probado
   con lectores.
+- Etapa 07B: el historial vive en memoria, guarda 200 cambios y se vacía al cerrar el editor. El World Outliner aún no
+  edita nada, así que no aporta cambios. Dos ediciones seguidas del mismo campo dan dos líneas iguales (las distingue su
+  posición en la lista). Los nombres de los cambios no cambian de idioma en vivo. No se ha probado con lectores.

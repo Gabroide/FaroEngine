@@ -93,6 +93,8 @@ namespace Faro::Editor
         [[nodiscard]] int32 FindGroup(const AActor* Actor) const;
         [[nodiscard]] size_t GetGroupCount() const noexcept { return Groups.size(); }
         [[nodiscard]] const TArray<AActor*>& GetGroupMembers(int32 Group) const { return Groups[static_cast<size_t>(Group)]; }
+        // Sustituye todos los grupos (los repone el historial al deshacer).
+        void SetGroups(TArray<TArray<AActor*>> NewGroups) { Groups = std::move(NewGroups); }
         // Completa la lista con los demás miembros de sus grupos. El último de la entrada sigue
         // siendo el último (el principal de la selección).
         [[nodiscard]] TArray<AActor*> ExpandToGroups(const TArray<AActor*>& Actors) const;

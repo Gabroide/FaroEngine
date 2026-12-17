@@ -1,0 +1,279 @@
+// TransactionHistory.cpp — ver TransactionHistory.h.
+#include "Transactions/TransactionHistory.h"
+
+#include <algorithm>
+
+#include "EditorContext.h"
+#include "GameFramework/Level.h"
+#include "GameFramework/World.h"
+#include "Viewport/EditorWorld.h"
+
+namespace Faro::Editor
+{
+    FString MakeChangeLabel(const FText& Pattern, const TArray<AActor*>& Actors)
+    {
+        const FString Subject = Actors.size() == 1 ? Actors.front()->GetName().ToString()
+                                                   : FormatText(FARO_TEXT("Editor", "HistVariosActores", "{} actores"), Actors.size());
+        return FormatText(Pattern, Subject);
+    }
+
+    // --- Registrar -------------------------------------------------------------------------------
+
+    void FTransactionHistory::Begin(FString Label, const TArray<AActor*>& Touched, FString MergeKey, bool bMerge)
+    {
+        if (Depth++ == 0)
+        {
+            Open = FTransaction{};
+            Open.Label = std::move(Label);
+            Open.MergeKey = std::move(MergeKey);
+            Open.Before = CaptureScene();
+            bMergeOpen = bMerge;
+        }
+        AddTouched(Touched);
+    }
+
+    void FTransactionHistory::AddTouched(const TArray<AActor*>& Touched)
+    {
+        for (const AActor* Actor : Touched)
+        {
+            if (Actor == nullptr)
+            {
+                continue;
+            }
+            const FName Name = Actor->GetName();
+            const bool bKnown = std::any_of(Open.Changes.begin(), Open.Changes.end(),
+                                            [Name](const FActorChange& Change) { return Change.Before->Name == Name; });
+            // Creado dentro de esta misma transacción: lo detectará Finish como nuevo.
+            const bool bExisted = std::find(Open.Before.Order.begin(), Open.Before.Order.end(), Name) != Open.Before.Order.end();
+            if (!bKnown && bExisted)
+            {
+                Open.Changes.push_back({FActorSnapshot::Capture(*Actor), std::nullopt});
+            }
+        }
+    }
+
+    void FTransactionHistory::SetLabel(FString Label)
+    {
+        if (Depth == 1)
+        {
+            Open.Label = std::move(Label);
+        }
+    }
+
+    bool FTransactionHistory::Finish(FTransaction& Transaction) const
+    {
+        Transaction.After = CaptureScene();
+        for (FActorChange& Change : Transaction.Changes)
+        {
+            const AActor* Actor = Find(Change.Before->Name);
+            Change.After = Actor != nullptr ? std::optional(FActorSnapshot::Capture(*Actor)) : std::nullopt;
+        }
+        for (const FName Name : Transaction.After.Order)
+        {
+            if (std::find(Transaction.Before.Order.begin(), Transaction.Before.Order.end(), Name) == Transaction.Before.Order.end())
+            {
+                Transaction.Changes.push_back({std::nullopt, FActorSnapshot::Capture(*Find(Name))});
+            }
+        }
+        std::erase_if(Transaction.Changes, [](const FActorChange& Change) { return Change.Before == Change.After; });
+        return !Transaction.Changes.empty() || Transaction.Before.Order != Transaction.After.Order ||
+               Transaction.Before.Groups != Transaction.After.Groups;
+    }
+
+    bool FTransactionHistory::End()
+    {
+        if (Depth == 0 || --Depth > 0)
+        {
+            return false;
+        }
+        FTransaction Done = std::move(Open);
+        Open = FTransaction{};
+        if (!Finish(Done))
+        {
+            return false;
+        }
+        // Un cambio nuevo hace imposible rehacer los deshechos: partían de otro estado.
+        const bool bHadRedo = Position < Num();
+        Transactions.resize(static_cast<size_t>(Position));
+        ++Revision;
+        // Solo se amplía si el último es del mismo gesto Y sobre la misma selección.
+        if (bMergeOpen && !bHadRedo && !Done.MergeKey.IsEmpty() && Position > 0 && Transactions.back().MergeKey == Done.MergeKey &&
+            Transactions.back().After.Selection == Done.Before.Selection)
+        {
+            MergeIntoLast(std::move(Done));
+            return true;
+        }
+        Transactions.push_back(std::move(Done));
+        if (Transactions.size() > MaxTransactions)
+        {
+            Transactions.erase(Transactions.begin());
+            bTruncated = true;
+        }
+        Position = Num();
+        return true;
+    }
+
+    void FTransactionHistory::MergeIntoLast(FTransaction&& Newer)
+    {
+        FTransaction& Last = Transactions.back();
+        for (FActorChange& Change : Newer.Changes)
+        {
+            const FName Name = Change.Before ? Change.Before->Name : Change.After->Name;
+            const auto Found = std::find_if(Last.Changes.begin(), Last.Changes.end(), [Name](const FActorChange& Old) {
+                return (Old.Before ? Old.Before->Name : Old.After->Name) == Name;
+            });
+            if (Found == Last.Changes.end())
+            {
+                Last.Changes.push_back(std::move(Change));
+            }
+            else
+            {
+                Found->After = std::move(Change.After);
+            }
+        }
+        Last.After = std::move(Newer.After);
+    }
+
+    void FTransactionHistory::Cancel()
+    {
+        if (Depth == 0)
+        {
+            return;
+        }
+        Depth = 0;
+        FTransaction Abandoned = std::move(Open);
+        Open = FTransaction{};
+        if (Finish(Abandoned))
+        {
+            Apply(Abandoned, false);
+        }
+    }
+
+    // --- Recorrer --------------------------------------------------------------------------------
+
+    bool FTransactionHistory::GoTo(int32 NewPosition)
+    {
+        if (IsOpen() || NewPosition < 0 || NewPosition > Num() || NewPosition == Position)
+        {
+            return false;
+        }
+        while (Position > NewPosition)
+        {
+            --Position;
+            Apply(Transactions[static_cast<size_t>(Position)], false);
+        }
+        while (Position < NewPosition)
+        {
+            Apply(Transactions[static_cast<size_t>(Position)], true);
+            ++Position;
+        }
+        ++Revision;
+        return true;
+    }
+
+    void FTransactionHistory::Clear()
+    {
+        Transactions.clear();
+        Open = FTransaction{};
+        Position = 0;
+        Depth = 0;
+        bTruncated = false;
+        ++Revision;
+    }
+
+    AActor* FTransactionHistory::Find(FName Name) const
+    {
+        const UWorld* Level = World.GetWorld();
+        return Level != nullptr ? Level->FindActor(Name) : nullptr;
+    }
+
+    FTransactionHistory::FSceneState FTransactionHistory::CaptureScene() const
+    {
+        const auto NamesOf = [](const TArray<AActor*>& Actors) {
+            TArray<FName> Names;
+            Names.reserve(Actors.size());
+            for (const AActor* Actor : Actors)
+            {
+                Names.push_back(Actor->GetName());
+            }
+            return Names;
+        };
+        FSceneState State;
+        State.Order = NamesOf(World.GetAllActors());
+        State.Selection = NamesOf(World.GetSelection().Get());
+        for (size_t Group = 0; Group < World.GetGroupCount(); ++Group)
+        {
+            State.Groups.push_back(NamesOf(World.GetGroupMembers(static_cast<int32>(Group))));
+        }
+        return State;
+    }
+
+    void FTransactionHistory::Apply(const FTransaction& Transaction, bool bAfter)
+    {
+        UWorld* Level = World.GetWorld();
+        if (Level == nullptr)
+        {
+            return;
+        }
+        // 1. Primero se quita lo que sobra: así un nombre que cambió de dueño queda libre.
+        TArray<AActor*> Doomed;
+        for (const FActorChange& Change : Transaction.Changes)
+        {
+            const std::optional<FActorSnapshot>& Target = bAfter ? Change.After : Change.Before;
+            const std::optional<FActorSnapshot>& Source = bAfter ? Change.Before : Change.After;
+            if (Source && (!Target || Target->Class != Source->Class))
+            {
+                Doomed.push_back(Find(Source->Name));
+            }
+        }
+        World.DestroyActors(Doomed);
+
+        // 2. Crear los que faltan y dejar cada uno con sus valores.
+        for (const FActorChange& Change : Transaction.Changes)
+        {
+            const std::optional<FActorSnapshot>& Target = bAfter ? Change.After : Change.Before;
+            if (!Target)
+            {
+                continue;
+            }
+            AActor* Actor = Find(Target->Name);
+            if (Actor == nullptr)
+            {
+                FActorSpawnParameters Parameters;
+                Parameters.Name = Target->Name;
+                Actor = Level->SpawnActorDeferred(*Target->Class, FVector3::Zero, FRotator::Zero, Parameters);
+                if (Actor == nullptr)
+                {
+                    FARO_LOG(LogWorld, Error, "No se pudo volver a crear {} al recorrer el historial.", Target->Name);
+                    continue;
+                }
+                // Antes de registrarse, para que sus componentes se activen ya con sus valores.
+                Target->Restore(*Actor);
+                Level->FinishSpawning(Actor);
+            }
+            Target->Restore(*Actor);
+        }
+
+        // 3. Orden del nivel (un actor recreado estaría el último), grupos y selección.
+        const FSceneState& State = bAfter ? Transaction.After : Transaction.Before;
+        Level->GetPersistentLevel()->SortActors(State.Order);
+        const auto ActorsOf = [this](const TArray<FName>& Names) {
+            TArray<AActor*> Actors;
+            for (const FName Name : Names)
+            {
+                if (AActor* Actor = Find(Name))
+                {
+                    Actors.push_back(Actor);
+                }
+            }
+            return Actors;
+        };
+        TArray<TArray<AActor*>> Groups;
+        for (const TArray<FName>& Names : State.Groups)
+        {
+            Groups.push_back(ActorsOf(Names));
+        }
+        World.SetGroups(std::move(Groups));
+        World.GetSelection().Set(ActorsOf(State.Selection));
+    }
+}

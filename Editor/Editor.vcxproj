@@ -74,9 +74,12 @@
     <ClCompile Include="Private\Dialogs\ColorDialog.cpp" />
     <ClCompile Include="Private\Details\ColorText.cpp" />
     <ClCompile Include="Private\Details\DetailsModel.cpp" />
+    <ClCompile Include="Private\Transactions\ActorSnapshot.cpp" />
+    <ClCompile Include="Private\Transactions\TransactionHistory.cpp" />
     <ClCompile Include="Private\Panels\DetailsPanel.cpp" />
     <ClCompile Include="Private\Panels\ContentBrowserPanel.cpp" />
     <ClCompile Include="Private\Panels\OutputLogPanel.cpp" />
+    <ClCompile Include="Private\Panels\HistoryPanel.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Private\Viewport\ViewportView.h" />
@@ -90,6 +93,8 @@
     <ClInclude Include="Private\Dialogs\ColorDialog.h" />
     <ClInclude Include="Private\Details\ColorText.h" />
     <ClInclude Include="Private\Details\DetailsModel.h" />
+    <ClInclude Include="Private\Transactions\ActorSnapshot.h" />
+    <ClInclude Include="Private\Transactions\TransactionHistory.h" />
     <ClInclude Include="Private\EditorContext.h" />
     <ClInclude Include="Private\EditorMainWindow.h" />
     <ClInclude Include="Private\Commands\EditorCommands.h" />

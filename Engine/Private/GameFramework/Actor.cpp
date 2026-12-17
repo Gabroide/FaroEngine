@@ -433,6 +433,20 @@ namespace Faro
         return nullptr;
     }
 
+    void ULevel::SortActors(const TArray<FName>& Names)
+    {
+        std::unordered_map<FName, size_t> Ranks;
+        for (size_t Index = 0; Index < Names.size(); ++Index)
+        {
+            Ranks.emplace(Names[Index], Index);
+        }
+        const auto RankOf = [&Ranks](const AActor* Actor) {
+            const auto Found = Actor != nullptr ? Ranks.find(Actor->GetName()) : Ranks.end();
+            return Found != Ranks.end() ? Found->second : Ranks.size();
+        };
+        std::stable_sort(Actors.begin(), Actors.end(), [&RankOf](const AActor* A, const AActor* B) { return RankOf(A) < RankOf(B); });
+    }
+
     void ULevel::AddReferencedObjects(FReferenceCollector& Collector)
     {
         Super::AddReferencedObjects(Collector);

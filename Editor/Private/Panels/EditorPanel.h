@@ -43,6 +43,13 @@ namespace Faro::Editor
         // Esc con el foco en el panel, antes que las órdenes: true si el panel la ha usado (por
         // ejemplo, para descartar lo escrito en un campo). Si no, Esc vuelve al viewport.
         [[nodiscard]] virtual bool HandleEscape() { return false; }
+        // Con el foco en un cuadro de texto del panel, ¿Ctrl+Z deshace lo escrito en él? Si dice que
+        // no (no hay nada escrito sin aplicar), deshace el último cambio del nivel.
+        [[nodiscard]] virtual bool OwnsTextUndo(HWND Focused)
+        {
+            (void)Focused;
+            return true;
+        }
         [[nodiscard]] bool Contains(HWND Window) const;
 
         // Tras cambiar fuente o DPI: aplica la fuente a los hijos y recoloca.
@@ -92,6 +99,6 @@ namespace Faro::Editor
         bool bIsActive = false;
     };
 
-    // Fábrica de los cinco paneles (definida en EditorPanels.cpp).
+    // Fábrica de los paneles (definida en EditorPanels.cpp).
     [[nodiscard]] std::unique_ptr<FEditorPanel> CreateEditorPanel(EEditorPanelId Id, FEditorContext& Context);
 }

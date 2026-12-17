@@ -6,7 +6,7 @@
 // Los atajos se pueden cambiar en Saved/Config/EditorShortcuts.json; Ctrl+F1 los lista todos y
 // F1 explica el elemento con el foco. Ctrl+Mayús+H: historial de anuncios. Ctrl+Coma: preferencias.
 //  - F6 / Mayús+F6: siguiente / anterior panel (barra de herramientas incluida).
-//  - Ctrl+1..5: ir a un panel (lo muestra si estaba oculto). Esc: volver al viewport.
+//  - Ctrl+1..6: ir a un panel (lo muestra si estaba oculto). Esc: volver al viewport.
 //  - Ctrl+Tab / Ctrl+Mayús+Tab: siguiente / anterior pestaña de la zona activa.
 //  - Alt+Mayús+flechas: ensanchar/estrechar y alargar/acortar el panel activo.
 //  - Mayús+F10 o tecla Aplicación: menú contextual del control o, si no tiene, del panel.
@@ -57,6 +57,12 @@ namespace Faro::Editor
         // Comandos (EditorCommandSetup.cpp).
         void RegisterCommands();
         void LoadShortcuts();
+        // Nombre, sobre qué actúa (si la orden lo dice) y atajo, como se ven en el menú.
+        [[nodiscard]] std::wstring MakeMenuText(int32 Index) const;
+        // Deshacer (-1) o rehacer (+1) un paso.
+        void StepHistory(int32 Delta);
+        // ¿Ctrl+Z y Ctrl+Y son del cuadro de texto con el foco (y no del historial del nivel)?
+        [[nodiscard]] bool OwnsTextUndo(HWND Window) const;
         [[nodiscard]] HMENU BuildMenu(FName Menu, bool bPopup) const;
         void ExecuteCommand(int32 Index);
         void OpenCommandPalette();
@@ -148,5 +154,6 @@ namespace Faro::Editor
         HWND SavedFocus = nullptr; // foco al desactivar la ventana, para devolverlo al volver
         FString LastStatus;
         double LastTickSeconds = 0.0;
+        uint64 LastHistoryRevision = 0; // para activar o desactivar los botones Deshacer y Rehacer
     };
 }

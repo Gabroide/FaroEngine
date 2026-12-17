@@ -66,6 +66,7 @@
 #include "Preferences/EditorTheme.h"
 #include "SceneViewport.h"
 #include "SystemSettings.h"
+#include "Transactions/TransactionHistory.h"
 #include "Viewport/EditorWorld.h"
 #include "Viewport/Gizmo.h"
 #include "Viewport/KeyboardEdit.h"
@@ -209,6 +210,8 @@ namespace Faro::Editor
                 Context.IsViewportCapturingInput = nullptr;
                 Context.GetSelectedActors = nullptr;
                 Context.OnActorEdited = nullptr;
+                Context.History = nullptr;
+                Context.GoToHistory = nullptr;
                 // La raíz UIA deja de preguntar a este panel antes de que desaparezcan los actores.
                 if (Surface != nullptr && IsWindow(Surface))
                 {
@@ -432,6 +435,7 @@ namespace Faro::Editor
                         UpdateDescription();
                     }
                 };
+                Context.GoToHistory = [this](int32 Position) { GoToHistory(Position); };
                 if (bRendererStarted && Viewport.IsShowingMesh())
                 {
                     StartEditorWorld();
@@ -624,6 +628,8 @@ namespace Faro::Editor
                     FARO_LOG(LogEditor, Error, "No se pudo crear el mundo del editor: el viewport muestra solo la malla de muestra.");
                     return;
                 }
+                History.Clear();
+                Context.History = &History;
                 Scene.SetInstancesOnly(true);
                 SyncScene();
                 Scene.ResetCamera();
@@ -956,10 +962,7 @@ namespace Faro::Editor
                 }
                 if (Op == EMouseOp::Gizmo)
                 {
-                    for (size_t Index = 0; Index < DragActors.size(); ++Index)
-                    {
-                        DragActors[Index]->SetActorTransform(DragStarts[Index]);
-                    }
+                    History.Cancel(); // repone los valores exactos y no apunta nada
                     Drag.End();
                     SyncScene();
                     UpdateDescription();
@@ -1159,6 +1162,7 @@ namespace Faro::Editor
                     DragStarts.push_back(Actor->GetActorTransform());
                 }
                 LastDelta = {};
+                History.Begin(MakeChangeLabel(ModeLabel(Gizmo.Mode), DragActors), DragActors); // hasta soltar o cancelar
                 DragOverlapsBefore = PrimaryOverlaps();
                 Context.SetStatus(DescribeHandle(Gizmo.Mode, Axis), false);
                 return true;
@@ -1190,6 +1194,16 @@ namespace Faro::Editor
                 const bool bChanged = !LastDelta.Translation.IsNearlyZero() || FMath::Abs(LastDelta.AngleDegrees) > 1.e-3f ||
                                       !(LastDelta.ScaleFactor - FVector3::One).IsNearlyZero();
                 Drag.End();
+                if (bChanged)
+                {
+                    History.End();
+                }
+                else
+                {
+                    // Ir y volver al mismo sitio no es un cambio, aunque la rotación haya perdido un decimal.
+                    History.Cancel();
+                    SyncScene();
+                }
                 UpdateDescription();
                 if (bChanged)
                 {
@@ -1335,6 +1349,8 @@ namespace Faro::Editor
                 {
                     // Desplazadas un paso de mover en X e Y: no quedan escondidas dentro del original.
                     const float Step = static_cast<float>(MakeNudgeSteps().Move);
+                    const FScopedTransaction Transaction(
+                        &History, MakeChangeLabel(FARO_TEXT("Editor", "HistDuplicar", "Duplicar {}"), Selection.Get()), {});
                     const TArray<AActor*> Copies = EditorWorld.DuplicateActors(Selection.Get(), {Step, Step, 0.0f});
                     if (Copies.empty())
                     {
@@ -1350,6 +1366,8 @@ namespace Faro::Editor
                 }
                 case EViewportEditAction::Group:
                 {
+                    const FScopedTransaction Transaction(
+                        &History, MakeChangeLabel(FARO_TEXT("Editor", "HistAgrupar", "Agrupar {}"), Selection.Get()), {});
                     const int32 Count = EditorWorld.GroupActors(Selection.Get());
                     Text = FormatText(FARO_TEXT("Editor", "Agrupados",
                                                 "Agrupados {} actores: {}. Elegir cualquiera de ellos selecciona el grupo entero."),
@@ -1358,6 +1376,8 @@ namespace Faro::Editor
                 }
                 case EViewportEditAction::Ungroup:
                 {
+                    const FScopedTransaction Transaction(
+                        &History, MakeChangeLabel(FARO_TEXT("Editor", "HistDesagrupar", "Desagrupar {}"), Selection.Get()), {});
                     const int32 Count = EditorWorld.UngroupActors(Selection.Get());
                     Text = FormatText(FARO_TEXT("Editor", "Desagrupados", "Deshechos {} grupos. Los actores siguen seleccionados."), Count);
                     break;
@@ -1385,6 +1405,7 @@ namespace Faro::Editor
                     break;
                 case EViewportEditAction::CreateActor:
                 {
+                    const FScopedTransaction Transaction(&History, FString(), {});
                     AActor* Actor = EditorWorld.SpawnMeshActor(GetSpawnLocation());
                     if (Actor == nullptr)
                     {
@@ -1392,6 +1413,7 @@ namespace Faro::Editor
                         break;
                     }
                     Selection.Set({Actor});
+                    History.SetLabel(MakeChangeLabel(FARO_TEXT("Editor", "HistCrear", "Crear {}"), {Actor})); // el nombre se sabe ahora
                     SyncScene();
                     Text = FormatText(FARO_TEXT("Editor", "ActorCreado", "Creado {}, seleccionado. {}"), Actor->GetName().ToString(),
                                       DescribeLocation(*Actor));
@@ -1414,30 +1436,18 @@ namespace Faro::Editor
                 case EViewportEditAction::DeleteSelection:
                 {
                     const TArray<AActor*> Doomed = Selection.Get();
-                    // Sin deshacer todavía: borrar varios actores pide confirmación (Cancelar por
-                    // defecto y con Esc), para que Ctrl+A seguido de Supr no vacíe el nivel sin querer.
-                    if (Doomed.size() > 1)
-                    {
-                        const FString Question = FormatText(
-                            FARO_TEXT("Editor", "ConfirmarEliminar", "¿Eliminar {} actores? Todavía no se puede deshacer."), Doomed.size());
-                        const FString Title = FARO_TEXT("Editor", "ConfirmarEliminarTitulo", "Eliminar actores").ToString();
-                        if (MessageBoxW(GetAncestor(Surface, GA_ROOT), Question.ToWide().c_str(), Title.ToWide().c_str(),
-                                        MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING) != IDOK)
-                        {
-                            Text = FARO_TEXT("Editor", "EliminarCancelado", "No se eliminó nada.").ToString();
-                            break;
-                        }
-                    }
                     std::vector<FString> Names;
                     for (const AActor* Actor : Doomed)
                     {
                         Names.push_back(Actor->GetName().ToString());
                     }
+                    const FScopedTransaction Transaction(
+                        &History, MakeChangeLabel(FARO_TEXT("Editor", "HistEliminar", "Eliminar {}"), Doomed), Doomed);
                     const int32 Count = EditorWorld.DestroyActors(Doomed);
                     TraversalActor = nullptr;
                     SyncScene();
-                    // Aún no hay deshacer (llegará con las transacciones): se dice para que nadie lo dé por supuesto.
-                    Text = FormatText(FARO_TEXT("Editor", "ActoresEliminados", "Eliminados {} actores: {}. Todavía no se puede deshacer."), Count,
+                    // Sin pedir confirmación, pero diciendo que tiene vuelta atrás.
+                    Text = FormatText(FARO_TEXT("Editor", "ActoresEliminados", "Eliminados {} actores: {}. Deshacer los recupera."), Count,
                                       JoinNames(Names));
                     break;
                 }
@@ -1472,6 +1482,66 @@ namespace Faro::Editor
                 Context.Announce({.Text = Text,
                                   .Importance = AccessibilityKit::EAnnounceImportance::Normal,
                                   .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                  .ActivityId = "Faro.Edicion"});
+            }
+
+            // --- Deshacer y rehacer (07B) -----------------------------------------------------------
+            [[nodiscard]] static FText ModeLabel(EGizmoMode Mode)
+            {
+                switch (Mode)
+                {
+                case EGizmoMode::Rotate:
+                    return FARO_TEXT("Editor", "HistRotar", "Rotar {}");
+                case EGizmoMode::Scale:
+                    return FARO_TEXT("Editor", "HistEscalar", "Escalar {}");
+                case EGizmoMode::Translate:
+                default:
+                    return FARO_TEXT("Editor", "HistMover", "Mover {}");
+                }
+            }
+
+            // Un paso (Ctrl+Z, Ctrl+Y) o varios de golpe (panel Historial).
+            void GoToHistory(int32 Position)
+            {
+                const int32 Before = History.GetPosition();
+                if (!HasWorld() || MouseOp != EMouseOp::None || !History.GoTo(Position))
+                {
+                    if (MouseOp != EMouseOp::None)
+                    {
+                        Context.SetStatus(
+                            FARO_TEXT("Editor", "HistCambioEnCurso", "Hay un cambio a medias: termínalo antes de deshacer o rehacer.").ToString(), true);
+                    }
+                    return;
+                }
+                const bool bUndo = Position < Before;
+                const int32 Steps = std::abs(Position - Before);
+                FString Text;
+                if (Steps == 1)
+                {
+                    Text = FormatText(bUndo ? FARO_TEXT("Editor", "HistDeshecho", "Deshacer: {}") : FARO_TEXT("Editor", "HistRehecho", "Rehacer: {}"),
+                                      History.GetLabel(std::min(Position, Before)));
+                }
+                else
+                {
+                    Text = FormatText(bUndo ? FARO_TEXT("Editor", "HistDeshechos", "Deshechos {} cambios.")
+                                            : FARO_TEXT("Editor", "HistRehechos", "Rehechos {} cambios."),
+                                      Steps);
+                    if (Position > 0)
+                    {
+                        Text = FString::Printf("{} {}", Text,
+                                               FormatText(FARO_TEXT("Editor", "HistUltimo", "Último aplicado: {}."), History.GetLabel(Position - 1)));
+                    }
+                }
+                TraversalActor = EditorWorld.GetSelection().GetPrimary();
+                HoverAxis = EGizmoAxis::None;
+                SyncScene();
+                bNeedsFrame = true;
+                UpdateDescription();
+                Context.Announce({.Text = Text,
+                                  .Detail = DescribeSelection(),
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                  .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                  .Cue = AccessibilityKit::EAnnounceCue::Success,
                                   .ActivityId = "Faro.Edicion"});
             }
 
@@ -1577,9 +1647,15 @@ namespace Faro::Editor
                 const FTransform Pivot = Primary->GetActorTransform();
                 const TArray<FString> OverlapsBefore = PrimaryOverlaps();
                 const float Amount = GetNudgeAmount(MakeNudgeSteps(), Gizmo.Mode, bFine) * Sign;
-                for (AActor* Actor : Selection.Get())
                 {
-                    Actor->SetActorTransform(ApplyNudge(Actor->GetActorTransform(), Pivot.Translation, Pivot.Rotation, Gizmo, Axis, Amount));
+                    // Mantener la flecha es un solo paso del historial; cada pulsación, uno distinto.
+                    const FScopedTransaction Transaction(
+                        &History, MakeChangeLabel(ModeLabel(Gizmo.Mode), Selection.Get()), Selection.Get(),
+                        FString::Printf("Paso.{}.{}", static_cast<int32>(Action), static_cast<int32>(Gizmo.Mode)), Context.bInputRepeat);
+                    for (AActor* Actor : Selection.Get())
+                    {
+                        Actor->SetActorTransform(ApplyNudge(Actor->GetActorTransform(), Pivot.Translation, Pivot.Rotation, Gizmo, Axis, Amount));
+                    }
                 }
                 SyncScene();
                 HoverAxis = EGizmoAxis::None;
@@ -1632,9 +1708,13 @@ namespace Faro::Editor
                 {
                     return FARO_TEXT("Editor", "TransformacionCancelada", "Transformación cancelada; nada cambió.").ToString();
                 }
-                Primary->SetActorLocation(Values.Location);
-                Primary->SetActorRotation(Values.Rotation);
-                Primary->SetActorScale3D(Values.Scale);
+                {
+                    const FScopedTransaction Transaction(
+                        &History, MakeChangeLabel(FARO_TEXT("Editor", "HistTransformar", "Transformar {}"), {Primary}), {Primary});
+                    Primary->SetActorLocation(Values.Location);
+                    Primary->SetActorRotation(Values.Rotation);
+                    Primary->SetActorScale3D(Values.Scale);
+                }
                 SyncScene();
                 const FRotator Rotation = Primary->GetActorRotation();
                 const FVector3 Scale = Primary->GetActorScale3D();
@@ -1674,11 +1754,15 @@ namespace Faro::Editor
                         }
                     }
                 }
-                for (AActor* Actor : Selection.Get())
                 {
-                    const FWorldBox Box = GetActorBox(*Actor);
-                    const float Offset = bOntoSurface ? ComputeSurfaceOffset(Box, Others) : ComputeFloorOffset(Box);
-                    Actor->SetActorLocation(Actor->GetActorLocation() + FVector3(0.0f, 0.0f, Offset));
+                    const FScopedTransaction Transaction(
+                        &History, MakeChangeLabel(FARO_TEXT("Editor", "HistApoyar", "Apoyar {}"), Selection.Get()), Selection.Get());
+                    for (AActor* Actor : Selection.Get())
+                    {
+                        const FWorldBox Box = GetActorBox(*Actor);
+                        const float Offset = bOntoSurface ? ComputeSurfaceOffset(Box, Others) : ComputeFloorOffset(Box);
+                        Actor->SetActorLocation(Actor->GetActorLocation() + FVector3(0.0f, 0.0f, Offset));
+                    }
                 }
                 SyncScene();
                 const AActor* Primary = Selection.GetPrimary();
@@ -1848,6 +1932,7 @@ namespace Faro::Editor
             }
 
             FEditorWorld EditorWorld;
+            FTransactionHistory History{EditorWorld};
             TArray<AActor*> DrawnActors; // índice del búfer de selección → actor
             FGizmoSettings Gizmo;
             FGizmoDrag Drag;

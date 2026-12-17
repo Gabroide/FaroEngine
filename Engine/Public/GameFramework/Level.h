@@ -40,6 +40,10 @@ namespace Faro
         [[nodiscard]] int32 GetNumActors() const noexcept { return static_cast<int32>(Actors.size()); }
         [[nodiscard]] AActor* FindActor(FName ActorName) const;
 
+        // Reordena los actores según Names (los que no estén, detrás y en su orden actual). Lo usa el
+        // editor al deshacer un borrado: el orden del nivel es el que se recorre y el que se guarda.
+        void SortActors(const TArray<FName>& Names);
+
         // Ruta virtual del archivo del que se cargó (vacía si se creó en memoria).
         [[nodiscard]] const FString& GetSourcePath() const noexcept { return SourcePath; }
 

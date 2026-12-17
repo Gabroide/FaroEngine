@@ -27,6 +27,8 @@ FARO_TEST(EditorLayout, DefaultPlacesEveryPanelOnce)
     }
     EEditorPanelId Selected = EEditorPanelId::Details;
     FARO_EXPECT(Layout.GetSelectedPanel(EDockZone::Center, Selected) && Selected == EEditorPanelId::Viewport);
+    // El Historial comparte zona con el Outliner, que es la pestaña activa.
+    FARO_EXPECT(Layout.GetSelectedPanel(EDockZone::Left, Selected) && Selected == EEditorPanelId::Outliner);
 }
 
 FARO_TEST(EditorLayout, GeometryCoversClientWithoutOverlap)
@@ -60,6 +62,7 @@ FARO_TEST(EditorLayout, EmptyZoneCollapses)
 {
     FEditorLayout Layout = FEditorLayout::MakeDefault();
     Layout.SetPanelVisible(EEditorPanelId::Outliner, false);
+    Layout.SetPanelVisible(EEditorPanelId::History, false); // comparte zona con el Outliner (07B)
     const FLayoutGeometry G = Layout.ComputeGeometry(Client, 1.0f);
     FARO_EXPECT(!G.bZoneVisible[Zone(EDockZone::Left)]);
     FARO_EXPECT(!G.Splitters[Split(ESplitterId::LeftCenter)].bVisible);
@@ -136,7 +139,7 @@ FARO_TEST(EditorLayout, MovePanelCreatesTabs)
     FEditorLayout Layout = FEditorLayout::MakeDefault();
     Layout.MovePanel(EEditorPanelId::Details, EDockZone::Left);
     const TArray<EEditorPanelId> Left = Layout.GetVisiblePanels(EDockZone::Left);
-    FARO_EXPECT(Left.size() == 2 && Left[1] == EEditorPanelId::Details);
+    FARO_EXPECT(Left.size() == 3 && Left[2] == EEditorPanelId::Details);
     EEditorPanelId Selected = EEditorPanelId::Viewport;
     FARO_EXPECT(Layout.GetSelectedPanel(EDockZone::Left, Selected) && Selected == EEditorPanelId::Details);
     FARO_EXPECT(!Layout.IsZoneOccupied(EDockZone::Right));
@@ -161,6 +164,17 @@ FARO_TEST(EditorLayout, SanitizeRepairsBrokenFile)
     FARO_EXPECT_NEAR(Layout.LeftWidth, MinSideZoneDip, 0.01f);
     EEditorPanelId Selected = EEditorPanelId::Viewport;
     FARO_EXPECT(Layout.GetSelectedPanel(EDockZone::Right, Selected));
+}
+
+FARO_TEST(EditorLayout, SanitizeAddsNewPanelToOldFile)
+{
+    // Distribución guardada antes de existir el Historial: aparece como pestaña, sin quitar la activa.
+    FEditorLayout Layout = FEditorLayout::MakeDefault();
+    std::erase_if(Layout.Panels, [](const FPanelPlacement& Placement) { return Placement.Panel == EEditorPanelId::History; });
+    Layout.Sanitize();
+    EEditorPanelId Selected = EEditorPanelId::Viewport;
+    FARO_EXPECT(Layout.GetVisiblePanels(EDockZone::Left).size() == 2);
+    FARO_EXPECT(Layout.GetSelectedPanel(EDockZone::Left, Selected) && Selected == EEditorPanelId::Outliner);
 }
 
 FARO_TEST(EditorLayout, JsonRoundTrip)
