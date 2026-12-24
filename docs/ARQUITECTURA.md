@@ -553,3 +553,20 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Mallas**: un manifold por triángulo, con su número; malla contra malla da contacto, pero sin profundidad útil.
 - **Barrido por avance conservador**: no atraviesa láminas; se detiene a `SweepSkin` (0,001 cm) y lo que toca pero resbala no cuenta.
 - **`FCollisionWorld`**: cuerpos con generación, filtro por categoría y máscara, resultados en orden fijo. No mueve nada (09B).
+
+### Etapa 09B — Cuerpos rígidos, canales y eventos
+- **`FPhysicsWorld`** (`PhysicsWorld.h`) posee un `FCollisionWorld` y lo mueve a paso fijo de 1/60 s, con 4 pasos por fotograma como mucho.
+  Los componentes ven la pose interpolada, hasta un paso por detrás. Unidades: cm, kg, s y rad/s (grados en los componentes).
+- **Solver** (`ContactSolver`, privado): impulsos secuenciales con 4 subpasos, contactos blandos, pasada de relajación y arranque en caliente.
+  La relajación es lo que evita que corregir la penetración añada energía. Cada junta cede unos 0,25 cm: 10 cajas apiladas bajan unos 2,5 cm.
+- **Reposo por islas**: medio segundo por debajo de 5 cm/s duerme el grupo entero. Los pares sin nadie activo se conservan sin recalcular;
+  por eso un cuerpo dormido no cuesta casi nada. Mover, quitar o cambiar un cuerpo despierta a lo que lo toca.
+- **Cuerpos rápidos**: margen de contacto que crece con la velocidad y barrido de una esfera interior contra lo que no es dinámico.
+- **Aristas internas**: `FTriangleMeshShape` marca al crearse qué aristas sobresalen por cada lado (más de 5°). Un contacto en una arista que no
+  sobresale usa la normal de la cara. Solo en `Collide`; los barridos siguen dando la normal del canto.
+- **Canales** (`CollisionProfile.h`): entre dos cuerpos gana la respuesta menos restrictiva. Se traducen a bits de `FCollisionFilter`
+  (`Mask` = no ignora, `BlockMask` = choca). Rayos por canal con `MakeTraceFilter`.
+- **Componentes**: `UPrimitiveComponent` (abstracto) → caja, esfera y cápsula. El cuerpo vive de BeginPlay a EndPlay. Un componente dinámico
+  que no es la raíz se desengancha al jugar; los del mismo actor no chocan entre sí.
+- **Orden del fotograma**: DuringPhysics → simular → posiciones → solapes → choques → PostPhysics. Los eventos se guardan y se emiten al final:
+  dentro se puede destruir cualquier cosa. `OnHit` avisa una vez por contacto (no en cada paso, como Unreal).

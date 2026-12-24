@@ -1,7 +1,10 @@
 // CollisionShape.cpp — creación de formas, puntos de soporte y caras (ver CollisionShape.h).
 #include "CollisionShape.h"
 
+#include <algorithm>
 #include <cmath>
+#include <numeric>
+#include <tuple>
 #include <utility>
 
 #include "ConvexHull.h"
@@ -246,6 +249,99 @@ namespace Faro::Physics
             {
                 Tree.Insert(BoundsOf(Corners), Triangle);
             }
+        }
+        FindActiveEdges();
+    }
+
+    void FTriangleMeshShape::FindActiveEdges()
+    {
+        constexpr uint8 AllActive = 0x3F;
+        // Seno de 5°: con menos ángulo la superficie se considera lisa.
+        constexpr double SmoothSine = 0.087;
+        ActiveEdges.assign(static_cast<size_t>(GetTriangleCount()), AllActive);
+
+        // Los modelos repiten vértices en las costuras (otra normal, otra textura): se comparan por posición.
+        TArray<uint32> Order(Vertices.size());
+        std::iota(Order.begin(), Order.end(), 0u);
+        const auto Key = [this](uint32 Index) { return std::tie(Vertices[Index].X, Vertices[Index].Y, Vertices[Index].Z); };
+        std::sort(Order.begin(), Order.end(), [&](uint32 L, uint32 R) { return Key(L) < Key(R); });
+        TArray<uint32> Welded(Vertices.size());
+        for (size_t Index = 0; Index < Order.size(); ++Index)
+        {
+            const bool bSame = Index > 0 && Key(Order[Index]) == Key(Order[Index - 1]);
+            Welded[Order[Index]] = bSame ? Welded[Order[Index - 1]] : Order[Index];
+        }
+
+        struct FEdge
+        {
+            uint32 Low = 0;
+            uint32 High = 0;
+            int32 Triangle = 0;
+            int32 Corner = 0;
+        };
+        TArray<FEdge> Edges;
+        for (int32 Triangle = 0; Triangle < GetTriangleCount(); ++Triangle)
+        {
+            const auto Vertex = [&](int32 Corner) { return Welded[Indices[static_cast<size_t>(Triangle * 3 + Corner)]]; };
+            // Los triángulos sin área no están en el árbol ni cuentan como vecinos.
+            const FVec3d AB = FVec3d(Vertices[Vertex(1)]) - FVec3d(Vertices[Vertex(0)]);
+            const FVec3d AC = FVec3d(Vertices[Vertex(2)]) - FVec3d(Vertices[Vertex(0)]);
+            if (LengthSquared(Cross(AB, AC)) <= 1.0e-12 * LengthSquared(AB) * LengthSquared(AC))
+            {
+                continue;
+            }
+            for (int32 Corner = 0; Corner < 3; ++Corner)
+            {
+                const uint32 From = Vertex(Corner);
+                const uint32 To = Vertex((Corner + 1) % 3);
+                Edges.push_back({std::min(From, To), std::max(From, To), Triangle, Corner});
+            }
+        }
+        const auto SameEdge = [](const FEdge& L, const FEdge& R) { return L.Low == R.Low && L.High == R.High; };
+        std::sort(Edges.begin(), Edges.end(), [](const FEdge& L, const FEdge& R)
+                  { return std::tie(L.Low, L.High, L.Triangle) < std::tie(R.Low, R.High, R.Triangle); });
+
+        const auto Classify = [&](const FEdge& Edge, const FEdge& Neighbor)
+        {
+            const FVec3d From(GetTriangleVertex(Edge.Triangle, Edge.Corner));
+            const FVec3d To(GetTriangleVertex(Edge.Triangle, (Edge.Corner + 1) % 3));
+            const FVec3d Own(GetTriangleVertex(Edge.Triangle, (Edge.Corner + 2) % 3));
+            const FVec3d Other(GetTriangleVertex(Neighbor.Triangle, (Neighbor.Corner + 2) % 3));
+            const FVec3d Along = Normalize(To - From);
+            const FVec3d Normal = Normalize(Cross(To - From, Own - From));
+            // Hacia fuera del triángulo, dentro de su plano.
+            const FVec3d Outward = Cross(Along, Normal);
+            const FVec3d Reach = (Other - From) - Along * Dot(Other - From, Along);
+            const double Sine = Dot(Reach, Normal) / Length(Reach);
+            uint8 Active = 0;
+            if (Sine < -SmoothSine)
+            {
+                Active = 1; // El vecino baja: sobresale por delante.
+            }
+            else if (Sine > SmoothSine)
+            {
+                Active = 8; // El vecino sube: sobresale por detrás.
+            }
+            else if (Dot(Reach, Outward) < 0.0)
+            {
+                Active = 1 | 8; // Doblado sobre sí mismo: es un filo.
+            }
+            uint8& Bits = ActiveEdges[static_cast<size_t>(Edge.Triangle)];
+            Bits = static_cast<uint8>((Bits & ~(9u << Edge.Corner)) | (static_cast<uint32>(Active) << Edge.Corner));
+        };
+        for (size_t Begin = 0; Begin < Edges.size();)
+        {
+            size_t End = Begin + 1;
+            while (End < Edges.size() && SameEdge(Edges[Begin], Edges[End]))
+            {
+                ++End;
+            }
+            if (End - Begin == 2) // Un borde, o tres caras en la misma arista, se quedan activos.
+            {
+                Classify(Edges[Begin], Edges[Begin + 1]);
+                Classify(Edges[Begin + 1], Edges[Begin]);
+            }
+            Begin = End;
         }
     }
 

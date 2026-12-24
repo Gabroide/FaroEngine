@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "Assert.h"
+
 namespace Faro::Physics
 {
     namespace
@@ -83,32 +85,52 @@ namespace Faro::Physics
         return true;
     }
 
-    void FCollisionWorld::ComputeContacts(TArray<FBodyContact>& OutContacts, float MaxDistance) const
+    bool FCollisionWorld::SetFilter(FCollisionBodyId Id, const FCollisionFilter& Filter)
     {
-        OutContacts.clear();
-        // Se ordena por cuerpo y no por hoja: así el resultado no depende de cómo se construyó el árbol.
-        TArray<std::pair<int32, int32>> Pairs;
+        if (!FindBody(Id))
+        {
+            return false;
+        }
+        Bodies[static_cast<size_t>(Id.Index)].Desc.Filter = Filter;
+        return true;
+    }
+
+    void FCollisionWorld::FindPairs(TArray<FBodyPair>& OutPairs, std::span<const float> Margins) const
+    {
+        check(Margins.size() == Bodies.size());
+        OutPairs.clear();
         for (int32 Index = 0; Index < static_cast<int32>(Bodies.size()); ++Index)
         {
             const FBody& Body = Bodies[static_cast<size_t>(Index)];
-            if (Body.Proxy == FDynamicBvh::InvalidIndex)
+            const float Margin = Margins[static_cast<size_t>(Index)];
+            if (Body.Proxy == FDynamicBvh::InvalidIndex || Margin < 0.0f)
             {
                 continue;
             }
-            Tree.Query(Body.Desc.Shape->ComputeBounds(Body.Desc.Pose).Expand(MaxDistance),
+            Tree.Query(Body.Desc.Shape->ComputeBounds(Body.Desc.Pose).Expand(Margin),
                        [&](int32 Proxy)
                        {
                            const int32 Other = Tree.GetUserData(Proxy);
                            const FCollisionBodyDesc& OtherDesc = GetBodyOfProxy(Proxy).Desc;
-                           if (Other > Index && !(Body.Desc.bStatic && OtherDesc.bStatic) &&
+                           if (Other != Index && !(Body.Desc.bStatic && OtherDesc.bStatic) &&
                                Body.Desc.Filter.Accepts(OtherDesc.Filter))
                            {
-                               Pairs.emplace_back(Index, Other);
+                               OutPairs.push_back({std::min(Index, Other), std::max(Index, Other)});
                            }
                            return true;
                        });
         }
-        std::sort(Pairs.begin(), Pairs.end());
+        // Se ordena por cuerpo y no por hoja: así el resultado no depende de cómo se construyó el árbol.
+        // Los dos cuerpos pueden haber encontrado el mismo par, cada uno con su margen.
+        std::sort(OutPairs.begin(), OutPairs.end());
+        OutPairs.erase(std::unique(OutPairs.begin(), OutPairs.end()), OutPairs.end());
+    }
+
+    void FCollisionWorld::ComputeContacts(TArray<FBodyContact>& OutContacts, float MaxDistance) const
+    {
+        OutContacts.clear();
+        TArray<FBodyPair> Pairs;
+        FindPairs(Pairs, TArray<float>(Bodies.size(), MaxDistance));
 
         TArray<FContactManifold> Manifolds;
         for (const auto& [IndexA, IndexB] : Pairs)

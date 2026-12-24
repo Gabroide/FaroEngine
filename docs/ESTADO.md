@@ -3,14 +3,14 @@
 > Fuente de verdad entre sesiones; se actualiza al cerrar cada etapa. Máx. 150 líneas (resumir las antiguas).
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **09B** (ver `docs/etapas/`).
+Ninguna en curso. Siguiente: **09C** (ver `docs/etapas/`).
 
 ## Etapas completadas
 - **00–03C** — Solución, Core, Plataforma y editor Win32 (paneles, Comandos/atajos/paleta, anuncios, Preferencias). Revisión a11y.
 - **04A–05C** — Renderer D3D11 (glTF/OBJ, PBR, sombras, post-proceso accesible) y framework (UObject+GC, mundo, actores, GameMode). Revisión a11y.
 - **06A–07C** — Viewport: selección por IDs, gizmos, edición por teclado, actores UIA, descripciones habladas, sonidos. Detalles por reflexión, deshacer/rehacer con panel Historial (Ctrl+6) y World Outliner con edición múltiple. Revisión a11y.
 - **08A–08B** — Assets con GUID y dependencias, importar/reimportar (Ctrl+Mayús+O/U/J), Content Browser, colocar en el nivel y cocinado. Revisión a11y.
-- **09A** — Physics: formas, BVH dinámico, GJK/EPA con puntos de contacto, rayos, barridos y solapes. Sin interfaz. 270 pruebas.
+- **09A–09B** — Physics: formas, BVH dinámico, GJK/EPA con puntos de contacto, rayos, barridos y solapes. **09B** — Cuerpos rígidos a paso fijo, solver con reposo, canales y perfiles, componentes de caja, esfera y cápsula, y eventos. Sin interfaz. 293 pruebas.
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes), `.editorconfig`. ThirdParty: `cgltf/`, `stb/`, `ThirdPartyImpl_*.c`.
@@ -44,6 +44,8 @@ Ninguna en curso. Siguiente: **09B** (ver `docs/etapas/`).
 - Content Browser (08B): Engine/Public `Assets/{AssetCooker,AssetMesh}.h`; Editor/Private `Content/{ContentModel,AssetThumbnail,ContentShell}`
   (el modelo, puro, también en Tests), `Panels/ContentBrowserPanel.cpp`, `Dialogs/NameDialog`; Tests `ContentTests.cpp`.
 - Physics (09A): Public `{Aabb,CollisionShape,DynamicBvh,Collision,CollisionWorld}.h`; Private `Gjk`, `ConvexHull`, `PhysicsMath.h` (`double`); Tests `CollisionTests.cpp`.
+- Physics (09B): Public `{PhysicsWorld,CollisionProfile}.h`; Private `ContactSolver`, `MassProperties`; Engine `Components/{PrimitiveComponent,ShapeComponents}.h`
+  (en `Private/Components/PhysicsComponents.cpp`), `UWorld::SimulatePhysics`; Tests `PhysicsTests.cpp`, `PhysicsComponentTests.cpp`.
 - Editor/Private: `EditorMain.cpp` (bucle `PeekMessage` + `Tick` + `MsgWaitForMultipleObjectsEx`), `EditorContext.h`,
   `EditorMainWindow.h/.cpp` (`Tick`), `Layout/EditorLayout`, `Panels/EditorPanel` (virtual `Tick(dt)` → espera en ms),
   `Panels/{Viewport,Outliner,Details,ContentBrowser,OutputLog,History}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`,
@@ -88,6 +90,8 @@ Ninguna en curso. Siguiente: **09B** (ver `docs/etapas/`).
   `Assets/PlaceAsset/ContentAction/OnAssetsChanged`. `Editor.exe --cocinar <carpeta>`; `Runtime.exe --contenido <carpeta> [--malla /Game/X]`.
 - 09A (`Faro::Physics`): `F{Sphere,Box,Capsule,ConvexHull,TriangleMesh}Shape::Create` (nullptr si no es válida), `FPose`, `Collide`, `Overlap`, `Raycast`,
   `Sweep`, `FContactManifold`; `FCollisionWorld` (`AddBody/RemoveBody/SetPose`, `ComputeContacts`, `Raycast/Sweep{Single,All}`, `OverlapAll`), `FCollisionFilter`.
+- 09B: `FPhysicsWorld` (`AddBody`, `Simulate`, `SetKinematicTarget`, `AddForce/Impulse`, `GetHitEvents/OverlapEvents`), `EBodyType`, `ECollision{Channel,Response,Profile}`,
+  `MakeFilter`, `MakeTraceFilter`; `UPrimitiveComponent` (`OnHit`, `OnBeginOverlap`, `OnEndOverlap`, `SetCollisionProfile/Response`), `U{Box,Sphere,Capsule}Component`, `UWorld::GetPhysicsWorld`.
 - Editor (privado): `FEditorLayout`, `FEditorPanel` (`Tick`), `FEditorContext` (`Announce`, `bViewportAnimationPaused`,
   `ViewportCamera(EViewportCameraAction)`, `HasViewportCamera`, `IsViewportOrthographic`, `IsViewportViewActive`,
   `Preferences`, `SavePreferences`, `RedrawViewport`, `DescribeViewportPerformance`),
@@ -125,25 +129,21 @@ Ninguna en curso. Siguiente: **09B** (ver `docs/etapas/`).
 - Content Browser (08B): modelo puro + controles nativos; `MeshPath` = ruta virtual con `.fasset`; renombrar conserva el GUID, actualiza los
   actores fuera del historial y recuerda rutas antiguas en la sesión; eliminar va a la Papelera; colecciones por GUID en `Saved/Config`.
 - Colisiones (09A): forma = núcleo + radio, escala al crearla; normal de A a B y separación negativa = penetración; malla = superficie de dos caras; barrido por avance conservador.
+- Física (09B): subpasos con contactos blandos; reposo por islas; gana la respuesta menos restrictiva; se simula entre DuringPhysics y PostPhysics y los
+  eventos salen al final; `OnHit` una vez por contacto; el cuerpo solo existe al jugar; los componentes de un mismo actor no chocan. Ver ARQUITECTURA.md.
 
 ## Deuda técnica / pendientes
 - El registro usa `std::string` internamente. `FARO_IMPLEMENT_*` en una `.lib` no se ejecuta si nadie usa ese `.obj`. Reflexión sin GC; structs/listas no son parámetro de funciones reflejadas. Serialización sin polimorfismo. `TArray` fuera de `FMemory`; ningún exe escribe registro; `FTransform` no uniforme inexacto; nada seguro entre hilos.
 - Runtime: franja en GDI que se recorta; F2-F11 no son Comandos; sin `FAnnouncer`; textos antiguos sin `FText`.
 - Entrada: sin UI de remapeo (12D); letras por VK; sin acordes. Editor (03A–03C): sin paneles flotantes; idioma no cambia en vivo; paleta/visor sin `WM_DPICHANGED`; esquema oscuro parcial.
 - Renderer (04A–04C): un dispositivo por viewport; sin sRGB/MSAA/skinning; cgltf con `fopen`; carga en hilo de UI; una luz con sombra; luces y cielo sin UI. Bajas a11y: plurales, atajos de una letra, grupos excluyentes como casillas.
-- Framework (05A–05C): referencias entre actores no se guardan; GC sin incremental; sin colisión ni física en actores (09B–09C); un jugador; el Runtime dibuja todo con la muestra; «mirar con ratón» no se guarda; mnemónicos en inglés.
-- Viewport (06A–06C): sin malla propia se dibuja la muestra; nivel y grupos en memoria; modos como casillas; un cursor; rejilla fija; Ctrl+T
-  solo al principal; superficie por cajas; audio sin recuperación; plurales fijos; ayuda con atajos escritos a mano.
+- Framework (05A–05C): referencias entre actores no se guardan; GC sin incremental; sin colisión del personaje (09C); un jugador; el Runtime dibuja todo con la muestra; «mirar con ratón» no se guarda; mnemónicos en inglés.
+- Viewport (06A–06C): sin malla propia se dibuja la muestra; nivel y grupos en memoria; Ctrl+T solo al principal; superficie por cajas; audio sin recuperación. A11y: ver ACCESIBILIDAD.md.
 - Detalles (07A–07C): el selector de malla ofrece también `.fasset` que no son mallas; listas solo por el final; sin crear luces; con bloqueados no dice cuál.
-- Transacciones (07B): se pierden al cerrar; nombres no cambian de idioma en vivo. Esc choca entre «Quitar la selección» y
-  «Volver al viewport» (aviso al arrancar, anterior a 07B).
-- Outliner (07C): el JSON del nivel no guarda enganches entre actores ni carpetas vacías; elegir en el árbol no arrastra al
-  grupo; sin Mayús+Re Pág/Av Pág; el destino del arrastre solo en la barra de estado.
-- Assets (08A): importa en el hilo de UI, sin progreso ni cancelar; el diálogo no propone la carpeta del Content Browser; nombres
-  repetidos llevan `_2`. Bajas a11y: ImportDialog sin medir la introducción, sin desplazamiento ni `WM_DPICHANGED`; aviso de assets pisa al de
-  atajos en la barra; «Reimportar automáticamente» sin atajo; silencio si falla el selector; marco de foco solo en ImportDialog.
-- Content Browser (08B): mover y eliminar no se deshacen; cocinar bloquea la ventana; bajas a11y: letras de acceso repetidas en el menú
-  contextual, confirmación sin fuente del editor, NameDialog con error muy largo, `--contenido` sin texto en la ventana del Runtime.
-- Física (09A): sin componentes ni uso desde Engine; aristas internas de las mallas sin tratar (09B); malla contra malla sin profundidad; solo se barren convexas; envolvente O(n²).
+- Transacciones (07B): se pierden al cerrar. Esc choca entre «Quitar la selección» y «Volver al viewport» (aviso al arrancar). Outliner (07C): el JSON del nivel no guarda enganches entre actores ni carpetas vacías. A11y: ver ACCESIBILIDAD.md.
+- Assets (08A): importa en el hilo de UI, sin progreso ni cancelar; no propone la carpeta del Content Browser; nombres repetidos llevan `_2`. A11y: ver ACCESIBILIDAD.md.
+- Content Browser (08B): mover y eliminar no se deshacen; cocinar bloquea la ventana. A11y: ver ACCESIBILIDAD.md.
+- Física (09A): malla contra malla sin profundidad; solo se barren convexas; envolvente O(n²). (09B): `UStaticMeshComponent` y `ACharacter` sin colisión (09C); los barridos no corrigen las aristas internas; algo muy rápido puede cruzar una zona de
+  detección sin activarla; un hijo no suma masa a su padre; sin resistencia a rodar; en Debug, 200 cuerpos no llegan a 60 FPS al caer; el editor no añade componentes ni dibuja formas.
 - Pendiente (03A–08B): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
   ver el giro con animaciones activadas (en el equipo de desarrollo están reducidas); 60 FPS con Ctrl+Mayús+R en GPU real.

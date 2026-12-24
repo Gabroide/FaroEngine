@@ -180,13 +180,24 @@ namespace Faro::Physics
         {
             return Vertices[Indices[static_cast<size_t>(Triangle) * 3 + static_cast<size_t>(Corner)]];
         }
+        // ¿Sobresale la arista entre Corner y el vértice siguiente, vista desde el lado hacia el que apunta
+        // la normal del triángulo (bFront) o desde el otro? Las que no sobresalen (la diagonal de un suelo
+        // cuadrado, el rincón entre suelo y pared) no pueden dar un contacto de canto.
+        [[nodiscard]] bool IsEdgeActive(int32 Triangle, int32 Corner, bool bFront) const
+        {
+            return (ActiveEdges[static_cast<size_t>(Triangle)] & (1u << (Corner + (bFront ? 0 : 3)))) != 0;
+        }
         [[nodiscard]] const FDynamicBvh& GetTree() const noexcept { return Tree; }
         [[nodiscard]] FAabb ComputeBounds(const FPose& Pose) const override;
 
     private:
+        void FindActiveEdges();
+
         FTriangleMeshShape(TArray<FVector3> InVertices, std::span<const uint32> InIndices, const FAabb& InBounds);
         TArray<FVector3> Vertices;
         TArray<uint32> Indices;
+        // Seis bits por triángulo: tres aristas por cada lado.
+        TArray<uint8> ActiveEdges;
         FAabb LocalBounds;
         FDynamicBvh Tree;
     };

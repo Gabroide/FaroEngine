@@ -906,7 +906,8 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   encuadra, desplaza y mira, pero no transforma ni vuela con W, A, S, D). Sin deshacer. Mover, Rotar y Escalar
   se marcan como casillas, no como botones de opción. Las frases de recuento no distinguen singular y plural.
   Un gesto de ratón solo se cancela con Esc (no con el otro botón). Esc sin selección vuelve a anunciar «Nada
-  seleccionado». El cursor es el mismo para las tres asas. No se ha probado con lectores.
+  seleccionado». El cursor es el mismo para las tres asas. La ayuda
+  del viewport cita los atajos escritos a mano: no refleja los que cambie el usuario. No se ha probado con lectores.
 - Etapa 06B: la transformación exacta solo cambia el actor principal. Los grupos y duplicados viven en memoria
   (el nivel aún no se guarda). «Ajustar a superficie» usa las cajas de los actores, no la malla exacta. El ajuste
   a rejilla no se aplica a los pasos del teclado (el paso es la rejilla del teclado). Sin deshacer. La vista
@@ -934,10 +935,15 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   largo puede cortar la introducción; a 200 % en una pantalla baja los botones podrían quedar fuera, y no se recoloca con
   `WM_DPICHANGED`. «Reimportar automáticamente» no tiene atajo. El marco de foco grueso aún no está en los demás diálogos.
   Al arrancar, el aviso de assets sustituye al de atajos en la barra de estado (ambos quedan en el historial). El motivo
-  técnico de una imagen ilegible sale siempre en inglés. No se ha probado con lectores.
+  técnico de una imagen ilegible sale siempre en inglés. Si falla el selector de archivos, no se anuncia nada. No se ha probado con lectores.
 - Etapa 08B: renombrar, mover y eliminar recursos no se deshacen con Ctrl+Z. El destino del arrastre solo está en la barra de estado, que
   el lector no lee por sí solo durante el gesto. Cocinar bloquea la ventana (lo avisa antes), sin
   progreso. Con el foco en Tipo de recurso o en el separador, Supr actúa sobre lo último elegido en el árbol o la lista (siempre pregunta).
   La confirmación de borrado usa la fuente y los colores de Windows, no los del editor. Varias letras de acceso del menú contextual se
-  repiten. El resultado de `--contenido` se anuncia y se registra, pero no se ve en la ventana del Runtime. No se ha probado con lectores.
+  repiten. El resultado de `--contenido` se anuncia y se registra, pero no se ve en la ventana del Runtime.
+  Un mensaje de error muy largo puede no caber en el diálogo de nombre. No se ha probado con lectores.
 - Etapa 09A: sin interfaz ni atajos nuevos. Las colisiones todavía no se ven, no suenan ni se anuncian.
+- Etapa 09B: sin atajos ni paneles nuevos. Los componentes físicos aparecen en Detalles con los editores de siempre: tipo de cuerpo y perfil
+  de colisión son listas con nombres en palabras («dinámico», «zona de detección»), y masa y medidas dicen su unidad completa. El editor
+  todavía no puede añadir componentes, así que solo se ven en actores creados por código. Las formas de colisión no se dibujan, y los choques no
+  suenan ni se anuncian: `FComponentHit::ApproachSpeed` está pensado para graduar esos sonidos (etapa 10). No se ha probado con lectores.

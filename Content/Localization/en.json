@@ -1,5 +1,8 @@
 {
   "Categorias": {
+    "Física": "Physics",
+    "Colisión": "Collision",
+    "Forma": "Shape",
     "Salud": "Health",
     "General": "General",
     "Movimiento": "Movement",
@@ -1282,6 +1285,14 @@
     "EndPlay.EndPlayInWorld": "the world stopped playing"
   },
   "Tipos": {
+    "UPrimitiveComponent": "physics component",
+    "UPrimitiveComponent.Description": "Component with a collision shape. It can collide, detect overlaps and be moved by physics.",
+    "UBoxComponent": "box collision",
+    "UBoxComponent.Description": "Box collision shape. Not visible while playing.",
+    "USphereComponent": "sphere collision",
+    "USphereComponent.Description": "Sphere collision shape. Not visible while playing.",
+    "UCapsuleComponent": "capsule collision",
+    "UCapsuleComponent.Description": "Upright capsule collision shape, the usual one for characters. Not visible while playing.",
     "UActorComponent": "component",
     "UActorComponent.Description": "Piece of behavior added to an actor. It has no position.",
     "UCameraComponent": "camera",
@@ -1328,6 +1339,18 @@
     "UCharacterMovementComponent.Description": "Makes a character walk, jump, fall and crouch on a flat ground (provisional, no physics)."
   },
   "Componente": {
+    "BodyType.Tooltip": "Static does not move, kinematic is moved by the game and dynamic is moved by physics.",
+    "MassInKg.Tooltip": "Mass of a dynamic body. 0 computes it from its volume.",
+    "bEnableGravity.Tooltip": "If false, the dynamic body floats.",
+    "Friction.Tooltip": "Resistance to sliding. 0 is ice and 1 is rubber.",
+    "Restitution.Tooltip": "How much it bounces: 0 not at all, 1 without losing speed.",
+    "LinearDamping.Tooltip": "How much it slows down on its own while moving.",
+    "AngularDamping.Tooltip": "How much it slows down on its own while spinning.",
+    "CollisionProfile.Tooltip": "What it collides with, what it detects without colliding and what it ignores.",
+    "BoxExtent.Tooltip": "Half the length, width and height.",
+    "SphereRadius.Tooltip": "Sphere radius. With non-uniform scale the smallest is used.",
+    "CapsuleRadius.Tooltip": "Capsule radius.",
+    "CapsuleHalfHeight.Tooltip": "Half the total height, including the rounded ends.",
     "bCanEverTick.Tooltip": "If false, the component never ticks.",
     "TickGroup.Tooltip": "Moment of the frame when it ticks.",
     "bAutoActivate.Tooltip": "If true, it starts active when play begins.",
@@ -1571,7 +1594,55 @@
     "Perspective": "perspective",
     "Orthographic": "orthographic"
   },
+  "UPrimitiveComponent": {
+    "BodyType": "Body type",
+    "MassInKg": "Mass",
+    "bEnableGravity": "Enable gravity",
+    "Friction": "Friction",
+    "Restitution": "Restitution",
+    "LinearDamping": "Linear damping",
+    "AngularDamping": "Angular damping",
+    "CollisionProfile": "Collision profile"
+  },
+  "UBoxComponent": {
+    "BoxExtent": "Box half extent"
+  },
+  "USphereComponent": {
+    "SphereRadius": "Sphere radius"
+  },
+  "UCapsuleComponent": {
+    "CapsuleRadius": "Capsule radius",
+    "CapsuleHalfHeight": "Capsule half height"
+  },
+  "EBodyType": {
+    "Static": "static",
+    "Kinematic": "kinematic",
+    "Dynamic": "dynamic"
+  },
+  "ECollisionResponse": {
+    "Ignore": "ignore",
+    "Overlap": "overlap",
+    "Block": "block"
+  },
+  "ECollisionChannel": {
+    "WorldStatic": "world static",
+    "WorldDynamic": "world dynamic",
+    "Pawn": "pawn",
+    "PhysicsBody": "physics body",
+    "Visibility": "visibility",
+    "Camera": "camera"
+  },
+  "ECollisionProfile": {
+    "NoCollision": "no collision",
+    "BlockAll": "block all",
+    "BlockAllDynamic": "block all, dynamic object",
+    "OverlapAll": "overlap all",
+    "PhysicsActor": "physics actor",
+    "Pawn": "pawn",
+    "Trigger": "trigger"
+  },
   "Unidades": {
+    "Kilogramos": "kilograms",
     "Centimetros": "centimeters",
     "Grados": "degrees",
     "GradosPorSegundo": "degrees per second",

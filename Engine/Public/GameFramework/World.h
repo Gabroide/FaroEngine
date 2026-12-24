@@ -4,6 +4,7 @@
 //  - Niveles: uno persistente y subniveles que se cargan y descargan (Level.h).
 //  - Actores: crearlos (SpawnActor / SpawnActorDeferred), su BeginPlay/EndPlay y su destrucción.
 //  - Tick: cada fotograma recorre los grupos de tick en orden (ETickGroup).
+//  - Física: simula entre DuringPhysics y PostPhysics (Components/PrimitiveComponent.h).
 //  - Niveles en JSON: guardar y cargar (formato en Level.h).
 //
 // Por qué los cambios durante el tick se aplazan: si un actor destruye a otro (o se crea uno
@@ -16,6 +17,7 @@
 // la siguiente recolección lo libere junto con sus niveles y actores.
 #pragma once
 
+#include <memory>
 #include <string_view>
 
 #include "Containers/Array.h"
@@ -33,6 +35,11 @@ namespace Faro
     class AGameModeBase;
     class AGameStateBase;
     class APlayerController;
+    class UPrimitiveComponent;
+    namespace Physics
+    {
+        class FPhysicsWorld;
+    }
 
     // Parámetros opcionales de creación de un actor.
     struct FActorSpawnParameters
@@ -48,6 +55,9 @@ namespace Faro
                            FARO_TEXT("Tipos", "UWorld.Description",
                                      "Contiene los niveles y actores de una partida o del viewport del editor."))
     public:
+        UWorld();
+        ~UWorld() override;
+
         // Crea un mundo (raíz del recolector) con su nivel persistente vacío.
         [[nodiscard]] static UWorld* CreateWorld(FName WorldName);
         // EndPlay a todo si se estaba jugando, quita la raíz y marca para destruir mundo, niveles
@@ -72,6 +82,10 @@ namespace Faro
         [[nodiscard]] APlayerController* GetFirstPlayerController() const;
         // Temporizadores del mundo: avanzan al principio de cada Tick (ver TimerManager.h).
         [[nodiscard]] FTimerManager& GetTimerManager() noexcept { return TimerManager; }
+
+        // --- Física ----------------------------------------------------------------------------
+        // Para la gravedad y las consultas (rayos, barridos). Los cuerpos los crean los componentes.
+        [[nodiscard]] Physics::FPhysicsWorld& GetPhysicsWorld() const noexcept { return *PhysicsWorld; }
 
         // --- Actores -----------------------------------------------------------------------------
         AActor* SpawnActor(const UClass& Class, const FVector3& Location = FVector3::Zero,
@@ -129,6 +143,9 @@ namespace Faro
         void AddReferencedObjects(FReferenceCollector& Collector) override;
 
     private:
+        friend class UPrimitiveComponent; // Se apunta en PhysicsComponents.
+
+        void SimulatePhysics(float DeltaSeconds);
         void DoUnloadSubLevel(ULevel* Level);
         void FlushPendingActorRemovals();
         bool ReadLevelFile(std::string_view VirtualPath, FJsonValue& OutJson, FString* OutError) const;
@@ -140,6 +157,9 @@ namespace Faro
         // Destruidos durante el tick, a sacar de su nivel al terminar el grupo.
         TArray<AActor*> PendingActorRemovals;
         TArray<ULevel*> PendingLevelUnloads;
+        std::unique_ptr<Physics::FPhysicsWorld> PhysicsWorld;
+        // Componentes con cuerpo. Se apuntan en BeginPlay y se borran en EndPlay.
+        TArray<UPrimitiveComponent*> PhysicsComponents;
         FTimerManager TimerManager;
         uint64 FrameNumber = 0;
         bool bHasBegunPlay = false;

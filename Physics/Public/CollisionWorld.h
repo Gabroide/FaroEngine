@@ -1,10 +1,12 @@
 // CollisionWorld.h — conjunto de cuerpos colocados, con búsqueda de contactos y consultas.
 //
 // Une las dos fases: el árbol de cajas (DynamicBvh.h) propone candidatos y la fase estrecha
-// (Collision.h) los confirma. No mueve nada: la dinámica llega en la etapa 09B.
+// (Collision.h) los confirma. No mueve nada: de eso se encarga FPhysicsWorld (PhysicsWorld.h).
 //
 // No es seguro entre hilos: no se puede modificar mientras otro hilo consulta.
 #pragma once
+
+#include <span>
 
 #include "Collision.h"
 #include "DynamicBvh.h"
@@ -27,10 +29,16 @@ namespace Faro::Physics
     {
         uint32 Category = 1;
         uint32 Mask = 0xFFFFFFFFu;
+        // Parte de Mask que además choca; con el resto solo hay solape (ver CollisionProfile.h).
+        uint32 BlockMask = 0xFFFFFFFFu;
 
         [[nodiscard]] constexpr bool Accepts(const FCollisionFilter& Other) const noexcept
         {
             return (Mask & Other.Category) != 0 && (Other.Mask & Category) != 0;
+        }
+        [[nodiscard]] constexpr bool Blocks(const FCollisionFilter& Other) const noexcept
+        {
+            return Accepts(Other) && (BlockMask & Other.Category) != 0 && (Other.BlockMask & Category) != 0;
         }
     };
 
@@ -49,6 +57,8 @@ namespace Faro::Physics
     {
         // Categorías que se buscan.
         uint32 Mask = 0xFFFFFFFFu;
+        // Si no es 0, solo cuentan los cuerpos que bloquean esta categoría.
+        uint32 BlockedCategory = 0;
         // Cuerpo que se salta: casi siempre, quien hace la consulta.
         FCollisionBodyId Ignored;
     };
@@ -58,6 +68,15 @@ namespace Faro::Physics
         FCollisionBodyId Body;
         // Centímetros recorridos hasta el impacto.
         float Distance = 0.0f;
+    };
+
+    // Dos cuerpos cercanos que se aceptan entre sí, aún sin confirmar. IndexA < IndexB.
+    struct FBodyPair
+    {
+        int32 IndexA = -1;
+        int32 IndexB = -1;
+
+        [[nodiscard]] constexpr auto operator<=>(const FBodyPair&) const noexcept = default;
     };
 
     struct FBodyContact
@@ -75,12 +94,18 @@ namespace Faro::Physics
         // Devuelve false si el cuerpo ya no existe.
         bool RemoveBody(FCollisionBodyId Id);
         bool SetPose(FCollisionBodyId Id, const FPose& Pose);
+        bool SetFilter(FCollisionBodyId Id, const FCollisionFilter& Filter);
         // nullptr si el cuerpo ya no existe. El puntero deja de valer al añadir cuerpos.
         [[nodiscard]] const FCollisionBodyDesc* FindBody(FCollisionBodyId Id) const;
         [[nodiscard]] int32 GetBodyCount() const noexcept { return Tree.GetProxyCount(); }
 
         // Todos los contactos entre cuerpos, siempre en el mismo orden para el mismo estado.
         void ComputeContacts(TArray<FBodyContact>& OutContacts, float MaxDistance = 0.0f) const;
+
+        // Pares candidatos, sin repetir y en orden. Margins tiene un valor por índice de cuerpo: los
+        // centímetros que se agranda su caja o, si es negativo, "este no se ha movido". Los pares en los
+        // que ninguno se ha movido se omiten: es lo que hace que un cuerpo dormido no cueste nada.
+        void FindPairs(TArray<FBodyPair>& OutPairs, std::span<const float> Margins) const;
 
         // Las variantes "Single" dan el primer impacto; las "All", el primero con cada cuerpo, ordenados
         // del más cercano al más lejano. Las que devuelven bool dicen si hubo alguno.
@@ -113,7 +138,10 @@ namespace Faro::Physics
         }
         [[nodiscard]] bool PassesFilter(int32 Proxy, const FQueryFilter& Filter) const
         {
-            return (GetBodyOfProxy(Proxy).Desc.Filter.Category & Filter.Mask) != 0 && GetIdOfProxy(Proxy) != Filter.Ignored;
+            const FCollisionFilter& Body = GetBodyOfProxy(Proxy).Desc.Filter;
+            return (Body.Category & Filter.Mask) != 0 &&
+                   (Filter.BlockedCategory == 0 || (Body.Mask & Body.BlockMask & Filter.BlockedCategory) != 0) &&
+                   GetIdOfProxy(Proxy) != Filter.Ignored;
         }
 
         // Recorrido común de rayos y barridos. Test(cuerpo, impacto, tiempo máximo) prueba un cuerpo.

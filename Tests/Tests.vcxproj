@@ -93,6 +93,8 @@
     <ClCompile Include="Private\TimeTests.cpp" />
     <ClCompile Include="Private\WorldTests.cpp" />
     <ClCompile Include="Private\CollisionTests.cpp" />
+    <ClCompile Include="Private\PhysicsTests.cpp" />
+    <ClCompile Include="Private\PhysicsComponentTests.cpp" />
     <ClCompile Include="Private\ComponentTests.cpp" />
     <ClCompile Include="Private\GameFrameworkTests.cpp" />
     <ClCompile Include="Private\DelegateTests.cpp" />

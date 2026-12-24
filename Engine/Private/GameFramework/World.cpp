@@ -4,7 +4,7 @@
 #include <algorithm>
 
 #include "Assert.h"
-#include "Components/ActorComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "GameFramework/GameModeBase.h"
 #include "Object/GarbageCollector.h"
 
@@ -19,6 +19,9 @@ namespace Faro
         constexpr ETickGroup TickGroupsInOrder[] = {ETickGroup::PrePhysics, ETickGroup::DuringPhysics,
                                                     ETickGroup::PostPhysics, ETickGroup::PostUpdateWork};
     }
+
+    UWorld::UWorld() : PhysicsWorld(std::make_unique<Physics::FPhysicsWorld>()) {}
+    UWorld::~UWorld() = default;
 
     UWorld* UWorld::CreateWorld(FName WorldName)
     {
@@ -172,6 +175,12 @@ namespace Faro
                 }
             }
             FlushPendingActorRemovals();
+            if (Group == ETickGroup::DuringPhysics)
+            {
+                // Las fuerzas de este fotograma ya están dadas; quien necesite el resultado va en PostPhysics.
+                SimulatePhysics(DeltaSeconds);
+                FlushPendingActorRemovals();
+            }
         }
 
         bIsTicking = false;
@@ -181,6 +190,59 @@ namespace Faro
         for (ULevel* Level : Unloads)
         {
             DoUnloadSubLevel(Level);
+        }
+    }
+
+    void UWorld::SimulatePhysics(float DeltaSeconds)
+    {
+        PhysicsWorld->Simulate(DeltaSeconds);
+
+        // Copias: mover un componente o atender un evento puede crear y destruir otros. La memoria de los
+        // destruidos sigue siendo válida (el recolector no corre durante el tick), pero ya no tienen cuerpo.
+        const TArray<UPrimitiveComponent*> Components = PhysicsComponents;
+        for (UPrimitiveComponent* Component : Components)
+        {
+            if (Component->IsSimulatingPhysics())
+            {
+                Component->SyncFromPhysics();
+            }
+        }
+
+        const auto Find = [this](Physics::FCollisionBodyId Id)
+        {
+            const Physics::FCollisionBodyDesc* Body = PhysicsWorld->GetCollisionWorld().FindBody(Id);
+            return Body != nullptr ? static_cast<UPrimitiveComponent*>(Body->UserData) : nullptr;
+        };
+        const TArray<Physics::FHitEvent> Hits = PhysicsWorld->GetHitEvents();
+        const TArray<Physics::FOverlapEvent> Overlaps = PhysicsWorld->GetOverlapEvents();
+        for (const Physics::FOverlapEvent& Event : Overlaps)
+        {
+            UPrimitiveComponent* A = Find(Event.BodyA);
+            UPrimitiveComponent* B = Find(Event.BodyB);
+            if (A == nullptr || B == nullptr)
+            {
+                continue; // Un evento anterior quitó uno de los dos, y al quitarlo ya se avisó del final.
+            }
+            if (Event.bBegin)
+            {
+                UPrimitiveComponent::BeginOverlapBetween(*A, *B);
+            }
+            else
+            {
+                UPrimitiveComponent::EndOverlapBetween(*A, *B);
+            }
+        }
+        for (const Physics::FHitEvent& Event : Hits)
+        {
+            if (UPrimitiveComponent *A = Find(Event.BodyA), *B = Find(Event.BodyB); A != nullptr && B != nullptr)
+            {
+                A->OnHit.Broadcast({A, B, Event.Position, -Event.Normal, Event.Impulse, Event.ApproachSpeed});
+            }
+            // Se vuelven a buscar: el primer aviso pudo destruir a cualquiera de los dos.
+            if (UPrimitiveComponent *A = Find(Event.BodyA), *B = Find(Event.BodyB); A != nullptr && B != nullptr)
+            {
+                B->OnHit.Broadcast({B, A, Event.Position, Event.Normal, Event.Impulse, Event.ApproachSpeed});
+            }
         }
     }
 

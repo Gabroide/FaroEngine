@@ -182,15 +182,50 @@ namespace Faro::Physics
             }
         }
 
+        // Un objeto que se desliza por un suelo de triángulos toca también el canto de los que tiene
+        // delante, y ese contacto lo frenaría como un escalón invisible. Si la arista tocada no sobresale
+        // (IsEdgeActive), la única normal posible es la de la cara: es la que se devuelve, de A hacia la malla.
+        std::optional<FVec3d> GetFaceNormalIfSmooth(const FConvexProxy& A, const FConvexProxy& TriangleProxy,
+                                                    const FTriangleMeshShape& Mesh, int32 Triangle, const FClosestPoints& Closest)
+        {
+            FVec3d Corners[3];
+            for (int32 Corner = 0; Corner < 3; ++Corner)
+            {
+                Corners[Corner] = TriangleProxy.Pose.TransformPoint(FVec3d(Mesh.GetTriangleVertex(Triangle, Corner)));
+            }
+            const FVec3d Normal = Normalize(Cross(Corners[1] - Corners[0], Corners[2] - Corners[0]));
+            const FVec3d Center = (A.GetSupport(Normal) + A.GetSupport(-Normal)) * 0.5;
+            const bool bFront = Dot(Center - Corners[0], Normal) >= 0.0;
+            const FVec3d TowardsMesh = bFront ? -Normal : Normal;
+            if (Dot(TowardsMesh, Closest.Normal) > 0.9999)
+            {
+                return std::nullopt; // Ya es la normal de la cara.
+            }
+            for (int32 Corner = 0; Corner < 3; ++Corner)
+            {
+                const FVec3d Edge = Corners[(Corner + 1) % 3] - Corners[Corner];
+                const double EdgeLength = Length(Edge);
+                const double Distance = Length(Cross(Closest.PointB - Corners[Corner], Edge)) / EdgeLength;
+                if (Distance <= ContactSlop + 1.0e-4 * EdgeLength && Mesh.IsEdgeActive(Triangle, Corner, bFront))
+                {
+                    return std::nullopt; // Un canto de verdad.
+                }
+            }
+            return TowardsMesh;
+        }
+
+        // Mesh y Triangle: de dónde sale B si es un triángulo cuyas aristas internas hay que tratar.
         std::optional<FContactManifold> CollideConvex(const FConvexProxy& A, const FConvexProxy& B, const FVector3& Origin,
-                                                      double MaxDistance)
+                                                      double MaxDistance, const FTriangleMeshShape* Mesh = nullptr, int32 Triangle = -1)
         {
             const FClosestPoints Closest = ComputeClosestPoints(A, B, MaxDistance);
             if (!Closest.bWithinRange)
             {
                 return std::nullopt;
             }
-            const FVec3d Normal = Closest.Normal;
+            const std::optional<FVec3d> FaceNormal =
+                Mesh != nullptr ? GetFaceNormalIfSmooth(A, B, *Mesh, Triangle, Closest) : std::nullopt;
+            const FVec3d Normal = FaceNormal.value_or(Closest.Normal);
             const double RadiusA = A.Shape->GetRadius();
             const double RadiusB = B.Shape->GetRadius();
             const double Radii = RadiusA + RadiusB;
@@ -230,8 +265,22 @@ namespace Faro::Physics
                 }
             }
 
+            if (FaceNormal)
+            {
+                // Con otra normal, la profundidad de GJK/EPA ya no vale: mandan los puntos recortados.
+                if (Points.empty())
+                {
+                    const double Alignment = Dot(Normal, Closest.Normal);
+                    if (Alignment <= 0.0 || (Closest.Separation > 0.0 && Alignment < 0.985))
+                    {
+                        return std::nullopt; // Está fuera de este triángulo: del contacto se ocupa el vecino.
+                    }
+                    const double Separation = Closest.Separation * Alignment;
+                    Points.push_back({Closest.PointB - Normal * (Separation + RadiusA), Closest.PointB + Normal * RadiusB, Separation});
+                }
+            }
             // El punto de GJK/EPA no puede faltar: es el que fija la profundidad.
-            const bool bHasDeepest = std::any_of(Points.begin(), Points.end(), [&](const FCorePoint& P)
+            const bool bHasDeepest = FaceNormal || std::any_of(Points.begin(), Points.end(), [&](const FCorePoint& P)
                                                  { return P.Separation <= Closest.Separation + ContactSlop; });
             if (!bHasDeepest)
             {
@@ -506,7 +555,8 @@ namespace Faro::Physics
         OutManifolds.clear();
         const auto Add = [&](const FConvexProxy& ProxyA, const FConvexProxy& ProxyB, const FVector3& Origin, int32 TriangleA, int32 TriangleB)
         {
-            if (std::optional<FContactManifold> Manifold = CollideConvex(ProxyA, ProxyB, Origin, MaxDistance))
+            const FTriangleMeshShape* Mesh = A.IsConvex() && !B.IsConvex() ? &AsMesh(B) : nullptr;
+            if (std::optional<FContactManifold> Manifold = CollideConvex(ProxyA, ProxyB, Origin, MaxDistance, Mesh, TriangleB))
             {
                 Manifold->TriangleA = TriangleA;
                 Manifold->TriangleB = TriangleB;

@@ -1,5 +1,8 @@
 {
   "Categorias": {
+    "Física": "Física",
+    "Colisión": "Colisión",
+    "Forma": "Forma",
     "Salud": "Salud",
     "General": "General",
     "Movimiento": "Movimiento",
@@ -1282,6 +1285,14 @@
     "EndPlay.EndPlayInWorld": "el mundo dejó de jugar"
   },
   "Tipos": {
+    "UPrimitiveComponent": "componente físico",
+    "UPrimitiveComponent.Description": "Componente con forma de colisión. Puede chocar, detectar solapes y moverse con la física.",
+    "UBoxComponent": "caja de colisión",
+    "UBoxComponent.Description": "Forma de colisión de caja. No se ve al jugar.",
+    "USphereComponent": "esfera de colisión",
+    "USphereComponent.Description": "Forma de colisión de esfera. No se ve al jugar.",
+    "UCapsuleComponent": "cápsula de colisión",
+    "UCapsuleComponent.Description": "Forma de colisión de cápsula vertical, la habitual para personajes. No se ve al jugar.",
     "UActorComponent": "componente",
     "UActorComponent.Description": "Pieza de comportamiento que se añade a un actor. No tiene posición.",
     "UCameraComponent": "cámara",
@@ -1328,6 +1339,18 @@
     "UCharacterMovementComponent.Description": "Hace andar, saltar, caer y agacharse a un personaje sobre un suelo plano (provisional, sin física)."
   },
   "Componente": {
+    "BodyType.Tooltip": "Estático no se mueve, cinemático lo mueve el juego y dinámico lo mueve la física.",
+    "MassInKg.Tooltip": "Masa de un cuerpo dinámico. Con 0 se calcula según su volumen.",
+    "bEnableGravity.Tooltip": "Si es falso, el cuerpo dinámico flota.",
+    "Friction.Tooltip": "Resistencia a resbalar. 0 es hielo y 1 es goma.",
+    "Restitution.Tooltip": "Cuánto rebota: 0 nada y 1 sin perder velocidad.",
+    "LinearDamping.Tooltip": "Cuánto se frena solo al desplazarse.",
+    "AngularDamping.Tooltip": "Cuánto se frena solo al girar.",
+    "CollisionProfile.Tooltip": "Con qué choca, qué detecta sin chocar y qué ignora.",
+    "BoxExtent.Tooltip": "Mitad del largo, del ancho y del alto.",
+    "SphereRadius.Tooltip": "Radio de la esfera. Con escala desigual se usa la menor.",
+    "CapsuleRadius.Tooltip": "Radio de la cápsula.",
+    "CapsuleHalfHeight.Tooltip": "Mitad de la altura total, con los extremos redondos incluidos.",
     "bCanEverTick.Tooltip": "Si es falso, el componente nunca hace tick.",
     "TickGroup.Tooltip": "Momento del fotograma en que hace tick.",
     "bAutoActivate.Tooltip": "Si es verdadero, empieza activo al jugar.",
@@ -1571,7 +1594,55 @@
     "Perspective": "perspectiva",
     "Orthographic": "ortográfica"
   },
+  "UPrimitiveComponent": {
+    "BodyType": "Tipo de cuerpo",
+    "MassInKg": "Masa",
+    "bEnableGravity": "Con gravedad",
+    "Friction": "Fricción",
+    "Restitution": "Rebote",
+    "LinearDamping": "Frenado al desplazarse",
+    "AngularDamping": "Frenado al girar",
+    "CollisionProfile": "Perfil de colisión"
+  },
+  "UBoxComponent": {
+    "BoxExtent": "Medio tamaño de la caja"
+  },
+  "USphereComponent": {
+    "SphereRadius": "Radio de la esfera"
+  },
+  "UCapsuleComponent": {
+    "CapsuleRadius": "Radio de la cápsula",
+    "CapsuleHalfHeight": "Media altura de la cápsula"
+  },
+  "EBodyType": {
+    "Static": "estático",
+    "Kinematic": "cinemático",
+    "Dynamic": "dinámico"
+  },
+  "ECollisionResponse": {
+    "Ignore": "ignorar",
+    "Overlap": "solapar",
+    "Block": "bloquear"
+  },
+  "ECollisionChannel": {
+    "WorldStatic": "escenario fijo",
+    "WorldDynamic": "escenario móvil",
+    "Pawn": "personaje",
+    "PhysicsBody": "cuerpo físico",
+    "Visibility": "visibilidad",
+    "Camera": "cámara"
+  },
+  "ECollisionProfile": {
+    "NoCollision": "sin colisión",
+    "BlockAll": "bloquear todo",
+    "BlockAllDynamic": "bloquear todo, objeto móvil",
+    "OverlapAll": "detectar todo sin chocar",
+    "PhysicsActor": "objeto físico",
+    "Pawn": "personaje",
+    "Trigger": "zona de detección"
+  },
   "Unidades": {
+    "Kilogramos": "kilogramos",
     "Centimetros": "centímetros",
     "Grados": "grados",
     "GradosPorSegundo": "grados por segundo",
