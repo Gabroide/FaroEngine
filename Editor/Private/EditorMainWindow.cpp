@@ -1385,6 +1385,7 @@ namespace Faro::Editor
             Menu = Owner->GetId() == EEditorPanelId::Viewport  ? "Viewport"
                    : Owner->GetId() == EEditorPanelId::Details ? "Details"
                    : Owner->GetId() == EEditorPanelId::History ? "History"
+                   : Owner->GetId() == EEditorPanelId::Outliner ? "Outliner"
                                                                : "Panel";
             if (bKeyboard)
             {
@@ -1393,7 +1394,7 @@ namespace Faro::Editor
                 Screen = {Rect.left + Context.Px(8.0f), Rect.top + Context.Px(8.0f)};
             }
         }
-        // Viewport y Detalles tienen su propio menú (sus órdenes y, al final, las del panel).
+        // Viewport, Detalles, Historial y World Outliner tienen su propio menú (sus órdenes y, al final, las del panel).
         ShowPopupMenu(Menu, Screen);
     }
 

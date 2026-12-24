@@ -10,6 +10,10 @@
 // propiedad…), que se recorre en cada lectura: así sigue siendo válida aunque una lista cambie de
 // tamaño y, si el actor se destruye, la referencia débil lo dice en vez de leer memoria liberada.
 //
+// VARIOS ACTORES (07C): las filas son las del principal que también tienen los demás (la misma
+// propiedad, y en los componentes, el del mismo nombre y clase). Si sus valores difieren se lee
+// "Valores múltiples"; escribir uno lo pone en todos, y los pasos (flechas) suman a cada uno el suyo.
+//
 // Aquí se decide también todo lo que se lee en voz alta (nombre, valor con unidad, errores), y por
 // eso se puede comprobar con pruebas que ningún campo se queda sin nombre accesible.
 #pragma once
@@ -45,6 +49,7 @@ namespace Faro::Editor
     struct FDetailsRow
     {
         TWeakObjectPtr<UObject> Object;
+        TArray<TWeakObjectPtr<UObject>> Others; // el mismo objeto en los demás actores seleccionados
         TArray<FPropertyStep> Path;
         int32 Component = INDEX_NONE; // 0..2 en vectores y rotaciones
         EDetailsEditor Editor = EDetailsEditor::Text;
@@ -106,9 +111,16 @@ namespace Faro::Editor
     class FDetailsModel
     {
     public:
-        void SetActor(AActor* NewActor);
-        [[nodiscard]] AActor* GetActor() const { return Actor.Get(); }
-        // false si el actor cambió de componentes o alguna lista de tamaño: hay que repetir SetActor.
+        void SetActor(AActor* NewActor) { SetActors({NewActor}); }
+        // Como la selección del editor: el último es el principal.
+        void SetActors(const TArray<AActor*>& NewActors);
+        [[nodiscard]] AActor* GetActor() const { return Actors.empty() ? nullptr : Actors.back().Get(); }
+        // Los que aún existen.
+        [[nodiscard]] TArray<AActor*> GetActors() const;
+        // Alguno está bloqueado (World Outliner): todas las filas son de solo lectura.
+        [[nodiscard]] bool IsLocked() const noexcept { return bLocked; }
+        // false si algún actor desapareció, se bloqueó o cambió de componentes, o alguna lista de tamaño:
+        // hay que repetir SetActors.
         [[nodiscard]] bool IsCurrent() const;
 
         [[nodiscard]] const TArray<FDetailsRow>& GetRows() const noexcept { return Rows; }
@@ -117,10 +129,12 @@ namespace Faro::Editor
         [[nodiscard]] const FString& GetSignature() const noexcept { return Signature; }
 
         // --- Lectura ---------------------------------------------------------------------------
+        // true si los actores seleccionados no tienen todos el mismo valor.
+        [[nodiscard]] bool IsMixed(const FDetailsRow& Row) const;
         // Lo que muestra el editor de la fila, con su unidad: "150 centímetros", "sí", "#FF8000".
         [[nodiscard]] FString GetValueText(const FDetailsRow& Row) const;
         [[nodiscard]] bool GetBool(const FDetailsRow& Row) const;
-        [[nodiscard]] int32 GetChoice(const FDetailsRow& Row) const; // índice; INDEX_NONE si no es válido
+        [[nodiscard]] int32 GetChoice(const FDetailsRow& Row) const; // índice; INDEX_NONE si no es válido o difieren
         [[nodiscard]] TArray<FString> GetChoiceNames(const FDetailsRow& Row) const;
         [[nodiscard]] FLinearColor GetColor(const FDetailsRow& Row) const;
         [[nodiscard]] int32 GetListCount(const FDetailsRow& Row) const;
@@ -150,22 +164,35 @@ namespace Faro::Editor
         [[nodiscard]] TArray<int32> Filter(const FString& Query, bool bOnlyModified) const;
 
     private:
-        void AddObject(UObject& Object, const FString& TitleSuffix, const FString& KeyPrefix);
-        void AddProperty(UObject& Object, TArray<FPropertyStep> Path, const FString& Name, int32 Category, bool bReadOnly);
+        using FOthers = TArray<TWeakObjectPtr<UObject>>;
+        void AddObject(UObject& Object, const FOthers& Others, const FString& TitleSuffix, const FString& KeyPrefix);
+        void AddProperty(UObject& Object, const FOthers& Others, TArray<FPropertyStep> Path, const FString& Name, int32 Category,
+                         bool bReadOnly);
+        // La fila de cada actor por separado, los padres antes que los actores que cuelgan de ellos:
+        // al revés, poner la ubicación del padre volvería a mover al hijo.
+        [[nodiscard]] static TArray<FDetailsRow> Split(const FDetailsRow& Row);
+        template <typename TWrite>
+        FDetailsEditResult WriteAll(const FDetailsRow& Row, const TWrite& Write) const;
+        // Para IsCurrent: componentes de todos los actores y tamaño de cada lista.
+        [[nodiscard]] TArray<const void*> GatherComponents() const;
+        [[nodiscard]] TArray<int32> GatherListCounts() const;
+        [[nodiscard]] bool IsAnyLocked() const;
         // Contenedor de la hoja del camino en Object; nulo si un índice ya no existe.
         [[nodiscard]] static void* Resolve(UObject* Object, const TArray<FPropertyStep>& Path);
         [[nodiscard]] FValue GetValue(const FDetailsRow& Row) const;
         [[nodiscard]] FString FormatValue(const FDetailsRow& Row, const void* Container) const;
         [[nodiscard]] FDetailsEditResult MakeResult(const FDetailsRow& Row, bool bChanged, bool bAdjusted) const;
         FDetailsEditResult WriteNumber(const FDetailsRow& Row, double Value);
+        FDetailsEditResult StepFrom(const FDetailsRow& Row, FValue Start, double Steps);
         FDetailsEditResult WriteValue(const FDetailsRow& Row, const FValue& Value, bool bAdjusted = false);
         FDetailsEditResult ResizeList(const FDetailsRow& Row, int32 Delta);
 
-        TWeakObjectPtr<AActor> Actor;
-        TArray<UActorComponent*> KnownComponents; // solo para comparar direcciones, nunca se leen
+        TArray<TWeakObjectPtr<AActor>> Actors;
+        bool bLocked = false;
+        TArray<const void*> KnownComponents; // solo para comparar direcciones, nunca se leen
         TArray<FDetailsRow> Rows;
         TArray<FDetailsCategory> Categories;
-        TArray<int32> ListCounts; // por fila: elementos al construir (INDEX_NONE si no es una lista)
+        TArray<int32> ListCounts; // al construir: elementos de cada lista en cada actor
         FString Signature;
         mutable FDetailsDefaults Defaults;
     };

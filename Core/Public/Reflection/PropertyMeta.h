@@ -37,6 +37,9 @@ namespace Faro
         // separadas por ";" ("gltf;obj"). El editor ofrece un buscador además del texto.
         FString AssetExtensionList;
         bool bReadOnly = false;
+        // Se guarda y se deshace como las demás, pero el panel Detalles no la enseña: se cambia en
+        // otro sitio (el nombre y la carpeta de un actor, en el World Outliner).
+        bool bHiddenInDetails = false;
 
         // Constructores encadenables (estilo "builder").
         FPropertyMeta& DisplayName(FText Text)
@@ -84,6 +87,11 @@ namespace Faro
         FPropertyMeta& ReadOnly()
         {
             bReadOnly = true;
+            return *this;
+        }
+        FPropertyMeta& HideInDetails()
+        {
+            bHiddenInDetails = true;
             return *this;
         }
     };

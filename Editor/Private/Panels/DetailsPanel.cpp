@@ -99,15 +99,13 @@ namespace Faro::Editor
             {
                 SinceRefresh += DeltaSeconds;
                 const TArray<AActor*> Selected = Context.GetSelectedActors ? Context.GetSelectedActors() : TArray<AActor*>{};
-                AActor* const Primary = Selected.empty() ? nullptr : Selected.back();
-                if (Primary != Model.GetActor() || Selected.size() != SelectedCount || !Model.IsCurrent())
+                if (Selected != Model.GetActors() || !Model.IsCurrent())
                 {
-                    SelectedCount = Selected.size();
-                    Bind(Primary);
+                    Bind(Selected);
                     SinceRefresh = 0.0;
                     return INFINITE;
                 }
-                if (Primary == nullptr || !IsWindowVisible(Hwnd))
+                if (Selected.empty() || !IsWindowVisible(Hwnd))
                 {
                     return INFINITE;
                 }
@@ -117,6 +115,7 @@ namespace Faro::Editor
                 }
                 // El actor también cambia desde fuera: gizmo, flechas del viewport, transformación exacta.
                 SinceRefresh = 0.0;
+                UpdateTitle(); // también pudo cambiar de nombre
                 RefreshAll(false);
                 return INFINITE;
             }
@@ -124,11 +123,11 @@ namespace Faro::Editor
             void RememberFocus(HWND Focused) override
             {
                 FEditorPanel::RememberFocus(Focused);
-                if (bWarnMultiple)
+                if (bTellTitle)
                 {
-                    // Al llegar al panel con varios seleccionados: solo se edita uno, y la etiqueta que
-                    // lo dice no recibe el foco.
-                    bWarnMultiple = false;
+                    // Al llegar al panel con varios seleccionados, o con uno bloqueado, hay que saberlo
+                    // antes de escribir, y la etiqueta que lo dice no recibe el foco.
+                    bTellTitle = false;
                     Context.SetStatus(FString::FromWide(GetText(Title)), true);
                 }
                 if (Focused == Scroll || !IsChild(Scroll, Focused))
@@ -218,7 +217,7 @@ namespace Faro::Editor
                         Commit(Row, false);
                     }
                 };
-                Bind(nullptr);
+                Bind({});
             }
 
             void OnPaint(HDC Dc) override
@@ -370,7 +369,9 @@ namespace Faro::Editor
             HWND CreateRowControl(const wchar_t* ClassName, DWORD Style, int ControlId, const FString& Name, const FString& Text);
 
             // --- Vincular al actor y crear controles ------------------------------------------------
-            void Bind(AActor* Actor);
+            void Bind(const TArray<AActor*>& Actors);
+            [[nodiscard]] FString MakeTitle() const;
+            void UpdateTitle();
             void DestroyRows();
             void CreateRows();
             void CreateRow(int32 Index);
@@ -392,11 +393,11 @@ namespace Faro::Editor
             template <typename TChange>
             FDetailsEditResult Record(const FDetailsRow& Row, const TChange& Change, const FString& MergeKey = {})
             {
-                AActor* const Actor = Model.GetActor();
-                const FString Label = Actor != nullptr ? FormatText(FARO_TEXT("Editor", "HistCambiar", "Cambiar {} de {}"), Row.Name,
-                                                                    Actor->GetName().ToString())
-                                                       : FString();
-                const FScopedTransaction Transaction(Context.History, Label, {Actor}, MergeKey, Context.bInputRepeat);
+                const TArray<AActor*> Actors = Model.GetActors();
+                const FString Label = Actors.empty() ? FString()
+                                                     : FormatText(FARO_TEXT("Editor", "HistCambiar", "Cambiar {} de {}"), Row.Name,
+                                                                  MakeChangeLabel(FText::AsCultureInvariant("{}"), Actors));
+                const FScopedTransaction Transaction(Context.History, Label, Actors, MergeKey, Context.bInputRepeat);
                 return Change();
             }
             void ReportResult(const FDetailsEditResult& Result, bool bAnnounceSuccess);
@@ -436,8 +437,7 @@ namespace Faro::Editor
             std::unordered_set<std::string> Collapsed;       // categorías plegadas por el usuario
             std::unordered_set<std::string> FilterCollapsed; // mientras se busca, todas empiezan desplegadas
             FString BuiltSignature;
-            size_t SelectedCount = 0;
-            bool bWarnMultiple = false; // falta decir que solo se edita el principal
+            bool bTellTitle = false; // falta decir que se editan varios a la vez, o que no se puede
             size_t MatchCount = 0;
             int32 CurrentRow = INDEX_NONE; // última fila con el foco: sobre ella actúa "Restablecer valor"
             int ScrollPosition = 0;
@@ -545,7 +545,31 @@ namespace Faro::Editor
             bIgnoreNotifications = bOld;
         }
 
-        void FDetailsPanel::Bind(AActor* Actor)
+        FString FDetailsPanel::MakeTitle() const
+        {
+            const TArray<AActor*> Actors = Model.GetActors();
+            if (Actors.empty())
+            {
+                return FString();
+            }
+            FString Text = FString::Printf("{} ({})", Actors.back()->GetActorLabel(), Actors.back()->GetClass().GetDisplayName().ToString());
+            if (Actors.size() > 1)
+            {
+                Text = FormatText(FARO_TEXT("Editor", "DetVarios", "Se editan {} actores a la vez"), Actors.size());
+            }
+            return Model.IsLocked() ? FString::Printf("{}. {}", Text, FARO_TEXT("Editor", "DetBloqueado", "Bloqueado: solo lectura").ToString()) : Text;
+        }
+
+        void FDetailsPanel::UpdateTitle()
+        {
+            const std::wstring Text = MakeTitle().ToWide();
+            if (GetText(Title) != Text)
+            {
+                SetWindowTextW(Title, Text.c_str());
+            }
+        }
+
+        void FDetailsPanel::Bind(const TArray<AActor*>& Actors)
         {
             // Lo que estuviera a medio escribir era para el actor anterior.
             const int32 FocusedRow = RowOf(GetFocus());
@@ -565,7 +589,7 @@ namespace Faro::Editor
                 FocusedPart = (GetDlgCtrlID(GetFocus()) - IdRowBase) % IdsPerRow;
             }
 
-            Model.SetActor(Actor);
+            Model.SetActors(Actors);
             const bool bAny = Model.GetActor() != nullptr;
             ShowWindow(Hint, bAny ? SW_HIDE : SW_SHOWNA);
             for (HWND Control : {Title, SearchLabel, Search, OnlyModified, Count, Scroll})
@@ -574,21 +598,17 @@ namespace Faro::Editor
             }
             if (bAny)
             {
-                const FString Name = FString::Printf("{} ({})", Actor->GetName().ToString(), Actor->GetClass().GetDisplayName().ToString());
-                const FString Text = SelectedCount > 1
-                                         ? FormatText(FARO_TEXT("Editor", "DetVarios", "Se edita el principal de {} seleccionados: {}"), SelectedCount, Name)
-                                         : Name;
-                SetWindowTextW(Title, Text.ToWide().c_str());
-                bWarnMultiple = SelectedCount > 1;
-                if (bWarnMultiple && bFocusInPanel)
+                UpdateTitle();
+                bTellTitle = Actors.size() > 1 || Model.IsLocked();
+                if (bTellTitle && bFocusInPanel)
                 {
-                    bWarnMultiple = false;
-                    Context.SetStatus(Text, true);
+                    bTellTitle = false;
+                    Context.SetStatus(MakeTitle(), true);
                 }
             }
             else
             {
-                bWarnMultiple = false;
+                bTellTitle = false;
             }
             if (Model.GetSignature() == BuiltSignature && bAny)
             {
@@ -667,8 +687,10 @@ namespace Faro::Editor
             };
             if (Row.Editor == EDetailsEditor::Checkbox && !Row.bReadOnly)
             {
-                // El texto de la casilla ya es su etiqueta, y hacer clic en él también la cambia.
-                Ui.Editor = CreateRowControl(L"BUTTON", WS_TABSTOP | BS_AUTOCHECKBOX, BaseId + PartEditor, Row.Name, Row.Name);
+                // El texto de la casilla ya es su etiqueta, y hacer clic en él también la cambia. Con varios
+                // actores tiene un tercer estado, "valores múltiples", al que el usuario no puede volver:
+                // por eso no es automática (BS_AUTO3STATE pasaría por él a cada tres pulsaciones).
+                Ui.Editor = CreateRowControl(L"BUTTON", WS_TABSTOP | (Row.Others.empty() ? BS_AUTOCHECKBOX : BS_3STATE), BaseId + PartEditor, Row.Name, Row.Name);
                 return;
             }
             Ui.Label = CreateRowControl(L"STATIC", SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE | SS_ENDELLIPSIS, -1, FString(), Row.Name);
@@ -764,7 +786,8 @@ namespace Faro::Editor
                     Ui.Shown = Wide;
                     if (Row.Editor == EDetailsEditor::Checkbox)
                     {
-                        SendMessageW(Ui.Editor, BM_SETCHECK, Model.GetBool(Row) ? BST_CHECKED : BST_UNCHECKED, 0);
+                        const bool bMixed = Model.IsMixed(Row);
+                        SendMessageW(Ui.Editor, BM_SETCHECK, bMixed ? BST_INDETERMINATE : Model.GetBool(Row) ? BST_CHECKED : BST_UNCHECKED, 0);
                     }
                     else if (Row.Editor == EDetailsEditor::Choice && SendMessageW(Ui.Editor, CB_GETDROPPEDSTATE, 0, 0) == 0)
                     {
@@ -919,7 +942,7 @@ namespace Faro::Editor
             }
             else if (Row.Editor == EDetailsEditor::Asset)
             {
-                FString Path = Model.GetValueText(Row);
+                FString Path = Model.IsMixed(Row) ? FString() : Model.GetValueText(Row);
                 if (RunAssetPickerDialog(Owner, Row.Name, Row.GetLeaf().GetMeta().AssetExtensionList, Path, Context.Font, Context.DpiScale))
                 {
                     ReportResult(Record(Row, [&] { return Model.SetFromText(Row, Path); }), true);
@@ -1238,10 +1261,14 @@ namespace Faro::Editor
                 }
                 RECT Swatch = Ui.Swatch;
                 OffsetRect(&Swatch, 0, -ScrollPosition);
-                const FColor Srgb = Model.GetColor(Model.GetRows()[Index]).ToFColor(true);
-                HBRUSH Brush = CreateSolidBrush(RGB(Srgb.R, Srgb.G, Srgb.B));
-                FillRect(Dc, &Swatch, Brush);
-                DeleteObject(Brush);
+                // Con colores distintos la muestra queda vacía: enseñar el de uno solo engañaría.
+                if (const FDetailsRow& Row = Model.GetRows()[Index]; !Model.IsMixed(Row))
+                {
+                    const FColor Srgb = Model.GetColor(Row).ToFColor(true);
+                    HBRUSH Brush = CreateSolidBrush(RGB(Srgb.R, Srgb.G, Srgb.B));
+                    FillRect(Dc, &Swatch, Brush);
+                    DeleteObject(Brush);
+                }
                 FrameRect(Dc, &Swatch, Theme::GetBrush(EThemeColor::FaceText));
             }
             // Un cuadro de edición solo enseña el foco con el cursor, que apenas se ve: se le pone
@@ -1309,7 +1336,8 @@ namespace Faro::Editor
                 else if (Data.Editor == EDetailsEditor::Checkbox && Code == BN_CLICKED)
                 {
                     // El lector ya dice el estado nuevo de la casilla.
-                    const bool bChecked = SendMessageW(GetUi(Row).Editor, BM_GETCHECK, 0, 0) == BST_CHECKED;
+                    const bool bChecked = Data.Others.empty() ? SendMessageW(GetUi(Row).Editor, BM_GETCHECK, 0, 0) == BST_CHECKED
+                                                              : Model.IsMixed(Data) || !Model.GetBool(Data);
                     const FDetailsEditResult Result = Record(Data, [&] { return Model.SetBool(Data, bChecked); });
                     ReportResult(Result, false);
                     if (!Result.bSuccess)

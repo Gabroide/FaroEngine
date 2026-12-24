@@ -91,6 +91,7 @@ namespace Faro::Editor
         {
             TArray<FName> Order;
             TArray<TArray<FName>> Groups;
+            TArray<FString> Folders; // también las vacías
             TArray<FName> Selection;
         };
         struct FTransaction
@@ -104,7 +105,9 @@ namespace Faro::Editor
 
         [[nodiscard]] FSceneState CaptureScene() const;
         [[nodiscard]] AActor* Find(FName Name) const;
+        // También apunta a los que cuelgan de ellos: mover o destruir al padre los cambia.
         void AddTouched(const TArray<AActor*>& Touched);
+        void RestoreAttachments(const FTransaction& Transaction, bool bAfter) const;
         // Rellena el "después" y quita los actores que no cambiaron. false si no cambió nada.
         bool Finish(FTransaction& Transaction) const;
         void Apply(const FTransaction& Transaction, bool bAfter);

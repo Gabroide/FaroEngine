@@ -9,8 +9,9 @@
 // Se guardan en binario (FBinarySerializer) porque los float viajan sin pasar por texto y porque
 // comparar dos instantáneas es comparar bytes.
 //
-// Límite: el enganche a OTRO actor no se guarda (como en los niveles en disco); dentro del mismo
-// actor sí, por nombre de componente.
+// El enganche a otro actor (07C) se guarda por nombre, pero Restore no lo repone: el padre puede no
+// existir todavía. Lo hace FTransactionHistory cuando ya están todos, y después llama a
+// RestoreActorProperties.
 #pragma once
 
 #include "Containers/Array.h"
@@ -40,6 +41,9 @@ namespace Faro::Editor
         const UClass* Class = nullptr;
         FName Name;
         FName RootComponent;
+        // Actor del que cuelga y a qué componente suyo está enganchado; vacíos si de ninguno.
+        FName ParentActor;
+        FName ParentComponent;
         TArray<uint8> Properties;
         TArray<FComponentSnapshot> Components;
 
@@ -49,5 +53,8 @@ namespace Faro::Editor
         // Deja al actor como en la instantánea: crea los componentes que falten, quita los que
         // sobren y escribe las propiedades. El actor debe ser de la misma clase.
         void Restore(AActor& Actor) const;
+        // Solo las propiedades del actor, sin avisar. Enganchar recalcula Location, Rotation y Scale a
+        // partir del padre y puede variar el último decimal: con esto vuelven a ser idénticas.
+        void RestoreActorProperties(AActor& Actor) const;
     };
 }

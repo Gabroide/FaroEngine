@@ -53,6 +53,11 @@ namespace Faro::Editor
         Result.Class = &Actor.GetClass();
         Result.Name = Actor.GetName();
         Result.RootComponent = Actor.GetRootComponent() != nullptr ? Actor.GetRootComponent()->GetName() : FName();
+        if (const AActor* Parent = Actor.GetAttachParentActor())
+        {
+            Result.ParentActor = Parent->GetName();
+            Result.ParentComponent = Actor.GetRootComponent()->GetAttachParent()->GetName();
+        }
         Result.Properties = SaveProperties(Actor);
         for (const UActorComponent* Component : Actor.GetComponents())
         {
@@ -130,6 +135,8 @@ namespace Faro::Editor
         }
         // 4. Mover la raíz recalculó Location, Rotation y Scale (la rotación, pasando por un
         // cuaternión): se vuelven a escribir para que queden idénticas y no solo muy parecidas.
-        LoadProperties(Properties, Actor);
+        RestoreActorProperties(Actor);
     }
+
+    void FActorSnapshot::RestoreActorProperties(AActor& Actor) const { LoadProperties(Properties, Actor); }
 }

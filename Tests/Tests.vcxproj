@@ -61,8 +61,10 @@
     <ClCompile Include="..\Editor\Private\Details\ColorText.cpp" />
     <ClCompile Include="..\Editor\Private\Details\DetailsModel.cpp" />
     <ClCompile Include="..\Editor\Private\Transactions\ActorSnapshot.cpp" />
+    <ClCompile Include="..\Editor\Private\Outliner\OutlinerModel.cpp" />
     <ClCompile Include="..\Editor\Private\Transactions\TransactionHistory.cpp" />
     <ClCompile Include="Private\TransactionTests.cpp" />
+    <ClCompile Include="Private\OutlinerTests.cpp" />
     <ClCompile Include="Private\SceneDescriptionTests.cpp" />
     <ClCompile Include="Private\AccessibleSceneTests.cpp" />
     <ClCompile Include="..\Editor\Private\Commands\EditorCommands.cpp" />

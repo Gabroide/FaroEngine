@@ -494,3 +494,18 @@ Core ← Tests (y el resto según lo que se pruebe)
   `FEditorContext::History` y detectan cambios comparando `GetRevision()` en su `Tick`.
 - **Quién atiende Ctrl+Z**: `FEditorPanel::OwnsTextUndo` decide si es del cuadro de texto o del nivel.
 - **`FCommandInfo::Subject`** añade al menú sobre qué actúa la orden; `DisabledText` dice por qué no está disponible.
+
+### Etapa 07C — World Outliner
+- **`FOutlinerModel`** (`Editor/Private/Outliner`, también en Tests): árbol, renombrar, carpetas, mover, eliminar, ocultar y
+  bloquear, sin ventanas. Cada operación abre su `FScopedTransaction` y devuelve un `FOutlinerResult` con el texto que se
+  anuncia. El panel (`OutlinerPanel.cpp`) solo enseña el árbol y traduce teclas y ratón a esas operaciones.
+- **Datos en el actor**, como propiedades reflejadas ocultas en Detalles (`PropertyMeta::bHiddenInDetails`): `ActorLabel`
+  (nombre para personas; `GetName()` sigue siendo la identidad del historial), `FolderPath` («Puerto/Muelle»),
+  `bHiddenInEditor`, `bLockedInEditor`. Las carpetas vacías viven en `FEditorWorld` y en `FSceneState`.
+- **Enganches en el historial**: tocar un actor toca lo que cuelga de él, y al restaurar se sueltan todos y se vuelven a
+  enganchar conservando la transformación relativa: el orden en que se recrean no importa.
+- **Contexto**: `FEditorContext::World` y `SelectActors` (selección sin anuncio) los pone el viewport;
+  `OutlinerAction`/`CanOutlinerAction`/`IsOutlinerChecked` los pone el Outliner. Las órdenes con contexto "Outliner" usan
+  `bTextInputPassThrough` para que el cuadro de nombre conserve Supr y Ctrl+X/V.
+- **Transformar varios**: `FEditorWorld::GetTopmost` quita de la lista los que ya cuelgan de otro elegido (gizmo, flechas,
+  apoyar y Detalles), para no moverlos dos veces.

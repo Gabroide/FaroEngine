@@ -61,6 +61,12 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+Mayús+Flecha arriba / abajo | Plegar / desplegar todas las categorías (Editar > Detalles del actor) | Editor, foco en Detalles |
 | Intro / Esc | Aplicar / descartar lo escrito en un campo | Editor, campo de Detalles |
 | Flechas arriba y abajo / Re Pág, Av Pág (Ctrl + flecha = paso fino) | Cambiar un número un paso / diez pasos | Editor, campo numérico de Detalles |
+| F2 | Cambiar el nombre del actor o la carpeta con el foco (Intro acepta, Esc cancela) | Editor, foco en el World Outliner |
+| Mayús + flechas, Inicio, Fin / Mayús+clic | Ampliar la selección desde el último elegido | Editor, World Outliner |
+| Ctrl + flechas, Inicio, Fin / Ctrl+Espacio / Ctrl+clic | Mover el foco sin cambiar la selección / añadir o quitar el elemento | Editor, World Outliner |
+| Ctrl+X, Ctrl+V / arrastrar y soltar | Cortar y pegar dentro del elemento con el foco: colgar de un actor, guardar en una carpeta o sacar al nivel (Esc cancela) | Editor, World Outliner |
+| Ctrl+Mayús+N / Supr | Carpeta nueva / eliminar lo seleccionado (Editar > World Outliner) | Editor, World Outliner |
+| Ctrl+H / Ctrl+L | Ocultar o mostrar en la vista / bloquear o desbloquear lo seleccionado (menú Actores) | Editor |
 | Ctrl+T | Transformación exacta (Editar > Transformar) | Editor, foco en el viewport |
 | Alt+Flechas / Alt+Re Pág, Av Pág | Orbitar alrededor de la selección / acercar o alejar (Ver > Cámara del viewport) | Editor, foco en el viewport |
 | Ctrl+D / Ctrl+G / Ctrl+Mayús+G | Duplicar / agrupar / desagrupar (Actores) | Editor, foco en el viewport |
@@ -751,6 +757,31 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
   desactiva hasta que el foco sale de él: si ya no puede hacer nada, al pulsarlo dice por qué.
 - **Eliminar ya no pide confirmación**: se puede deshacer, y el anuncio lo dice.
 
+### Etapa 07C — World Outliner y edición múltiple
+- **Árbol nativo** (Ctrl+2): nivel, carpetas y actores, con lo que cuelga de cada actor debajo de él. El estado va escrito en
+  el propio elemento: «Faro_1 (oculto, bloqueado)», «oculto con su padre», «cortado», «carpeta vacía»; nunca solo con
+  color o con un icono.
+- **Selección múltiple sin trampas**: el árbol de Windows solo sabe elegir uno; el panel marca cada elemento elegido con el
+  estado de selección que leen UIA y MSAA. Mayús amplía, Ctrl mueve el foco sin cambiar nada y Ctrl+Espacio o Ctrl+clic
+  añaden o quitan, y se dice cuántos quedan («Faro_3 añadido a la selección. 3 seleccionados.»). La selección es la del
+  viewport, en los dos sentidos, sin anunciarla dos veces.
+- **Todo con teclado y todo con ratón**: renombrar (F2 o clic lento), cortar y pegar o arrastrar y soltar, carpeta nueva,
+  sacar a la raíz, ocultar, bloquear y eliminar están en el menú Editar > World Outliner, en el menú Actores, en el menú
+  contextual del árbol (Mayús+F10, tecla Aplicación o clic derecho, que elige antes lo pulsado) y en la paleta.
+- **Arrastrar**: el destino se resalta y la barra de estado dice «Soltar en Faro_3.» o por qué no se puede; el cursor también
+  lo indica. Junto al borde el árbol se desplaza y una rama plegada se despliega al detenerse encima. Esc, el botón derecho o
+  perder la captura cancelan sin cambiar nada.
+- **Renombrar**: el cuadro de edición trae solo el nombre (sin los estados), se llama «Nombre de Faro_1» y tiene ayuda.
+  No se admiten dos actores con el mismo nombre ni carpetas con barra; se dice por qué y el nombre sigue siendo el de antes.
+- **Ocultar y bloquear**: los ocultos no se dibujan ni se pueden elegir en la vista, ni salen en sus descripciones habladas;
+  siguen en el árbol. Los bloqueados se pueden elegir, pero no mover, editar ni eliminar: el gizmo desaparece y cada intento
+  dice qué actor lo impide y cómo desbloquearlo. Detalles los muestra de solo lectura.
+- **Detalles con varios actores**: el título dice «Se editan 3 actores a la vez» (y se anuncia al llegar al panel); un campo
+  que difiere muestra «Valores múltiples», y las casillas un tercer estado indeterminado. Lo que se escribe se aplica a todos
+  en un solo paso de deshacer; si un actor cuelga de otro también elegido, no se mueve dos veces.
+- **Deshacer**: cada operación del árbol es un paso con nombre («Mover Faro_1 a Faro_3», «Renombrar Faro_1 como Torre»),
+  incluidas las carpetas. Al eliminar un actor, lo que colgaba de él se queda donde estaba.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -825,3 +856,8 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
 - Etapa 07B: el historial vive en memoria, guarda 200 cambios y se vacía al cerrar el editor. El World Outliner aún no
   edita nada, así que no aporta cambios. Dos ediciones seguidas del mismo campo dan dos líneas iguales (las distingue su
   posición en la lista). Los nombres de los cambios no cambian de idioma en vivo. No se ha probado con lectores.
+- Etapa 07C: las carpetas, los nombres visibles y los enganches entre actores viven en memoria como el resto del nivel; el
+  JSON de niveles aún no guarda los enganches entre actores ni las carpetas vacías. Elegir en el árbol un actor de un grupo
+  no elige al grupo (sí en la vista). Mayús con Re Pág y Av Pág no amplía la selección. No se puede arrastrar desde el árbol
+  a otros paneles. El arrastre lo describe la barra de estado, que el lector no lee por sí solo durante el gesto. No se ha
+  probado con lectores.

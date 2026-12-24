@@ -66,6 +66,7 @@
 #include "Preferences/EditorTheme.h"
 #include "SceneViewport.h"
 #include "SystemSettings.h"
+#include "Outliner/OutlinerModel.h"
 #include "Transactions/TransactionHistory.h"
 #include "Viewport/EditorWorld.h"
 #include "Viewport/Gizmo.h"
@@ -210,6 +211,8 @@ namespace Faro::Editor
                 Context.IsViewportCapturingInput = nullptr;
                 Context.GetSelectedActors = nullptr;
                 Context.OnActorEdited = nullptr;
+                Context.SelectActors = nullptr;
+                Context.World = nullptr;
                 Context.History = nullptr;
                 Context.GoToHistory = nullptr;
                 // La raíz UIA deja de preguntar a este panel antes de que desaparezcan los actores.
@@ -428,6 +431,17 @@ namespace Faro::Editor
                 Context.GetSelectedActors = [this] {
                     return HasWorld() ? EditorWorld.GetSelection().Get() : TArray<AActor*>{};
                 };
+                Context.SelectActors = [this](const TArray<AActor*>& Actors) {
+                    if (HasWorld() && MouseOp == EMouseOp::None)
+                    {
+                        EditorWorld.GetSelection().Set(Actors);
+                        TraversalActor = EditorWorld.GetSelection().GetPrimary();
+                        HoverAxis = EGizmoAxis::None;
+                        bNeedsFrame = true;
+                        UpdateDescription();
+                        Context.SetStatus(DescribeSelection(), false);
+                    }
+                };
                 Context.OnActorEdited = [this] {
                     if (HasWorld())
                     {
@@ -630,6 +644,7 @@ namespace Faro::Editor
                 }
                 History.Clear();
                 Context.History = &History;
+                Context.World = &EditorWorld;
                 Scene.SetInstancesOnly(true);
                 SyncScene();
                 Scene.ResetCamera();
@@ -788,7 +803,8 @@ namespace Faro::Editor
                         AddBoxOutline(View, Corners, Settings.LinePixels * (bPrimary ? 1.0f : 0.5f), Settings.OutlinePixels, Selected, Outline,
                                       WorldBatch.Triangles);
                     }
-                    if (const AActor* Primary = Selection.GetPrimary())
+                    // Sin gizmo si hay algo bloqueado: no se ofrece un asa que no va a mover nada.
+                    if (const AActor* Primary = Selection.GetPrimary(); Primary != nullptr && !IsAnyLocked(Selection.Get()))
                     {
                         const EGizmoAxis Highlight = Drag.IsActive() ? Drag.GetAxis() : HoverAxis;
                         BuildGizmoGeometry(Settings, View, Primary->GetActorTransform(), Highlight, Colors, WorldBatch.Triangles);
@@ -1124,11 +1140,51 @@ namespace Faro::Editor
                                   .ActivityId = "Faro.Seleccion"});
             }
 
+            // --- Actores bloqueados (07C) -----------------------------------------------------------
+            [[nodiscard]] static bool IsAnyLocked(const TArray<AActor*>& Actors)
+            {
+                return std::any_of(Actors.begin(), Actors.end(), [](const AActor* Actor) { return Actor->bLockedInEditor; });
+            }
+
+            // Si alguno está bloqueado no cambia ninguno, y se dice cuál: mover unos sí y otros no
+            // descolocaría la selección sin que se note de oído.
+            bool RefuseIfLocked(const TArray<AActor*>& Actors)
+            {
+                const FString Reason = FOutlinerModel::WhyLocked(Actors);
+                if (Reason.IsEmpty())
+                {
+                    return false;
+                }
+                Context.SetStatus(Reason, false);
+                Context.Announce({.Text = Reason,
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                  .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                  .Cue = AccessibilityKit::EAnnounceCue::Error,
+                                  .ActivityId = "Faro.Edicion"});
+                return true;
+            }
+
+            // "Faro_1", "Faro_1 (oculto, bloqueado)".
+            [[nodiscard]] static FString NameWithState(const AActor& Actor)
+            {
+                TArray<FString> States;
+                if (Actor.IsHiddenInEditor())
+                {
+                    States.push_back(FARO_TEXT("Editor", "OutOculto", "oculto").ToString());
+                }
+                if (Actor.bLockedInEditor)
+                {
+                    States.push_back(FARO_TEXT("Editor", "OutBloqueado", "bloqueado").ToString());
+                }
+                return States.empty() ? Actor.GetActorLabel() : FString::Printf("{} ({})", Actor.GetActorLabel(), FString::Join(States, ", "));
+            }
+
             // --- Gizmo ----------------------------------------------------------------------------
             [[nodiscard]] EGizmoAxis HitGizmo(const FVector2& Pixel)
             {
                 const AActor* Primary = EditorWorld.GetSelection().GetPrimary();
-                return Primary != nullptr ? HitTestGizmo(ScaledGizmo(), MakeView(), Primary->GetActorTransform(), Pixel) : EGizmoAxis::None;
+                return Primary != nullptr && !IsAnyLocked(EditorWorld.GetSelection().Get())
+                           ? HitTestGizmo(ScaledGizmo(), MakeView(), Primary->GetActorTransform(), Pixel) : EGizmoAxis::None;
             }
 
             // Asa bajo el puntero: engorda, cambia el cursor y su nombre sale en la barra de estado
@@ -1155,7 +1211,7 @@ namespace Faro::Editor
                 {
                     return false;
                 }
-                DragActors = EditorWorld.GetSelection().Get();
+                DragActors = FEditorWorld::GetTopmost(EditorWorld.GetSelection().Get());
                 DragStarts.clear();
                 for (const AActor* Actor : DragActors)
                 {
@@ -1253,10 +1309,11 @@ namespace Faro::Editor
                                        [this](const AActor* Actor) { return EditorWorld.FindGroup(Actor) != INDEX_NONE; });
                 case EViewportEditAction::FindActor:
                 case EViewportEditAction::FrameSelection:
+                    return EditorWorld.GetActorCount() > 0;
                 case EViewportEditAction::SelectAll:
                 case EViewportEditAction::SelectNext:
                 case EViewportEditAction::SelectPrevious:
-                    return EditorWorld.GetActorCount() > 0;
+                    return !EditorWorld.GetVisibleActors().empty();
                 default:
                     return true;
                 }
@@ -1303,6 +1360,13 @@ namespace Faro::Editor
                     return;
                 }
                 FEditorSelection& Selection = EditorWorld.GetSelection();
+                const bool bChangesAll = Action == EViewportEditAction::DeleteSelection || Action == EViewportEditAction::AlignToFloor ||
+                                         Action == EViewportEditAction::SnapToSurface;
+                if ((bChangesAll && RefuseIfLocked(Selection.Get())) ||
+                    (Action == EViewportEditAction::ExactTransform && RefuseIfLocked({Selection.GetPrimary()})))
+                {
+                    return;
+                }
                 const TArray<FString> OverlapsBefore = PrimaryOverlaps();
                 FString Text;
                 switch (Action)
@@ -1327,7 +1391,7 @@ namespace Faro::Editor
                 case EViewportEditAction::FindActor:
                 {
                     const auto Describe = [](const AActor* Actor) {
-                        return FString::Printf("{}. {}", Actor->GetName().ToString(), DescribeLocation(*Actor));
+                        return FString::Printf("{}. {}", NameWithState(*Actor), DescribeLocation(*Actor));
                     };
                     AActor* Found = RunFindActorDialog(GetAncestor(Surface, GA_ROOT), EditorWorld.GetAllActors(), Describe, Context.Font,
                                                        Context.DpiScale);
@@ -1415,7 +1479,7 @@ namespace Faro::Editor
                     Selection.Set({Actor});
                     History.SetLabel(MakeChangeLabel(FARO_TEXT("Editor", "HistCrear", "Crear {}"), {Actor})); // el nombre se sabe ahora
                     SyncScene();
-                    Text = FormatText(FARO_TEXT("Editor", "ActorCreado", "Creado {}, seleccionado. {}"), Actor->GetName().ToString(),
+                    Text = FormatText(FARO_TEXT("Editor", "ActorCreado", "Creado {}, seleccionado. {}"), Actor->GetActorLabel(),
                                       DescribeLocation(*Actor));
                     break;
                 }
@@ -1423,7 +1487,7 @@ namespace Faro::Editor
                 case EViewportEditAction::SelectPrevious:
                 {
                     // Orden estable del nivel; se parte del principal y se da la vuelta al llegar al final.
-                    const TArray<AActor*> All = EditorWorld.GetAllActors();
+                    const TArray<AActor*> All = EditorWorld.GetVisibleActors();
                     const auto Found = std::find(All.begin(), All.end(), Selection.GetPrimary());
                     const ptrdiff_t Count = static_cast<ptrdiff_t>(All.size());
                     ptrdiff_t Index = Found == All.end() ? (Action == EViewportEditAction::SelectNext ? -1 : 0) : Found - All.begin();
@@ -1439,7 +1503,7 @@ namespace Faro::Editor
                     std::vector<FString> Names;
                     for (const AActor* Actor : Doomed)
                     {
-                        Names.push_back(Actor->GetName().ToString());
+                        Names.push_back(Actor->GetActorLabel());
                     }
                     const FScopedTransaction Transaction(
                         &History, MakeChangeLabel(FARO_TEXT("Editor", "HistEliminar", "Eliminar {}"), Doomed), Doomed);
@@ -1452,7 +1516,7 @@ namespace Faro::Editor
                     break;
                 }
                 case EViewportEditAction::SelectAll:
-                    Selection.Set(EditorWorld.GetAllActors());
+                    Selection.Set(EditorWorld.GetVisibleActors());
                     Text = DescribeSelection();
                     break;
                 case EViewportEditAction::SelectNone:
@@ -1460,7 +1524,7 @@ namespace Faro::Editor
                     Text = DescribeSelection();
                     break;
                 case EViewportEditAction::FrameSelection:
-                    FrameActors(Selection.IsEmpty() ? EditorWorld.GetAllActors() : Selection.Get());
+                    FrameActors(Selection.IsEmpty() ? EditorWorld.GetVisibleActors() : Selection.Get());
                     Text = FString::Printf("{} {}",
                                            Selection.IsEmpty() ? FARO_TEXT("Editor", "EncuadradoNivel", "Encuadrado todo el nivel.").ToString()
                                                                : FARO_TEXT("Editor", "EncuadradaSeleccion", "Encuadrada la selección.").ToString(),
@@ -1568,7 +1632,7 @@ namespace Faro::Editor
                 std::vector<FString> Names;
                 for (const AActor* Actor : Actors)
                 {
-                    Names.push_back(Actor->GetName().ToString());
+                    Names.push_back(Actor->GetActorLabel());
                 }
                 return Names;
             }
@@ -1594,7 +1658,7 @@ namespace Faro::Editor
                     const ETraversalOrder SortBy = Context.Preferences != nullptr && Context.Preferences->ViewportTraversal == EViewportTraversalOrder::Name
                                                        ? ETraversalOrder::Name
                                                        : ETraversalOrder::Distance;
-                    Order = SortForTraversal(EditorWorld.GetAllActors(), SortBy, MakeView().Camera.Position);
+                    Order = SortForTraversal(EditorWorld.GetVisibleActors(), SortBy, MakeView().Camera.Position);
                 }
                 const auto Found = std::find(Order.begin(), Order.end(), TraversalActor);
                 const int32 Current = Found == Order.end() ? INDEX_NONE : static_cast<int32>(Found - Order.begin());
@@ -1643,6 +1707,10 @@ namespace Faro::Editor
                     return;
                 }
                 FEditorSelection& Selection = EditorWorld.GetSelection();
+                if (RefuseIfLocked(Selection.Get()))
+                {
+                    return;
+                }
                 AActor* Primary = Selection.GetPrimary();
                 const FTransform Pivot = Primary->GetActorTransform();
                 const TArray<FString> OverlapsBefore = PrimaryOverlaps();
@@ -1652,7 +1720,7 @@ namespace Faro::Editor
                     const FScopedTransaction Transaction(
                         &History, MakeChangeLabel(ModeLabel(Gizmo.Mode), Selection.Get()), Selection.Get(),
                         FString::Printf("Paso.{}.{}", static_cast<int32>(Action), static_cast<int32>(Gizmo.Mode)), Context.bInputRepeat);
-                    for (AActor* Actor : Selection.Get())
+                    for (AActor* Actor : FEditorWorld::GetTopmost(Selection.Get()))
                     {
                         Actor->SetActorTransform(ApplyNudge(Actor->GetActorTransform(), Pivot.Translation, Pivot.Rotation, Gizmo, Axis, Amount));
                     }
@@ -1675,7 +1743,7 @@ namespace Faro::Editor
 
             [[nodiscard]] static FString DescribeKeyboardResult(const AActor& Actor, EGizmoMode Mode)
             {
-                const FString Name = Actor.GetName().ToString();
+                const FString Name = Actor.GetActorLabel();
                 switch (Mode)
                 {
                 case EGizmoMode::Translate:
@@ -1693,7 +1761,7 @@ namespace Faro::Editor
             {
                 FEditorSelection& Selection = EditorWorld.GetSelection();
                 AActor* Primary = Selection.GetPrimary();
-                const FString Name = Primary->GetName().ToString();
+                const FString Name = Primary->GetActorLabel();
                 FTransformDialogValues Values;
                 Values.Location = Primary->GetActorLocation();
                 Values.Rotation = Primary->GetActorRotation();
@@ -1746,9 +1814,12 @@ namespace Faro::Editor
                 TArray<FWorldBox> Others;
                 if (bOntoSurface)
                 {
-                    for (const AActor* Actor : EditorWorld.GetAllActors())
+                    for (const AActor* Actor : EditorWorld.GetVisibleActors())
                     {
-                        if (!Selection.Contains(Actor))
+                        // Tampoco lo que cuelga de un seleccionado: cae con él.
+                        if (!Selection.Contains(Actor) && std::none_of(Selection.Get().begin(), Selection.Get().end(), [Actor](const AActor* Parent) {
+                                return Actor->IsAttachedToActor(Parent);
+                            }))
                         {
                             Others.push_back(GetActorBox(*Actor));
                         }
@@ -1757,7 +1828,7 @@ namespace Faro::Editor
                 {
                     const FScopedTransaction Transaction(
                         &History, MakeChangeLabel(FARO_TEXT("Editor", "HistApoyar", "Apoyar {}"), Selection.Get()), Selection.Get());
-                    for (AActor* Actor : Selection.Get())
+                    for (AActor* Actor : FEditorWorld::GetTopmost(Selection.Get()))
                     {
                         const FWorldBox Box = GetActorBox(*Actor);
                         const float Offset = bOntoSurface ? ComputeSurfaceOffset(Box, Others) : ComputeFloorOffset(Box);
@@ -1769,7 +1840,7 @@ namespace Faro::Editor
                 FString Text = FString::Printf("{} {}",
                                                bOntoSurface ? FARO_TEXT("Editor", "AjustadoSuperficie", "Apoyado en la superficie de debajo.").ToString()
                                                             : FARO_TEXT("Editor", "AlineadoSuelo", "Apoyado en el suelo.").ToString(),
-                                               DescribeMovedTo(Primary->GetName().ToString(), Primary->GetActorLocation()));
+                                               DescribeMovedTo(Primary->GetActorLabel(), Primary->GetActorLocation()));
                 if (Selection.Num() > 1)
                 {
                     Text = FString::Printf("{} {}", Text,
@@ -1842,16 +1913,31 @@ namespace Faro::Editor
                 const AActor* Primary = Selection.GetPrimary();
                 if (Selection.Num() == 1)
                 {
-                    return FormatText(FARO_TEXT("Editor", "SeleccionUno", "Seleccionado {}. {}"), Primary->GetName().ToString(),
+                    return FormatText(FARO_TEXT("Editor", "SeleccionUno", "Seleccionado {}. {}"), NameWithState(*Primary),
                                       DescribeLocation(*Primary));
                 }
+                // Con muchos, solo los primeros: una lista de cincuenta nombres no se puede escuchar. Los
+                // bloqueados y ocultos se nombran siempre, porque cambian lo que se puede hacer.
+                constexpr size_t MaxNames = 5;
                 std::vector<FString> Names;
+                size_t Omitted = 0;
                 for (const AActor* Actor : Selection.Get())
                 {
-                    Names.push_back(Actor->GetName().ToString());
+                    if (Names.size() < MaxNames || Actor->bLockedInEditor || Actor->IsHiddenInEditor())
+                    {
+                        Names.push_back(NameWithState(*Actor));
+                    }
+                    else
+                    {
+                        ++Omitted;
+                    }
+                }
+                if (Omitted > 0)
+                {
+                    Names.push_back(FormatText(FARO_TEXT("Editor", "SeleccionOtros", "{} más"), Omitted));
                 }
                 return FormatText(FARO_TEXT("Editor", "SeleccionVarios", "{} actores seleccionados: {}. El gizmo está en {}."), Selection.Num(),
-                                  JoinNames(Names), Primary->GetName().ToString());
+                                  JoinNames(Names), Primary->GetActorLabel());
             }
 
             [[nodiscard]] FString DescribeGizmoState() const
@@ -1898,7 +1984,7 @@ namespace Faro::Editor
                 {
                     return FString();
                 }
-                const FString Name = Primary->GetName().ToString();
+                const FString Name = Primary->GetActorLabel();
                 FString Text;
                 switch (Drag.IsActive() ? Drag.GetMode() : Gizmo.Mode)
                 {
@@ -1998,7 +2084,7 @@ namespace Faro::Editor
             {
                 if (!bUiaCacheValid)
                 {
-                    UiaCacheActors = HasWorld() ? EditorWorld.GetAllActors() : TArray<AActor*>{};
+                    UiaCacheActors = HasWorld() ? EditorWorld.GetVisibleActors() : TArray<AActor*>{};
                     UiaCacheIndex.clear();
                     for (size_t Index = 0; Index < UiaCacheActors.size(); ++Index)
                     {
@@ -2023,7 +2109,7 @@ namespace Faro::Editor
             [[nodiscard]] FSceneActorInfo MakeActorInfo(const AActor& Actor, bool bWithDetails)
             {
                 FSceneActorInfo Info;
-                Info.Name = Actor.GetName().ToString();
+                Info.Name = Actor.GetActorLabel();
                 Info.Box = GetActorBox(Actor);
                 Info.Transform = Actor.GetActorTransform();
                 Info.bSelected = EditorWorld.GetSelection().Contains(&Actor);
@@ -2061,7 +2147,7 @@ namespace Faro::Editor
                 {
                     return {};
                 }
-                const TArray<AActor*> Actors = EditorWorld.GetAllActors();
+                const TArray<AActor*> Actors = EditorWorld.GetVisibleActors();
                 const auto Found = std::find(Actors.begin(), Actors.end(), Primary);
                 if (Found == Actors.end())
                 {
@@ -2140,7 +2226,8 @@ namespace Faro::Editor
                                       .ActivityId = "Faro.Descripcion"});
                     return;
                 }
-                const TArray<AActor*> Actors = EditorWorld.GetAllActors();
+                // La escena es lo que se ve; la selección puede incluir actores ocultos (Outliner).
+                const TArray<AActor*> Actors = bScene ? EditorWorld.GetVisibleActors() : EditorWorld.GetAllActors();
                 const TArray<FSceneActorInfo> Infos = GatherSceneInfo(Actors, true);
                 const FSceneCamera Camera = MakeSceneCamera();
                 FString Text;
@@ -2180,7 +2267,7 @@ namespace Faro::Editor
                     return;
                 }
                 InvalidateUiaCache(); // se llama tras cualquier cambio: nada viejo para UIA
-                const TArray<AActor*> Actors = HasWorld() ? EditorWorld.GetAllActors() : TArray<AActor*>{};
+                const TArray<AActor*> Actors = HasWorld() ? EditorWorld.GetVisibleActors() : TArray<AActor*>{};
                 for (auto It = ActorIds.begin(); It != ActorIds.end();)
                 {
                     It = std::find(Actors.begin(), Actors.end(), It->first) == Actors.end() ? ActorIds.erase(It) : std::next(It);
@@ -2330,9 +2417,13 @@ namespace Faro::Editor
                     return true;
                 }
                 const FSceneActorInfo Info = MakeActorInfo(*Actor, true);
-                OutInfo.Name = Info.Name;
+                OutInfo.Name = NameWithState(*Actor); // "Faro_1 (bloqueado)": el estado se oye al recorrer
                 OutInfo.TypeName = Info.TypeName;
                 OutInfo.HelpText = DescribeActorForAccessibility(Info, MakeSceneCamera());
+                if (Actor->bLockedInEditor)
+                {
+                    OutInfo.HelpText = FString::Printf("{} {}", FARO_TEXT("Editor", "OutAyudaBloqueado", "Bloqueado.").ToString(), OutInfo.HelpText);
+                }
                 OutInfo.bSelected = Info.bSelected;
                 OutInfo.bOnScreen = GetScreenRect(*Actor, OutInfo);
                 UiaInfoCache[ItemId] = {OutInfo, Now};

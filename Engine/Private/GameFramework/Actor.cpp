@@ -307,6 +307,66 @@ namespace Faro
         }
     }
 
+    AActor* AActor::GetAttachParentActor() const
+    {
+        const USceneComponent* Parent = RootComponent != nullptr ? RootComponent->GetAttachParent() : nullptr;
+        AActor* Owner = Parent != nullptr ? Parent->GetOwner() : nullptr;
+        return Owner != this ? Owner : nullptr;
+    }
+
+    TArray<AActor*> AActor::GetAttachedActors() const
+    {
+        TArray<AActor*> Result;
+        for (const UActorComponent* Component : OwnedComponents)
+        {
+            const USceneComponent* Scene = Cast<const USceneComponent>(Component);
+            if (Scene == nullptr)
+            {
+                continue;
+            }
+            for (const USceneComponent* Child : Scene->GetChildrenComponents(false))
+            {
+                AActor* Owner = Child->GetOwner();
+                if (Owner != nullptr && Owner != this && Owner->RootComponent == Child && !Owner->IsBeingDestroyed())
+                {
+                    Result.push_back(Owner);
+                }
+            }
+        }
+        return Result;
+    }
+
+    bool AActor::IsAttachedToActor(const AActor* Other) const
+    {
+        for (const AActor* Parent = GetAttachParentActor(); Parent != nullptr; Parent = Parent->GetAttachParentActor())
+        {
+            if (Parent == Other)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // --- Organización en el editor -----------------------------------------------------------------
+
+    FString AActor::GetActorLabel() const
+    {
+        return ActorLabel.IsEmpty() ? GetName().ToString() : ActorLabel;
+    }
+
+    bool AActor::IsHiddenInEditor() const
+    {
+        for (const AActor* Actor = this; Actor != nullptr; Actor = Actor->GetAttachParentActor())
+        {
+            if (Actor->bHiddenInEditor)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void AActor::RegisterAllComponents()
     {
         // 1. La raíz recibe la transformación del actor (pudo cambiar en el hueco del spawn diferido).

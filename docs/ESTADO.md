@@ -1,10 +1,9 @@
 # Estado del proyecto
 
-> Fuente de verdad entre sesiones. Claude lo actualiza al cerrar cada etapa. Máx. 150 líneas:
-> si crece, resume las etapas antiguas en una línea cada una.
+> Fuente de verdad entre sesiones; se actualiza al cerrar cada etapa. Máx. 150 líneas (resumir las antiguas).
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **07C**.
+Ninguna en curso. Siguiente: **08A**.
 
 ## Etapas completadas
 - **00–02B** — Solución, Core (tipos, memoria, matemáticas, cadenas, JSON, reflexión, VFS) y Plataforma (ventana, bucle, jobs, entrada).
@@ -12,9 +11,10 @@ Ninguna en curso. Siguiente: **07C**.
 - **04A–04C** — Renderer D3D11: shaders en caliente, glTF/OBJ, PBR, sombras, cielo, vistas, post-proceso accesible. Revisión a11y.
 - **05A–05C** — Framework: UObject+GC, mundo, actores, componentes, delegados, GameMode/Pawn/Character. Revisión a11y.
 - **06A–06C** — Viewport: selección por IDs, gizmos, edición por teclado, actores UIA, descripciones habladas, sonidos. Revisión a11y.
-- **07A** — Detalles por reflexión: campos por propiedad, categorías, búsqueda, restablecer, diálogos. Revisión a11y.
-- **07B** — Deshacer/rehacer (Ctrl+Z/Ctrl+Y) de todo cambio del viewport y de Detalles; panel Historial (Ctrl+6).
-  Eliminar ya no pide confirmación. Revisión a11y. 224 pruebas.
+- **07A–07B** — Detalles por reflexión; deshacer/rehacer de todo cambio y panel Historial (Ctrl+6). Revisión a11y.
+- **07C** — World Outliner: jerarquía, carpetas, renombrar (F2), ocultar (Ctrl+H), bloquear (Ctrl+L), cortar/pegar y
+  arrastrar para reparentar, selección múltiple sincronizada con el viewport; Detalles edita varios actores
+  («Valores múltiples»). Todo deshacible. Revisión a11y. 233 pruebas.
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes, rutas `Binaries/` e `Intermediate/`), `.editorconfig`.
@@ -45,6 +45,7 @@ Ninguna en curso. Siguiente: **07C**.
   Renderer: `OverlayRenderer.h` (`Overlay.hlsl`), `PickingPass.h` (`Picking.hlsl`).
 - Editor/Private/Details (07A, puros, también en Tests): `DetailsModel`, `ColorText`. Engine/Public `PropertyUnits.h`.
 - Editor/Private/Transactions (07B, puros, también en Tests): `ActorSnapshot`, `TransactionHistory`.
+  Editor/Private/Outliner (07C, puro, también en Tests): `OutlinerModel`; panel en `Panels/OutlinerPanel.cpp`.
 - Editor/Private: `EditorMain.cpp` (bucle `PeekMessage` + `Tick` + `MsgWaitForMultipleObjectsEx`), `EditorContext.h`,
   `EditorMainWindow.h/.cpp` (`Tick`), `Layout/EditorLayout`, `Panels/EditorPanel` (virtual `Tick(dt)` → espera en ms),
   `Panels/{Viewport,Outliner,Details,ContentBrowser,OutputLog,History}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`,
@@ -78,10 +79,8 @@ Ninguna en curso. Siguiente: **07C**.
   `ACharacter` (`Jump`, `Crouch`), `UCharacterMovementComponent` (eventos), `AActor::IsTransient`; `FMeshScene::SetInstances`.
 - 06A: `FOverlayRenderer`, `FPickingPass::Pick`, `FSceneViewport::SetOverlay/PickInstances`; `FViewportView`, `HitTestGizmo`, `FGizmoDrag`, `ApplyGizmoDelta`, `BuildGizmoGeometry`, `SnapValue`; `FEditorWorld`,
   `FEditorSelection`; contexto `ViewportEdit/CanViewportEdit/IsViewportEditChecked/IsViewportCapturingInput` (`EViewportEditAction`).
-- Editor 06B: `ETraversalOrder`, `SortForTraversal`, `StepTraversal`, `NaturalLess`, `FilterActorsByName`, `FNudgeSteps`,
-  `GetNudgeAmount`, `ApplyNudge`, `FWorldBox`, `ComputeFloor/SurfaceOffset`, `TryParse/FormatEditorNumber`,
-  `DescribeMoved/Rotated/ScaledTo`; `FEditorWorld::DuplicateActors/GroupActors/UngroupActors/ExpandToGroups/
-  SelectWithGroup`; preferencias `ViewportTraversal/Move/Rotate/ScaleStep` + `NearestStep`; `EViewPreset::Bottom/Back/LeftSide`.
+- Editor 06B: `SortForTraversal/StepTraversal`, `FilterActorsByName`, `FNudgeSteps/ApplyNudge`, `FWorldBox`, `ComputeFloor/
+  SurfaceOffset`, `TryParse/FormatEditorNumber`, `Describe*To`; `FEditorWorld::Duplicate/Group/UngroupActors`, `ExpandToGroups`.
 - Editor 06C: `FAccessibleScene` + `ISceneItemSource`; `FSceneCamera`, `FSceneActorInfo`, `Describe{Offset,Distance,Scene,
   SelectionDetails,OverlapChange}`, `BoxesOverlap`, `ComputeSpatialCue`; `Audio::FAudioCues`; prefs `bViewport*Sound`.
 - Editor 07A: `FDetailsModel` (`SetActor`, `SetFromText/Bool/Choice/Color`, `StepNumber`, `ResetToDefault`, `Filter`), `RunColorDialog`,
@@ -90,6 +89,11 @@ Ninguna en curso. Siguiente: **07C**.
 - Editor 07B: `FTransactionHistory` (`Begin/End/Cancel`, `Undo/Redo/GoTo`, `GetRevision`), `FScopedTransaction`, `MakeChangeLabel`,
   `FEditorPanel::OwnsTextUndo`, `FCommandInfo::{Subject,DisabledText}`, `ULevel::SortActors`; contexto `History/GoToHistory/
   CommitPendingEdits/bInputRepeat`. Todo cambio nuevo del nivel debe ir dentro de un `FScopedTransaction`.
+- Editor 07C: `FOutlinerModel` (`Build`, `Rename`, `CreateFolder`, `Move`, `WhyCannotMove`, `Delete`, `SetHidden/SetLocked`,
+  `WhyLocked`), `FOutlinerRef`; `AActor::{ActorLabel,FolderPath,bHiddenInEditor,bLockedInEditor}`, `GetActorLabel`,
+  `IsHiddenInEditor`, `GetAttachParentActor/GetAttachedActors/IsAttachedToActor`; `FPropertyMeta::HideInDetails`;
+  `FEditorWorld::{GetVisibleActors,GetTopmost,GetFolders}`; `FDetailsModel::{SetActors,IsMixed,IsLocked}`; contexto
+  `World/SelectActors/OutlinerAction/CanOutlinerAction/IsOutlinerChecked`.
 - Editor (privado): `FEditorLayout`, `FEditorPanel` (`Tick`), `FEditorContext` (`Announce`, `bViewportAnimationPaused`,
   `ViewportCamera(EViewportCameraAction)`, `HasViewportCamera`, `IsViewportOrthographic`, `IsViewportViewActive`,
   `Preferences`, `SavePreferences`, `RedrawViewport`, `DescribeViewportPerformance`),
@@ -111,39 +115,35 @@ Ninguna en curso. Siguiente: **07C**.
   `HTTRANSPARENT`. Importadores a ejes/cm del motor; CPU (`Load`) separada de GPU. Escena → textura → post-proceso.
   Alto contraste anula luces/sombras/cielo/niebla. Daltonismo Machado/Fidaner; anti-parpadeo ≤ 1/0,7 s. Vistas
   ortográficas alineadas al mundo. Modos visuales reflejados en `FEditorPreferences`. Detalle en ARQUITECTURA.md.
-- Framework (05A–05C): UObject y GC de marcado y barrido en Engine (nunca durante el tick; referencias en
-  `AddReferencedObjects`); transformación mundial propagada en el acto; temporizadores deterministas; etiquetas por `FName`;
-  GameMode opcional, lo que crea es transitorio; controlador consulta acciones por nombre; orden PrePhysics →
-  DuringPhysics → PostPhysics. Detalle en ARQUITECTURA.md.
-- Viewport (06A): mundo del editor sin jugar; selección por búfer de IDs al hacer clic; gizmo en píxeles, escala local;
-  superposición CPU → `FOverlayRenderer` antes del post-proceso; durante un gesto las teclas son de la vista (Esc cancela).
-- Viewport (06B): flechas solas = paso a la selección en ejes del gizmo (sin selección, cámara); órbita/acercar con Alt
-  alrededor de la selección; Tab es orden siempre habilitada y sale del viewport tras el último; grupos en memoria en
-  `FEditorWorld`; pasos de listas fijas, fino = 1/10; transformación exacta solo al principal.
-- Viewport (06C): hijos UIA en orden del nivel, `UseComThreading` (UI STA), ids por contador, caché 250 ms; eventos
-  solo en `SyncAccessibility`; direcciones delante/derecha/encima en orden fijo; sonidos apagados de serie.
+- Framework (05A–05C): GC de marcado y barrido fuera del tick (`AddReferencedObjects`); transformación propagada en el acto;
+  temporizadores deterministas; GameMode opcional y transitorio; grupos de tick Pre/During/PostPhysics. Ver ARQUITECTURA.md.
+- Viewport (06A–06C): selección por búfer de IDs; gizmo en píxeles; superposición antes del post-proceso; en un gesto las
+  teclas son de la vista; flechas = paso a la selección; Alt orbita; grupos en `FEditorWorld`; hijos UIA en orden del nivel,
+  `UseComThreading`, caché 250 ms, eventos solo en `SyncAccessibility`; sonidos apagados de serie. Ver ARQUITECTURA.md.
 - Detalles (07A): modelo puro (filas = objeto débil + ruta) y panel que solo crea controles nativos; se reutilizan si coincide
   la firma; la selección se consulta en `Tick`. Intro o salir aplica, Esc descarta; valor no válido no atrapa el foco.
 - Transacciones (07B): instantánea binaria de los actores tocados, antes y después; identidad por nombre (deshacer un
   borrado crea otro objeto); orden, grupos y selección incluidos; repetición de tecla = un paso; 200 cambios en memoria.
+- Outliner (07C): modelo puro + TreeView nativo con selección múltiple propia (TVIS_SELECTED) y estados escritos en el
+  texto; nombre visible (`ActorLabel`) distinto de la identidad (`GetName`), sin repetir; al eliminar un padre los hijos
+  quedan en la raíz sin moverse; enganches restaurados tras recrear; mover varios = solo los de arriba (`GetTopmost`).
 
 ## Deuda técnica / pendientes
 - El registro usa `std::string` internamente. `FARO_IMPLEMENT_*` en una `.lib` no se ejecuta si nadie usa ese `.obj`.
 - Reflexión sin GC; structs/listas no son parámetro de funciones reflejadas. Serialización sin polimorfismo.
 - `/Game` sin montar; `TArray` fuera de `FMemory`; ningún exe escribe registro; `FTransform` no uniforme inexacto; nada seguro entre hilos.
-- Runtime: texto de la franja en GDI (hasta DirectWrite) y se recorta si la ventana es pequeña; F11/Alt+Intro, F2-F7
-  no son Comandos; no usa `FAnnouncer`; textos anteriores a 04A y `Describe` aún no son `FText`. Sin prueba con lectores.
+- Runtime: franja en GDI que se recorta; F2-F11 no son Comandos; sin `FAnnouncer`; textos antiguos sin `FText`.
 - Entrada: sin UI de remapeo (12D); letras por VK; sin acordes. Editor (03A–03C): sin paneles flotantes; idioma no cambia en vivo; paleta/visor sin `WM_DPICHANGED`; esquema oscuro parcial.
 - Renderer (04A–04C): un dispositivo por viewport; sin sRGB/MSAA/skinning; cgltf con `fopen`; carga en hilo de UI; una luz con
   sombra; luces y cielo sin UI. Bajas a11y: plurales, atajos de una letra, grupos excluyentes como casillas.
 - Framework (05A–05C): referencias entre actores no se guardan; GC sin incremental; sin colisión ni física (09); un jugador;
   el Runtime dibuja todo con la muestra; «mirar con ratón» no se guarda; mnemónicos en inglés.
-- Viewport (06A): mallas = la muestra; nivel solo en memoria; Outliner sin sincronizar;
-  Mover/Rotar/Escalar como casillas; un cursor para todas las asas; rejilla fija (10 cm, 15°, 0,25).
-- Viewport (06B–06C): Ctrl+T solo al principal; grupos sin guardar; superficie por cajas; trasera sin letra; ids UIA por puntero hasta sincronizar; audio sin recuperación de dispositivo; tono de solape grave;
-  plurales fijos; ayuda con atajos escritos a mano; sin comprobar si «Imagen de la escena» sigue en el árbol UIA.
-- Detalles (07A): solo el principal; la malla elegida no se dibuja; listas solo por el final; sin crear luces.
+- Viewport (06A–06C): mallas = la muestra; nivel y grupos en memoria; modos como casillas; un cursor; rejilla fija; Ctrl+T
+  solo al principal; superficie por cajas; audio sin recuperación; plurales fijos; ayuda con atajos escritos a mano.
+- Detalles (07A–07C): la malla elegida no se dibuja; listas solo por el final; sin crear luces; con bloqueados no dice cuál.
 - Transacciones (07B): se pierden al cerrar; nombres no cambian de idioma en vivo. Esc choca entre «Quitar la selección» y
   «Volver al viewport» (aviso al arrancar, anterior a 07B).
-- Pendiente (03A–07B): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
+- Outliner (07C): el JSON del nivel no guarda enganches entre actores ni carpetas vacías; elegir en el árbol no arrastra al
+  grupo; sin Mayús+Re Pág/Av Pág; el destino del arrastre solo en la barra de estado.
+- Pendiente (03A–07C): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
   ver el giro con animaciones activadas (en el equipo de desarrollo están reducidas); 60 FPS con Ctrl+Mayús+R en GPU real.

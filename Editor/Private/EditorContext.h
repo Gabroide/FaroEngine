@@ -11,6 +11,7 @@
 #include <functional>
 
 #include "Announcer.h"
+#include "Containers/Array.h"
 #include "Log.h"
 #include "String/FaroString.h"
 #include "String/Text.h"
@@ -27,6 +28,7 @@ namespace Faro::Editor
     struct FEditorLayout;
     struct FEditorPreferences;
     class FTransactionHistory;
+    class FEditorWorld;
 
     enum class EViewportCameraAction : uint8
     {
@@ -122,6 +124,20 @@ namespace Faro::Editor
         PasteText,
     };
 
+    // Órdenes del World Outliner (07C). Actúan sobre lo seleccionado en el árbol, que es lo mismo que en
+    // el viewport más las carpetas.
+    enum class EOutlinerAction : uint8
+    {
+        Rename,
+        Cut,
+        Paste, // dentro del elemento con el foco: lo mismo que arrastrar y soltar
+        MoveToRoot,
+        ToggleHidden,
+        ToggleLocked,
+        NewFolder,
+        Delete,
+    };
+
     struct FEditorContext
     {
         HFONT Font = nullptr;
@@ -158,6 +174,10 @@ namespace Faro::Editor
         // atiende OnActorEdited, que hay que llamar tras cambiar un actor desde fuera de la vista.
         std::function<TArray<AActor*>()> GetSelectedActors;
         std::function<void()> OnActorEdited;
+        // Cambia la selección sin anunciarla (07C): quien la pide ya la está leyendo, como el árbol.
+        std::function<void(const TArray<AActor*>& Actors)> SelectActors;
+        // El nivel que se edita; nulo si no hay. Se cambia siempre dentro de una transacción.
+        FEditorWorld* World = nullptr;
         // Deshacer y rehacer (07B). History es nulo si no hay nivel. Los paneles registran sus cambios
         // en él (FScopedTransaction); para recorrerlo se llama a GoToHistory, que además repinta la
         // vista y lo anuncia. CommitPendingEdits aplica lo escrito en un campo y aún sin aplicar.
@@ -174,6 +194,10 @@ namespace Faro::Editor
         std::function<void(EDetailsAction Action)> DetailsAction;
         std::function<bool(EDetailsAction Action)> CanDetailsAction;
         std::function<bool()> IsDetailsOnlyModified;
+        // Las instala el World Outliner (07C).
+        std::function<void(EOutlinerAction Action)> OutlinerAction;
+        std::function<bool(EOutlinerAction Action)> CanOutlinerAction;
+        std::function<bool(EOutlinerAction Action)> IsOutlinerChecked;
         // Muestra el texto en la barra de estado y, si bAnnounce, lo anuncia por UIA con
         // importancia normal (se dice salvo con verbosidad mínima; siempre queda en el historial).
         std::function<void(const FString& Text, bool bAnnounce)> SetStatus;

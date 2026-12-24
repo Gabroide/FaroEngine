@@ -75,6 +75,7 @@
     <ClCompile Include="Private\Details\ColorText.cpp" />
     <ClCompile Include="Private\Details\DetailsModel.cpp" />
     <ClCompile Include="Private\Transactions\ActorSnapshot.cpp" />
+    <ClCompile Include="Private\Outliner\OutlinerModel.cpp" />
     <ClCompile Include="Private\Transactions\TransactionHistory.cpp" />
     <ClCompile Include="Private\Panels\DetailsPanel.cpp" />
     <ClCompile Include="Private\Panels\ContentBrowserPanel.cpp" />
@@ -94,6 +95,7 @@
     <ClInclude Include="Private\Details\ColorText.h" />
     <ClInclude Include="Private\Details\DetailsModel.h" />
     <ClInclude Include="Private\Transactions\ActorSnapshot.h" />
+    <ClInclude Include="Private\Outliner\OutlinerModel.h" />
     <ClInclude Include="Private\Transactions\TransactionHistory.h" />
     <ClInclude Include="Private\EditorContext.h" />
     <ClInclude Include="Private\EditorMainWindow.h" />

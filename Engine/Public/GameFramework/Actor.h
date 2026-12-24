@@ -70,6 +70,23 @@ namespace Faro
         FARO_PROPERTY("Tick", ETickGroup, TickGroup, .Tooltip(FARO_TEXT("Actor", "TickGroup.Tooltip", "Momento del fotograma en que hace tick."))) =
             ETickGroup::DuringPhysics;
 
+        // --- Organización en el editor (07C) ----------------------------------------------------
+        // Solo las usa el editor (World Outliner); al jugar no tienen efecto. Se guardan con el nivel.
+        //
+        // La etiqueta es el nombre que ve y oye la persona. GetName() es la identidad interna (la usan
+        // el historial y las búsquedas) y no cambia al renombrar: si lo hiciera, los pasos anteriores
+        // del historial dejarían de encontrar al actor.
+        FARO_PROPERTY("Organización", FString, ActorLabel, .HideInDetails());
+        // "Puerto/Muelle"; vacía = fuera de carpetas. No se usa si el actor cuelga de otro.
+        FARO_PROPERTY("Organización", FString, FolderPath, .HideInDetails());
+        FARO_PROPERTY("Organización", bool, bHiddenInEditor, .HideInDetails()) = false;
+        FARO_PROPERTY("Organización", bool, bLockedInEditor, .HideInDetails()) = false;
+
+        // La etiqueta o, si no tiene, el nombre interno.
+        [[nodiscard]] FString GetActorLabel() const;
+        // Oculto por sí mismo o porque lo está un actor del que cuelga.
+        [[nodiscard]] bool IsHiddenInEditor() const;
+
         [[nodiscard]] ULevel* GetLevel() const;
         [[nodiscard]] UWorld* GetWorld() const;
 
@@ -132,6 +149,11 @@ namespace Faro
         bool AttachToComponent(USceneComponent* Parent, EAttachmentRule Rule);
         bool AttachToActor(AActor* ParentActor, EAttachmentRule Rule);
         void DetachFromActor();
+        // El actor del que cuelga este (nulo si de ninguno) y los que cuelgan directamente de él.
+        [[nodiscard]] AActor* GetAttachParentActor() const;
+        [[nodiscard]] TArray<AActor*> GetAttachedActors() const;
+        // true si cuelga de Other, directamente o a través de otros.
+        [[nodiscard]] bool IsAttachedToActor(const AActor* Other) const;
 
         void AddReferencedObjects(FReferenceCollector& Collector) override;
         // Location, Rotation y Scale se aplican a la raíz (si no, la siguiente sincronización los pisaría).

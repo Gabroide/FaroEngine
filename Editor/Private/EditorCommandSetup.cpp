@@ -425,6 +425,62 @@ namespace Faro::Editor
             }
             Add("Editar.Detalles", std::move(Command));
         }
+
+        // World Outliner (07C). Ocultar y bloquear valen con el foco en cualquier sitio y van en el menú
+        // Actores; las demás necesitan el árbol: desde el menú o la paleta primero le dan el foco.
+        AddMenu("Editar", "Editar.Outliner", FARO_TEXT("Editor", "MenuOutliner", "&World Outliner"));
+        const auto OutlinerCommand = [this](const char* Id, FText Label, FText Description, FKeyChord DefaultChord, EOutlinerAction Action,
+                                            FText DisabledText) {
+            return FCommandInfo{.Id = Id,
+                                .Label = std::move(Label),
+                                .Description = std::move(Description),
+                                .DefaultChord = DefaultChord,
+                                .Context = FName("Outliner"),
+                                .bTextInputPassThrough = true, // al escribir un nombre, Supr y Ctrl+X son del texto
+                                .Execute =
+                                    [this, Action]
+                                {
+                                    if (GetActiveContext() != FName("Outliner"))
+                                    {
+                                        GoToPanel(EEditorPanelId::Outliner);
+                                    }
+                                    if (Context.OutlinerAction)
+                                    {
+                                        Context.OutlinerAction(Action);
+                                    }
+                                },
+                                .CanExecute = [this, Action] { return Context.CanOutlinerAction && Context.CanOutlinerAction(Action); },
+                                .DisabledText = std::move(DisabledText)};
+        };
+        const FText NothingChosen = FARO_TEXT("Editor", "OutNadaElegido", "Elige antes un actor o una carpeta en el World Outliner.");
+        Add("Editar.Outliner", OutlinerCommand("Outliner.Renombrar", FARO_TEXT("Editor", "MenuOutRenombrar", "Cambiar el &nombre"),
+                                               FARO_TEXT("Editor", "DescOutRenombrar",
+                                                         "Edita en el árbol el nombre del actor o de la carpeta con el foco. Intro acepta y Esc cancela."),
+                                               Chord(VK_F2), EOutlinerAction::Rename, NothingChosen));
+        Add("Editar.Outliner", OutlinerCommand("Outliner.Cortar", FARO_TEXT("Editor", "MenuOutCortar", "&Cortar"),
+                                               FARO_TEXT("Editor", "DescOutCortar",
+                                                         "Marca los elementos seleccionados para llevarlos a otro sitio del árbol con Pegar."),
+                                               Chord('X', Ctrl), EOutlinerAction::Cut, NothingChosen));
+        Add("Editar.Outliner", OutlinerCommand("Outliner.Pegar", FARO_TEXT("Editor", "MenuOutPegar", "&Pegar dentro"),
+                                               FARO_TEXT("Editor", "DescOutPegar",
+                                                         "Lleva lo cortado dentro del elemento con el foco: de un actor pasa a colgar, en una carpeta se "
+                                                         "guarda, y en el nivel queda suelto. Es lo mismo que arrastrar y soltar."),
+                                               Chord('V', Ctrl), EOutlinerAction::Paste,
+                                               FARO_TEXT("Editor", "OutNadaCortado", "No hay nada cortado en el World Outliner.")));
+        Add("Editar.Outliner", OutlinerCommand("Outliner.SacarARaiz", FARO_TEXT("Editor", "MenuOutRaiz", "&Sacar a la raíz"),
+                                               FARO_TEXT("Editor", "DescOutRaiz",
+                                                         "Suelta los elementos seleccionados de su actor padre y los saca de su carpeta. No se mueven de sitio."),
+                                               {}, EOutlinerAction::MoveToRoot, NothingChosen));
+        Commands.AddMenuSeparator("Editar.Outliner");
+        Add("Editar.Outliner", OutlinerCommand("Outliner.CarpetaNueva", FARO_TEXT("Editor", "MenuOutCarpeta", "Car&peta nueva"),
+                                               FARO_TEXT("Editor", "DescOutCarpeta",
+                                                         "Crea una carpeta vacía junto al elemento con el foco, o dentro si es una carpeta, y pide su nombre."),
+                                               Chord('N', Ctrl | Shift), EOutlinerAction::NewFolder,
+                                               FARO_TEXT("Editor", "OutNoHayNivel", "No hay ningún nivel abierto.")));
+        Add("Editar.Outliner", OutlinerCommand("Outliner.Eliminar", FARO_TEXT("Editor", "MenuOutEliminar", "&Eliminar del árbol"),
+                                               FARO_TEXT("Editor", "DescOutEliminar",
+                                                         "Elimina los actores seleccionados. Las carpetas se deshacen y su contenido sube un nivel."),
+                                               Chord(VK_DELETE), EOutlinerAction::Delete, NothingChosen));
         Commands.AddMenuSeparator("Editar");
         Add("Editar", {.Id = "Editar.Preferencias",
                        .Label = FARO_TEXT("Editor", "MenuPreferencias", "&Preferencias..."),
@@ -832,6 +888,31 @@ namespace Faro::Editor
                         .Execute = Edit(EViewportEditAction::SnapToSurface),
                         .CanExecute = CanEdit(EViewportEditAction::SnapToSurface)});
 
+        // Ocultar y bloquear (07C): sobre lo seleccionado, esté el foco en el viewport o en el árbol.
+        Commands.AddMenuSeparator("Actores");
+        const auto OutlinerToggle = [&](const char* Id, FText Label, FText Description, FKeyChord DefaultChord, EOutlinerAction Action) {
+            FCommandInfo Command = OutlinerCommand(Id, std::move(Label), std::move(Description), DefaultChord, Action,
+                                                   FARO_TEXT("Editor", "OutSinActores", "Elige antes un actor o una carpeta con actores."));
+            Command.Context = FName("Global");
+            Command.Execute = [this, Action] {
+                if (Context.OutlinerAction)
+                {
+                    Context.OutlinerAction(Action);
+                }
+            };
+            Command.IsChecked = [this, Action] { return Context.IsOutlinerChecked && Context.IsOutlinerChecked(Action); };
+            return Command;
+        };
+        Add("Actores", OutlinerToggle("Actores.Ocultar", FARO_TEXT("Editor", "MenuOcultarActor", "&Ocultar en la vista"),
+                                      FARO_TEXT("Editor", "DescOcultarActor",
+                                                "Oculta o vuelve a mostrar en la vista 3D lo seleccionado, con todo lo que cuelga de ello. Los ocultos siguen en el "
+                                                "World Outliner."),
+                                      Chord('H', Ctrl), EOutlinerAction::ToggleHidden));
+        Add("Actores", OutlinerToggle("Actores.Bloquear", FARO_TEXT("Editor", "MenuBloquearActor", "&Bloquear"),
+                                      FARO_TEXT("Editor", "DescBloquearActor",
+                                                "Bloquea o desbloquea lo seleccionado: un actor bloqueado se puede elegir, pero no mover, editar ni eliminar."),
+                                      Chord('L', Ctrl), EOutlinerAction::ToggleLocked));
+
         AddMenu(Root, "Construir", FARO_TEXT("Editor", "MenuConstruir", "&Construir"));
         Add("Construir", {.Id = "Construir.Todo",
                           .Label = FARO_TEXT("Editor", "MenuConstruirTodo", "&Construir todo"),
@@ -900,6 +981,8 @@ namespace Faro::Editor
         Commands.AddMenuCommand("Viewport", "Editar.ActorSiguiente");
         Commands.AddMenuCommand("Viewport", "Editar.ActorAnterior");
         Commands.AddMenuCommand("Viewport", "Actores.Encuadrar");
+        Commands.AddMenuCommand("Viewport", "Actores.Ocultar");
+        Commands.AddMenuCommand("Viewport", "Actores.Bloquear");
         Commands.AddSubmenu("Viewport", "Editar.Transformar");
         Commands.AddSubmenu("Viewport", "Ver.Camara");
         Commands.AddMenuSeparator("Viewport");
@@ -908,6 +991,27 @@ namespace Faro::Editor
         Commands.AddSubmenu("Viewport", "Ver.Tamano");
         Commands.AddMenuSeparator("Viewport");
         Commands.AddMenuCommand("Viewport", "Herramientas.Paleta");
+
+        // Menú contextual del World Outliner (07C): actúa sobre lo seleccionado en el árbol.
+        Commands.AddMenu("Outliner", FText());
+        for (const char* Id : {"Outliner.Renombrar", "Outliner.Cortar", "Outliner.Pegar", "Outliner.SacarARaiz"})
+        {
+            Commands.AddMenuCommand("Outliner", Id);
+        }
+        Commands.AddMenuSeparator("Outliner");
+        Commands.AddMenuCommand("Outliner", "Actores.Ocultar");
+        Commands.AddMenuCommand("Outliner", "Actores.Bloquear");
+        Commands.AddMenuCommand("Outliner", "Actores.Encuadrar");
+        Commands.AddMenuCommand("Outliner", "Actores.Duplicar");
+        Commands.AddMenuSeparator("Outliner");
+        Commands.AddMenuCommand("Outliner", "Outliner.CarpetaNueva");
+        Commands.AddMenuCommand("Outliner", "Outliner.Eliminar");
+        Commands.AddMenuSeparator("Outliner");
+        Commands.AddSubmenu("Outliner", "Ver.Mover");
+        Commands.AddMenuCommand("Outliner", "Ver.OcultarActivo");
+        Commands.AddSubmenu("Outliner", "Ver.Tamano");
+        Commands.AddMenuSeparator("Outliner");
+        Commands.AddMenuCommand("Outliner", "Herramientas.Paleta");
 
         // Menú contextual del Historial (07B): actúa sobre el punto pulsado o elegido.
         Commands.AddMenu("History", FText());

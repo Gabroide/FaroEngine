@@ -121,7 +121,8 @@ FARO_TEST(Details, EveryPropertyOfEveryActorIsEditableAndNamed)
         const auto CheckCovered = [&Covered](const UObject& Object) {
             for (const FProperty* Property : Object.GetClass().GetProperties())
             {
-                FARO_EXPECT(Covered.contains(Property));
+                // Las de organización (nombre, carpeta…) se editan en el World Outliner.
+                FARO_EXPECT(Covered.contains(Property) != Property->GetMeta().bHiddenInDetails);
             }
         };
         CheckCovered(*Actor);

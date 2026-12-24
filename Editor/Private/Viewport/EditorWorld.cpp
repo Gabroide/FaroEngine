@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/World.h"
@@ -102,6 +103,7 @@ namespace Faro::Editor
     {
         Selection.Clear();
         Groups.clear();
+        Folders.clear();
         if (World != nullptr)
         {
             World->DestroyWorld();
@@ -118,7 +120,7 @@ namespace Faro::Editor
         {
             return;
         }
-        for (AActor* Actor : World->GetAllActors())
+        for (AActor* Actor : GetVisibleActors())
         {
             if (const auto* Mesh = Actor->FindComponentByClass<UStaticMeshComponent>())
             {
@@ -131,6 +133,28 @@ namespace Faro::Editor
     TArray<AActor*> FEditorWorld::GetAllActors() const
     {
         return World != nullptr ? World->GetAllActors() : TArray<AActor*>{};
+    }
+
+    TArray<AActor*> FEditorWorld::GetVisibleActors() const
+    {
+        TArray<AActor*> Actors = GetAllActors();
+        std::erase_if(Actors, [](const AActor* Actor) { return Actor->IsHiddenInEditor(); });
+        return Actors;
+    }
+
+    TArray<AActor*> FEditorWorld::GetTopmost(const TArray<AActor*>& Actors)
+    {
+        TArray<AActor*> Result;
+        for (AActor* Actor : Actors)
+        {
+            const bool bParentListed =
+                std::any_of(Actors.begin(), Actors.end(), [Actor](const AActor* Other) { return Actor->IsAttachedToActor(Other); });
+            if (!bParentListed)
+            {
+                Result.push_back(Actor);
+            }
+        }
+        return Result;
     }
 
     size_t FEditorWorld::GetActorCount() const
@@ -180,10 +204,14 @@ namespace Faro::Editor
     // Nombre legible y estable para anunciarlo: el primer "Faro_N" libre.
     FName FEditorWorld::MakeFreeName() const
     {
+        const TArray<AActor*> Actors = GetAllActors();
         for (int32 Number = 1;; ++Number)
         {
-            const FName Candidate(FString::Printf("Faro_{}", Number));
-            if (World->FindActor(Candidate) == nullptr)
+            const FString Text = FString::Printf("Faro_{}", Number);
+            const FName Candidate(Text);
+            // Tampoco el de la etiqueta de otro: se leerían dos actores iguales.
+            if (World->FindActor(Candidate) == nullptr &&
+                std::none_of(Actors.begin(), Actors.end(), [&Text](const AActor* Actor) { return Actor->GetActorLabel() == Text; }))
             {
                 return Candidate;
             }
@@ -210,6 +238,16 @@ namespace Faro::Editor
             Copy->SetActorTransform(Transform); // rotación exacta, sin pasar por ángulos
             Copies.push_back(Copy);
             Sources.push_back(Source);
+        }
+        for (size_t Index = 0; Index < Copies.size(); ++Index)
+        {
+            Copies[Index]->FolderPath = Sources[Index]->FolderPath;
+            if (AActor* Parent = Sources[Index]->GetAttachParentActor())
+            {
+                const auto Found = std::find(Sources.begin(), Sources.end(), Parent);
+                Copies[Index]->AttachToActor(Found != Sources.end() ? Copies[static_cast<size_t>(Found - Sources.begin())] : Parent,
+                                             EAttachmentRule::KeepWorld);
+            }
         }
         // Grupos copiados enteros: las copias de sus miembros forman un grupo nuevo.
         const size_t GroupCountBefore = Groups.size();

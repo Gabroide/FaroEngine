@@ -25,7 +25,7 @@ namespace Faro::Editor
             return Wide;
         }
 
-        FString NameOf(const AActor* Actor) { return Actor->GetName().ToString(); }
+        FString NameOf(const AActor* Actor) { return Actor->GetActorLabel(); }
     }
 
     bool NaturalLess(const FString& A, const FString& B)

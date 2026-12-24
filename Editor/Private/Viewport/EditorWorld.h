@@ -13,6 +13,7 @@
 
 #include "Containers/Array.h"
 #include "Math/FaroMath.h"
+#include "String/FaroString.h"
 #include "String/Name.h"
 
 namespace Faro
@@ -70,13 +71,27 @@ namespace Faro::Editor
         // malla. El índice de cada matriz es el número que usa el búfer de selección.
         void GatherMeshes(TArray<AActor*>& OutActors, TArray<FMatrix44>& OutWorlds) const;
         [[nodiscard]] TArray<AActor*> GetAllActors() const;
+        // Los que se ven: sin los ocultos desde el World Outliner ni los que cuelgan de ellos (07C).
+        [[nodiscard]] TArray<AActor*> GetVisibleActors() const;
         [[nodiscard]] size_t GetActorCount() const;
+
+        // De una lista de actores, los que no cuelgan de otro de la lista. Mover a un padre ya mueve a
+        // sus hijos: si la selección tiene a los dos, mover también al hijo lo desplazaría el doble.
+        [[nodiscard]] static TArray<AActor*> GetTopmost(const TArray<AActor*>& Actors);
+
+        // --- Carpetas (07C) --------------------------------------------------------------------
+        // Rutas completas ("Puerto/Muelle"), incluidas las vacías. Cada actor guarda la suya en
+        // FolderPath; las operaciones con ellas están en Outliner/OutlinerModel.h.
+        [[nodiscard]] const TArray<FString>& GetFolders() const noexcept { return Folders; }
+        void SetFolders(TArray<FString> NewFolders) { Folders = std::move(NewFolders); }
 
         // Actor con la malla de muestra, llamado "Faro_N" con el primer N libre. Nulo si falla.
         AActor* SpawnMeshActor(const FVector3& Location);
         // Los saca de la selección, los destruye y recoge la basura. Devuelve cuántos destruyó.
         int32 DestroyActors(const TArray<AActor*>& Actors);
 
+        // Las copias quedan en la misma carpeta y cuelgan del mismo actor que el original o, si el padre
+        // también se duplicó, de la copia del padre.
         // Copias con la malla de muestra, la misma rotación y escala, desplazadas Offset y con el
         // primer nombre "Faro_N" libre. Si se duplica un grupo entero, las copias forman otro.
         // Devuelve las copias en el mismo orden (las que no se pudieron crear se omiten).
@@ -115,5 +130,6 @@ namespace Faro::Editor
         UWorld* World = nullptr;
         FEditorSelection Selection;
         TArray<TArray<AActor*>> Groups;
+        TArray<FString> Folders;
     };
 }

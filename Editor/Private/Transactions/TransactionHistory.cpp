@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "Components/SceneComponent.h"
 #include "EditorContext.h"
 #include "GameFramework/Level.h"
 #include "GameFramework/World.h"
@@ -12,7 +13,7 @@ namespace Faro::Editor
 {
     FString MakeChangeLabel(const FText& Pattern, const TArray<AActor*>& Actors)
     {
-        const FString Subject = Actors.size() == 1 ? Actors.front()->GetName().ToString()
+        const FString Subject = Actors.size() == 1 ? Actors.front()->GetActorLabel()
                                                    : FormatText(FARO_TEXT("Editor", "HistVariosActores", "{} actores"), Actors.size());
         return FormatText(Pattern, Subject);
     }
@@ -49,6 +50,10 @@ namespace Faro::Editor
             {
                 Open.Changes.push_back({FActorSnapshot::Capture(*Actor), std::nullopt});
             }
+            if (!bKnown)
+            {
+                AddTouched(Actor->GetAttachedActors());
+            }
         }
     }
 
@@ -77,7 +82,7 @@ namespace Faro::Editor
         }
         std::erase_if(Transaction.Changes, [](const FActorChange& Change) { return Change.Before == Change.After; });
         return !Transaction.Changes.empty() || Transaction.Before.Order != Transaction.After.Order ||
-               Transaction.Before.Groups != Transaction.After.Groups;
+               Transaction.Before.Groups != Transaction.After.Groups || Transaction.Before.Folders != Transaction.After.Folders;
     }
 
     bool FTransactionHistory::End()
@@ -201,6 +206,7 @@ namespace Faro::Editor
         FSceneState State;
         State.Order = NamesOf(World.GetAllActors());
         State.Selection = NamesOf(World.GetSelection().Get());
+        State.Folders = World.GetFolders();
         for (size_t Group = 0; Group < World.GetGroupCount(); ++Group)
         {
             State.Groups.push_back(NamesOf(World.GetGroupMembers(static_cast<int32>(Group))));
@@ -254,6 +260,8 @@ namespace Faro::Editor
             Target->Restore(*Actor);
         }
 
+        RestoreAttachments(Transaction, bAfter);
+
         // 3. Orden del nivel (un actor recreado estaría el último), grupos y selección.
         const FSceneState& State = bAfter ? Transaction.After : Transaction.Before;
         Level->GetPersistentLevel()->SortActors(State.Order);
@@ -274,6 +282,56 @@ namespace Faro::Editor
             Groups.push_back(ActorsOf(Names));
         }
         World.SetGroups(std::move(Groups));
+        World.SetFolders(State.Folders);
         World.GetSelection().Set(ActorsOf(State.Selection));
+    }
+
+    void FTransactionHistory::RestoreAttachments(const FTransaction& Transaction, bool bAfter) const
+    {
+        struct FWanted
+        {
+            const FActorSnapshot* Snapshot;
+            AActor* Actor;
+        };
+        TArray<FWanted> Targets;
+        for (const FActorChange& Change : Transaction.Changes)
+        {
+            const std::optional<FActorSnapshot>& Target = bAfter ? Change.After : Change.Before;
+            if (AActor* Actor = Target ? Find(Target->Name) : nullptr; Actor != nullptr && Actor->GetRootComponent() != nullptr)
+            {
+                Targets.push_back({&*Target, Actor});
+            }
+        }
+        // Primero se sueltan todos los que cambian de padre y después se enganchan: si A colgaba de B
+        // y ahora B cuelga de A, hacerlo de uno en uno pasaría por un ciclo. KeepRelative siempre,
+        // porque la transformación relativa ya es la de la instantánea.
+        for (const FWanted& Target : Targets)
+        {
+            const AActor* Parent = Target.Actor->GetAttachParentActor();
+            const bool bSame = Parent != nullptr && Parent->GetName() == Target.Snapshot->ParentActor &&
+                               Target.Actor->GetRootComponent()->GetAttachParent()->GetName() == Target.Snapshot->ParentComponent;
+            if (Parent != nullptr && !bSame)
+            {
+                Target.Actor->GetRootComponent()->DetachFromComponent(EDetachmentRule::KeepRelative);
+            }
+        }
+        for (const FWanted& Target : Targets)
+        {
+            if (Target.Snapshot->ParentActor.IsNone() || Target.Actor->GetAttachParentActor() != nullptr)
+            {
+                continue;
+            }
+            const AActor* Parent = Find(Target.Snapshot->ParentActor);
+            auto* Component = Parent != nullptr ? Cast<USceneComponent>(Parent->FindComponentByName(Target.Snapshot->ParentComponent)) : nullptr;
+            if (Component == nullptr || !Target.Actor->AttachToComponent(Component, EAttachmentRule::KeepRelative))
+            {
+                FARO_LOG(LogWorld, Error, "No se pudo volver a enganchar {} a {} al recorrer el historial.", Target.Actor->GetName(),
+                         Target.Snapshot->ParentActor);
+            }
+        }
+        for (const FWanted& Target : Targets)
+        {
+            Target.Snapshot->RestoreActorProperties(*Target.Actor);
+        }
     }
 }

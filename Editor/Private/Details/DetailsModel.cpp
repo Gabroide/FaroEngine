@@ -359,46 +359,129 @@ namespace Faro::Editor
         return Last.ArrayIndex == INDEX_NONE ? *Last.Property : *Last.Property->GetInner();
     }
 
-    void FDetailsModel::SetActor(AActor* NewActor)
+    void FDetailsModel::SetActors(const TArray<AActor*>& NewActors)
     {
-        Actor = NewActor;
+        Actors.clear();
         Rows.clear();
         Categories.clear();
         KnownComponents.clear();
         ListCounts.clear();
         Signature = FString();
-        if (!IsValid(NewActor))
+        bLocked = false;
+        for (AActor* NewActor : NewActors)
+        {
+            if (IsValid(NewActor))
+            {
+                Actors.push_back(NewActor);
+            }
+        }
+        AActor* const Primary = GetActor();
+        if (Primary == nullptr)
         {
             return;
         }
-        AddObject(*NewActor, FString(), NewActor->GetClass().GetName().ToString());
-        KnownComponents = NewActor->GetComponents();
-        for (UActorComponent* Component : KnownComponents)
+        bLocked = IsAnyLocked();
+        const TArray<AActor*> All = GetActors();
+        const TArray<AActor*> OtherActors(All.begin(), All.end() - 1);
+        AddObject(*Primary, FOthers(OtherActors.begin(), OtherActors.end()), FString(), Primary->GetClass().GetName().ToString());
+        for (UActorComponent* Component : Primary->GetComponents())
         {
+            FOthers Others;
+            for (const AActor* Other : OtherActors)
+            {
+                UActorComponent* const Match = Other->FindComponentByName(Component->GetName());
+                if (Match != nullptr && &Match->GetClass() == &Component->GetClass())
+                {
+                    Others.push_back(Match);
+                }
+            }
+            if (Others.size() != OtherActors.size())
+            {
+                continue; // no lo tienen todos: no se puede editar a la vez
+            }
             // "Representación, malla estática Malla": qué componente es y cuál, si hay dos iguales. La
             // categoría va delante para que se distinga aunque el panel estrecho corte el texto.
             const FString Title = FString::Printf(", {} {}", Component->GetClass().GetDisplayName().ToString(), Component->GetName().ToString());
-            AddObject(*Component, Title,
+            AddObject(*Component, Others, Title,
                       FString::Printf("{}.{}", Component->GetClass().GetName().ToString(), Component->GetName().ToString()));
         }
-        std::string NewSignature;
+        KnownComponents = GatherComponents();
+        ListCounts = GatherListCounts();
+        // Con varios actores las casillas tienen un tercer estado, y las filas de solo lectura no llevan
+        // botones: son otros controles, así que forman parte de la firma.
+        std::string NewSignature(OtherActors.empty() ? "" : "+");
         for (const FDetailsCategory& Category : Categories)
         {
             NewSignature += std::format("[{}|{}]", Category.Key.View(), Category.Title.View());
         }
         for (const FDetailsRow& Row : Rows)
         {
-            NewSignature += std::format("{}:{}:{};", Row.Category, Row.Name.View(), static_cast<int>(Row.Editor));
-            ListCounts.push_back(Row.Editor == EDetailsEditor::List ? GetListCount(Row) : INDEX_NONE);
+            NewSignature += std::format("{}:{}:{}:{};", Row.Category, Row.Name.View(), static_cast<int>(Row.Editor), Row.bReadOnly ? 1 : 0);
         }
         Signature = FString(std::move(NewSignature));
     }
 
-    void FDetailsModel::AddObject(UObject& Object, const FString& TitleSuffix, const FString& KeyPrefix)
+    TArray<AActor*> FDetailsModel::GetActors() const
+    {
+        TArray<AActor*> Result;
+        for (const TWeakObjectPtr<AActor>& Weak : Actors)
+        {
+            if (AActor* const Alive = Weak.Get())
+            {
+                Result.push_back(Alive);
+            }
+        }
+        return Result;
+    }
+
+    bool FDetailsModel::IsAnyLocked() const
+    {
+        const TArray<AActor*> All = GetActors();
+        return std::any_of(All.begin(), All.end(), [](const AActor* Each) { return Each->bLockedInEditor; });
+    }
+
+    TArray<const void*> FDetailsModel::GatherComponents() const
+    {
+        TArray<const void*> Result;
+        for (const AActor* Each : GetActors())
+        {
+            Result.push_back(Each);
+            Result.insert(Result.end(), Each->GetComponents().begin(), Each->GetComponents().end());
+        }
+        return Result;
+    }
+
+    TArray<int32> FDetailsModel::GatherListCounts() const
+    {
+        TArray<int32> Result;
+        for (const FDetailsRow& Row : Rows)
+        {
+            if (Row.Editor == EDetailsEditor::List)
+            {
+                for (const FDetailsRow& One : Split(Row))
+                {
+                    Result.push_back(GetListCount(One));
+                }
+            }
+        }
+        return Result;
+    }
+
+    void FDetailsModel::AddObject(UObject& Object, const FOthers& Others, const FString& TitleSuffix, const FString& KeyPrefix)
     {
         const size_t FirstCategory = Categories.size();
         for (const FProperty* Property : Object.GetClass().GetProperties())
         {
+            // La misma propiedad (no otra que se llame igual): las clases pueden ser distintas y
+            // compartir solo las de su base.
+            const bool bShared = std::all_of(Others.begin(), Others.end(), [Property](const TWeakObjectPtr<UObject>& Other) {
+                const std::vector<const FProperty*> Theirs = Other.Get()->GetClass().GetProperties();
+                return std::find(Theirs.begin(), Theirs.end(), Property) != Theirs.end();
+            });
+            if (Property->GetMeta().bHiddenInDetails || !bShared)
+            {
+                continue;
+            }
             const FString Key = FString::Printf("{}/{}", KeyPrefix, Property->GetCategory().ToString());
             size_t Category = FirstCategory;
             while (Category < Categories.size() && Categories[Category].Key != Key)
@@ -409,18 +492,20 @@ namespace Faro::Editor
             {
                 Categories.push_back({Key, FString::Printf("{}{}", Property->GetCategoryDisplayName().ToString(), TitleSuffix)});
             }
-            AddProperty(Object, {{Property, INDEX_NONE}}, Property->GetDisplayName().ToString(), static_cast<int32>(Category),
-                        Property->IsReadOnly());
+            AddProperty(Object, Others, {{Property, INDEX_NONE}}, Property->GetDisplayName().ToString(), static_cast<int32>(Category),
+                        Property->IsReadOnly() || bLocked);
         }
         // Una clase derivada puede añadir propiedades a una categoría de su base: se juntan todas
         // las filas de cada categoría (stable_sort conserva el orden de declaración dentro de ella).
         std::stable_sort(Rows.begin(), Rows.end(), [](const FDetailsRow& A, const FDetailsRow& B) { return A.Category < B.Category; });
     }
 
-    void FDetailsModel::AddProperty(UObject& Object, TArray<FPropertyStep> Path, const FString& Name, int32 Category, bool bReadOnly)
+    void FDetailsModel::AddProperty(UObject& Object, const FOthers& Others, TArray<FPropertyStep> Path, const FString& Name, int32 Category,
+                                    bool bReadOnly)
     {
         FDetailsRow Row;
         Row.Object = &Object;
+        Row.Others = Others;
         Row.Path = std::move(Path);
         Row.Category = Category;
         Row.Name = Name;
@@ -478,7 +563,7 @@ namespace Faro::Editor
             {
                 TArray<FPropertyStep> FieldPath = Row.Path;
                 FieldPath.push_back({Field, INDEX_NONE});
-                AddProperty(Object, std::move(FieldPath), FString::Printf("{}, {}", Name, Field->GetDisplayName().ToString()), Category,
+                AddProperty(Object, Others, std::move(FieldPath), FString::Printf("{}, {}", Name, Field->GetDisplayName().ToString()), Category,
                             bReadOnly || Field->IsReadOnly());
             }
             break;
@@ -486,6 +571,11 @@ namespace Faro::Editor
         {
             Push(Row, EDetailsEditor::List);
             const int32 Count = GetListCount(Row);
+            const TArray<FDetailsRow> Lists = Split(Row);
+            if (std::any_of(Lists.begin(), Lists.end(), [&](const FDetailsRow& One) { return GetListCount(One) != Count; }))
+            {
+                break; // listas de distinto tamaño: solo el recuento; los elementos no se corresponden
+            }
             for (int32 Index = 0; Index < Count; ++Index)
             {
                 TArray<FPropertyStep> ElementPath = Row.Path;
@@ -494,7 +584,7 @@ namespace Faro::Editor
                     break; // lista dentro de lista: la reflexión no la admite; por si algún día sí
                 }
                 ElementPath.back().ArrayIndex = Index;
-                AddProperty(Object, std::move(ElementPath), FString::Printf("{} {}", Name, Index + 1), Category, bReadOnly);
+                AddProperty(Object, Others, std::move(ElementPath), FString::Printf("{} {}", Name, Index + 1), Category, bReadOnly);
             }
             break;
         }
@@ -503,23 +593,89 @@ namespace Faro::Editor
 
     bool FDetailsModel::IsCurrent() const
     {
-        const AActor* Current = Actor.Get();
-        if (Current == nullptr)
+        if (GetActor() == nullptr)
         {
             return Rows.empty();
         }
-        if (Current->GetComponents() != KnownComponents)
+        return GatherComponents() == KnownComponents && IsAnyLocked() == bLocked && GatherListCounts() == ListCounts;
+    }
+
+    // --- Varios actores --------------------------------------------------------------------------------
+
+    TArray<FDetailsRow> FDetailsModel::Split(const FDetailsRow& Row)
+    {
+        struct FEntry
         {
-            return false;
-        }
-        for (size_t Index = 0; Index < Rows.size(); ++Index)
-        {
-            if (ListCounts[Index] != INDEX_NONE && GetListCount(Rows[Index]) != ListCounts[Index])
+            int32 Depth;
+            TWeakObjectPtr<UObject> Object;
+        };
+        TArray<FEntry> Entries;
+        const auto Add = [&Entries](const TWeakObjectPtr<UObject>& Object) {
+            int32 Depth = 0;
+            const UObject* const Alive = Object.Get();
+            const auto* const Component = dynamic_cast<const UActorComponent*>(Alive);
+            const AActor* Owner = Component != nullptr ? Component->GetOwner() : dynamic_cast<const AActor*>(Alive);
+            while (Owner != nullptr)
             {
-                return false;
+                ++Depth;
+                Owner = Owner->GetAttachParentActor();
             }
+            Entries.push_back({Depth, Object});
+        };
+        Add(Row.Object);
+        for (const TWeakObjectPtr<UObject>& Other : Row.Others)
+        {
+            Add(Other);
         }
-        return true;
+        std::stable_sort(Entries.begin(), Entries.end(), [](const FEntry& A, const FEntry& B) { return A.Depth < B.Depth; });
+        TArray<FDetailsRow> Result;
+        for (const FEntry& Entry : Entries)
+        {
+            FDetailsRow& One = Result.emplace_back(Row);
+            One.Object = Entry.Object;
+            One.Others.clear();
+        }
+        return Result;
+    }
+
+    // Write(fila de un actor) -> resultado. Se valida igual para todos, así que si uno falla fallan
+    // todos, y el primero ya explica por qué.
+    template <typename TWrite>
+    FDetailsEditResult FDetailsModel::WriteAll(const FDetailsRow& Row, const TWrite& Write) const
+    {
+        bool bChanged = false;
+        bool bAdjusted = false;
+        for (const FDetailsRow& One : Split(Row))
+        {
+            FDetailsEditResult Result = Write(One);
+            if (!Result.bSuccess)
+            {
+                return Result;
+            }
+            bChanged = bChanged || Result.bChanged;
+            bAdjusted = bAdjusted || Result.bAdjusted;
+        }
+        FDetailsEditResult Result = MakeResult(Row, bChanged, bAdjusted);
+        Result.Message = Format(FARO_TEXT("Editor", "DetEnVarios", "En {} actores. {}"), Row.Others.size() + 1, Result.Message);
+        return Result;
+    }
+
+    bool FDetailsModel::IsMixed(const FDetailsRow& Row) const
+    {
+        const void* const First = Resolve(Row.Object.Get(), Row.Path);
+        return std::any_of(Row.Others.begin(), Row.Others.end(), [&](const TWeakObjectPtr<UObject>& Other) {
+            const void* const Second = Resolve(Other.Get(), Row.Path);
+            if (First == nullptr || Second == nullptr)
+            {
+                return First != Second;
+            }
+            if (Row.Editor == EDetailsEditor::Number)
+            {
+                // Como se leen: un resto de 1e-5 no hace distintos a dos actores alineados.
+                return FormatValue(Row, First) != FormatValue(Row, Second);
+            }
+            return !PropertyEquals(Row.GetLeaf(), const_cast<void*>(First), const_cast<void*>(Second));
+        });
     }
 
     // --- Lectura ---------------------------------------------------------------------------------------
@@ -617,7 +773,11 @@ namespace Faro::Editor
         return Text != nullptr ? *Text : FString();
     }
 
-    FString FDetailsModel::GetValueText(const FDetailsRow& Row) const { return FormatValue(Row, Resolve(Row.Object.Get(), Row.Path)); }
+    FString FDetailsModel::GetValueText(const FDetailsRow& Row) const
+    {
+        return IsMixed(Row) ? FARO_TEXT("Editor", "DetMultiples", "Valores múltiples").ToString()
+                            : FormatValue(Row, Resolve(Row.Object.Get(), Row.Path));
+    }
 
     bool FDetailsModel::GetBool(const FDetailsRow& Row) const
     {
@@ -630,7 +790,7 @@ namespace Faro::Editor
     {
         int64 Integer = 0;
         const UEnum* const Enum = Row.GetLeaf().GetEnumType();
-        return Enum != nullptr && Reflection::TryGetInteger(GetValue(Row), Integer) ? Enum->FindIndexByValue(Integer) : INDEX_NONE;
+        return Enum != nullptr && !IsMixed(Row) && Reflection::TryGetInteger(GetValue(Row), Integer) ? Enum->FindIndexByValue(Integer) : INDEX_NONE;
     }
 
     TArray<FString> FDetailsModel::GetChoiceNames(const FDetailsRow& Row) const
@@ -680,7 +840,7 @@ namespace Faro::Editor
             Role = FARO_TEXT("Editor", "DetRolLista", "lista");
         }
         FString Value = GetValueText(Row);
-        if (Row.Editor == EDetailsEditor::Color)
+        if (Row.Editor == EDetailsEditor::Color && !IsMixed(Row))
         {
             Value = FString::Printf("{}, {}", DescribeColor(GetColor(Row)), Value);
         }
@@ -721,7 +881,16 @@ namespace Faro::Editor
                               FormatPropertyNumber(Row.Step)));
             }
         }
-        if (IsModified(Row))
+        if (IsMixed(Row) && !Row.bReadOnly)
+        {
+            Append(Format(FARO_TEXT("Editor", "DetMultiplesAyuda", "El valor no es el mismo en los {} actores seleccionados; el que pongas se aplicará a todos."),
+                          Row.Others.size() + 1));
+        }
+        if (bLocked)
+        {
+            Append(FARO_TEXT("Editor", "DetBloqueadoAyuda", "No se puede cambiar porque el actor está bloqueado.").ToString());
+        }
+        if (IsModified(Row) && Row.Others.empty())
         {
             UObject* const Object = Row.Object.Get();
             const void* const Default = Object != nullptr ? Resolve(Defaults.FindFor(*Object), Row.Path) : nullptr;
@@ -742,7 +911,7 @@ namespace Faro::Editor
         Result.bChanged = bChanged;
         Result.bAdjusted = bAdjusted;
         FString Value = GetValueText(Row);
-        if (Row.Editor == EDetailsEditor::Color)
+        if (Row.Editor == EDetailsEditor::Color && !IsMixed(Row))
         {
             Value = FString::Printf("{}, {}", DescribeColor(GetColor(Row)), Value);
         }
@@ -808,6 +977,10 @@ namespace Faro::Editor
 
     FDetailsEditResult FDetailsModel::SetFromText(const FDetailsRow& Row, const FString& Text)
     {
+        if (!Row.Others.empty())
+        {
+            return WriteAll(Row, [&](const FDetailsRow& One) { return SetFromText(One, Text); });
+        }
         const EPropertyType Type = Row.GetLeaf().GetType();
         switch (Row.Editor)
         {
@@ -863,7 +1036,14 @@ namespace Faro::Editor
         }
     }
 
-    FDetailsEditResult FDetailsModel::SetBool(const FDetailsRow& Row, bool bValue) { return WriteValue(Row, FValue(bValue)); }
+    FDetailsEditResult FDetailsModel::SetBool(const FDetailsRow& Row, bool bValue)
+    {
+        if (!Row.Others.empty())
+        {
+            return WriteAll(Row, [&](const FDetailsRow& One) { return SetBool(One, bValue); });
+        }
+        return WriteValue(Row, FValue(bValue));
+    }
 
     FDetailsEditResult FDetailsModel::SetChoice(const FDetailsRow& Row, int32 Index)
     {
@@ -872,14 +1052,43 @@ namespace Faro::Editor
         {
             return Failure(EReflectionResult::TypeMismatch);
         }
+        if (!Row.Others.empty())
+        {
+            return WriteAll(Row, [&](const FDetailsRow& One) { return SetChoice(One, Index); });
+        }
         return WriteValue(Row, FValue(Enum->GetEntries()[static_cast<size_t>(Index)].Value));
     }
 
-    FDetailsEditResult FDetailsModel::SetColor(const FDetailsRow& Row, const FLinearColor& Color) { return WriteValue(Row, FValue(Color)); }
+    FDetailsEditResult FDetailsModel::SetColor(const FDetailsRow& Row, const FLinearColor& Color)
+    {
+        if (!Row.Others.empty())
+        {
+            return WriteAll(Row, [&](const FDetailsRow& One) { return SetColor(One, Color); });
+        }
+        return WriteValue(Row, FValue(Color));
+    }
 
     FDetailsEditResult FDetailsModel::StepNumber(const FDetailsRow& Row, double Steps)
     {
-        FValue Value = GetValue(Row);
+        if (!Row.Others.empty())
+        {
+            // Si uno cuelga de otro, el paso del padre ya mueve al hijo. El valor de partida de cada uno
+            // se toma antes de escribir ninguno, para que todos avancen exactamente un paso.
+            TArray<std::pair<const UObject*, FValue>> Starts;
+            for (const FDetailsRow& One : Split(Row))
+            {
+                Starts.emplace_back(One.Object.Get(), GetValue(One));
+            }
+            return WriteAll(Row, [&](const FDetailsRow& One) {
+                const auto Start = std::find_if(Starts.begin(), Starts.end(), [&](const auto& Pair) { return Pair.first == One.Object.Get(); });
+                return Start != Starts.end() && Start->first != nullptr ? StepFrom(One, Start->second, Steps) : GoneFailure();
+            });
+        }
+        return StepFrom(Row, GetValue(Row), Steps);
+    }
+
+    FDetailsEditResult FDetailsModel::StepFrom(const FDetailsRow& Row, FValue Value, double Steps)
+    {
         if (IsInteger(Row.GetLeaf().GetType()))
         {
             int64 Integer = 0;
@@ -922,6 +1131,16 @@ namespace Faro::Editor
 
     FDetailsEditResult FDetailsModel::ResizeList(const FDetailsRow& Row, int32 Delta)
     {
+        if (!Row.Others.empty())
+        {
+            const TArray<FDetailsRow> Lists = Split(Row);
+            // Si a alguno no le queda nada que quitar no se toca ninguno: el cambio es de todos o de nadie.
+            if (std::any_of(Lists.begin(), Lists.end(), [&](const FDetailsRow& One) { return GetListCount(One) + Delta < 0; }))
+            {
+                return Failure(Format(FARO_TEXT("Editor", "DetListaYaVacia", "{}: no hay ningún elemento que quitar."), Row.Name));
+            }
+            return WriteAll(Row, [&](const FDetailsRow& One) { return ResizeList(One, Delta); });
+        }
         UObject* const Object = Row.Object.Get();
         void* const Container = Resolve(Object, Row.Path);
         if (Container == nullptr)
@@ -948,6 +1167,11 @@ namespace Faro::Editor
 
     bool FDetailsModel::IsModified(const FDetailsRow& Row) const
     {
+        if (!Row.Others.empty())
+        {
+            const TArray<FDetailsRow> Each = Split(Row);
+            return std::any_of(Each.begin(), Each.end(), [this](const FDetailsRow& One) { return IsModified(One); });
+        }
         UObject* const Object = Row.Object.Get();
         void* const Container = Resolve(Object, Row.Path);
         UObject* const DefaultObject = Container != nullptr ? Defaults.FindFor(*Object) : nullptr;
@@ -972,6 +1196,10 @@ namespace Faro::Editor
 
     FDetailsEditResult FDetailsModel::ResetToDefault(const FDetailsRow& Row)
     {
+        if (!Row.Others.empty() && IsModified(Row))
+        {
+            return WriteAll(Row, [&](const FDetailsRow& One) { return IsModified(One) ? ResetToDefault(One) : MakeResult(One, false, false); });
+        }
         UObject* const Object = Row.Object.Get();
         void* const Container = Resolve(Object, Row.Path);
         if (Container == nullptr)
