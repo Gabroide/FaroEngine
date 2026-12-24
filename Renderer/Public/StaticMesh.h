@@ -68,6 +68,7 @@ namespace Faro::Renderer
         FMeshData Data;
         TArray<std::unique_ptr<FTextureEntry>> Textures;
         TArray<std::filesystem::path> TexturePaths; // misma posición que Textures (vacía si incrustada)
+        TArray<const FTextureData*> TextureSources; // ídem; solo para comparar: Data mantiene vivo el dato
         TArray<std::unique_ptr<FMaterialInstance>> Materials;
         TArray<FString> Warnings;
         FGpuBuffer VertexBuffer;

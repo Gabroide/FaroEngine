@@ -304,6 +304,7 @@ FARO_TEST(Gizmo, BufferDeIdentificadoresConWarp)
         const TArray<FMatrix44> Worlds = {FMatrix44::MakeTranslation({0.0f, -Radius * 1.5f, 0.0f}),
                                           FMatrix44::MakeTranslation({0.0f, Radius * 1.5f, 0.0f}),
                                           FMatrix44::MakeTranslation({Radius * 4.0f, -Radius * 1.5f, 0.0f})};
+        const TArray<const Renderer::FStaticMesh*> Meshes(Worlds.size(), &Scene.GetMesh());
         FViewportView View;
         View.Width = 160.0f;
         View.Height = 120.0f;
@@ -315,7 +316,7 @@ FARO_TEST(Gizmo, BufferDeIdentificadoresConWarp)
             FARO_EXPECT(View.Project(Point, Pixel));
             const auto X = static_cast<uint32>(Pixel.X);
             const auto Y = static_cast<uint32>(Pixel.Y);
-            return Picking.Pick(Device.GetDevice(), Device.GetContext(), Scene.GetMesh(), Worlds, ViewProjection, 160, 120,
+            return Picking.Pick(Device.GetDevice(), Device.GetContext(), Meshes, Worlds, ViewProjection, 160, 120,
                                 {X, Y, X + 1, Y + 1}, Out);
         };
         TArray<uint32> Hits;
@@ -324,11 +325,11 @@ FARO_TEST(Gizmo, BufferDeIdentificadoresConWarp)
         FARO_EXPECT(PickAt(Center + FVector3(0.0f, Radius * 1.5f, 0.0f), Hits));
         FARO_EXPECT(Hits.size() == 1 && Hits[0] == 1);
         // Una esquina: cielo, nada.
-        FARO_EXPECT(Picking.Pick(Device.GetDevice(), Device.GetContext(), Scene.GetMesh(), Worlds, ViewProjection, 160, 120, {0, 0, 2, 2}, Hits));
+        FARO_EXPECT(Picking.Pick(Device.GetDevice(), Device.GetContext(), Meshes, Worlds, ViewProjection, 160, 120, {0, 0, 2, 2}, Hits));
         FARO_EXPECT(Hits.empty());
         // Recuadro de toda la vista: los visibles, sin repetir y en orden. (El de detrás puede asomar
         // por los huecos de la linterna: la selección es exactamente lo que se ve.)
-        FARO_EXPECT(Picking.Pick(Device.GetDevice(), Device.GetContext(), Scene.GetMesh(), Worlds, ViewProjection, 160, 120,
+        FARO_EXPECT(Picking.Pick(Device.GetDevice(), Device.GetContext(), Meshes, Worlds, ViewProjection, 160, 120,
                                  {0, 0, 1000, 1000}, Hits));
         FARO_EXPECT(Hits.size() >= 2 && Hits[0] == 0 && Hits[1] == 1 && std::is_sorted(Hits.begin(), Hits.end()));
     }

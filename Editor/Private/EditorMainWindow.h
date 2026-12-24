@@ -12,13 +12,17 @@
 //  - Mayús+F10 o tecla Aplicación: menú contextual del control o, si no tiene, del panel.
 #pragma once
 
+#include <filesystem>
 #include <memory>
 #include <optional>
 
 #include "AccessibleSplitter.h"
 #include "AccessibleWindowRoot.h"
+#include "Assets/AssetImporter.h"
+#include "Assets/AssetRegistry.h"
 #include "Commands/EditorCommands.h"
 #include "EditorContext.h"
+#include "FileSystem/VirtualFileSystem.h"
 #include "Layout/EditorLayout.h"
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorPreferences.h"
@@ -131,6 +135,27 @@ namespace Faro::Editor
         void OpenPreferences();
         void ReportNotAvailable(const FString& What);
 
+        // Assets (EditorAssets.cpp, 08A).
+        bool ScanAssets(); // false si ha encontrado problemas (y los ha dicho)
+        void ImportAssets();
+        void RefreshAssets();  // orden Actualizar: ScanAssets y, si todo está bien, también se dice
+        void CookAllAssets(); // pide la carpeta y anuncia el resultado
+        void ReimportAsset();
+        void ReimportModifiedAssets();
+        // Anuncia el resultado. One lleva la ruta del asset; Many, cuántos se han importado.
+        // bRequested: lo pidió el usuario, así que se dice con cualquier verbosidad.
+        void ReportImport(const TArray<FAssetImportResult>& Results, const FText& One, const FText& Many, bool bRequested);
+        // La importación bloquea la ventana: si va a tardar, se dice antes de empezar.
+        void AnnounceLongImport(const TArray<std::filesystem::path>& Sources);
+        void ReimportAll(const std::vector<FGuid>& Ids, const FText& One, const FText& Many, bool bRequested);
+        // Como Notify, pero el anuncio espera a que el foco se asiente (al cerrar un diálogo su voz lo
+        // taparía) y a que la ventana esté activa (en segundo plano, el lector lo descartaría).
+        void NotifyWhenReady(const AccessibilityKit::FAnnounceRequest& Request);
+        // Dice lo pendiente si ya toca; devuelve la espera en ms.
+        [[nodiscard]] DWORD FlushPendingNotices(double Now);
+        // Vigila los archivos de origen; devuelve la espera hasta la próxima consulta.
+        [[nodiscard]] DWORD TickAssets(double Now);
+
         // Identificador Win32 (menú y barra de herramientas) = base + índice del comando.
         static constexpr int CommandIdBase = 41000;
 
@@ -154,6 +179,14 @@ namespace Faro::Editor
         HWND SavedFocus = nullptr; // foco al desactivar la ventana, para devolverlo al volver
         FString LastStatus;
         double LastTickSeconds = 0.0;
+        FAssetRegistry Assets{FVirtualFileSystem::Get()};
+        FAssetSourceMonitor SourceMonitor;
+        double NextSourcePoll = 0.0;
+        TArray<AccessibilityKit::FAnnounceRequest> PendingNotices;
+        double PendingNoticesAt = 0.0; // 0 = aún sin hora, porque la ventana no estaba activa
+        // Lo último elegido al importar, para la siguiente vez.
+        FString LastImportFolder = "/Game";
+        FAssetImportSettings LastImportSettings;
         uint64 LastHistoryRevision = 0; // para activar o desactivar los botones Deshacer y Rehacer
     };
 }

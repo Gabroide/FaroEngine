@@ -8,6 +8,7 @@
 #include <stb/stb_image.h>
 
 #include "RendererModule.h"
+#include "String/Text.h"
 
 namespace Faro::Renderer
 {
@@ -196,7 +197,7 @@ namespace Faro::Renderer
         {
             if (Size < 4 + sizeof(FDdsHeader))
             {
-                OutError = "El archivo DDS está truncado (no cabe la cabecera).";
+                OutError = FARO_TEXT("Assets", "DdsCabecera", "El archivo DDS está truncado (no cabe la cabecera).").ToString();
                 return false;
             }
             FDdsHeader Header;
@@ -205,12 +206,12 @@ namespace Faro::Renderer
             if (Header.Size != 124 || Header.PixelFormat.Size != 32 || Header.Width == 0 || Header.Height == 0 ||
                 Header.Width > 16384 || Header.Height > 16384)
             {
-                OutError = "La cabecera DDS no es válida.";
+                OutError = FARO_TEXT("Assets", "DdsCabeceraMal", "La cabecera DDS no es válida.").ToString();
                 return false;
             }
             if ((Header.Caps2 & (DdscCaps2Cubemap | DdscCaps2Volume)) != 0)
             {
-                OutError = "Los DDS de cubo o de volumen aún no se admiten (solo texturas 2D).";
+                OutError = FARO_TEXT("Assets", "DdsCubo", "Los DDS de cubo o de volumen aún no se admiten (solo texturas 2D).").ToString();
                 return false;
             }
 
@@ -223,7 +224,7 @@ namespace Faro::Renderer
                 {
                     if (Size < Offset + sizeof(FDdsHeaderDx10))
                     {
-                        OutError = "El archivo DDS está truncado (falta la cabecera DX10).";
+                        OutError = FARO_TEXT("Assets", "DdsDx10", "El archivo DDS está truncado (falta la cabecera DX10).").ToString();
                         return false;
                     }
                     FDdsHeaderDx10 Dx10;
@@ -231,12 +232,12 @@ namespace Faro::Renderer
                     Offset += sizeof(Dx10);
                     if (Dx10.ResourceDimension != 3 /* TEXTURE2D */ || Dx10.ArraySize > 1)
                     {
-                        OutError = "El DDS no es una textura 2D simple (matriz o dimensión no admitida).";
+                        OutError = FARO_TEXT("Assets", "DdsMatriz", "El DDS no es una textura 2D simple (matriz o dimensión no admitida).").ToString();
                         return false;
                     }
                     if (!FormatFromDxgi(Dx10.DxgiFormat, Format, bSwapRB))
                     {
-                        OutError = FString::Printf("Formato DXGI {} de DDS no admitido.", Dx10.DxgiFormat);
+                        OutError = FormatText(FARO_TEXT("Assets", "DdsDxgi", "Formato DXGI {} de DDS no admitido."), Dx10.DxgiFormat);
                         return false;
                     }
                 }
@@ -262,7 +263,7 @@ namespace Faro::Renderer
                 }
                 else
                 {
-                    OutError = "Código FourCC de DDS no admitido.";
+                    OutError = FARO_TEXT("Assets", "DdsFourCC", "Código FourCC de DDS no admitido.").ToString();
                     return false;
                 }
             }
@@ -280,13 +281,13 @@ namespace Faro::Renderer
                 }
                 else
                 {
-                    OutError = "Máscaras de color de DDS no admitidas (solo RGBA o BGRA de 8 bits).";
+                    OutError = FARO_TEXT("Assets", "DdsMascaras", "Máscaras de color de DDS no admitidas (solo RGBA o BGRA de 8 bits).").ToString();
                     return false;
                 }
             }
             else
             {
-                OutError = "Formato de píxel de DDS no admitido.";
+                OutError = FARO_TEXT("Assets", "DdsPixel", "Formato de píxel de DDS no admitido.").ToString();
                 return false;
             }
 
@@ -313,7 +314,7 @@ namespace Faro::Renderer
                 const size_t Bytes = static_cast<size_t>(Mip.RowPitch) * ComputeRowCount(Format, Height);
                 if (Size - Offset < Bytes)
                 {
-                    OutError = FString::Printf("El archivo DDS está truncado en el nivel de mipmap {}.", Level);
+                    OutError = FormatText(FARO_TEXT("Assets", "DdsMipmap", "El archivo DDS está truncado en el nivel de mipmap {}."), Level);
                     Out = {};
                     return false;
                 }
@@ -346,7 +347,7 @@ namespace Faro::Renderer
         Out = {};
         if (Data == nullptr || Size < 4)
         {
-            OutError = "La imagen está vacía.";
+            OutError = FARO_TEXT("Assets", "ImagenVacia", "La imagen está vacía.").ToString();
             return false;
         }
         uint32 Magic = 0;
@@ -357,7 +358,7 @@ namespace Faro::Renderer
         }
         if (Size > static_cast<size_t>(INT_MAX))
         {
-            OutError = "La imagen es demasiado grande.";
+            OutError = FARO_TEXT("Assets", "ImagenGrande", "La imagen es demasiado grande.").ToString();
             return false;
         }
         int Width = 0;
@@ -367,7 +368,7 @@ namespace Faro::Renderer
         stbi_uc* Pixels = stbi_load_from_memory(Data, static_cast<int>(Size), &Width, &Height, &Channels, 4);
         if (Pixels == nullptr)
         {
-            OutError = FString::Printf("No se pudo decodificar la imagen: {}.", stbi_failure_reason());
+            OutError = FormatText(FARO_TEXT("Assets", "ImagenMal", "No se pudo decodificar la imagen: {}."), stbi_failure_reason());
             return false;
         }
         Out = FTextureData::MakeRGBA8(static_cast<uint32>(Width), static_cast<uint32>(Height), reinterpret_cast<const uint32*>(Pixels));
@@ -380,7 +381,7 @@ namespace Faro::Renderer
         std::ifstream File(Path, std::ios::binary);
         if (!File)
         {
-            OutError = FString::Printf("No se encuentra la imagen «{}».", FString(Path.u8string()));
+            OutError = FormatText(FARO_TEXT("Assets", "ImagenNoEsta", "No se encuentra la imagen «{}»."), FString(Path.u8string()));
             return false;
         }
         const std::vector<uint8> Bytes((std::istreambuf_iterator<char>(File)), std::istreambuf_iterator<char>());

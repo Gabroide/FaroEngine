@@ -40,6 +40,13 @@ namespace Faro
         // Ruta real de una ruta virtual. nullopt si no es válida o su punto no está montado.
         [[nodiscard]] std::optional<std::filesystem::path> Resolve(std::string_view VirtualPath) const;
 
+        // Inversa de Resolve: la ruta virtual de un archivo del disco, o nullopt si está fuera de todo
+        // montaje. Con montajes anidados (/Game dentro de /Engine) gana el más profundo.
+        [[nodiscard]] std::optional<FString> MakeVirtual(const std::filesystem::path& RealPath) const;
+
+        // Puntos montados: "/Engine", "/Game"...
+        [[nodiscard]] std::vector<FString> GetMountPoints() const;
+
         [[nodiscard]] bool Exists(std::string_view VirtualPath) const;
         [[nodiscard]] bool ReadFile(std::string_view VirtualPath, std::vector<uint8>& OutData) const;
         [[nodiscard]] bool ReadTextFile(std::string_view VirtualPath, FString& OutText) const;
@@ -51,6 +58,7 @@ namespace Faro
         struct FMount
         {
             FString Name; // Sin barra y en minúsculas: "game".
+            FString DisplayName; // Sin barra, como se montó: "Game".
             std::filesystem::path Directory;
         };
 

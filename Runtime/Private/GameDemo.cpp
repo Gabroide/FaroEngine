@@ -35,22 +35,6 @@ namespace Faro
         constexpr float ShadowFocusRadius = 1200.0f;
         constexpr double ProximityWarningInterval = 2.0; // s entre avisos de borde o baliza
 
-        // Frase traducida con marcadores {} (std::format): la frase entera se traduce, no fragmentos.
-        // Si una traducción trae marcadores incorrectos se devuelve sin formatear (no se lanza).
-        template <typename... TArgs>
-        FString FormatText(const FText& Pattern, const TArgs&... Args)
-        {
-            const FString PatternText = Pattern.ToString();
-            try
-            {
-                return FString(std::vformat(PatternText.View(), std::make_format_args(Args...)));
-            }
-            catch (const std::format_error&)
-            {
-                return PatternText;
-            }
-        }
-
         // Baliza: un actor con una malla (el faro de muestra a tamaño real).
         AActor* SpawnBeacon(UWorld& World, FName Name, const FVector3& Location)
         {
@@ -151,6 +135,20 @@ namespace Faro
         for (const FBeacon& Beacon : Beacons)
         {
             SpawnBeacon(*World, FName(FString::Printf("Baliza_{}", ++Index)), Beacon.Location);
+        }
+    }
+
+    void FGameDemo::SetBeaconMesh(const FString& Key, float Bottom)
+    {
+        for (size_t Index = 0; World != nullptr && Index < Beacons.size(); ++Index)
+        {
+            AActor* const Beacon = World->FindActor(FName(FString::Printf("Baliza_{}", Index + 1)));
+            auto* const Mesh = Beacon != nullptr ? Beacon->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+            if (Mesh != nullptr)
+            {
+                Mesh->SetMeshPath(Key);
+                Beacon->SetActorLocation(Beacons[Index].Location - FVector3(0.0f, 0.0f, Bottom));
+            }
         }
     }
 
@@ -259,14 +257,17 @@ namespace Faro
         }
         const APlayerController* Player = GetPlayer();
         const FWorldRenderScene RenderScene = GatherWorldRenderScene(*World, Player != nullptr ? Player->GetViewCamera() : nullptr);
-        // Todas las mallas del nivel usan la muestra (la única que carga el Runtime por ahora).
+        // La malla que no esté en la escena se dibuja con la de muestra.
         TArray<FMatrix44> Instances;
+        TArray<const Renderer::FStaticMesh*> Meshes;
         Instances.reserve(RenderScene.Meshes.size());
+        Meshes.reserve(RenderScene.Meshes.size());
         for (const FStaticMeshRenderItem& Item : RenderScene.Meshes)
         {
             Instances.push_back(Item.WorldMatrix);
+            Meshes.push_back(Scene.FindMesh(Item.MeshPath.ToStdString()));
         }
-        Scene.SetInstances(std::move(Instances));
+        Scene.SetInstances(std::move(Instances), std::move(Meshes));
         if (RenderScene.bHasCamera)
         {
             const ACharacter* Character = GetCharacter();

@@ -101,6 +101,54 @@ namespace Faro::Editor
                         .DefaultChord = Chord('S', Ctrl),
                         .Execute = NotYet("Archivo.Guardar")});
         Commands.AddMenuSeparator("Archivo");
+        Add("Archivo", {.Id = "Archivo.Importar",
+                        .Label = FARO_TEXT("Editor", "MenuImportar", "&Importar..."),
+                        .Description = FARO_TEXT("Editor", "DescImportar",
+                                                 "Crea assets a partir de mallas glTF y OBJ, imágenes PNG, JPG, TGA y DDS, y sonidos WAV y OGG."),
+                        .DefaultChord = Chord('O', Ctrl | Shift),
+                        .Execute = [this] { ImportAssets(); }});
+        const FText NoAssets = FARO_TEXT("Editor", "SinAssets", "Todavía no hay ningún asset importado.");
+        Add("Archivo", {.Id = "Archivo.Reimportar",
+                        .Label = FARO_TEXT("Editor", "MenuReimportar", "&Reimportar..."),
+                        .Description = FARO_TEXT("Editor", "DescReimportar",
+                                                 "Elige un asset y vuelve a leer su archivo de origen con las mismas opciones."),
+                        .DefaultChord = Chord('U', Ctrl | Shift),
+                        .Execute = [this] { ReimportAsset(); },
+                        .CanExecute = [this] { return Assets.Num() > 0; },
+                        .DisabledText = NoAssets});
+        Add("Archivo", {.Id = "Archivo.ReimportarModificados",
+                        .Label = FARO_TEXT("Editor", "MenuReimportarModificados", "Reimportar &modificados"),
+                        .Description = FARO_TEXT("Editor", "DescReimportarModificados",
+                                                 "Vuelve a importar todos los assets cuyo archivo de origen ha cambiado."),
+                        .DefaultChord = Chord('J', Ctrl | Shift),
+                        .Execute = [this] { ReimportModifiedAssets(); },
+                        .CanExecute = [this] { return Assets.Num() > 0; },
+                        .DisabledText = NoAssets});
+        Add("Archivo", {.Id = "Archivo.ReimportarSolo",
+                        .Label = FARO_TEXT("Editor", "MenuReimportarSolo", "Reimportar a&utomáticamente"),
+                        .Description = FARO_TEXT("Editor", "DescReimportarSolo",
+                                                 "Reimporta un asset en cuanto otro programa cambia su archivo de origen. Si está desactivado, solo avisa."),
+                        .Execute =
+                            [this]
+                        {
+                            Preferences.bAutoReimport = !Preferences.bAutoReimport;
+                            SavePreferences();
+                            SetStatus((Preferences.bAutoReimport
+                                           ? FARO_TEXT("Editor", "ReimportarSoloSi", "Reimportación automática activada.")
+                                           : FARO_TEXT("Editor", "ReimportarSoloNo", "Reimportación automática desactivada: solo se avisará."))
+                                          .ToString(),
+                                      true);
+                        },
+                        .IsChecked = [this] { return Preferences.bAutoReimport; }});
+        Add("Archivo", {.Id = "Archivo.Cocinar",
+                        .Label = FARO_TEXT("Editor", "MenuCocinar", "&Cocinar los assets..."),
+                        .Description = FARO_TEXT("Editor", "DescCocinar",
+                                                 "Prepara todos los assets para el juego terminado, en la carpeta que elijas. El Runtime los lee de ahí."),
+                        .DefaultChord = Chord('E', Ctrl | Shift),
+                        .Execute = [this] { CookAllAssets(); },
+                        .CanExecute = [this] { return Assets.Num() > 0; },
+                        .DisabledText = NoAssets});
+        Commands.AddMenuSeparator("Archivo");
         Add("Archivo", {.Id = "Archivo.Salir",
                         .Label = FARO_TEXT("Editor", "MenuSalir", "&Salir"),
                         .Description = FARO_TEXT("Editor", "DescSalir", "Cierra el editor; la distribución de paneles se guarda."),
@@ -481,6 +529,105 @@ namespace Faro::Editor
                                                FARO_TEXT("Editor", "DescOutEliminar",
                                                          "Elimina los actores seleccionados. Las carpetas se deshacen y su contenido sube un nivel."),
                                                Chord(VK_DELETE), EOutlinerAction::Delete, NothingChosen));
+        // Content Browser (08B). Como en el World Outliner: desde el menú o la paleta, primero le dan el foco.
+        AddMenu("Editar", "Editar.Contenido", FARO_TEXT("Editor", "MenuContenido", "Content &Browser"));
+        const auto ContentCommand = [this](const char* Id, FText Label, FText Description, FKeyChord DefaultChord, EContentAction Action,
+                                           FText DisabledText) {
+            return FCommandInfo{.Id = Id,
+                                .Label = std::move(Label),
+                                .Description = std::move(Description),
+                                .DefaultChord = DefaultChord,
+                                .Context = FName("ContentBrowser"),
+                                // Al buscar o escribir un nombre, estas teclas son del texto; las demás órdenes siguen valiendo.
+                                .bTextInputPassThrough = Action == EContentAction::Delete || Action == EContentAction::ParentFolder ||
+                                                         Action == EContentAction::Rename || Action == EContentAction::SelectAll,
+                                .Execute =
+                                    [this, Action]
+                                {
+                                    if (GetActiveContext() != FName("ContentBrowser"))
+                                    {
+                                        GoToPanel(EEditorPanelId::ContentBrowser);
+                                    }
+                                    if (Context.ContentAction)
+                                    {
+                                        Context.ContentAction(Action);
+                                    }
+                                },
+                                .CanExecute = [this, Action] { return Context.CanContentAction && Context.CanContentAction(Action); },
+                                .DisabledText = std::move(DisabledText)};
+        };
+        const FText NoAssetChosen = FARO_TEXT("Editor", "ContNadaElegido", "Elige antes un recurso o una carpeta en el Content Browser.");
+        const FText OnlyAssets = FARO_TEXT("Editor", "ContSoloAsset", "Elige antes un recurso en la lista del Content Browser.");
+        Add("Editar.Contenido", ContentCommand("Contenido.Colocar", FARO_TEXT("Editor", "MenuContColocar", "&Colocar en el nivel"),
+                                               FARO_TEXT("Editor", "DescContColocar",
+                                                         "Crea un actor con la malla elegida, delante de la cámara y apoyado en el suelo. Es lo mismo que "
+                                                         "arrastrarla a la vista 3D."),
+                                               Chord(VK_RETURN, Ctrl), EContentAction::Place, OnlyAssets));
+        Commands.AddMenuSeparator("Editar.Contenido");
+        Add("Editar.Contenido", ContentCommand("Contenido.Renombrar", FARO_TEXT("Editor", "MenuContRenombrar", "Cambiar el &nombre"),
+                                               FARO_TEXT("Editor", "DescContRenombrar",
+                                                         "Edita el nombre del recurso, la carpeta o la colección con el foco. Lo que lo usa lo sigue "
+                                                         "encontrando. Intro acepta y Esc cancela."),
+                                               Chord(VK_F2), EContentAction::Rename, NoAssetChosen));
+        Add("Editar.Contenido", ContentCommand("Contenido.Mover", FARO_TEXT("Editor", "MenuContMover", "&Mover a otra carpeta..."),
+                                               FARO_TEXT("Editor", "DescContMover",
+                                                         "Lleva lo elegido a otra carpeta sin romper referencias. Es lo mismo que arrastrarlo a ella."),
+                                               Chord('M', Ctrl | Shift), EContentAction::Move, NoAssetChosen));
+        Add("Editar.Contenido", ContentCommand("Contenido.Eliminar", FARO_TEXT("Editor", "MenuContEliminar", "&Eliminar..."),
+                                               FARO_TEXT("Editor", "DescContEliminar",
+                                                         "Manda lo elegido a la Papelera de reciclaje. Antes dice quién lo usa y pide confirmación."),
+                                               Chord(VK_DELETE), EContentAction::Delete, NoAssetChosen));
+        Add("Editar.Contenido", ContentCommand("Contenido.CarpetaNueva", FARO_TEXT("Editor", "MenuContCarpeta", "Car&peta nueva"),
+                                               FARO_TEXT("Editor", "DescContCarpeta", "Crea una carpeta dentro de la que se está viendo y pide su nombre."),
+                                               Chord('N', Ctrl | Shift), EContentAction::NewFolder,
+                                               FARO_TEXT("Editor", "ContSinCarpeta", "En una colección no se crean carpetas: ve antes a una carpeta.")));
+        Commands.AddMenuSeparator("Editar.Contenido");
+        Add("Editar.Contenido", ContentCommand("Contenido.Referencias", FARO_TEXT("Editor", "MenuContReferencias", "Buscar &referencias"),
+                                               FARO_TEXT("Editor", "DescContReferencias",
+                                                         "Muestra quién usa el recurso elegido, contando el nivel abierto, y qué recursos usa él."),
+                                               Chord('R', Alt | Shift), EContentAction::FindReferences, OnlyAssets));
+        Add("Editar.Contenido", ContentCommand("Contenido.Reimportar", FARO_TEXT("Editor", "MenuContReimportar", "Reimportar lo ele&gido"),
+                                               FARO_TEXT("Editor", "DescContReimportar",
+                                                         "Vuelve a leer el archivo de origen de los recursos elegidos, con las mismas opciones."),
+                                               {}, EContentAction::Reimport, OnlyAssets));
+        Commands.AddMenuSeparator("Editar.Contenido");
+        Add("Editar.Contenido", ContentCommand("Contenido.AnadirColeccion", FARO_TEXT("Editor", "MenuContAnadirCol", "&Añadir a una colección..."),
+                                               FARO_TEXT("Editor", "DescContAnadirCol",
+                                                         "Apunta lo elegido en una colección, nueva o ya existente. No mueve ni copia nada."),
+                                               Chord('L', Ctrl | Shift), EContentAction::AddToCollection, NoAssetChosen));
+        const FText NoCollection = FARO_TEXT("Editor", "ContSinColeccion", "Ve antes a una colección en el árbol del Content Browser.");
+        Add("Editar.Contenido", ContentCommand("Contenido.QuitarColeccion", FARO_TEXT("Editor", "MenuContQuitarCol", "&Quitar de la colección"),
+                                               FARO_TEXT("Editor", "DescContQuitarCol", "Saca lo elegido de la colección que se está viendo, sin borrarlo."),
+                                               {}, EContentAction::RemoveFromCollection, NoCollection));
+        Add("Editar.Contenido", ContentCommand("Contenido.EliminarColeccion", FARO_TEXT("Editor", "MenuContEliminarCol", "Eliminar la c&olección..."),
+                                               FARO_TEXT("Editor", "DescContEliminarCol",
+                                                         "Elimina la colección que se está viendo. Sus recursos siguen en su sitio."),
+                                               {}, EContentAction::DeleteCollection, NoCollection));
+        Commands.AddMenuSeparator("Editar.Contenido");
+        Add("Editar.Contenido", ContentCommand("Contenido.Buscar", FARO_TEXT("Editor", "MenuContBuscar", "&Buscar recursos"),
+                                               FARO_TEXT("Editor", "DescContBuscar", "Lleva el foco al cuadro de búsqueda del Content Browser."),
+                                               Chord('F', Ctrl), EContentAction::Search, FText()));
+        Add("Editar.Contenido", ContentCommand("Contenido.SeleccionarTodo", FARO_TEXT("Editor", "MenuContTodo", "Se&leccionar todo"),
+                                               FARO_TEXT("Editor", "DescContTodo", "Elige todos los elementos de la lista del Content Browser."),
+                                               Chord('A', Ctrl), EContentAction::SelectAll,
+                                               FARO_TEXT("Editor", "ContListaVacia", "La lista del Content Browser está vacía.")));
+        FCommandInfo Grid = ContentCommand("Contenido.Cuadricula", FARO_TEXT("Editor", "MenuContCuadricula", "&Vista de cuadrícula"),
+                                           FARO_TEXT("Editor", "DescContCuadricula",
+                                                     "Alterna entre la lista con columnas y la cuadrícula con miniaturas. En las dos se lee el nombre y el tipo."),
+                                           Chord('V', Ctrl | Shift), EContentAction::ToggleGrid, FText());
+        Grid.IsChecked = [this] { return Context.IsContentGrid && Context.IsContentGrid(); };
+        Add("Editar.Contenido", std::move(Grid));
+        Add("Editar.Contenido", ContentCommand("Contenido.Subir", FARO_TEXT("Editor", "MenuContSubir", "&Subir a la carpeta superior"),
+                                               FARO_TEXT("Editor", "DescContSubir", "Muestra la carpeta que contiene a la actual."), Chord(VK_BACK),
+                                               EContentAction::ParentFolder,
+                                               FARO_TEXT("Editor", "ContSinSuperior", "No hay ninguna carpeta por encima.")));
+        Add("Editar.Contenido", {.Id = "Contenido.Actualizar",
+                                 .Label = FARO_TEXT("Editor", "MenuContActualizar", "Ac&tualizar"),
+                                 .Description = FARO_TEXT("Editor", "DescContActualizar",
+                                                          "Vuelve a leer del disco las carpetas y los recursos, y dice si alguno tiene referencias rotas."),
+                                 .DefaultChord = Chord(VK_F5),
+                                 .Context = FName("ContentBrowser"),
+                                 .Execute = [this] { RefreshAssets(); }});
         Commands.AddMenuSeparator("Editar");
         Add("Editar", {.Id = "Editar.Preferencias",
                        .Label = FARO_TEXT("Editor", "MenuPreferencias", "&Preferencias..."),
@@ -1012,6 +1159,28 @@ namespace Faro::Editor
         Commands.AddSubmenu("Outliner", "Ver.Tamano");
         Commands.AddMenuSeparator("Outliner");
         Commands.AddMenuCommand("Outliner", "Herramientas.Paleta");
+
+        // Menú contextual del Content Browser (08B): actúa sobre lo elegido en la lista o en el árbol.
+        Commands.AddMenu("ContentBrowser", FText());
+        for (const char* Id : {"Contenido.Colocar", "Contenido.Referencias", "Contenido.Reimportar", "", "Contenido.Renombrar", "Contenido.Mover",
+                               "Contenido.Eliminar", "Contenido.CarpetaNueva", "", "Contenido.AnadirColeccion", "Contenido.QuitarColeccion",
+                               "Contenido.EliminarColeccion", "", "Contenido.Buscar", "Contenido.Cuadricula", "Contenido.Subir", "Contenido.Actualizar",
+                               "Archivo.Importar", ""})
+        {
+            if (*Id == '\0')
+            {
+                Commands.AddMenuSeparator("ContentBrowser");
+            }
+            else
+            {
+                Commands.AddMenuCommand("ContentBrowser", Id);
+            }
+        }
+        Commands.AddSubmenu("ContentBrowser", "Ver.Mover");
+        Commands.AddMenuCommand("ContentBrowser", "Ver.OcultarActivo");
+        Commands.AddSubmenu("ContentBrowser", "Ver.Tamano");
+        Commands.AddMenuSeparator("ContentBrowser");
+        Commands.AddMenuCommand("ContentBrowser", "Herramientas.Paleta");
 
         // Menú contextual del Historial (07B): actúa sobre el punto pulsado o elegido.
         Commands.AddMenu("History", FText());

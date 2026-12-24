@@ -2,7 +2,7 @@
 
 ```
 Core ← Platform ← Renderer, Audio, Physics ← Engine ← Scripting
-ThirdParty (cgltf, stb_image) ← Renderer
+ThirdParty (cgltf, stb_image, stb_vorbis) ← Renderer, Audio
 Core ← AccessibilityKit
 Engine + Scripting + AccessibilityKit ← Editor, Runtime
 Core ← Tests (y el resto según lo que se pruebe)
@@ -163,7 +163,7 @@ Core ← Tests (y el resto según lo que se pruebe)
   dinámica `IAccPropServices` para nombrar controles comunes, también por hijo MSAA).
 - **Output Log**: `FMemoryLogSink` sondeado por revisión cada 250 ms (sin `PostMessage` desde el hilo
   que registra); el panel añade solo lo nuevo por `SequenceNumber`.
-- **Textos con formato**: `Faro::Editor::FormatText(FText, args…)` usa `std::vformat` sobre la
+- **Textos con formato**: `Faro::FormatText(FText, args…)` (en Core desde 08A) usa `std::vformat` sobre la
   traducción y, si la traducción trae marcadores erróneos, devuelve el texto sin formatear.
 
 ### Etapa 03B — Editor II: comandos y atajos
@@ -509,3 +509,47 @@ Core ← Tests (y el resto según lo que se pruebe)
   `bTextInputPassThrough` para que el cuadro de nombre conserve Supr y Ctrl+X/V.
 - **Transformar varios**: `FEditorWorld::GetTopmost` quita de la lista los que ya cuelgan de otro elegido (gizmo, flechas,
   apoyar y Detalles), para no moverlos dos veces.
+
+### Etapa 08A — Assets
+- **`FGuid`** (Core): identidad de un asset; la ruta puede cambiar. Las dependencias van por GUID con la última ruta conocida.
+- **Formato** (`Engine/Public/Assets/Asset.h`): `.fasset` binario (cabecera delante, datos detrás) y `.fasset.json` equivalente
+  sin pérdida. En git va el JSON; el binario se ignora y se regenera. Si el texto es más reciente y su hash no coincide con el
+  que recuerda el binario, manda el texto. Hash sin `\r`, para que `autocrlf` no cuente como cambio.
+- **Datos** (`AssetPayloads.h`): malla, material, textura y sonido; las lecturas validan tamaños e índices.
+- **`FAssetRegistry`**: solo cabeceras; por GUID, ruta o tipo, dependencias, quién usa qué y dependencias rotas. Con GUID repetido
+  gana la primera ruta por orden y la otra se informa.
+- **`FAssetImporter`**: todo en memoria y al final se escribe, de texturas a malla. Un asset se reconoce por su origen y su pieza
+  (`SubObject`), así que reimportar conserva los GUID. Las texturas en archivo propio se comparten entre mallas.
+- **`FAssetSourceMonitor`**: consulta fecha y tamaño cada 1,5 s; calcula el hash solo si cambian y el archivo ya está quieto.
+  También vigila `.bin` y `.mtl`. No se usan avisos del sistema, poco fiables en unidades de red.
+- **`FSoundData`** (Audio): WAV propio y OGG con stb_vorbis, a PCM de 16 bits. El módulo Audio depende ahora de ThirdParty.
+- **`FVirtualFileSystem::MakeVirtual`**: inversa de `Resolve`; `/Game` está de forma provisional en `Content/Game`, dentro de
+  `/Engine`, y gana el montaje más profundo.
+- **Errores de importación**: `FString` ya traducido (espacio `Assets`), también los de Renderer y Audio, porque el editor los anuncia.
+- **Anuncios de assets**: `NotifyWhenReady` los retiene hasta que la ventana está activa y el foco asentado, y los une si hay varios.
+
+### Etapa 08B — Content Browser y cocinado
+- **Operaciones del registro**: renombrar, mover y borrar están en `FAssetRegistry`; el GUID no cambia, así que las dependencias entre
+  assets siguen valiendo (solo se pone al día la última ruta conocida). El registro recuerda en la sesión las rutas antiguas (`FindByReference`) para lo que guarda rutas, como
+  `UStaticMeshComponent::MeshPath` (`/Game/Casas/Torre.fasset`) y las instantáneas del historial.
+- **Renombrar actualiza los actores fuera de las transacciones**: el archivo ya ha cambiado y deshacer no lo devolvería a su sitio.
+- **`ContentModel`** (puro, también en Tests): árbol, filtro, colecciones y texto de referencias. El panel solo lo pasa a controles nativos.
+- **Miniaturas por CPU** (`AssetThumbnail`), una por `Tick`: sin otro dispositivo D3D y sin parar el editor.
+- **Varias mallas por escena**: `FMeshScene` y `FPickingPass` usan la malla de cada elemento; sin malla, la muestra.
+- **Cocinado** (`AssetCooker`): copia solo los `.fasset` binarios y escribe `FaroAssets.index`; rechaza una carpeta dentro del contenido.
+  El Runtime lo abre con `FCookedAssets`: lee el índice y carga por GUID, sin recorrer el disco.
+- **Colecciones** en `/Saved/Config/ContentCollections.json`, por GUID: son del usuario, no del proyecto.
+
+### Etapa 09A — Formas y detección de colisiones
+- **Formas** (`CollisionShape.h`): inmutables y compartidas; pose = posición + rotación, y la escala se aplica al crearlas. Las convexas
+  son un núcleo (poliedro, segmento o punto) más un radio, así que GJK y EPA solo tratan con poliedros. La malla es una superficie de dos
+  caras, sin interior: un cuerpo encerrado del todo dentro no la toca.
+- **`FDynamicBvh`**: árbol de cajas con margen, inserción por superficie y rotaciones AVL. Sirve para el mundo y, sin moverse, para los
+  triángulos de cada malla.
+- **GJK y EPA en `double`** (`PhysicsMath.h`, privado) y con posiciones relativas a uno de los cuerpos; la API sigue en `float`. Si la
+  diferencia de Minkowski es plana, EPA no aplica: se sale en perpendicular.
+- **Contactos** (`FContactManifold`): normal de A a B, separación negativa = penetración, de 1 a 4 puntos por recorte de caras. El prisma de
+  recorte sigue la normal del contacto y no la de la cara; si no, algún punto saldría más hondo que la profundidad de EPA.
+- **Mallas**: un manifold por triángulo, con su número; malla contra malla da contacto, pero sin profundidad útil.
+- **Barrido por avance conservador**: no atraviesa láminas; se detiene a `SweepSkin` (0,001 cm) y lo que toca pero resbala no cuenta.
+- **`FCollisionWorld`**: cuerpos con generación, filtro por categoría y máscara, resultados en orden fijo. No mueve nada (09B).

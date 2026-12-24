@@ -57,8 +57,9 @@ namespace Faro::Editor::Theme
             const bool bDark = GetActiveScheme() == EEditorColorScheme::Dark;
             if (HasClass(Control, WC_LISTVIEWW))
             {
-                const COLORREF Back = bSystem ? CLR_DEFAULT : GetColor(EThemeColor::Window);
-                const COLORREF Text = bSystem ? CLR_DEFAULT : GetColor(EThemeColor::WindowText);
+                // Con CLR_DEFAULT la lista pinta de negro lo que no ocupan los elementos: el color, siempre explícito.
+                const COLORREF Back = GetColor(EThemeColor::Window);
+                const COLORREF Text = GetColor(EThemeColor::WindowText);
                 SendMessageW(Control, LVM_SETBKCOLOR, 0, static_cast<LPARAM>(Back));
                 SendMessageW(Control, LVM_SETTEXTBKCOLOR, 0, static_cast<LPARAM>(Back));
                 SendMessageW(Control, LVM_SETTEXTCOLOR, 0, static_cast<LPARAM>(Text));
@@ -205,5 +206,63 @@ namespace Faro::Editor::Theme
         {
             FillRect(Dc, &Edge, Brush);
         }
+    }
+
+    namespace
+    {
+        constexpr int DialogFocusGap = 1;
+
+        // El control que se enmarca: con el foco en el cuadro interior de un combo, el combo entero.
+        bool GetDialogFocusRect(HWND Dialog, HWND Focus, RECT& OutRect)
+        {
+            while (Focus != nullptr && IsChild(Dialog, Focus) && GetParent(Focus) != Dialog)
+            {
+                Focus = GetParent(Focus);
+            }
+            if (Focus == nullptr || !IsWindow(Focus) || GetParent(Focus) != Dialog)
+            {
+                return false;
+            }
+            GetWindowRect(Focus, &OutRect);
+            MapWindowPoints(nullptr, Dialog, reinterpret_cast<POINT*>(&OutRect), 2);
+            const int Margin = GetDialogFocusMargin(Dialog);
+            InflateRect(&OutRect, Margin, Margin);
+            return true;
+        }
+    }
+
+    int GetDialogFocusMargin(HWND Dialog)
+    {
+        return GetFocusThickness(Dialog) + DialogFocusGap;
+    }
+
+    void PaintDialogFocus(HWND Dialog)
+    {
+        PAINTSTRUCT Paint = {};
+        HDC Dc = BeginPaint(Dialog, &Paint);
+        RECT Rect = {};
+        if (GetDialogFocusRect(Dialog, GetFocus(), Rect))
+        {
+            DrawFocusFrame(Dc, Rect, GetFocusThickness(Dialog));
+        }
+        EndPaint(Dialog, &Paint);
+    }
+
+    void UpdateDialogFocus(HWND Dialog, HWND& InOutLastFocus)
+    {
+        const HWND Focus = GetFocus();
+        if (Focus == InOutLastFocus)
+        {
+            return;
+        }
+        for (const HWND Control : {InOutLastFocus, Focus})
+        {
+            RECT Rect = {};
+            if (GetDialogFocusRect(Dialog, Control, Rect))
+            {
+                InvalidateRect(Dialog, &Rect, TRUE);
+            }
+        }
+        InOutLastFocus = Focus;
     }
 }

@@ -42,9 +42,23 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Private\ConvexHull.h" />
+    <ClInclude Include="Private\Gjk.h" />
+    <ClInclude Include="Private\PhysicsMath.h" />
+    <ClInclude Include="Public\Aabb.h" />
+    <ClInclude Include="Public\Collision.h" />
+    <ClInclude Include="Public\CollisionShape.h" />
+    <ClInclude Include="Public\CollisionWorld.h" />
+    <ClInclude Include="Public\DynamicBvh.h" />
     <ClInclude Include="Public\PhysicsModule.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Private\Collision.cpp" />
+    <ClCompile Include="Private\CollisionShape.cpp" />
+    <ClCompile Include="Private\CollisionWorld.cpp" />
+    <ClCompile Include="Private\ConvexHull.cpp" />
+    <ClCompile Include="Private\DynamicBvh.cpp" />
+    <ClCompile Include="Private\Gjk.cpp" />
     <ClCompile Include="Private\PhysicsModule.cpp" />
   </ItemGroup>
   <ItemGroup>

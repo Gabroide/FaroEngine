@@ -28,7 +28,7 @@ namespace Faro::Editor
 
         struct FPickerState
         {
-            TArray<FString> Assets; // la primera, vacía, es "ninguno"
+            TArray<FString> Assets; // la primera, vacía, es "ninguno" (si se permite)
             TArray<FString> Results;
             HFONT Font = nullptr;
             float DpiScale = 1.0f;
@@ -48,7 +48,7 @@ namespace Faro::Editor
             [[nodiscard]] int Px(float Dip) const { return static_cast<int>(Dip * DpiScale + 0.5f); }
         };
 
-        TArray<FString> FindAssets(const FString& Extensions)
+        TArray<FString> FindAssets(const FString& Extensions, bool bAllowNone)
         {
             const std::vector<FString> Wanted = Extensions.ToLower().Split(";", true);
             TArray<FString> Assets;
@@ -75,13 +75,21 @@ namespace Faro::Editor
                     const FString Extension = FString::FromWide(It->path().extension().wstring()).ToLower().Replace(".", "");
                     if (std::find(Wanted.begin(), Wanted.end(), Extension) != Wanted.end())
                     {
-                        Assets.push_back(FString::Printf("{}/{}", Mount,
-                                                         FString::FromWide(It->path().lexically_relative(*Root).generic_wstring()).View()));
+                        // /Game está dentro de /Engine: MakeVirtual da la misma ruta desde los dos recorridos.
+                        if (std::optional<FString> Virtual = FVirtualFileSystem::Get().MakeVirtual(It->path()))
+                        {
+                            Assets.push_back(std::move(*Virtual));
+                        }
                     }
                 }
             }
             std::sort(Assets.begin(), Assets.end(), [](const FString& A, const FString& B) { return A.View() < B.View(); });
-            Assets.insert(Assets.begin(), FString());
+            Assets.erase(std::unique(Assets.begin(), Assets.end(), [](const FString& A, const FString& B) { return A.View() == B.View(); }),
+                         Assets.end());
+            if (bAllowNone)
+            {
+                Assets.insert(Assets.begin(), FString());
+            }
             return Assets;
         }
 
@@ -323,7 +331,8 @@ namespace Faro::Editor
         return std::filesystem::exists(FPaths::FindEngineContentDir() / Path.ToWide(), Error);
     }
 
-    bool RunAssetPickerDialog(HWND Owner, const FString& Subject, const FString& Extensions, FString& InOutPath, HFONT Font, float DpiScale)
+    bool RunAssetPickerDialog(HWND Owner, const FString& Subject, const FString& Extensions, FString& InOutPath, HFONT Font, float DpiScale,
+                              bool bAllowNone)
     {
         static bool bRegistered = false;
         if (!bRegistered)
@@ -342,7 +351,7 @@ namespace Faro::Editor
         }
 
         FPickerState State;
-        State.Assets = FindAssets(Extensions);
+        State.Assets = FindAssets(Extensions, bAllowNone);
         State.Font = Font;
         State.DpiScale = DpiScale;
 

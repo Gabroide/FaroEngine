@@ -48,18 +48,22 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <windowsx.h>
 
 #include "AccessibleControls.h"
 #include "AccessibleScene.h"
+#include "Assets/AssetMesh.h"
+#include "Assets/AssetRegistry.h"
 #include "AudioCues.h"
 #include "Components/ActorComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "Dialogs/FindActorDialog.h"
 #include "Dialogs/TransformDialog.h"
+#include "FileSystem/VirtualFileSystem.h"
 #include "Paths.h"
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorPreferences.h"
@@ -450,6 +454,25 @@ namespace Faro::Editor
                     }
                 };
                 Context.GoToHistory = [this](int32 Position) { GoToHistory(Position); };
+                Context.PlaceAsset = [this](const FGuid& Asset, std::optional<POINT> Screen) { PlaceAsset(Asset, Screen); };
+                Context.IsOverViewport = [this](POINT Screen) {
+                    const HWND Window = WindowFromPoint(Screen);
+                    return HasWorld() && (Window == Surface || Window == RenderWindow);
+                };
+                Context.OnAssetsChanged.Add([this] {
+                    // Un material o una textura también cambian la malla que los usa: se releen todas las usadas.
+                    for (const std::string& Key : LoadedMeshes)
+                    {
+                        Viewport.GetMeshScene().RemoveMesh(Key);
+                    }
+                    LoadedMeshes.clear();
+                    FailedMeshes.clear();
+                    if (HasWorld())
+                    {
+                        SyncScene();
+                        UpdateDescription();
+                    }
+                });
                 if (bRendererStarted && Viewport.IsShowingMesh())
                 {
                     StartEditorWorld();
@@ -695,10 +718,142 @@ namespace Faro::Editor
                 return Actor.GetActorTransform().ToMatrixWithScale();
             }
 
+            // --- Mallas de los actores (08B) ------------------------------------------------------
+            // La malla con que se dibuja un actor, cargándola la primera vez. Nulo = la de muestra, que
+            // también sustituye a la que falta o no se puede leer (y se dice, una vez por actor y ruta).
+            const Renderer::FStaticMesh* ResolveMesh(const AActor& Actor)
+            {
+                const FString Path = FEditorWorld::GetMeshPath(Actor);
+                if (Path.IsEmpty() || Path == FEditorWorld::SampleMeshPath)
+                {
+                    return nullptr;
+                }
+                const bool bAsset = Path.EndsWith(AssetExtension);
+                const FAssetInfo* const Info = bAsset && Context.Assets != nullptr ? Context.Assets->FindByReference(Path.View()) : nullptr;
+                const std::string Key = Info != nullptr ? Info->Header.Id.ToString().ToStdString() : Path.ToLower().ToStdString();
+                if (const Renderer::FStaticMesh* const Loaded = Viewport.GetMeshScene().FindMesh(Key))
+                {
+                    return Loaded;
+                }
+                if (FailedMeshes.contains(Key))
+                {
+                    return nullptr;
+                }
+                Renderer::FMeshData Data;
+                std::vector<FString> Warnings;
+                FString Error;
+                bool bRead = false;
+                if (Info != nullptr)
+                {
+                    bRead = BuildRenderMesh(
+                        Info->Header.Id, [this](const FGuid& Asset, FAsset& Out, FString& OutError) { return Context.Assets->Load(Asset, Out, OutError); },
+                        Data, Warnings, Error);
+                }
+                else if (!bAsset)
+                {
+                    const std::filesystem::path Real = Path.StartsWith("/")
+                                                           ? FVirtualFileSystem::Get().Resolve(Path.View()).value_or(std::filesystem::path())
+                                                           : FPaths::FindEngineContentDir() / Path.ToWide();
+                    bRead = Renderer::ImportMesh(Real, Data, Error);
+                }
+                for (const FString& Warning : Warnings)
+                {
+                    FARO_LOG(LogEditor, Warning, "{}: {}", Path, Warning);
+                }
+                const Renderer::FStaticMesh* const Added = bRead ? Viewport.GetMeshScene().AddMesh(Key, std::move(Data), Error) : nullptr;
+                if (Added != nullptr)
+                {
+                    LoadedMeshes.insert(Key);
+                    return Added;
+                }
+                FailedMeshes.insert(Key);
+                if (ReportedMeshes.insert(FString::Printf("{}|{}", Actor.GetName(), Path).ToStdString()).second)
+                {
+                    const FString Name = GetPathName(StripAssetExtension(Path.View()));
+                    const FString Text =
+                        bAsset && Info == nullptr
+                            ? FormatText(FARO_TEXT("Editor", "ActorMallaRota", "{} usa la malla {}, que ya no existe. Se dibuja con la malla de muestra."),
+                                         Actor.GetActorLabel(), Name)
+                            : FormatText(FARO_TEXT("Editor", "ActorMallaFallo", "La malla {} de {} no se puede leer: {} Se dibuja con la malla de muestra."),
+                                         Name, Actor.GetActorLabel(), Error);
+                    Context.NotifyWhenReady({.Text = Text,
+                                             .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                             .Cue = AccessibilityKit::EAnnounceCue::Warning,
+                                             .ActivityId = "Faro.Assets"});
+                }
+                return nullptr;
+            }
+
+            // Screen: donde se ha soltado el asset; sin él, delante de la cámara.
+            void PlaceAsset(const FGuid& Asset, std::optional<POINT> Screen)
+            {
+                const FAssetInfo* const Info = Context.Assets != nullptr ? Context.Assets->Find(Asset) : nullptr;
+                FString Problem;
+                if (!HasWorld())
+                {
+                    Problem = FARO_TEXT("Editor", "ColocarSinNivel", "No se puede colocar: la vista 3D no está disponible.").ToString();
+                }
+                else if (MouseOp != EMouseOp::None)
+                {
+                    Problem = FARO_TEXT("Editor", "ColocarOcupado", "Termina primero el gesto del ratón en la vista 3D.").ToString();
+                }
+                else if (Info == nullptr || Info->Header.Type != EAssetType::StaticMesh)
+                {
+                    Problem = FARO_TEXT("Editor", "ColocarSoloMallas", "Solo las mallas se pueden colocar en el nivel.").ToString();
+                }
+                if (!Problem.IsEmpty())
+                {
+                    Context.Announce({.Text = Problem,
+                                      .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                      .Cue = AccessibilityKit::EAnnounceCue::Error,
+                                      .ActivityId = "Faro.Edicion"});
+                    return;
+                }
+                std::optional<FVector2> Pixel;
+                if (Screen.has_value())
+                {
+                    POINT Client = *Screen;
+                    ScreenToClient(Surface, &Client);
+                    Pixel = ToViewPixel(MAKELPARAM(Client.x, Client.y));
+                }
+                const FScopedTransaction Transaction(&History, FString(), {});
+                AActor* const Actor = EditorWorld.SpawnMeshActor(GetSpawnLocation(Pixel), FString::Printf("{}{}", Info->Path, AssetExtension),
+                                                                 Info->GetName());
+                if (Actor == nullptr)
+                {
+                    Context.Announce({.Text = FARO_TEXT("Editor", "ActorNoCreado", "No se pudo crear el actor; el motivo está en el registro.").ToString(),
+                                      .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                      .Cue = AccessibilityKit::EAnnounceCue::Error,
+                                      .ActivityId = "Faro.Edicion"});
+                    return;
+                }
+                // Apoyado en el suelo, tenga donde tenga su origen.
+                if (const Renderer::FStaticMesh* const Mesh = ResolveMesh(*Actor))
+                {
+                    FVector3 Location = Actor->GetActorLocation();
+                    Location.Z = -Mesh->GetData().BoundsMin.Z;
+                    Actor->SetActorLocation(Location);
+                }
+                EditorWorld.GetSelection().Set({Actor});
+                TraversalActor = Actor;
+                History.SetLabel(MakeChangeLabel(FARO_TEXT("Editor", "HistColocar", "Colocar {}"), {Actor}));
+                SyncScene();
+                HoverAxis = EGizmoAxis::None;
+                UpdateDescription();
+                Context.Announce({.Text = AppendOverlapNote(FormatText(FARO_TEXT("Editor", "ActorColocado", "Colocado {} en el nivel, seleccionado. {}"),
+                                                                       Actor->GetActorLabel(), DescribeLocation(*Actor)),
+                                                            {}),
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                  .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                  .Cue = AccessibilityKit::EAnnounceCue::Success,
+                                  .ActivityId = "Faro.Edicion"});
+            }
+
             // Esquinas de la caja de la malla de un actor, ya en el mundo.
             void GetActorCorners(const AActor& Actor, FVector3 OutCorners[8])
             {
-                const Renderer::FMeshData& Data = Viewport.GetMeshScene().GetMesh().GetData();
+                const Renderer::FStaticMesh* const Own = ResolveMesh(Actor);
+                const Renderer::FMeshData& Data = (Own != nullptr ? *Own : Viewport.GetMeshScene().GetMesh()).GetData();
                 const FMatrix44 World = MeshMatrixOf(Actor);
                 for (int Index = 0; Index < 8; ++Index)
                 {
@@ -762,7 +917,12 @@ namespace Faro::Editor
                     const float Needed = FVector3(Center.X, Center.Y, 0.0f).Length() + Radius * 1.5f;
                     Scene.SetGroundScale(FMath::Max(1.0f, Needed / GroundHalf));
                 }
-                Scene.SetInstances(std::move(Worlds));
+                TArray<const Renderer::FStaticMesh*> Meshes;
+                for (const AActor* Actor : DrawnActors)
+                {
+                    Meshes.push_back(ResolveMesh(*Actor));
+                }
+                Scene.SetInstances(std::move(Worlds), std::move(Meshes));
                 bNeedsFrame = true;
                 InvalidateUiaCache();
             }
@@ -1851,12 +2011,13 @@ namespace Faro::Editor
 
             // Donde la mirada toca el suelo (Z = 0), si está a una distancia razonable; si no, bajo
             // el punto que mira la cámara. Con ajuste a rejilla, en la rejilla.
-            [[nodiscard]] FVector3 GetSpawnLocation()
+            // Pixel: por dónde pasa la mirada (de serie, el centro de la vista).
+            [[nodiscard]] FVector3 GetSpawnLocation(std::optional<FVector2> Pixel = std::nullopt)
             {
                 const FViewportView View = MakeView();
                 FVector3 Origin;
                 FVector3 Direction;
-                View.ScreenRay({View.Width * 0.5f, View.Height * 0.5f}, Origin, Direction);
+                View.ScreenRay(Pixel.value_or(FVector2(View.Width * 0.5f, View.Height * 0.5f)), Origin, Direction);
                 const Renderer::FOrbitCamera& Orbit = Viewport.GetMeshScene().GetOrbit();
                 FVector3 Location(Orbit.Target.X, Orbit.Target.Y, 0.0f);
                 if (Direction.Z < -1.e-3f)
@@ -2020,6 +2181,9 @@ namespace Faro::Editor
             FEditorWorld EditorWorld;
             FTransactionHistory History{EditorWorld};
             TArray<AActor*> DrawnActors; // índice del búfer de selección → actor
+            std::set<std::string> LoadedMeshes;   // claves añadidas a la escena
+            std::set<std::string> FailedMeshes;   // no volver a intentarlas en cada fotograma
+            std::set<std::string> ReportedMeshes; // "actor|ruta" ya anunciados
             FGizmoSettings Gizmo;
             FGizmoDrag Drag;
             FGizmoDelta LastDelta;

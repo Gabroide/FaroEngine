@@ -297,6 +297,11 @@ lector de pantalla y limitaciones conocidas.
 | Nuevo nivel | Ctrl+N | Crea un nivel vacío. |
 | Abrir nivel | Ctrl+O | Abre un nivel guardado. |
 | Guardar | Ctrl+S | Guarda el nivel actual. |
+| Importar | Ctrl+Mayús+O | Crea assets a partir de mallas glTF y OBJ, imágenes PNG, JPG, TGA y DDS, y sonidos WAV y OGG. |
+| Reimportar | Ctrl+Mayús+U | Elige un asset y vuelve a leer su archivo de origen con las mismas opciones. |
+| Reimportar modificados | Ctrl+Mayús+J | Vuelve a importar todos los assets cuyo archivo de origen ha cambiado. |
+| Reimportar automáticamente | sin atajo | Reimporta un asset en cuanto otro programa cambia su archivo de origen. Si está desactivado, solo avisa. |
+| Cocinar los assets | Ctrl+Mayús+E | Prepara todos los assets para el juego terminado, en la carpeta que elijas. El Runtime los lee de ahí. |
 | Salir | Alt+F4 (lo resuelve Windows) | Cierra el editor; la distribución de paneles se guarda. |
 
 ##### Editar
@@ -342,6 +347,27 @@ lector de pantalla y limitaciones conocidas.
 | Detalles del actor: Cortar | Ctrl+X (lo resuelve Windows) | Corta el texto seleccionado del campo con el foco. |
 | Detalles del actor: Copiar | Ctrl+C (lo resuelve Windows) | Copia el texto seleccionado del campo con el foco. |
 | Detalles del actor: Pegar | Ctrl+V (lo resuelve Windows) | Pega el texto del portapapeles en el campo con el foco. |
+| World Outliner: Cambiar el nombre | F2 | Edita en el árbol el nombre del actor o de la carpeta con el foco. Intro acepta y Esc cancela. |
+| World Outliner: Cortar | Ctrl+X | Marca los elementos seleccionados para llevarlos a otro sitio del árbol con Pegar. |
+| World Outliner: Pegar dentro | Ctrl+V | Lleva lo cortado dentro del elemento con el foco: de un actor pasa a colgar, en una carpeta se guarda, y en el nivel queda suelto. Es lo mismo que arrastrar y soltar. |
+| World Outliner: Sacar a la raíz | sin atajo | Suelta los elementos seleccionados de su actor padre y los saca de su carpeta. No se mueven de sitio. |
+| World Outliner: Carpeta nueva | Ctrl+Mayús+N | Crea una carpeta vacía junto al elemento con el foco, o dentro si es una carpeta, y pide su nombre. |
+| World Outliner: Eliminar del árbol | Supr | Elimina los actores seleccionados. Las carpetas se deshacen y su contenido sube un nivel. |
+| Content Browser: Colocar en el nivel | Ctrl+Intro | Crea un actor con la malla elegida, delante de la cámara y apoyado en el suelo. Es lo mismo que arrastrarla a la vista 3D. |
+| Content Browser: Cambiar el nombre | F2 | Edita el nombre del recurso, la carpeta o la colección con el foco. Lo que lo usa lo sigue encontrando. Intro acepta y Esc cancela. |
+| Content Browser: Mover a otra carpeta | Ctrl+Mayús+M | Lleva lo elegido a otra carpeta sin romper referencias. Es lo mismo que arrastrarlo a ella. |
+| Content Browser: Eliminar | Supr | Manda lo elegido a la Papelera de reciclaje. Antes dice quién lo usa y pide confirmación. |
+| Content Browser: Carpeta nueva | Ctrl+Mayús+N | Crea una carpeta dentro de la que se está viendo y pide su nombre. |
+| Content Browser: Buscar referencias | Alt+Mayús+R | Muestra quién usa el recurso elegido, contando el nivel abierto, y qué recursos usa él. |
+| Content Browser: Reimportar lo elegido | sin atajo | Vuelve a leer el archivo de origen de los recursos elegidos, con las mismas opciones. |
+| Content Browser: Añadir a una colección | Ctrl+Mayús+L | Apunta lo elegido en una colección, nueva o ya existente. No mueve ni copia nada. |
+| Content Browser: Quitar de la colección | sin atajo | Saca lo elegido de la colección que se está viendo, sin borrarlo. |
+| Content Browser: Eliminar la colección | sin atajo | Elimina la colección que se está viendo. Sus recursos siguen en su sitio. |
+| Content Browser: Buscar recursos | Ctrl+F | Lleva el foco al cuadro de búsqueda del Content Browser. |
+| Content Browser: Seleccionar todo | Ctrl+A | Elige todos los elementos de la lista del Content Browser. |
+| Content Browser: Vista de cuadrícula | Ctrl+Mayús+V | Alterna entre la lista con columnas y la cuadrícula con miniaturas. En las dos se lee el nombre y el tipo. |
+| Content Browser: Subir a la carpeta superior | Retroceso | Muestra la carpeta que contiene a la actual. |
+| Content Browser: Actualizar | F5 | Vuelve a leer del disco las carpetas y los recursos, y dice si alguno tiene referencias rotas. |
 | Preferencias | Ctrl+Coma | Abre las preferencias de accesibilidad: verbosidad, fuente, foco, sonidos, animaciones y colores. |
 
 ##### Ver
@@ -436,6 +462,8 @@ lector de pantalla y limitaciones conocidas.
 | Desagrupar | Ctrl+Mayús+G | Deshace los grupos de los actores seleccionados. |
 | Alinear con el suelo | Fin | Baja o sube cada actor seleccionado hasta que su base toca el suelo (altura 0). |
 | Ajustar a la superficie de debajo | Mayús+Fin | Deja caer cada actor seleccionado hasta apoyarlo en el actor que tiene debajo o, si no hay ninguno, en el suelo. |
+| Ocultar en la vista | Ctrl+H | Oculta o vuelve a mostrar en la vista 3D lo seleccionado, con todo lo que cuelga de ello. Los ocultos siguen en el World Outliner. |
+| Bloquear | Ctrl+L | Bloquea o desbloquea lo seleccionado: un actor bloqueado se puede elegir, pero no mover, editar ni eliminar. |
 
 ##### Construir
 
@@ -782,6 +810,47 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
 - **Deshacer**: cada operación del árbol es un paso con nombre («Mover Faro_1 a Faro_3», «Renombrar Faro_1 como Torre»),
   incluidas las carpetas. Al eliminar un actor, lo que colgaba de él se queda donde estaba.
 
+### Etapa 08A — Importar y reimportar assets
+- **Órdenes**: Archivo > Importar (Ctrl+Mayús+O), Reimportar (Ctrl+Mayús+U), Reimportar modificados (Ctrl+Mayús+J) y
+  Reimportar automáticamente (casilla). Las que necesitan un asset dicen por qué no están disponibles si no hay ninguno.
+- **Elegir archivos**: el diálogo de Windows, que ya conocen los lectores y admite varios archivos a la vez.
+- **Opciones de importación**: solo salen las del tipo elegido. Carpeta y escala son listas en las que también se puede
+  escribir (ratón o teclado, a elección); cada campo tiene nombre, letra de acceso y ayuda en F1. Un valor no válido no cierra
+  el diálogo: se anuncia con señal de error, queda escrito arriba y el foco vuelve al campo con el texto marcado.
+- **Resultado**: siempre en texto, en la barra de estado y anunciado con cualquier verbosidad cuando el foco ya ha vuelto: qué se importó, cuántos materiales y texturas, y el
+  primer error o aviso; la lista completa queda en el Output Log. Los errores suenan distinto que los avisos y los aciertos.
+- **Cambios de otros programas**: al guardar un archivo de origen, el editor lo reimporta y lo dice sin mover el foco. Si está
+  en segundo plano o minimizado, lo dice al volver a él, todo junto. No interrumpe un arrastre. Con la reimportación automática desactivada solo avisa.
+- **Importaciones largas** (4 archivos o 4 MB): bloquean la ventana, y se avisa antes de empezar. Sin progreso ni cancelar aún.
+- **Foco**: marco del grosor elegido en Preferencias alrededor del control, también en combos, casillas y botones.
+- **Al arrancar** se anuncian los assets con la cabecera dañada, con identificador repetido o con dependencias que no existen.
+- **`.fasset.json`**: texto con sangría y los datos al final, para revisarlo o compararlo con un lector de pantalla.
+
+### Etapa 08B — Content Browser y cocinado
+- **Panel** (Ctrl+4): por orden de Tab, árbol de carpetas y colecciones, búsqueda, tipo de recurso y lista. El nombre de la lista dice
+  qué muestra y cuántos elementos hay («Recursos de Casas: 3 elementos»); vacía, el marco de foco la rodea entera. Las órdenes actúan sobre el árbol o sobre la lista,
+  según cuál tuvo el foco por última vez.
+- **Lista y cuadrícula** (Ctrl+Mayús+V): el mismo ListView nativo. En la cuadrícula cada miniatura lleva debajo el nombre y el tipo en
+  texto; en la lista, columnas de tipo, tamaño, estado y, al buscar o en una colección, carpeta. El estado dice qué falta con palabras.
+- **Colocar en el nivel** (Ctrl+Intro, o arrastrar a la vista 3D): crea el actor delante de la cámara o donde se suelta, y se
+  anuncia con su nombre y posición. Es un paso de deshacer.
+- **Cambiar el nombre** (F2) edita en la propia lista o en el árbol. **Mover** (Ctrl+Mayús+M) abre un diálogo; con el ratón
+  también se arrastra a una carpeta. Los actores y los recursos que lo usan lo siguen encontrando.
+- **Eliminar** (Supr): antes dice cuántas referencias se rompen y cuáles; el botón de serie es Cancelar. Si son varios, los nombra. Va a la Papelera de
+  reciclaje; Deshacer no lo recupera. Al terminar repite qué ha quedado roto: «La malla Torre usa Muestra_Cubierta».
+- **Buscar referencias** (Alt+Mayús+R): texto que se recorre con el lector, con quién lo usa (también actores del nivel) y qué usa.
+- **Colecciones** (Ctrl+Mayús+L): listas de recursos que no mueven ni copian nada; están al final del árbol.
+- **Arrastre**: la barra de estado dice qué pasará al soltar («Soltar para mover a Juego»); el destino lleva un marco sin relleno,
+  distinto de lo elegido. Esc lo cancela y las demás teclas esperan. Todo lo que hace tiene su orden.
+- **Cocinar** (Ctrl+Mayús+E, o `Editor.exe --cocinar <carpeta>`, con el resultado en texto y código de salida 0 o 1).
+  `Runtime.exe --contenido <carpeta> [--malla /Game/X]` lo carga y dice en el registro lo que falta.
+
+### Etapa 09A — Física I: formas y colisiones (sin interfaz)
+Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a la accesibilidad:
+- Las consultas dan distancia, punto y normal del impacto, y `RaycastAll`/`SweepAll` los ordenan del más cercano al más lejano: es la
+  información que necesitará el sonar de la etapa 09C para describir el entorno sin verlo.
+- Los resultados salen siempre en el mismo orden para el mismo estado, así que lo anunciado a partir de ellos no variará sin motivo.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -861,3 +930,14 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
   no elige al grupo (sí en la vista). Mayús con Re Pág y Av Pág no amplía la selección. No se puede arrastrar desde el árbol
   a otros paneles. El arrastre lo describe la barra de estado, que el lector no lee por sí solo durante el gesto. No se ha
   probado con lectores.
+- Etapa 08A: las importaciones largas bloquean la ventana, sin progreso ni cancelar. En el diálogo, un nombre de archivo muy
+  largo puede cortar la introducción; a 200 % en una pantalla baja los botones podrían quedar fuera, y no se recoloca con
+  `WM_DPICHANGED`. «Reimportar automáticamente» no tiene atajo. El marco de foco grueso aún no está en los demás diálogos.
+  Al arrancar, el aviso de assets sustituye al de atajos en la barra de estado (ambos quedan en el historial). El motivo
+  técnico de una imagen ilegible sale siempre en inglés. No se ha probado con lectores.
+- Etapa 08B: renombrar, mover y eliminar recursos no se deshacen con Ctrl+Z. El destino del arrastre solo está en la barra de estado, que
+  el lector no lee por sí solo durante el gesto. Cocinar bloquea la ventana (lo avisa antes), sin
+  progreso. Con el foco en Tipo de recurso o en el separador, Supr actúa sobre lo último elegido en el árbol o la lista (siempre pregunta).
+  La confirmación de borrado usa la fuente y los colores de Windows, no los del editor. Varias letras de acceso del menú contextual se
+  repiten. El resultado de `--contenido` se anuncia y se registra, pero no se ve en la ventana del Runtime. No se ha probado con lectores.
+- Etapa 09A: sin interfaz ni atajos nuevos. Las colisiones todavía no se ven, no suenan ni se anuncian.

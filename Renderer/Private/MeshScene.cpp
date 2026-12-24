@@ -97,6 +97,39 @@ namespace Faro::Renderer
         return true;
     }
 
+    const FStaticMesh* FMeshScene::AddMesh(const std::string& Key, FMeshData&& Data, FString& OutError)
+    {
+        auto Added = std::make_unique<FStaticMesh>();
+        if (!Added->LoadFromData(std::move(Data), OutError))
+        {
+            return nullptr;
+        }
+        RemoveMesh(Key);
+        if (GpuDevice != nullptr)
+        {
+            Added->CreateGpu(GpuDevice, BaseMaterial);
+        }
+        return (ExtraMeshes[Key] = std::move(Added)).get();
+    }
+
+    const FStaticMesh* FMeshScene::FindMesh(const std::string& Key) const
+    {
+        const auto It = ExtraMeshes.find(Key);
+        return It != ExtraMeshes.end() ? It->second.get() : nullptr;
+    }
+
+    void FMeshScene::RemoveMesh(const std::string& Key)
+    {
+        const auto It = ExtraMeshes.find(Key);
+        if (It != ExtraMeshes.end())
+        {
+            // Hasta el siguiente SetInstances, esas copias se dibujan con la malla principal.
+            std::replace(InstanceMeshes.begin(), InstanceMeshes.end(), static_cast<const FStaticMesh*>(It->second.get()),
+                         static_cast<const FStaticMesh*>(nullptr));
+            ExtraMeshes.erase(It);
+        }
+    }
+
     void FMeshScene::ResetCamera() noexcept
     {
         const ECameraProjection Projection = Camera.Projection;
@@ -213,6 +246,12 @@ namespace Faro::Renderer
             return false;
         }
 
+        GpuDevice = D3D;
+        for (const auto& [Key, Extra] : ExtraMeshes)
+        {
+            Extra->CreateGpu(D3D, BaseMaterial);
+        }
+
         // Sombra (opcional): sin ella la escena funciona, solo que sin sombra.
         FShaderProgramDesc ShadowDesc;
         ShadowDesc.Name = FString("ShadowDepth");
@@ -268,7 +307,12 @@ namespace Faro::Renderer
 
     void FMeshScene::Release() noexcept
     {
+        GpuDevice = nullptr;
         Mesh.ReleaseGpu();
+        for (const auto& [Key, Extra] : ExtraMeshes)
+        {
+            Extra->ReleaseGpu();
+        }
         BaseMaterial.Release();
         ObjectConstants.Release();
         MaterialConstants.Release();
@@ -306,13 +350,13 @@ namespace Faro::Renderer
                FMatrix44::MakeRotation(FQuat({0, 0, 1}, FMath::DegreesToRadians(TurntableDegrees))) * FMatrix44::MakeTranslation(Center);
     }
 
-    void FMeshScene::BindMeshBuffers(ID3D11DeviceContext* Context)
+    void FMeshScene::BindMeshBuffers(ID3D11DeviceContext* Context, const FStaticMesh& Drawn)
     {
-        ID3D11Buffer* Vertices[] = {Mesh.GetVertexBuffer().Get()};
+        ID3D11Buffer* Vertices[] = {Drawn.GetVertexBuffer().Get()};
         const UINT Stride = sizeof(FMeshVertex);
         const UINT Offset = 0;
         Context->IASetVertexBuffers(0, 1, Vertices, &Stride, &Offset);
-        Context->IASetIndexBuffer(Mesh.GetIndexBuffer().Get(), DXGI_FORMAT_R32_UINT, 0);
+        Context->IASetIndexBuffer(Drawn.GetIndexBuffer().Get(), DXGI_FORMAT_R32_UINT, 0);
     }
 
     void FMeshScene::RenderShadow(ID3D11DeviceContext* Context, const TArray<FMatrix44>& Worlds, const FMatrix44& ShadowMatrix)
@@ -327,13 +371,14 @@ namespace Faro::Renderer
         ID3D11Buffer* Buffers[] = {ShadowConstants.Get()};
         Context->VSSetConstantBuffers(0, 1, Buffers);
         Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        BindMeshBuffers(Context);
-        for (const FMatrix44& World : Worlds)
+        for (size_t Index = 0; Index < Worlds.size(); ++Index)
         {
+            const FStaticMesh& Drawn = GetInstanceMesh(Index);
+            BindMeshBuffers(Context, Drawn);
             FShadowConstants Data;
-            Data.WorldLightViewProj = World * ShadowMatrix;
+            Data.WorldLightViewProj = Worlds[Index] * ShadowMatrix;
             ShadowConstants.Update(Context, &Data, sizeof(Data));
-            Context->DrawIndexed(static_cast<UINT>(Mesh.GetData().Indices.size()), 0, 0);
+            Context->DrawIndexed(static_cast<UINT>(Drawn.GetData().Indices.size()), 0, 0);
         }
     }
 
@@ -460,13 +505,15 @@ namespace Faro::Renderer
                                             : 2.0f * FocusDistance * FMath::Tan(FMath::DegreesToRadians(Camera.FieldOfViewY) * 0.5f);
             Object.OutlineWidth = FMath::Max(Style.LinePixels, 1.0f) * VisibleHeight / static_cast<float>(Target.GetHeight());
             OutlineState.Bind(Context);
-            BindMeshBuffers(Context);
-            for (const FMatrix44& InstanceWorld : Worlds)
+            for (size_t Index = 0; Index < Worlds.size(); ++Index)
             {
+                const FMatrix44& InstanceWorld = Worlds[Index];
+                const FStaticMesh& Drawn = GetInstanceMesh(Index);
+                BindMeshBuffers(Context, Drawn);
                 Object.WorldViewProj = InstanceWorld * ViewProjection;
                 Object.World = InstanceWorld;
                 ObjectConstants.Update(Context, &Object, sizeof(Object));
-                Context->DrawIndexed(static_cast<UINT>(Mesh.GetData().Indices.size()), 0, 0);
+                Context->DrawIndexed(static_cast<UINT>(Drawn.GetData().Indices.size()), 0, 0);
             }
         }
         else if (Style.bSkyAndFog && GroundVertices.IsValid())
@@ -498,16 +545,18 @@ namespace Faro::Renderer
         }
         Object.OutlineWidth = 0.0f;
         SolidState.Bind(Context);
-        BindMeshBuffers(Context);
 
-        for (const FMatrix44& InstanceWorld : Worlds)
+        for (size_t Index = 0; Index < Worlds.size(); ++Index)
         {
+            const FMatrix44& InstanceWorld = Worlds[Index];
+            const FStaticMesh& Drawn = GetInstanceMesh(Index);
+            BindMeshBuffers(Context, Drawn);
             Object.WorldViewProj = InstanceWorld * ViewProjection;
             Object.World = InstanceWorld;
             ObjectConstants.Update(Context, &Object, sizeof(Object));
-            for (const FMeshSection& Section : Mesh.GetData().Sections)
+            for (const FMeshSection& Section : Drawn.GetData().Sections)
             {
-                const FMaterialParameters Params = Mesh.GetSectionMaterial(Section, BaseMaterial).Resolve();
+                const FMaterialParameters Params = Drawn.GetSectionMaterial(Section, BaseMaterial).Resolve();
                 FMaterialConstants Material = {};
                 CopyColor(Material.BaseColor, Params.BaseColor);
                 CopyColor(Material.Emissive, {Params.Emissive.R * Params.EmissiveStrength, Params.Emissive.G * Params.EmissiveStrength,

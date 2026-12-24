@@ -11,6 +11,9 @@
 //
 // Faro-Editor.exe --exportar-atajos <archivo.md> no abre ventana: escribe la tabla de todas las
 // órdenes con su atajo (la de docs/ACCESIBILIDAD.md) generada desde el registro de comandos.
+//
+// Faro-Editor.exe --cocinar <carpeta> tampoco: prepara los assets para el Runtime y termina con código
+// 0 si todo fue bien. El resultado se escribe en la salida estándar, si la hay, para usarlo en scripts.
 #include <windows.h>
 
 #include <commctrl.h>
@@ -20,6 +23,7 @@
 #include <fstream>
 
 #include "AccessibleControls.h"
+#include "Assets/AssetCooker.h"
 #include "EditorContext.h"
 #include "EditorMainWindow.h"
 #include "FaroBuild.h"
@@ -55,6 +59,11 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
     {
         FileSystem.Mount("/Saved", FPaths::GetExecutableDir() / L"Saved");
     }
+    // Provisional hasta que haya proyectos: el contenido del juego vive en Content/Game.
+    if (const std::filesystem::path Content = FPaths::FindEngineContentDir(); !Content.empty() && !FileSystem.IsMounted("/Game"))
+    {
+        FileSystem.Mount("/Game", Content / L"Game");
+    }
     FARO_LOG(LogEditor, Log, "Faro Editor ({}) arrancando.", FARO_CONFIG_NAME);
 
     int ExitCode = 1;
@@ -69,6 +78,25 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
         std::ofstream Out(std::filesystem::path(Args[2]), std::ios::binary);
         Out.write(Table.View().data(), static_cast<std::streamsize>(Table.View().size()));
         ExitCode = Out.good() ? 0 : 1;
+        LocalFree(Args);
+        FLog::RemoveSink(LogSink);
+        if (SUCCEEDED(ComResult))
+        {
+            CoUninitialize();
+        }
+        return ExitCode;
+    }
+    if (Args != nullptr && ArgCount >= 3 && lstrcmpiW(Args[1], L"--cocinar") == 0)
+    {
+        FAssetRegistry Registry(FileSystem);
+        FCookResult Result;
+        std::vector<FString> Messages = Registry.Scan();
+        ExitCode = CookAssets(Registry, std::filesystem::path(Args[2]), Result) ? 0 : 1;
+        Messages.insert(Messages.end(), Result.Warnings.begin(), Result.Warnings.end());
+        Messages.push_back(ExitCode == 0 ? FString::Printf("Assets cocinados: {} ({} bytes).", Result.AssetCount, Result.Bytes) : Result.Error);
+        const FString Text = FString::Printf("{}\r\n", FString::Join(Messages, "\r\n"));
+        DWORD Written = 0;
+        WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), Text.View().data(), static_cast<DWORD>(Text.View().size()), &Written, nullptr);
         LocalFree(Args);
         FLog::RemoveSink(LogSink);
         if (SUCCEEDED(ComResult))

@@ -13,6 +13,7 @@
 
 #include "MeshData.h"
 #include "RendererModule.h"
+#include "String/Text.h"
 
 namespace Faro::Renderer
 {
@@ -34,7 +35,7 @@ namespace Faro::Renderer
         [[nodiscard]] FString PathToString(const std::filesystem::path& Path) { return FString(Path.u8string()); }
 
         // ================================================================== glTF
-        const char* DescribeGltfResult(cgltf_result Result)
+        [[nodiscard]] FString DescribeGltfResult(cgltf_result Result)
         {
             switch (Result)
             {
@@ -42,17 +43,17 @@ namespace Faro::Renderer
             case cgltf_result_unknown_format:
             case cgltf_result_invalid_json:
             case cgltf_result_invalid_gltf:
-                return "el archivo no es un glTF 2.0 válido";
+                return FARO_TEXT("Assets", "GltfNoValido", "el archivo no es un glTF 2.0 válido").ToString();
             case cgltf_result_file_not_found:
-                return "no se encuentra el archivo (o uno de sus búferes)";
+                return FARO_TEXT("Assets", "GltfNoEsta", "no se encuentra el archivo (o uno de sus búferes)").ToString();
             case cgltf_result_io_error:
-                return "error de lectura del disco";
+                return FARO_TEXT("Assets", "GltfDisco", "error de lectura del disco").ToString();
             case cgltf_result_out_of_memory:
-                return "memoria insuficiente";
+                return FARO_TEXT("Assets", "GltfMemoria", "memoria insuficiente").ToString();
             case cgltf_result_legacy_gltf:
-                return "es glTF 1.0 (solo se admite 2.0)";
+                return FARO_TEXT("Assets", "GltfAntiguo", "es glTF 1.0 (solo se admite 2.0)").ToString();
             default:
-                return "error desconocido";
+                return FARO_TEXT("Assets", "GltfError", "error desconocido").ToString();
             }
         }
 
@@ -147,7 +148,7 @@ namespace Faro::Renderer
             }
             if (Primitive.has_draco_mesh_compression)
             {
-                Context.Error = "La malla usa compresión Draco, que no se admite.";
+                Context.Error = FARO_TEXT("Assets", "MallaDraco", "La malla usa compresión Draco, que no se admite.").ToString();
                 return false;
             }
             const cgltf_accessor* Positions = nullptr;
@@ -244,7 +245,7 @@ namespace Faro::Renderer
                     const cgltf_size Raw = Primitive.indices != nullptr ? cgltf_accessor_read_index(Primitive.indices, Tri + K) : Tri + K;
                     if (Raw >= Positions->count)
                     {
-                        Context.Error = "Un índice de la malla está fuera de rango.";
+                        Context.Error = FARO_TEXT("Assets", "MallaIndice", "Un índice de la malla está fuera de rango.").ToString();
                         return false;
                     }
                     Corner[K] = FirstVertex + static_cast<uint32>(Raw);
@@ -279,7 +280,7 @@ namespace Faro::Renderer
         {
             if (Depth > 64)
             {
-                Context.Error = "La jerarquía de nodos es demasiado profunda (¿un ciclo?).";
+                Context.Error = FARO_TEXT("Assets", "MallaNodos", "La jerarquía de nodos es demasiado profunda (¿un ciclo?).").ToString();
                 return false;
             }
             if (Node.mesh != nullptr)
@@ -472,7 +473,7 @@ namespace Faro::Renderer
         std::string Bytes;
         if (!ReadTextFile(Path, Bytes))
         {
-            OutError = FString::Printf("No se encuentra la malla «{}».", PathToString(Path));
+            OutError = FormatText(FARO_TEXT("Assets", "MallaNoEsta", "No se encuentra la malla «{}»."), PathToString(Path));
             return false;
         }
         cgltf_result Result = cgltf_parse(&GltfOptions, Bytes.data(), Bytes.size(), &Data);
@@ -549,7 +550,7 @@ namespace Faro::Renderer
         std::string Text;
         if (!ReadTextFile(Path, Text))
         {
-            OutError = FString::Printf("No se encuentra la malla «{}».", PathToString(Path));
+            OutError = FormatText(FARO_TEXT("Assets", "MallaNoEsta", "No se encuentra la malla «{}»."), PathToString(Path));
             return false;
         }
         if (!ImportObjFromText(Text, Path.parent_path(), Out, OutError, Options))
@@ -614,7 +615,7 @@ namespace Faro::Renderer
                 {
                     if (!ParseFloat(NextToken(Line), Component))
                     {
-                        OutError = FString::Printf("Línea {}: número no válido.", LineNumber);
+                        OutError = FormatText(FARO_TEXT("Assets", "MallaNumero", "Línea {}: número no válido."), LineNumber);
                         return false;
                     }
                 }
@@ -649,7 +650,7 @@ namespace Faro::Renderer
                         const std::string_view Piece = Corner.substr(0, Slash);
                         if (!Piece.empty() && !ParseInt(Piece, Raw[Part]))
                         {
-                            OutError = FString::Printf("Línea {}: índice de cara no válido.", LineNumber);
+                            OutError = FormatText(FARO_TEXT("Assets", "MallaCaraIndice", "Línea {}: índice de cara no válido."), LineNumber);
                             return false;
                         }
                         Corner = Slash == std::string_view::npos ? std::string_view{} : Corner.substr(Slash + 1);
@@ -659,7 +660,7 @@ namespace Faro::Renderer
                     const int64 N = Resolve(Raw[2], Normals.size());
                     if (P < 0 || T == -2 || N == -2)
                     {
-                        OutError = FString::Printf("Línea {}: la cara usa un vértice que no existe.", LineNumber);
+                        OutError = FormatText(FARO_TEXT("Assets", "MallaCaraVertice", "Línea {}: la cara usa un vértice que no existe."), LineNumber);
                         return false;
                     }
                     const auto Key = std::make_tuple(P, T, N);
@@ -688,7 +689,7 @@ namespace Faro::Renderer
                 }
                 if (Polygon.size() < 3)
                 {
-                    OutError = FString::Printf("Línea {}: una cara necesita al menos 3 vértices.", LineNumber);
+                    OutError = FormatText(FARO_TEXT("Assets", "MallaCaraCorta", "Línea {}: una cara necesita al menos 3 vértices."), LineNumber);
                     return false;
                 }
                 // Abanico (0,1,2), (0,2,3)… para polígonos convexos, lo habitual en OBJ. OBJ es

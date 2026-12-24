@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ThirdParty: bibliotecas externas de uno o pocos archivos (cgltf, stb_image), compiladas aquí y
+  ThirdParty: bibliotecas externas de uno o pocos archivos (cgltf, stb_image, stb_vorbis), compiladas aquí y
   no dentro de los módulos del motor. Así sus avisos no afectan a /W4 /WX del código propio y
   quedan aisladas en una sola .lib. Los módulos que las usan incluyen "cgltf/cgltf.h" o
   "stb/stb_image.h" con <...> (cabeceras externas, sin avisos) gracias a la ruta $(FaroRoot)ThirdParty.
@@ -57,6 +57,8 @@
   <ItemGroup>
     <ClCompile Include="ThirdPartyImpl_cgltf.c" />
     <ClCompile Include="ThirdPartyImpl_stb_image.c" />
+    <!-- stb_vorbis.c es a la vez cabecera e implementación: se compila a través de este archivo. -->
+    <ClCompile Include="ThirdPartyImpl_stb_vorbis.c" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

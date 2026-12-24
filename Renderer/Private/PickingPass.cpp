@@ -90,13 +90,13 @@ namespace Faro::Renderer
         return true;
     }
 
-    bool FPickingPass::Pick(ID3D11Device* Device, ID3D11DeviceContext* Context, const FStaticMesh& Mesh, const TArray<FMatrix44>& Worlds,
-                            const FMatrix44& ViewProjection, uint32 Width, uint32 Height, FPickRect Rect, TArray<uint32>& OutIndices)
+    bool FPickingPass::Pick(ID3D11Device* Device, ID3D11DeviceContext* Context, const TArray<const FStaticMesh*>& Meshes,
+                            const TArray<FMatrix44>& Worlds, const FMatrix44& ViewProjection, uint32 Width, uint32 Height, FPickRect Rect, TArray<uint32>& OutIndices)
     {
         OutIndices.clear();
         Rect.Right = std::min(Rect.Right, Width);
         Rect.Bottom = std::min(Rect.Bottom, Height);
-        if (!IsValid() || !Program->IsValid() || !Mesh.IsGpuReady() || Width == 0 || Height == 0 || Rect.Left >= Rect.Right ||
+        if (!IsValid() || !Program->IsValid() || Meshes.size() != Worlds.size() || Width == 0 || Height == 0 || Rect.Left >= Rect.Right ||
             Rect.Top >= Rect.Bottom)
         {
             return false;
@@ -120,20 +120,24 @@ namespace Faro::Renderer
         ID3D11Buffer* Buffers[] = {Constants.Get()};
         Context->VSSetConstantBuffers(0, 1, Buffers);
         Context->PSSetConstantBuffers(0, 1, Buffers);
-        ID3D11Buffer* VertexBuffers[] = {Mesh.GetVertexBuffer().Get()};
         const UINT Stride = sizeof(FMeshVertex);
         const UINT Offset = 0;
-        Context->IASetVertexBuffers(0, 1, VertexBuffers, &Stride, &Offset);
-        Context->IASetIndexBuffer(Mesh.GetIndexBuffer().Get(), DXGI_FORMAT_R32_UINT, 0);
         Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        const UINT IndexCount = static_cast<UINT>(Mesh.GetData().Indices.size());
         for (size_t Index = 0; Index < Worlds.size(); ++Index)
         {
+            const FStaticMesh& Mesh = *Meshes[Index];
+            if (!Mesh.IsGpuReady())
+            {
+                continue;
+            }
+            ID3D11Buffer* VertexBuffers[] = {Mesh.GetVertexBuffer().Get()};
+            Context->IASetVertexBuffers(0, 1, VertexBuffers, &Stride, &Offset);
+            Context->IASetIndexBuffer(Mesh.GetIndexBuffer().Get(), DXGI_FORMAT_R32_UINT, 0);
             FPickingConstants Data;
             Data.WorldViewProj = Worlds[Index] * ViewProjection;
             Data.ObjectId = static_cast<uint32>(Index + 1);
             Constants.Update(Context, &Data, sizeof(Data));
-            Context->DrawIndexed(IndexCount, 0, 0);
+            Context->DrawIndexed(static_cast<UINT>(Mesh.GetData().Indices.size()), 0, 0);
         }
         // Se suelta el destino: el siguiente fotograma fija el suyo.
         Context->OMSetRenderTargets(0, nullptr, nullptr);

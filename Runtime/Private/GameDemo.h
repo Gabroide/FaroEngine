@@ -66,6 +66,10 @@ namespace Faro
         // Pasa la cámara del personaje y las mallas del mundo a la escena 3D.
         void UpdateScene(Renderer::FMeshScene& Scene) const;
 
+        // Malla de las balizas (08B): Key es la clave con la que está en la escena y Bottom, la Z más baja de
+        // la malla, para que se apoyen en el suelo.
+        void SetBeaconMesh(const FString& Key, float Bottom);
+
         // Texto del estado. bLive = true (franja y F7): con posición, velocidad y baliza más cercana,
         // que cambian sin parar. false (descripción UIA): solo lo que cambia por eventos (agachado,
         // junto a una baliza), para que la descripción nunca quede desfasada ni cambie continuamente.

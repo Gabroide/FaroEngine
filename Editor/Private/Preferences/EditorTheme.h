@@ -36,4 +36,11 @@ namespace Faro::Editor::Theme
     // barra de herramientas): su fondo es el del sistema, así que el marco usa COLOR_HIGHLIGHT
     // del sistema; el resaltado del esquema oscuro no llegaría a 3:1 sobre un fondo claro.
     void DrawFocusFrame(HDC Dc, const RECT& Rect, int Thickness, HBRUSH Brush);
+
+    // Marco de foco en diálogos de controles nativos, que solo traen un punteado de 1 px. Se dibuja en
+    // el propio diálogo, alrededor del control: hay que dejar GetDialogFocusMargin píxeles libres y crear
+    // la ventana con WS_CLIPCHILDREN. Paint va en WM_PAINT; Update, tras cada mensaje del bucle modal.
+    [[nodiscard]] int GetDialogFocusMargin(HWND Dialog);
+    void PaintDialogFocus(HWND Dialog);
+    void UpdateDialogFocus(HWND Dialog, HWND& InOutLastFocus);
 }

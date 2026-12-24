@@ -640,12 +640,19 @@ FARO_TEST(Renderer, MallaRecuperaTrasPerderDispositivoYSinFugas)
         FMeshScene Scene;
         FString Error;
         FARO_EXPECT(Scene.LoadMesh(FPaths::FindEngineContentDir() / L"Meshes" / L"Muestra.gltf", Error));
+        // Una segunda malla, añadida antes de tener dispositivo: también se resube (08B).
+        FMeshData Other;
+        FARO_EXPECT(ImportObjFromText("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", {}, Other, Error));
+        const FStaticMesh* const Extra = Scene.AddMesh("otra", std::move(Other), Error);
+        FARO_EXPECT(Extra != nullptr && Scene.FindMesh("otra") == Extra);
+        Scene.SetInstances({FMatrix44::Identity, FMatrix44::Identity}, {nullptr, Extra});
         // Lo mismo que hace FSceneViewport: soltar en Lost, recrear en Restored (sin releer el disco).
         const FDelegateHandle Lost = Device.OnDeviceLost.Add([&] { Scene.Release(); });
         const FDelegateHandle Restored = Device.OnDeviceRestored.Add([&] { Scene.Initialize(Device, Shaders); });
         FARO_EXPECT(Scene.Initialize(Device, Shaders));
         FARO_EXPECT(Device.SimulateDeviceLost());
         FARO_EXPECT(Scene.IsValid());
+        FARO_EXPECT(&Scene.GetInstanceMesh(0) == &Scene.GetMesh() && &Scene.GetInstanceMesh(1) == Extra);
         FRenderTarget Target;
         FARO_EXPECT(Target.Create(Device.GetDevice(), Size, Size, true));
         Target.Bind(Device.GetContext());
@@ -657,6 +664,8 @@ FARO_TEST(Renderer, MallaRecuperaTrasPerderDispositivoYSinFugas)
         {
             FARO_EXPECT(At(Pixels, 32, 32).R > 0 || At(Pixels, 32, 32).G > 0);
         }
+        Scene.RemoveMesh("otra");
+        FARO_EXPECT(Scene.FindMesh("otra") == nullptr && &Scene.GetInstanceMesh(1) == &Scene.GetMesh());
         Device.OnDeviceLost.Remove(Lost);
         Device.OnDeviceRestored.Remove(Restored);
     }

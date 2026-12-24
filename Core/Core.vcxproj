@@ -57,6 +57,7 @@
     <ClInclude Include="Public\Math\Color.h" />
     <ClInclude Include="Public\Math\FaroMath.h" />
     <ClInclude Include="Public\Paths.h" />
+    <ClInclude Include="Public\Guid.h" />
     <ClInclude Include="Public\String\FaroString.h" />
     <ClInclude Include="Public\String\Name.h" />
     <ClInclude Include="Public\String\Text.h" />
@@ -93,6 +94,7 @@
     <ClCompile Include="Private\Math\Transform.cpp" />
     <ClCompile Include="Private\Math\Color.cpp" />
     <ClCompile Include="Private\Paths.cpp" />
+    <ClCompile Include="Private\Guid.cpp" />
     <ClCompile Include="Private\String\FaroString.cpp" />
     <ClCompile Include="Private\String\Name.cpp" />
     <ClCompile Include="Private\String\Text.cpp" />

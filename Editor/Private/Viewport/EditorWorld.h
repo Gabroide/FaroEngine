@@ -3,7 +3,7 @@
 // El editor tiene su propio UWorld, que NO juega (sin BeginPlay ni Tick): los actores están
 // quietos y solo cambian cuando el usuario los mueve. Por ahora el nivel se crea en memoria con
 // unos faros de muestra (abrir y guardar niveles llegará con el Content Browser) y todas las
-// mallas se dibujan con la muestra, como en el Runtime.
+// mallas parten de la de muestra; al colocar un asset, el actor usa la suya (08B).
 //
 // La selección es una lista ordenada: el ÚLTIMO seleccionado es el principal, donde se coloca
 // el gizmo y alrededor del cual giran los demás (como en Unreal). Se guarda aparte de la vista
@@ -85,15 +85,17 @@ namespace Faro::Editor
         [[nodiscard]] const TArray<FString>& GetFolders() const noexcept { return Folders; }
         void SetFolders(TArray<FString> NewFolders) { Folders = std::move(NewFolders); }
 
-        // Actor con la malla de muestra, llamado "Faro_N" con el primer N libre. Nulo si falla.
-        AActor* SpawnMeshActor(const FVector3& Location);
+        // Actor con una malla (de serie, la de muestra), llamado "Prefijo_N" con el primer N libre. Nulo si falla.
+        AActor* SpawnMeshActor(const FVector3& Location, const FString& MeshPath = SampleMeshPath, const FString& NamePrefix = "Faro");
+        // Ruta de la malla del actor; vacía si no tiene.
+        [[nodiscard]] static FString GetMeshPath(const AActor& Actor);
         // Los saca de la selección, los destruye y recoge la basura. Devuelve cuántos destruyó.
         int32 DestroyActors(const TArray<AActor*>& Actors);
 
         // Las copias quedan en la misma carpeta y cuelgan del mismo actor que el original o, si el padre
         // también se duplicó, de la copia del padre.
-        // Copias con la malla de muestra, la misma rotación y escala, desplazadas Offset y con el
-        // primer nombre "Faro_N" libre. Si se duplica un grupo entero, las copias forman otro.
+        // Copias con la misma malla, rotación y escala, desplazadas Offset y con el primer nombre
+        // "Faro_N" (o "Torre_N", el de su malla) libre. Si se duplica un grupo entero, las copias forman otro.
         // Devuelve las copias en el mismo orden (las que no se pudieron crear se omiten).
         TArray<AActor*> DuplicateActors(const TArray<AActor*>& Actors, const FVector3& Offset);
 
@@ -124,7 +126,7 @@ namespace Faro::Editor
         [[nodiscard]] const FEditorSelection& GetSelection() const noexcept { return Selection; }
 
     private:
-        [[nodiscard]] FName MakeFreeName() const;
+        [[nodiscard]] FName MakeFreeName(const FString& Prefix) const;
         void RemoveFromGroups(const AActor* Actor);
 
         UWorld* World = nullptr;

@@ -63,3 +63,22 @@ struct std::formatter<Faro::FText, char> : std::formatter<std::string_view, char
         return std::formatter<std::string_view, char>::format(Text.View(), Context);
     }
 };
+
+namespace Faro
+{
+    // Formatea un texto traducido con marcadores {} (std::format). Si una traducción trae
+    // marcadores incorrectos, se devuelve el texto sin formatear en vez de lanzar una excepción.
+    template <typename... TArgs>
+    [[nodiscard]] FString FormatText(const FText& Pattern, const TArgs&... Args)
+    {
+        const FString PatternText = Pattern.ToString();
+        try
+        {
+            return FString(std::vformat(PatternText.View(), std::make_format_args(Args...)));
+        }
+        catch (const std::format_error&)
+        {
+            return PatternText;
+        }
+    }
+}

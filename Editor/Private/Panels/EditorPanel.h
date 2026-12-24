@@ -43,6 +43,12 @@ namespace Faro::Editor
         // Esc con el foco en el panel, antes que las órdenes: true si el panel la ha usado (por
         // ejemplo, para descartar lo escrito en un campo). Si no, Esc vuelve al viewport.
         [[nodiscard]] virtual bool HandleEscape() { return false; }
+        // Una tecla mientras el panel arrastra algo, tenga quien tenga el foco: true si se la queda.
+        [[nodiscard]] virtual bool HandleDragKey(UINT Key)
+        {
+            (void)Key;
+            return false;
+        }
         // Con el foco en un cuadro de texto del panel, ¿Ctrl+Z deshace lo escrito en él? Si dice que
         // no (no hay nada escrito sin aplicar), deshace el último cambio del nivel.
         [[nodiscard]] virtual bool OwnsTextUndo(HWND Focused)

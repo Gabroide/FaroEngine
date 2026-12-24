@@ -38,18 +38,23 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <!-- API pública de los módulos de los que depende (directos y transitivos). -->
-      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)ThirdParty;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Public\AudioModule.h" />
     <ClInclude Include="Public\AudioCues.h" />
+    <ClInclude Include="Public\SoundData.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\AudioModule.cpp" />
     <ClCompile Include="Private\AudioCues.cpp" />
+    <ClCompile Include="Private\SoundData.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\ThirdParty\ThirdParty.vcxproj">
+      <Project>{F4A7000C-0000-4000-8000-00000000000C}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\Platform\Platform.vcxproj">
       <Project>{F4A70002-0000-4000-8000-000000000002}</Project>
     </ProjectReference>

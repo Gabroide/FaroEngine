@@ -1,5 +1,6 @@
 // MeshData.cpp — utilidades de FMeshData: caja envolvente, normales, tangentes y validación.
 #include "MeshData.h"
+#include "String/Text.h"
 
 #include <cmath>
 
@@ -130,19 +131,19 @@ namespace Faro::Renderer
     {
         if (Vertices.empty() || Indices.empty())
         {
-            OutError = "La malla no tiene geometría triangular.";
+            OutError = FARO_TEXT("Assets", "MallaSinGeometria", "La malla no tiene geometría triangular.").ToString();
             return false;
         }
         if (Indices.size() % 3 != 0)
         {
-            OutError = "El número de índices no es múltiplo de 3.";
+            OutError = FARO_TEXT("Assets", "MallaMultiplo", "El número de índices no es múltiplo de 3.").ToString();
             return false;
         }
         for (const uint32 Index : Indices)
         {
             if (Index >= Vertices.size())
             {
-                OutError = FString::Printf("Índice {} fuera de rango ({} vértices).", Index, Vertices.size());
+                OutError = FormatText(FARO_TEXT("Assets", "MallaIndiceRango", "Índice {} fuera de rango ({} vértices)."), Index, Vertices.size());
                 return false;
             }
         }
@@ -151,7 +152,7 @@ namespace Faro::Renderer
             if (static_cast<uint64>(Section.FirstIndex) + Section.IndexCount > Indices.size() ||
                 Section.MaterialIndex >= static_cast<int32>(Materials.size()))
             {
-                OutError = "Una sección de la malla está fuera de rango.";
+                OutError = FARO_TEXT("Assets", "MallaSeccion", "Una sección de la malla está fuera de rango.").ToString();
                 return false;
             }
         }
@@ -169,7 +170,7 @@ namespace Faro::Renderer
         {
             return ImportObj(Path, Out, OutError, Options);
         }
-        OutError = FString::Printf("Formato de malla no admitido: «{}» (se aceptan .gltf, .glb y .obj).", Extension);
+        OutError = FormatText(FARO_TEXT("Assets", "MallaFormato", "Formato de malla no admitido: «{}» (se aceptan .gltf, .glb y .obj)."), Extension);
         return false;
     }
 }

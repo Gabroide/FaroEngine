@@ -21,6 +21,7 @@ namespace Faro::Renderer
         ReleaseGpu();
         Textures.clear();
         TexturePaths.clear();
+        TextureSources.clear();
         Materials.clear();
         Warnings.clear();
         if (!InData.Validate(OutError))
@@ -66,6 +67,22 @@ namespace Faro::Renderer
 
     const FTexture2D* FStaticMesh::LoadTexture(const FMeshTextureRef& Ref, const char* Usage)
     {
+        if (Ref.Decoded != nullptr)
+        {
+            for (size_t Index = 0; Index < TextureSources.size(); ++Index)
+            {
+                if (TextureSources[Index] == Ref.Decoded.get())
+                {
+                    return &Textures[Index]->Gpu;
+                }
+            }
+            auto Shared = std::make_unique<FTextureEntry>();
+            Shared->Cpu = *Ref.Decoded;
+            Textures.push_back(std::move(Shared));
+            TexturePaths.emplace_back();
+            TextureSources.push_back(Ref.Decoded.get());
+            return &Textures.back()->Gpu;
+        }
         if (!Ref.Path.empty())
         {
             for (size_t Index = 0; Index < TexturePaths.size(); ++Index)
@@ -91,6 +108,7 @@ namespace Faro::Renderer
         GenerateMipmaps(Entry->Cpu);
         Textures.push_back(std::move(Entry));
         TexturePaths.push_back(Ref.Path);
+        TextureSources.push_back(nullptr);
         return &Textures.back()->Gpu;
     }
 

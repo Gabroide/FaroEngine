@@ -175,7 +175,12 @@ namespace Faro::Renderer
             return false;
         }
         const TArray<FMatrix44>& Instances = MeshScene.GetInstances();
-        return Picking.Pick(Device->GetDevice(), Device->GetContext(), MeshScene.GetMesh(), Instances, ViewProjection, PendingWidth,
+        TArray<const FStaticMesh*> Meshes;
+        for (size_t Index = 0; Index < Instances.size(); ++Index)
+        {
+            Meshes.push_back(&MeshScene.GetInstanceMesh(Index));
+        }
+        return Picking.Pick(Device->GetDevice(), Device->GetContext(), Meshes, Instances, ViewProjection, PendingWidth,
                             PendingHeight, Rect, OutIndices);
     }
 

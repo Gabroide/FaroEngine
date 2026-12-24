@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "Components/SceneComponent.h"
+#include "Assets/AssetRegistry.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/World.h"
@@ -162,21 +163,27 @@ namespace Faro::Editor
         return GetAllActors().size();
     }
 
-    AActor* FEditorWorld::SpawnMeshActor(const FVector3& Location)
+    FString FEditorWorld::GetMeshPath(const AActor& Actor)
+    {
+        const auto* const Mesh = Actor.FindComponentByClass<UStaticMeshComponent>();
+        return Mesh != nullptr ? Mesh->MeshPath : FString();
+    }
+
+    AActor* FEditorWorld::SpawnMeshActor(const FVector3& Location, const FString& MeshPath, const FString& NamePrefix)
     {
         if (World == nullptr)
         {
             return nullptr;
         }
         FActorSpawnParameters Parameters;
-        Parameters.Name = MakeFreeName();
+        Parameters.Name = MakeFreeName(NamePrefix);
         AActor* Actor = World->SpawnActorDeferred(AActor::StaticClass(), Location, FRotator::Zero, Parameters);
         if (Actor == nullptr)
         {
             return nullptr;
         }
         auto* Mesh = Actor->CreateDefaultSubobject<UStaticMeshComponent>("Malla");
-        Mesh->SetMeshPath(SampleMeshPath);
+        Mesh->SetMeshPath(MeshPath);
         Actor->SetRootComponent(Mesh);
         World->FinishSpawning(Actor);
         return Actor;
@@ -202,12 +209,12 @@ namespace Faro::Editor
     }
 
     // Nombre legible y estable para anunciarlo: el primer "Faro_N" libre.
-    FName FEditorWorld::MakeFreeName() const
+    FName FEditorWorld::MakeFreeName(const FString& Prefix) const
     {
         const TArray<AActor*> Actors = GetAllActors();
         for (int32 Number = 1;; ++Number)
         {
-            const FString Text = FString::Printf("Faro_{}", Number);
+            const FString Text = FString::Printf("{}_{}", Prefix, Number);
             const FName Candidate(Text);
             // Tampoco el de la etiqueta de otro: se leerían dos actores iguales.
             if (World->FindActor(Candidate) == nullptr &&
@@ -230,7 +237,10 @@ namespace Faro::Editor
             }
             FTransform Transform = Source->GetActorTransform();
             Transform.Translation = Transform.Translation + Offset;
-            AActor* Copy = SpawnMeshActor(Transform.Translation);
+            const FString MeshPath = GetMeshPath(*Source);
+            const bool bAsset = MeshPath.EndsWith(AssetExtension);
+            AActor* Copy = SpawnMeshActor(Transform.Translation, MeshPath,
+                                          bAsset ? GetPathName(StripAssetExtension(MeshPath.View())) : FString("Faro"));
             if (Copy == nullptr)
             {
                 continue;

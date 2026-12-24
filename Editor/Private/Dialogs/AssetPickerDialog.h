@@ -15,6 +15,7 @@ namespace Faro::Editor
     [[nodiscard]] bool DoesAssetExist(const FString& Path);
 
     // Modal. Subject: la propiedad. Extensions: "gltf;obj". Devuelve false si se canceló.
+    // bAllowNone: ofrecer «(ninguno)» (ruta vacía). Sin él sale elegido el primer archivo.
     [[nodiscard]] bool RunAssetPickerDialog(HWND Owner, const FString& Subject, const FString& Extensions, FString& InOutPath, HFONT Font,
-                                            float DpiScale);
+                                            float DpiScale, bool bAllowNone = true);
 }

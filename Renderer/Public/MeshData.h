@@ -19,11 +19,13 @@
 #pragma once
 
 #include <filesystem>
+#include <memory>
 #include <vector>
 
 #include "Containers/Array.h"
 #include "Math/FaroMath.h"
 #include "String/FaroString.h"
+#include "TextureData.h"
 
 namespace Faro::Renderer
 {
@@ -50,7 +52,10 @@ namespace Faro::Renderer
     {
         std::filesystem::path Path;
         std::vector<uint8> EmbeddedBytes;
-        [[nodiscard]] bool IsSet() const noexcept { return !Path.empty() || !EmbeddedBytes.empty(); }
+        // Ya decodificada (assets del motor). Compartida: dos materiales con el mismo puntero usan una sola
+        // textura en la GPU. Si está, manda sobre las otras dos.
+        std::shared_ptr<const FTextureData> Decoded;
+        [[nodiscard]] bool IsSet() const noexcept { return Decoded != nullptr || !Path.empty() || !EmbeddedBytes.empty(); }
     };
 
     struct FMeshMaterialDesc

@@ -18,12 +18,19 @@
 // Etapa 04B: esa ventana muestra la malla de muestra (Content/Meshes/Muestra.gltf) si carga.
 // Etapa 05C: la escena es un nivel de prueba con un personaje en tercera persona (GameDemo.h),
 // controlado con teclado, ratón o mando. F5 pausa el juego; F7 lee el estado del personaje.
+// Etapa 08B: con --contenido <carpeta> lee los assets cocinados por el editor y pone una de sus mallas en
+// las balizas: la de --malla </Game/Ruta> o, si no se dice, la primera.
 #include <windows.h>
+
+#include <shellapi.h>
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <string>
 
+#include "Assets/AssetCooker.h"
+#include "Assets/AssetMesh.h"
 #include "EngineLoop.h"
 #include "GameDemo.h"
 #include "InputDemo.h"
@@ -337,6 +344,71 @@ namespace
     }
 }
 
+namespace
+{
+    using namespace Faro;
+
+    // Pone en las balizas una malla cocinada. Devuelve qué ha pasado, para decirlo; vacío si no se pidió.
+    FString UseCookedContent(Renderer::FMeshScene& Scene, FGameDemo& Game, bool& bOutSuccess)
+    {
+        std::filesystem::path Directory;
+        FString MeshPath;
+        int Count = 0;
+        LPWSTR* const Args = CommandLineToArgvW(GetCommandLineW(), &Count);
+        for (int Index = 1; Args != nullptr && Index + 1 < Count; ++Index)
+        {
+            if (lstrcmpiW(Args[Index], L"--contenido") == 0)
+            {
+                Directory = Args[++Index];
+            }
+            else if (lstrcmpiW(Args[Index], L"--malla") == 0)
+            {
+                MeshPath = FString::FromWide(Args[++Index]);
+            }
+        }
+        LocalFree(Args);
+        bOutSuccess = false;
+        if (Directory.empty())
+        {
+            return FString();
+        }
+        FCookedAssets Assets;
+        FString Error;
+        if (!Assets.Open(Directory, Error))
+        {
+            return FormatText(FARO_TEXT("Runtime", "CocinadoFallo", "No se ha podido abrir el contenido cocinado. {}"), Error);
+        }
+        const FCookedAssets::FEntry* Entry = MeshPath.IsEmpty() ? nullptr : Assets.FindByPath(MeshPath.View());
+        if (MeshPath.IsEmpty())
+        {
+            const auto First = std::ranges::find(Assets.GetEntries(), EAssetType::StaticMesh, &FCookedAssets::FEntry::Type);
+            Entry = First != Assets.GetEntries().end() ? &*First : nullptr;
+        }
+        if (Entry == nullptr || Entry->Type != EAssetType::StaticMesh)
+        {
+            return MeshPath.IsEmpty() ? FARO_TEXT("Runtime", "CocinadoSinMallas", "El contenido cocinado no tiene ninguna malla.").ToString()
+                                      : FormatText(FARO_TEXT("Runtime", "CocinadoSinMalla", "El contenido cocinado no tiene la malla {}."), MeshPath);
+        }
+        Renderer::FMeshData Mesh;
+        std::vector<FString> Warnings;
+        const FAssetLoader Loader = [&Assets](const FGuid& Id, FAsset& Out, FString& OutError) { return Assets.Load(Id, Out, OutError); };
+        const bool bRead = BuildRenderMesh(Entry->Id, Loader, Mesh, Warnings, Error);
+        for (const FString& Warning : Warnings)
+        {
+            FARO_LOG(LogRuntime, Warning, "{}", Warning);
+        }
+        const float Bottom = Mesh.BoundsMin.Z;
+        if (!bRead || Scene.AddMesh(Entry->Path.ToStdString(), std::move(Mesh), Error) == nullptr)
+        {
+            return FormatText(FARO_TEXT("Runtime", "CocinadoIlegible", "La malla {} no se puede usar. {}"), Entry->Path, Error);
+        }
+        Game.SetBeaconMesh(Entry->Path, Bottom);
+        bOutSuccess = true;
+        return FormatText(FARO_TEXT("Runtime", "CocinadoListo", "Contenido cocinado: {} assets. Las balizas usan la malla {}."), Assets.GetEntries().size(),
+                          Entry->Path);
+    }
+}
+
 int main()
 {
     // La consola usa UTF-8 para que las tildes se muestren (y se lean) correctamente.
@@ -448,6 +520,20 @@ int main()
         }))
     {
         Panel.SetGame(&Game);
+        bool bCooked = false;
+        if (const FString Text = UseCookedContent(SceneViewport.GetMeshScene(), Game, bCooked); !Text.IsEmpty())
+        {
+            if (bCooked)
+            {
+                FARO_LOG(LogRuntime, Log, "{}", Text);
+            }
+            else
+            {
+                FARO_LOG(LogRuntime, Error, "{}", Text);
+                AccessibilityKit::PlayCue(AccessibilityKit::EAnnounceCue::Error);
+            }
+            Accessible.Announce(Text, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Contenido");
+        }
         Game.OnStatusChanged.Add([&] { RefreshDescription(); });
         // Start y LB del mando: las mismas funciones que F5 y F7.
         Input.OnPauseRequested.Add([&TogglePause] { TogglePause(); });

@@ -7,3 +7,8 @@ Saved/
 *.ilk
 *.obj
 .claude/settings.local.json
+
+# Assets: se versiona el equivalente de texto (.fasset.json); el binario se regenera al abrir el editor.
+*.fasset
+# Los .obj de Content son mallas de origen, no archivos del compilador.
+!Content/**/*.obj

@@ -61,6 +61,12 @@
     <ClInclude Include="Public\Components\SpringArmComponent.h" />
     <ClInclude Include="Public\Delegates\DynamicDelegate.h" />
     <ClInclude Include="Public\TimerManager.h" />
+    <ClInclude Include="Public\Assets\Asset.h" />
+    <ClInclude Include="Public\Assets\AssetPayloads.h" />
+    <ClInclude Include="Public\Assets\AssetRegistry.h" />
+    <ClInclude Include="Public\Assets\AssetImporter.h" />
+    <ClInclude Include="Public\Assets\AssetCooker.h" />
+    <ClInclude Include="Public\Assets\AssetMesh.h" />
     <ClInclude Include="Public\GameplayTags\GameplayTags.h" />
     <ClInclude Include="Public\GameFramework\Pawn.h" />
     <ClInclude Include="Public\GameFramework\Character.h" />
@@ -85,6 +91,12 @@
     <ClCompile Include="Private\Components\RenderComponents.cpp" />
     <ClCompile Include="Private\Delegates\DynamicDelegate.cpp" />
     <ClCompile Include="Private\TimerManager.cpp" />
+    <ClCompile Include="Private\Assets\Asset.cpp" />
+    <ClCompile Include="Private\Assets\AssetPayloads.cpp" />
+    <ClCompile Include="Private\Assets\AssetRegistry.cpp" />
+    <ClCompile Include="Private\Assets\AssetImporter.cpp" />
+    <ClCompile Include="Private\Assets\AssetCooker.cpp" />
+    <ClCompile Include="Private\Assets\AssetMesh.cpp" />
     <ClCompile Include="Private\GameplayTags\GameplayTags.cpp" />
     <ClCompile Include="Private\GameFramework\GameFramework.cpp" />
     <ClCompile Include="Private\GameFramework\Pawn.cpp" />

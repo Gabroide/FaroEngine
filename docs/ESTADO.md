@@ -3,23 +3,17 @@
 > Fuente de verdad entre sesiones; se actualiza al cerrar cada etapa. Máx. 150 líneas (resumir las antiguas).
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **08A**.
+Ninguna en curso. Siguiente: **09B** (ver `docs/etapas/`).
 
 ## Etapas completadas
-- **00–02B** — Solución, Core (tipos, memoria, matemáticas, cadenas, JSON, reflexión, VFS) y Plataforma (ventana, bucle, jobs, entrada).
-- **03A–03C** — Editor Win32: paneles, Comandos/atajos/paleta, anuncios, Preferencias, F1 contextual. Revisión a11y.
-- **04A–04C** — Renderer D3D11: shaders en caliente, glTF/OBJ, PBR, sombras, cielo, vistas, post-proceso accesible. Revisión a11y.
-- **05A–05C** — Framework: UObject+GC, mundo, actores, componentes, delegados, GameMode/Pawn/Character. Revisión a11y.
-- **06A–06C** — Viewport: selección por IDs, gizmos, edición por teclado, actores UIA, descripciones habladas, sonidos. Revisión a11y.
-- **07A–07B** — Detalles por reflexión; deshacer/rehacer de todo cambio y panel Historial (Ctrl+6). Revisión a11y.
-- **07C** — World Outliner: jerarquía, carpetas, renombrar (F2), ocultar (Ctrl+H), bloquear (Ctrl+L), cortar/pegar y
-  arrastrar para reparentar, selección múltiple sincronizada con el viewport; Detalles edita varios actores
-  («Valores múltiples»). Todo deshacible. Revisión a11y. 233 pruebas.
+- **00–03C** — Solución, Core, Plataforma y editor Win32 (paneles, Comandos/atajos/paleta, anuncios, Preferencias). Revisión a11y.
+- **04A–05C** — Renderer D3D11 (glTF/OBJ, PBR, sombras, post-proceso accesible) y framework (UObject+GC, mundo, actores, GameMode). Revisión a11y.
+- **06A–07C** — Viewport: selección por IDs, gizmos, edición por teclado, actores UIA, descripciones habladas, sonidos. Detalles por reflexión, deshacer/rehacer con panel Historial (Ctrl+6) y World Outliner con edición múltiple. Revisión a11y.
+- **08A–08B** — Assets con GUID y dependencias, importar/reimportar (Ctrl+Mayús+O/U/J), Content Browser, colocar en el nivel y cocinado. Revisión a11y.
+- **09A** — Physics: formas, BVH dinámico, GJK/EPA con puntos de contacto, rayos, barridos y solapes. Sin interfaz. 270 pruebas.
 
 ## Archivos clave por módulo
-- Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes, rutas `Binaries/` e `Intermediate/`), `.editorconfig`.
-- ThirdParty: `ThirdParty.vcxproj` (lib, sin avisos), `cgltf/cgltf.h`, `stb/stb_image.h`, `ThirdPartyImpl_*.c`.
-- Cada biblioteca: `Modulo/Modulo.vcxproj`, `Modulo/Public/ModuloModule.h`, `Modulo/Private/ModuloModule.cpp`.
+- Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes), `.editorconfig`. ThirdParty: `cgltf/`, `stb/`, `ThirdPartyImpl_*.c`.
 - Core/Public: `FaroBuild.h`, `CoreTypes.h`, `Assert.h`, `Log.h`, `Memory.h`, `LinearAllocator.h`, `PoolAllocator.h`,
   `Math/*.h` (`FaroMath.h`), `Paths.h`, `String/{FaroString,Name,Text,TextLocalization}.h`, `Json/Json.h`,
   `Reflection/*.h`, `Containers/Array.h`, `Serialization/Serialization.h` (+`MemoryArchive.h`),
@@ -37,8 +31,7 @@ Ninguna en curso. Siguiente: **08A**.
   `Material.h`, `Camera.h`, `StaticMesh.h`, `MeshScene.h`, `Lighting.h`, `ShadowMap.h`, `ColorVision.h`,
   `PostProcess.h`. Shaders `Content/Shaders/{Basic,MeshPBR,ShadowDepth,Sky,PostProcess}.hlsl` →
   `Binaries/<p>/<c>/Shaders/<Nombre>_VS.cso`/`_PS.cso` (bloque `CustomBuild` en `Renderer.vcxproj`; copiarlo).
-- Content/Meshes: `Muestra.gltf/.bin`, `Muestra_Torre.png` (generados por `tools/generar_muestra_gltf.py`).
-- AccessibilityKit/Public: `AccessibleWindowRoot.h`, `AccessibleScene.h`, `Accessible{Splitter,Expander,Controls}.h`, `Announcer.h`.
+- Content/Meshes: `Muestra.gltf/.bin`, `Muestra_Torre.png` (generados por `tools/generar_muestra_gltf.py`). AccessibilityKit/Public: `AccessibleWindowRoot.h`, `AccessibleScene.h`, `Accessible{Splitter,Expander,Controls}.h`, `Announcer.h`.
 - Content: `Localization/es.json`, `en.json` (espacios `Plataforma`, `Editor`, `Accesibilidad`, `Renderer`, `Runtime`…).
 - Editor/Private/Viewport (06A–06C, puros, también en Tests): `ViewportView.h`, `Gizmo`, `EditorWorld`, `KeyboardEdit`,
   `SceneDescription`. AccessibilityKit `AccessibleScene.h`; Audio `AudioCues.h` (XAudio2, provisional hasta 10).
@@ -46,6 +39,11 @@ Ninguna en curso. Siguiente: **08A**.
 - Editor/Private/Details (07A, puros, también en Tests): `DetailsModel`, `ColorText`. Engine/Public `PropertyUnits.h`.
 - Editor/Private/Transactions (07B, puros, también en Tests): `ActorSnapshot`, `TransactionHistory`.
   Editor/Private/Outliner (07C, puro, también en Tests): `OutlinerModel`; panel en `Panels/OutlinerPanel.cpp`.
+- Assets (08A): Core `Guid.h`; Audio `SoundData.h`; Engine/Public `Assets/{Asset,AssetPayloads,AssetRegistry,AssetImporter}.h`;
+  Editor/Private `EditorAssets.cpp` (órdenes, vigilancia, anuncios), `Dialogs/ImportDialog`; Tests `AssetTests.cpp`.
+- Content Browser (08B): Engine/Public `Assets/{AssetCooker,AssetMesh}.h`; Editor/Private `Content/{ContentModel,AssetThumbnail,ContentShell}`
+  (el modelo, puro, también en Tests), `Panels/ContentBrowserPanel.cpp`, `Dialogs/NameDialog`; Tests `ContentTests.cpp`.
+- Physics (09A): Public `{Aabb,CollisionShape,DynamicBvh,Collision,CollisionWorld}.h`; Private `Gjk`, `ConvexHull`, `PhysicsMath.h` (`double`); Tests `CollisionTests.cpp`.
 - Editor/Private: `EditorMain.cpp` (bucle `PeekMessage` + `Tick` + `MsgWaitForMultipleObjectsEx`), `EditorContext.h`,
   `EditorMainWindow.h/.cpp` (`Tick`), `Layout/EditorLayout`, `Panels/EditorPanel` (virtual `Tick(dt)` → espera en ms),
   `Panels/{Viewport,Outliner,Details,ContentBrowser,OutputLog,History}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`,
@@ -67,45 +65,40 @@ Ninguna en curso. Siguiente: **08A**.
 - Renderer (`Faro::Renderer`): `TComPtr<T>`, `FRenderDevice` (`OnDeviceLost/Restored`), `FGpuBuffer`, `FTexture2D`, `FSampler`,
   `FRenderTarget`, `FPipelineState`, `FSwapChain`, `FShaderLibrary`, `FDemoScene`, `FSceneViewport`, `FTextureData`, `FMeshData`/`ImportMesh`, `FMaterial[Instance]`, `FCamera`/`FOrbitCamera`, `FStaticMesh`,
   `FMeshScene`, `FSceneLighting`/`PackLighting`, `FShadowMap`, `FPostProcess`, `EViewPreset`, `FSceneStyle`. Ver ARQUITECTURA.md.
-- Engine 05A: `UObject` (`IsA`, `AddToRoot`, `MarkPendingKill`, `AddReferencedObjects`), `NewObject<T>`, `Cast<T>`,
-  `IsValid`, `FGarbageCollector::Collect`, `TWeakObjectPtr<T>`; `UWorld` (`CreateWorld/DestroyWorld`, `BeginPlay`, `Tick`,
-  `SpawnActor[Deferred]<T>`, `FinishSpawning`, subniveles, `SaveLevelToJson/File`, `LoadLevelFromJson`), `ULevel`, `AActor`.
-- Engine 05B: `UActorComponent`, `USceneComponent` (`SetRelative*/SetWorld*`, `AttachToComponent`, `GetSocketTransform`),
-  `AActor::CreateDefaultSubobject<T>/AddComponent/SetRootComponent/FindComponentByClass`; `GatherWorldRenderScene`;
-  `USpringArmComponent::SetReduceMotion`; `TDynamicDelegate`; `FTimerManager` (`UWorld::GetTimerManager`); `FGameplayTag`.
-  Core: `TDelegate<R(Args...)>`, `TMulticastDelegate::AddRaw/RemoveAll`, `FARO_ACCESSIBILITY`, `UStruct::GetDescription`.
-- Engine 05C: `UWorld::SetGameModeClass/GetAuthGameMode/GetFirstPlayerController`; `AGameModeBase`, `APlayerStart`, `AGameStateBase`,
-  `APlayerState`, `AController` (`Possess`), `APlayerController` (`SetInputMapper`), `AHUD::BuildLines`, `APawn` (`AddMovementInput`),
-  `ACharacter` (`Jump`, `Crouch`), `UCharacterMovementComponent` (eventos), `AActor::IsTransient`; `FMeshScene::SetInstances`.
+- Engine 05A–05C: `UObject`, `NewObject<T>`, `Cast<T>`, `IsValid`, `FGarbageCollector`, `TWeakObjectPtr<T>`; `UWorld` (`SpawnActor<T>`,
+  `SaveLevelToJson`…), `ULevel`, `AActor`, componentes, `TDynamicDelegate`, `FTimerManager`, `FGameplayTag`; `AGameModeBase`,
+  `APlayerController`, `AHUD`, `APawn`, `ACharacter`, `UCharacterMovementComponent`. Core: `TDelegate`, `FARO_ACCESSIBILITY`.
 - 06A: `FOverlayRenderer`, `FPickingPass::Pick`, `FSceneViewport::SetOverlay/PickInstances`; `FViewportView`, `HitTestGizmo`, `FGizmoDrag`, `ApplyGizmoDelta`, `BuildGizmoGeometry`, `SnapValue`; `FEditorWorld`,
   `FEditorSelection`; contexto `ViewportEdit/CanViewportEdit/IsViewportEditChecked/IsViewportCapturingInput` (`EViewportEditAction`).
-- Editor 06B: `SortForTraversal/StepTraversal`, `FilterActorsByName`, `FNudgeSteps/ApplyNudge`, `FWorldBox`, `ComputeFloor/
-  SurfaceOffset`, `TryParse/FormatEditorNumber`, `Describe*To`; `FEditorWorld::Duplicate/Group/UngroupActors`, `ExpandToGroups`.
-- Editor 06C: `FAccessibleScene` + `ISceneItemSource`; `FSceneCamera`, `FSceneActorInfo`, `Describe{Offset,Distance,Scene,
-  SelectionDetails,OverlapChange}`, `BoxesOverlap`, `ComputeSpatialCue`; `Audio::FAudioCues`; prefs `bViewport*Sound`.
+- Editor 06B–06C: funciones puras de `KeyboardEdit.h` y `SceneDescription.h`; `FAccessibleScene` + `ISceneItemSource`; `Audio::FAudioCues`.
 - Editor 07A: `FDetailsModel` (`SetActor`, `SetFromText/Bool/Choice/Color`, `StepNumber`, `ResetToDefault`, `Filter`), `RunColorDialog`,
   `RunAssetPickerDialog`, `FAccessibleExpander`, `FEditorPanel::HandleEscape/OnPaint`; contexto `GetSelectedActors/OnActorEdited/
   DetailsAction`. `UObject::PostEditChangeProperty` (tras escribir por reflexión), `FPropertyMeta::AssetExtensions`.
 - Editor 07B: `FTransactionHistory` (`Begin/End/Cancel`, `Undo/Redo/GoTo`, `GetRevision`), `FScopedTransaction`, `MakeChangeLabel`,
   `FEditorPanel::OwnsTextUndo`, `FCommandInfo::{Subject,DisabledText}`, `ULevel::SortActors`; contexto `History/GoToHistory/
   CommitPendingEdits/bInputRepeat`. Todo cambio nuevo del nivel debe ir dentro de un `FScopedTransaction`.
-- Editor 07C: `FOutlinerModel` (`Build`, `Rename`, `CreateFolder`, `Move`, `WhyCannotMove`, `Delete`, `SetHidden/SetLocked`,
-  `WhyLocked`), `FOutlinerRef`; `AActor::{ActorLabel,FolderPath,bHiddenInEditor,bLockedInEditor}`, `GetActorLabel`,
-  `IsHiddenInEditor`, `GetAttachParentActor/GetAttachedActors/IsAttachedToActor`; `FPropertyMeta::HideInDetails`;
-  `FEditorWorld::{GetVisibleActors,GetTopmost,GetFolders}`; `FDetailsModel::{SetActors,IsMixed,IsLocked}`; contexto
-  `World/SelectActors/OutlinerAction/CanOutlinerAction/IsOutlinerChecked`.
+- Editor 07C: `FOutlinerModel`, `FOutlinerRef`; `AActor::{ActorLabel,FolderPath,bHiddenInEditor,bLockedInEditor}`; `FPropertyMeta::HideInDetails`;
+  `FEditorWorld::{GetVisibleActors,GetTopmost,GetFolders}`; contexto `World/SelectActors/OutlinerAction`.
+- 08A: `FGuid`, `FormatText` (ahora en Core, `Text.h`), `FVirtualFileSystem::{MakeVirtual,GetMountPoints}`; `FAsset`, `Save/LoadAsset`,
+  `Read/Write{Mesh,Material,Texture,Sound}Payload`, `FAssetRegistry` (`Scan`, `Find`, `GetDependencies`, `GetReferencers`),
+  `FAssetImporter` (`Import`, `Reimport`), `FAssetSourceMonitor`, `Audio::FSoundData`; editor `NotifyWhenReady` (anuncio tras
+  volver el foco), `Theme::{PaintDialogFocus,UpdateDialogFocus}` (marco de foco en diálogos).
+- 08B: `FAssetRegistry::{MoveAsset,MoveFolder,DeleteAsset,DeleteFolder,GetFolders,FindByReference}`, `CookAssets`, `FCookedAssets`;
+  `FMeshScene::{AddMesh,FindMesh}` y malla por elemento en `SetInstances`; `RunNameDialog`, `RunConfirmDialog`, `MoveToRecycleBin`; contexto
+  `Assets/PlaceAsset/ContentAction/OnAssetsChanged`. `Editor.exe --cocinar <carpeta>`; `Runtime.exe --contenido <carpeta> [--malla /Game/X]`.
+- 09A (`Faro::Physics`): `F{Sphere,Box,Capsule,ConvexHull,TriangleMesh}Shape::Create` (nullptr si no es válida), `FPose`, `Collide`, `Overlap`, `Raycast`,
+  `Sweep`, `FContactManifold`; `FCollisionWorld` (`AddBody/RemoveBody/SetPose`, `ComputeContacts`, `Raycast/Sweep{Single,All}`, `OverlapAll`), `FCollisionFilter`.
 - Editor (privado): `FEditorLayout`, `FEditorPanel` (`Tick`), `FEditorContext` (`Announce`, `bViewportAnimationPaused`,
   `ViewportCamera(EViewportCameraAction)`, `HasViewportCamera`, `IsViewportOrthographic`, `IsViewportViewActive`,
   `Preferences`, `SavePreferences`, `RedrawViewport`, `DescribeViewportPerformance`),
-  `FormatText`, `FKeyChord`, `FCommandInfo`, `FCommandRegistry`, `RunCommandPalette`, `ShowTextViewer`,
+  `FKeyChord`, `FCommandInfo`, `FCommandRegistry`, `RunCommandPalette`, `ShowTextViewer`,
   `FEditorPreferences`, `Theme::` (`GetColor`, `ShouldReduceMotion`, `DrawFocusFrame`…), `RunPreferencesDialog`.
 
 ## Decisiones de diseño
 - Toolset v145, SDK 10.0; bibliotecas estáticas, GUID fijos; `Faro.props` tras `Microsoft.Cpp.props`; solo
   `Public/` de dependencias declaradas. `/utf-8`, `/Zc:preprocessor`, `UNICODE`, avisos como errores también al enlazar.
-- Checks en Debug/Development; memoria rastreada solo en Debug. Ejes X delante, Y derecha, Z arriba; cm; grados; matrices por filas. UTF-8 (UTF-16 solo en la frontera Win32); idioma "es".
+- Ejes X delante, Y derecha, Z arriba; cm; grados; matrices por filas. UTF-8 (UTF-16 solo en la frontera Win32); idioma "es".
 - Reflexión por `__COUNTER__` + sobrecargas `FaroMember(TMemberIndex<N>)`. Serialización: enums por nombre.
-- Rutas virtuales UTF-8 que empiezan por el punto de montaje; se rechazan `..` y `:`.
 - Job system: cola única con mutex; paso fijo 60 Hz. Platform no depende de AccessibilityKit (`FWindow::SetMessageHook`). Entrada: dispositivos en Platform, Input Mapping en Engine; Raw Input sin `RIDEV_NOLEGACY`.
 - Editor: bucle `PreTranslateMessage` → `IsDialogMessageW` → despacho → `TrackFocus`; orden Z = orden de Tab;
   comandos con id Win32 41000 + índice; atajos JSON invariantes; anuncios: decisión pura (`FAnnouncer::Process`)
@@ -127,23 +120,30 @@ Ninguna en curso. Siguiente: **08A**.
 - Outliner (07C): modelo puro + TreeView nativo con selección múltiple propia (TVIS_SELECTED) y estados escritos en el
   texto; nombre visible (`ActorLabel`) distinto de la identidad (`GetName`), sin repetir; al eliminar un padre los hijos
   quedan en la raíz sin moverse; enganches restaurados tras recrear; mover varios = solo los de arriba (`GetTopmost`).
+- Assets (08A): git guarda el JSON y el binario se regenera (si difieren manda el texto más reciente); identidad por GUID y origen por
+  archivo + pieza; todo en memoria antes de escribir; vigilancia por consulta cada 1,5 s; `/Game` provisional en `Content/Game`.
+- Content Browser (08B): modelo puro + controles nativos; `MeshPath` = ruta virtual con `.fasset`; renombrar conserva el GUID, actualiza los
+  actores fuera del historial y recuerda rutas antiguas en la sesión; eliminar va a la Papelera; colecciones por GUID en `Saved/Config`.
+- Colisiones (09A): forma = núcleo + radio, escala al crearla; normal de A a B y separación negativa = penetración; malla = superficie de dos caras; barrido por avance conservador.
 
 ## Deuda técnica / pendientes
-- El registro usa `std::string` internamente. `FARO_IMPLEMENT_*` en una `.lib` no se ejecuta si nadie usa ese `.obj`.
-- Reflexión sin GC; structs/listas no son parámetro de funciones reflejadas. Serialización sin polimorfismo.
-- `/Game` sin montar; `TArray` fuera de `FMemory`; ningún exe escribe registro; `FTransform` no uniforme inexacto; nada seguro entre hilos.
+- El registro usa `std::string` internamente. `FARO_IMPLEMENT_*` en una `.lib` no se ejecuta si nadie usa ese `.obj`. Reflexión sin GC; structs/listas no son parámetro de funciones reflejadas. Serialización sin polimorfismo. `TArray` fuera de `FMemory`; ningún exe escribe registro; `FTransform` no uniforme inexacto; nada seguro entre hilos.
 - Runtime: franja en GDI que se recorta; F2-F11 no son Comandos; sin `FAnnouncer`; textos antiguos sin `FText`.
 - Entrada: sin UI de remapeo (12D); letras por VK; sin acordes. Editor (03A–03C): sin paneles flotantes; idioma no cambia en vivo; paleta/visor sin `WM_DPICHANGED`; esquema oscuro parcial.
-- Renderer (04A–04C): un dispositivo por viewport; sin sRGB/MSAA/skinning; cgltf con `fopen`; carga en hilo de UI; una luz con
-  sombra; luces y cielo sin UI. Bajas a11y: plurales, atajos de una letra, grupos excluyentes como casillas.
-- Framework (05A–05C): referencias entre actores no se guardan; GC sin incremental; sin colisión ni física (09); un jugador;
-  el Runtime dibuja todo con la muestra; «mirar con ratón» no se guarda; mnemónicos en inglés.
-- Viewport (06A–06C): mallas = la muestra; nivel y grupos en memoria; modos como casillas; un cursor; rejilla fija; Ctrl+T
+- Renderer (04A–04C): un dispositivo por viewport; sin sRGB/MSAA/skinning; cgltf con `fopen`; carga en hilo de UI; una luz con sombra; luces y cielo sin UI. Bajas a11y: plurales, atajos de una letra, grupos excluyentes como casillas.
+- Framework (05A–05C): referencias entre actores no se guardan; GC sin incremental; sin colisión ni física en actores (09B–09C); un jugador; el Runtime dibuja todo con la muestra; «mirar con ratón» no se guarda; mnemónicos en inglés.
+- Viewport (06A–06C): sin malla propia se dibuja la muestra; nivel y grupos en memoria; modos como casillas; un cursor; rejilla fija; Ctrl+T
   solo al principal; superficie por cajas; audio sin recuperación; plurales fijos; ayuda con atajos escritos a mano.
-- Detalles (07A–07C): la malla elegida no se dibuja; listas solo por el final; sin crear luces; con bloqueados no dice cuál.
+- Detalles (07A–07C): el selector de malla ofrece también `.fasset` que no son mallas; listas solo por el final; sin crear luces; con bloqueados no dice cuál.
 - Transacciones (07B): se pierden al cerrar; nombres no cambian de idioma en vivo. Esc choca entre «Quitar la selección» y
   «Volver al viewport» (aviso al arrancar, anterior a 07B).
 - Outliner (07C): el JSON del nivel no guarda enganches entre actores ni carpetas vacías; elegir en el árbol no arrastra al
   grupo; sin Mayús+Re Pág/Av Pág; el destino del arrastre solo en la barra de estado.
-- Pendiente (03A–07C): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
+- Assets (08A): importa en el hilo de UI, sin progreso ni cancelar; el diálogo no propone la carpeta del Content Browser; nombres
+  repetidos llevan `_2`. Bajas a11y: ImportDialog sin medir la introducción, sin desplazamiento ni `WM_DPICHANGED`; aviso de assets pisa al de
+  atajos en la barra; «Reimportar automáticamente» sin atajo; silencio si falla el selector; marco de foco solo en ImportDialog.
+- Content Browser (08B): mover y eliminar no se deshacen; cocinar bloquea la ventana; bajas a11y: letras de acceso repetidas en el menú
+  contextual, confirmación sin fuente del editor, NameDialog con error muy largo, `--contenido` sin texto en la ventana del Runtime.
+- Física (09A): sin componentes ni uso desde Engine; aristas internas de las mallas sin tratar (09B); malla contra malla sin profundidad; solo se barren convexas; envolvente O(n²).
+- Pendiente (03A–08B): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
   ver el giro con animaciones activadas (en el equipo de desarrollo están reducidas); 60 FPS con Ctrl+Mayús+R en GPU real.

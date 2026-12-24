@@ -40,11 +40,11 @@ namespace Faro::Renderer
         void Release() noexcept;
         [[nodiscard]] bool IsValid() const noexcept { return Program != nullptr && Constants.IsValid(); }
 
-        // Dibuja las instancias de Mesh (una por matriz de Worlds) con la vista-proyección dada en
+        // Dibuja Meshes[i] en Worlds[i] (misma longitud) con la vista-proyección dada en
         // un búfer de Width × Height y devuelve, sin repetir y en orden creciente, los índices de
         // las instancias visibles dentro de Rect (recortado a la vista). false si algo falla.
-        bool Pick(ID3D11Device* Device, ID3D11DeviceContext* Context, const FStaticMesh& Mesh, const TArray<FMatrix44>& Worlds,
-                  const FMatrix44& ViewProjection, uint32 Width, uint32 Height, FPickRect Rect, TArray<uint32>& OutIndices);
+        bool Pick(ID3D11Device* Device, ID3D11DeviceContext* Context, const TArray<const FStaticMesh*>& Meshes,
+                  const TArray<FMatrix44>& Worlds, const FMatrix44& ViewProjection, uint32 Width, uint32 Height, FPickRect Rect, TArray<uint32>& OutIndices);
 
     private:
         bool EnsureTargets(ID3D11Device* Device, uint32 Width, uint32 Height);

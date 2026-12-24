@@ -22,6 +22,9 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
 
 #include "Camera.h"
 #include "Containers/Array.h"
@@ -88,7 +91,24 @@ namespace Faro::Renderer
         void ClearExternalView() noexcept { bExternalView = false; }
         [[nodiscard]] bool HasExternalView() const noexcept { return bExternalView; }
         // Vacía: la malla única en su plataforma giratoria (comportamiento de 04B).
-        void SetInstances(TArray<FMatrix44> InInstances) { Instances = std::move(InInstances); }
+        // Meshes (08B): qué malla dibuja cada copia, en el mismo orden; nulo o sin elemento = la principal.
+        void SetInstances(TArray<FMatrix44> InInstances, TArray<const FStaticMesh*> Meshes = {})
+        {
+            Instances = std::move(InInstances);
+            InstanceMeshes = std::move(Meshes);
+        }
+        [[nodiscard]] const FStaticMesh& GetInstanceMesh(size_t Index) const noexcept
+        {
+            const FStaticMesh* const Own = Index < InstanceMeshes.size() ? InstanceMeshes[Index] : nullptr;
+            return Own != nullptr && Own->IsGpuReady() ? *Own : Mesh;
+        }
+
+        // --- Más mallas (08B) ----------------------------------------------------------------------
+        // La escena es su dueña: las resube tras perder el dispositivo. Key la elige quien las añade (la
+        // ruta). Añadir con una clave repetida sustituye la anterior. Los punteros valen hasta quitarla.
+        const FStaticMesh* AddMesh(const std::string& Key, FMeshData&& Data, FString& OutError);
+        [[nodiscard]] const FStaticMesh* FindMesh(const std::string& Key) const;
+        void RemoveMesh(const std::string& Key);
         [[nodiscard]] const TArray<FMatrix44>& GetInstances() const noexcept { return Instances; }
         // true (editor, 06A): solo se dibujan las instancias; sin ninguna, no hay malla (nivel
         // vacío) en lugar de volver a la plataforma giratoria.
@@ -107,7 +127,7 @@ namespace Faro::Renderer
         [[nodiscard]] float GetShadowRadius() const noexcept;
         void RenderShadow(ID3D11DeviceContext* Context, const TArray<FMatrix44>& Worlds, const FMatrix44& ShadowMatrix);
         void RenderSky(ID3D11DeviceContext* Context, float Aspect);
-        void BindMeshBuffers(ID3D11DeviceContext* Context);
+        static void BindMeshBuffers(ID3D11DeviceContext* Context, const FStaticMesh& Drawn);
 
         FStaticMesh Mesh;
         FMaterial BaseMaterial;
@@ -136,6 +156,9 @@ namespace Faro::Renderer
         FVector3 ExternalFocus;
         float ExternalFocusRadius = 0.0f;
         TArray<FMatrix44> Instances;
+        TArray<const FStaticMesh*> InstanceMeshes;
+        std::map<std::string, std::unique_ptr<FStaticMesh>> ExtraMeshes;
+        ID3D11Device* GpuDevice = nullptr; // nulo mientras no hay recursos de GPU
         bool bInstancesOnly = false;
         FVector3 ShadowFocusCenter;
         float ShadowFocusRadius = 0.0f;

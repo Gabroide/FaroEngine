@@ -82,6 +82,11 @@ namespace Faro::Editor
         FARO_PROPERTY("Viewport", bool, bViewportOverlapSound) = false; // aviso grave de solape
         FARO_PROPERTY("Viewport", bool, bViewportSpatialSound) = false; // dónde está la selección
 
+        // Assets (08A): reimportar solo cuando otro programa cambia un archivo de origen.
+        FARO_PROPERTY("Assets", bool, bAutoReimport) = true;
+        // Content Browser (08B): cuadrícula con miniaturas en vez de lista con columnas.
+        FARO_PROPERTY("Assets", bool, bContentGrid) = false;
+
         // Lleva los valores a sus límites (un archivo editado a mano puede traer cualquier cosa).
         // Devuelve true si cambió algo.
         bool Sanitize();

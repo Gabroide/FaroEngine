@@ -9,9 +9,12 @@
 
 #include <format>
 #include <functional>
+#include <optional>
 
 #include "Announcer.h"
 #include "Containers/Array.h"
+#include "Delegate.h"
+#include "Guid.h"
 #include "Log.h"
 #include "String/FaroString.h"
 #include "String/Text.h"
@@ -21,6 +24,7 @@ FARO_DECLARE_LOG_CATEGORY(LogEditor);
 namespace Faro
 {
     class AActor;
+    class FAssetRegistry;
 }
 
 namespace Faro::Editor
@@ -138,6 +142,25 @@ namespace Faro::Editor
         Delete,
     };
 
+    // Órdenes del Content Browser (08B). Actúan sobre lo elegido en su lista o en su árbol.
+    enum class EContentAction : uint8
+    {
+        Place,
+        Rename,
+        Move,
+        Delete,
+        NewFolder,
+        FindReferences,
+        Search,
+        SelectAll,
+        ToggleGrid,
+        ParentFolder,
+        AddToCollection,
+        RemoveFromCollection,
+        DeleteCollection,
+        Reimport,
+    };
+
     struct FEditorContext
     {
         HFONT Font = nullptr;
@@ -198,6 +221,24 @@ namespace Faro::Editor
         std::function<void(EOutlinerAction Action)> OutlinerAction;
         std::function<bool(EOutlinerAction Action)> CanOutlinerAction;
         std::function<bool(EOutlinerAction Action)> IsOutlinerChecked;
+        // --- Assets (08B) ---------------------------------------------------------------------
+        FAssetRegistry* Assets = nullptr;
+        // Tras importar, mover, borrar o volver a leer assets: lo reciben la vista 3D y el Content Browser.
+        TMulticastDelegate<> OnAssetsChanged;
+        // Crea un actor con esa malla y lo anuncia. Screen: dónde se ha soltado con el ratón; sin él,
+        // delante de la cámara. Lo instala el viewport.
+        std::function<void(const FGuid& Asset, std::optional<POINT> Screen)> PlaceAsset;
+        std::function<bool(POINT Screen)> IsOverViewport;
+        // Las instala el Content Browser.
+        std::function<void(EContentAction Action)> ContentAction;
+        std::function<bool(EContentAction Action)> CanContentAction;
+        std::function<bool()> IsContentGrid;
+        // Muestra el asset en el Content Browser, elegido.
+        std::function<void(const FGuid& Asset)> ShowAsset;
+        // El resultado de una orden que ha abierto un diálogo: espera a que el foco se asiente.
+        std::function<void(const AccessibilityKit::FAnnounceRequest& Request)> NotifyWhenReady;
+        // Reimporta un asset con sus opciones guardadas y anuncia el resultado.
+        std::function<void(const FGuid& Asset)> ReimportAsset;
         // Muestra el texto en la barra de estado y, si bAnnounce, lo anuncia por UIA con
         // importancia normal (se dice salvo con verbosidad mínima; siempre queda en el historial).
         std::function<void(const FString& Text, bool bAnnounce)> SetStatus;
@@ -206,20 +247,4 @@ namespace Faro::Editor
 
         [[nodiscard]] int Px(float Dip) const { return static_cast<int>(Dip * DpiScale + 0.5f); }
     };
-
-    // Formatea un texto traducido con marcadores {} (std::format). Si una traducción trae
-    // marcadores incorrectos, se devuelve el texto sin formatear en vez de lanzar una excepción.
-    template <typename... TArgs>
-    [[nodiscard]] FString FormatText(const FText& Pattern, const TArgs&... Args)
-    {
-        const FString PatternText = Pattern.ToString();
-        try
-        {
-            return FString(std::vformat(PatternText.View(), std::make_format_args(Args...)));
-        }
-        catch (const std::format_error&)
-        {
-            return PatternText;
-        }
-    }
 }

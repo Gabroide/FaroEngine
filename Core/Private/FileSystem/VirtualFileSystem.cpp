@@ -85,7 +85,8 @@ namespace Faro
             return false;
         }
         Unmount(Name);
-        Mounts.push_back(FMount{FString(Name), Directory});
+        const std::string_view Display = MountPoint.front() == '/' || MountPoint.front() == '\\' ? MountPoint.substr(1) : MountPoint;
+        Mounts.push_back(FMount{FString(Name), FString(Display), Directory});
         FARO_LOG(LogCore, Log, "Montado /{} en {}.", Name, FString::FromWide(Directory.wstring()));
         return true;
     }
@@ -162,6 +163,51 @@ namespace Faro
             Result /= ToPath(Segment);
         }
         return Result;
+    }
+
+    std::vector<FString> FVirtualFileSystem::GetMountPoints() const
+    {
+        std::vector<FString> Result;
+        for (const FMount& Mount : Mounts)
+        {
+            Result.push_back(FString("/" + Mount.DisplayName.ToStdString()));
+        }
+        return Result;
+    }
+
+    std::optional<FString> FVirtualFileSystem::MakeVirtual(const std::filesystem::path& RealPath) const
+    {
+        const auto Normalize = [](const std::filesystem::path& Path)
+        {
+            // weakly_canonical resuelve "..", enlaces y mayúsculas aunque el final no exista todavía.
+            std::error_code Error;
+            const std::filesystem::path Result = std::filesystem::weakly_canonical(Path, Error);
+            return Error ? Path.lexically_normal() : Result;
+        };
+        const std::filesystem::path Real = Normalize(RealPath);
+        std::optional<FString> Best;
+        size_t BestLength = 0;
+        for (const FMount& Mount : Mounts)
+        {
+            const std::filesystem::path Directory = Normalize(Mount.Directory);
+            const std::filesystem::path Relative = Real.lexically_relative(Directory);
+            if (Relative.empty() || *Relative.begin() == L"..")
+            {
+                continue;
+            }
+            const size_t Length = Directory.native().size();
+            if (!Best.has_value() || Length > BestLength)
+            {
+                std::string Path = "/" + Mount.DisplayName.ToStdString();
+                if (Relative != L".")
+                {
+                    Path += "/" + FString::FromWide(Relative.generic_wstring()).ToStdString();
+                }
+                Best = FString(std::move(Path));
+                BestLength = Length;
+            }
+        }
+        return Best;
     }
 
     bool FVirtualFileSystem::Exists(std::string_view VirtualPath) const

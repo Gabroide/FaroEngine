@@ -65,6 +65,8 @@
     <ClCompile Include="..\Editor\Private\Transactions\TransactionHistory.cpp" />
     <ClCompile Include="Private\TransactionTests.cpp" />
     <ClCompile Include="Private\OutlinerTests.cpp" />
+    <ClCompile Include="..\Editor\Private\Content\ContentModel.cpp" />
+    <ClCompile Include="Private\ContentTests.cpp" />
     <ClCompile Include="Private\SceneDescriptionTests.cpp" />
     <ClCompile Include="Private\AccessibleSceneTests.cpp" />
     <ClCompile Include="..\Editor\Private\Commands\EditorCommands.cpp" />
@@ -79,6 +81,7 @@
     <ClCompile Include="Private\MathTests.cpp" />
     <ClCompile Include="Private\MemoryTests.cpp" />
     <ClCompile Include="Private\MeshTests.cpp" />
+    <ClCompile Include="Private\AssetTests.cpp" />
     <ClCompile Include="Private\LightingTests.cpp" />
     <ClCompile Include="Private\ObjectTests.cpp" />
     <ClCompile Include="Private\ReflectionTests.cpp" />
@@ -89,6 +92,7 @@
     <ClCompile Include="Private\TextTests.cpp" />
     <ClCompile Include="Private\TimeTests.cpp" />
     <ClCompile Include="Private\WorldTests.cpp" />
+    <ClCompile Include="Private\CollisionTests.cpp" />
     <ClCompile Include="Private\ComponentTests.cpp" />
     <ClCompile Include="Private\GameFrameworkTests.cpp" />
     <ClCompile Include="Private\DelegateTests.cpp" />

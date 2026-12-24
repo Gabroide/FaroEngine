@@ -177,10 +177,17 @@ namespace Faro::Editor
     {
         Context.Layout = &Layout;
         Context.LogSink = &LogSink;
+        Context.Assets = &Assets;
         Context.Preferences = &Preferences;
         Context.SavePreferences = [this] { SavePreferences(); };
         Context.SetStatus = [this](const FString& Text, bool bAnnounce) { SetStatus(Text, bAnnounce); };
         Context.Announce = [this](const AccessibilityKit::FAnnounceRequest& Request) { Notify(Request); };
+        Context.NotifyWhenReady = [this](const AccessibilityKit::FAnnounceRequest& Request) { NotifyWhenReady(Request); };
+        Context.ReimportAsset = [this](const FGuid& Asset)
+        {
+            ReimportAll({Asset}, FARO_TEXT("Editor", "ReimportadoUno", "Reimportado {}."),
+                        FARO_TEXT("Editor", "ReimportadoVarios", "{} assets reimportados."), true);
+        };
     }
 
     FEditorMainWindow::~FEditorMainWindow()
@@ -279,6 +286,7 @@ namespace Faro::Editor
                     .Importance = AccessibilityKit::EAnnounceImportance::Essential,
                     .Cue = AccessibilityKit::EAnnounceCue::Warning});
         }
+        ScanAssets();
         FARO_LOG(LogEditor, Log, "Editor iniciado con {} paneles.", EditorPanelCount);
         return true;
     }
@@ -1095,6 +1103,13 @@ namespace Faro::Editor
             return true;
         }
 
+        // Arrastre dentro de un panel (08B), también con Ctrl o Mayús aún pulsados de haber elegido varios.
+        if (Message.message == WM_KEYDOWN && std::ranges::any_of(Panels, [&Message](const auto& Panel)
+                                                                 { return Panel && Panel->HandleDragKey(static_cast<UINT>(Message.wParam)); }))
+        {
+            return true;
+        }
+
         // Esc en un panel que tiene algo que cancelar (07A: lo escrito en un campo de Detalles).
         if (Message.message == WM_KEYDOWN && Message.wParam == VK_ESCAPE && !bShift && !bControl &&
             !ShouldLeaveKeyToControl({VK_ESCAPE, 0}, Message.hwnd))
@@ -1153,7 +1168,9 @@ namespace Faro::Editor
         LastTickSeconds = Now;
         if (Hwnd == nullptr || IsIconic(Hwnd))
         {
-            return INFINITE; // minimizada: no se dibuja nada; WM_SIZE despertará el bucle
+            // Minimizada no se dibuja nada (WM_SIZE despertará el bucle), pero los archivos de origen se
+            // siguen vigilando: es cuando se trabaja en el otro programa. Lo que pase se dirá al volver.
+            return Hwnd == nullptr ? INFINITE : std::min(TickAssets(Now), FlushPendingNotices(Now));
         }
         DWORD Wait = INFINITE;
         // Guardado diferido de las preferencias (modos visuales del viewport, 04C): mantener
@@ -1170,6 +1187,8 @@ namespace Faro::Editor
                 Wait = static_cast<DWORD>((PendingPreferencesSaveAt - Now) * 1000.0) + 1;
             }
         }
+        Wait = std::min(Wait, TickAssets(Now));
+        Wait = std::min(Wait, FlushPendingNotices(Now));
         for (const std::unique_ptr<FEditorPanel>& Panel : Panels)
         {
             if (Panel != nullptr)
@@ -1386,6 +1405,7 @@ namespace Faro::Editor
                    : Owner->GetId() == EEditorPanelId::Details ? "Details"
                    : Owner->GetId() == EEditorPanelId::History ? "History"
                    : Owner->GetId() == EEditorPanelId::Outliner ? "Outliner"
+                   : Owner->GetId() == EEditorPanelId::ContentBrowser ? "ContentBrowser"
                                                                : "Panel";
             if (bKeyboard)
             {
@@ -1394,7 +1414,7 @@ namespace Faro::Editor
                 Screen = {Rect.left + Context.Px(8.0f), Rect.top + Context.Px(8.0f)};
             }
         }
-        // Viewport, Detalles, Historial y World Outliner tienen su propio menú (sus órdenes y, al final, las del panel).
+        // Viewport, Detalles, Historial, World Outliner y Content Browser tienen su propio menú (sus órdenes y, al final, las del panel).
         ShowPopupMenu(Menu, Screen);
     }
 
