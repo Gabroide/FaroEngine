@@ -250,6 +250,10 @@ namespace Faro::Editor
         Sentences.push_back(Primary.Components.empty()
                                 ? FARO_TEXT("Editor", "DetalleSinComponentes", "Sin componentes.").ToString()
                                 : Fmt(FARO_TEXT("Editor", "DetalleComponentes", "Componentes: {}."), JoinWithAnd(Primary.Components)));
+        for (const FString& Collision : Primary.Collisions)
+        {
+            Sentences.push_back(FString::Printf("{}.", Collision));
+        }
         const TArray<FString> Overlaps = FindOverlappingNames(All, PrimaryIndex);
         Sentences.push_back(Overlaps.empty() ? FARO_TEXT("Editor", "DetalleSinSolapes", "No se solapa con ningún actor.").ToString()
                                              : Fmt(FARO_TEXT("Editor", "DetalleSolapes", "Se solapa con {}."), JoinWithAnd(Overlaps)));
@@ -268,8 +272,14 @@ namespace Faro::Editor
     FString DescribeActorForAccessibility(const FSceneActorInfo& Actor, const FSceneCamera& Camera)
     {
         const FVector3& Location = Actor.Transform.Translation;
-        return Fmt(FARO_TEXT("Editor", "AyudaActorUia", "{}. En X {}, Y {}, Z {} centímetros."), DescribeRelativeToCamera(Actor.Box, Camera),
-                   FormatEditorNumber(Location.X), FormatEditorNumber(Location.Y), FormatEditorNumber(Location.Z));
+        FString Text = Fmt(FARO_TEXT("Editor", "AyudaActorUia", "{}. En X {}, Y {}, Z {} centímetros."),
+                           DescribeRelativeToCamera(Actor.Box, Camera), FormatEditorNumber(Location.X), FormatEditorNumber(Location.Y),
+                           FormatEditorNumber(Location.Z));
+        for (const FString& Collision : Actor.Collisions)
+        {
+            Text = FString::Printf("{} {}.", Text, Collision);
+        }
+        return Text;
     }
 
     FString DescribeOverlapChange(const TArray<FString>& Before, const TArray<FString>& After)

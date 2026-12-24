@@ -3,6 +3,7 @@
 //
 // COMPONENTES que crea el constructor (los nombres son estables: se usan al guardar el nivel):
 //   Raiz (USceneComponent, en los pies)
+//    ├─ Capsula (UCapsuleComponent)       lo que choca; su base coincide con los pies
 //    ├─ Malla (UStaticMeshComponent)      escalada para medir StandingHeight (o CrouchedHeight)
 //    └─ BrazoCamara (USpringArmComponent) a la altura de los hombros; gira con la vista
 //         └─ Camara (UCameraComponent)    en el extremo del brazo
@@ -24,6 +25,7 @@ namespace Faro
     class USpringArmComponent;
     class UCameraComponent;
     class UCharacterMovementComponent;
+    class UCapsuleComponent;
 
     class ACharacter : public APawn
     {
@@ -40,6 +42,9 @@ namespace Faro
         FARO_PROPERTY("Personaje", float, CrouchedHeight,
                       .Units(PropertyUnits::Centimeters())
                       .Min(1).Tooltip(FARO_TEXT("Character", "CrouchedHeight.Tooltip", "Altura agachado, en centímetros."))) = 110.0f;
+        FARO_PROPERTY("Personaje", float, BodyRadius,
+                      .Units(PropertyUnits::Centimeters())
+                      .Min(1).Tooltip(FARO_TEXT("Character", "BodyRadius.Tooltip", "Radio del cuerpo al chocar, en centímetros."))) = 35.0f;
         // Altura de la malla sin escalar (la de Content/Meshes/Muestra.gltf mide 275 cm): con ella
         // se calcula la escala para que la malla mida StandingHeight.
         FARO_PROPERTY("Personaje", float, MeshNativeHeight,
@@ -56,6 +61,7 @@ namespace Faro
         [[nodiscard]] bool IsFalling() const;
         [[nodiscard]] float GetCurrentHeight() const noexcept;
 
+        [[nodiscard]] UCapsuleComponent* GetCapsule() const noexcept { return Capsule; }
         [[nodiscard]] UStaticMeshComponent* GetMesh() const noexcept { return Mesh; }
         [[nodiscard]] USpringArmComponent* GetCameraBoom() const noexcept { return CameraBoom; }
         [[nodiscard]] UCameraComponent* GetFollowCamera() const noexcept { return FollowCamera; }
@@ -63,7 +69,7 @@ namespace Faro
 
         [[nodiscard]] FVector3 GetVelocity() const override;
 
-        // Recoloca malla y brazo según la altura actual (la llaman el constructor, FinishSpawning
+        // Recoloca cápsula, malla y brazo según la altura actual (la llaman el constructor, FinishSpawning
         // a través de BeginPlay y el cambio de agachado). Pública por si se cambian las alturas.
         void UpdateBodyHeight();
 
@@ -75,6 +81,7 @@ namespace Faro
 
     private:
         USceneComponent* Root = nullptr;
+        UCapsuleComponent* Capsule = nullptr;
         UStaticMeshComponent* Mesh = nullptr;
         USpringArmComponent* CameraBoom = nullptr;
         UCameraComponent* FollowCamera = nullptr;

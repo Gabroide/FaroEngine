@@ -29,7 +29,8 @@
     "Rotación": "Rotation",
     "Saltar": "Jumping",
     "Suelo": "Ground",
-    "Organización": "Organization"
+    "Organización": "Organization",
+    "Sonar": "Sonar"
   },
   "Reflexion": {
     "TipoBool": "yes or no",
@@ -1132,7 +1133,37 @@
     "ColocarSinNivel": "Cannot place: the 3D view is not available.",
     "ColocarOcupado": "First finish the mouse gesture in the 3D view.",
     "HistColocar": "Place {}",
-    "ActorColocado": "Placed {} in the level, selected. {}"
+    "ActorColocado": "Placed {} in the level, selected. {}",
+    "ColisionBloquea": "blocks the player",
+    "ColisionDetecta": "detects the player without blocking",
+    "ColisionIgnora": "does not affect the player",
+    "ColisionCaja": "Box collision, {} by {} by {} centimeters, {}",
+    "ColisionEsfera": "Sphere collision, {} centimeters in radius, {}",
+    "ColisionCapsula": "Capsule collision, {} centimeters in radius and {} high, {}",
+    "ColisionNoValida": "Collision shape with invalid measurements: it will do nothing while playing",
+    "HistQuitarColision": "Remove collision from {}",
+    "HistAnadirColision": "Add collision to {}",
+    "ColisionQuitada": "Removed 1 collision shape.",
+    "ColisionesQuitadas": "Removed {} collision shapes.",
+    "ColisionFallo": "The collision could not be added.",
+    "ColisionAnadida": "Added to {}: {}.",
+    "ColisionOculta": "Collision outlines are hidden.",
+    "MenuColisiones": "Sho&w collision outlines",
+    "DescColisiones": "Shows or hides collision shapes: solid lines block the player, dashed lines only detect the player, and dotted lines do not affect the player.",
+    "ColisionesSi": "Collision outlines visible.",
+    "ColisionesNo": "Collision outlines hidden.",
+    "MenuColision": "Coll&ision",
+    "MenuColisionCaja": "Add &box",
+    "DescColisionCaja": "Adds to each selected actor a collision box the size of its mesh.",
+    "MenuColisionEsfera": "Add &sphere",
+    "DescColisionEsfera": "Adds to each selected actor a collision sphere as wide as the longest side of its mesh.",
+    "MenuColisionCapsula": "Add ca&psule",
+    "DescColisionCapsula": "Adds to each selected actor a vertical collision capsule around its mesh.",
+    "MenuColisionQuitar": "&Remove collision",
+    "DescColisionQuitar": "Removes the collision shapes from the selected actors, except one that is the main piece of its actor.",
+    "ColisionNadaQueQuitar": "The selection has no collision shapes that can be removed.",
+    "ColisionSinActor": "Select an actor first.",
+    "ColisionPrincipal": "The one that is the main piece of its actor is kept."
   },
   "Assets": {
     "AssetSinId": "the asset has no valid identifier.",
@@ -1263,12 +1294,13 @@
     "JuegoEnPausa": "Game and animation paused.",
     "JuegoReanudado": "Game and animation resumed.",
     "MenuPausarJuego": "&Pause or resume the game\tF5",
-    "EscenaJuego": "3D scene: third-person test level. The character is a small lighthouse; there are four beacons, large lighthouses, 10 meters away at the cardinal points.",
+    "EscenaJuego": "3D scene: third-person test level. The character is a small lighthouse; there are four beacons, large lighthouses, 10 meters away at the cardinal points. Between them, stairs with a platform and a ramp to the northeast, a wall to the southwest and a rest area to the southeast.",
     "CocinadoFallo": "Could not open the cooked content. {}",
     "CocinadoSinMallas": "The cooked content has no meshes.",
     "CocinadoSinMalla": "The cooked content does not have the mesh {}.",
     "CocinadoIlegible": "Mesh {} cannot be used. {}",
-    "CocinadoListo": "Cooked content: {} assets. The beacons use the mesh {}."
+    "CocinadoListo": "Cooked content: {} assets. The beacons use the mesh {}.",
+    "UltimoAviso": "Last message: {}"
   },
   "Actor": {
     "Location.Tooltip": "Position in centimeters.",
@@ -1336,7 +1368,9 @@
     "ACharacter": "character",
     "ACharacter.Description": "Pawn that walks, jumps, falls and crouches, with a third-person camera.",
     "UCharacterMovementComponent": "character movement",
-    "UCharacterMovementComponent.Description": "Makes a character walk, jump, fall and crouch on a flat ground (provisional, no physics)."
+    "UCharacterMovementComponent.Description": "Makes a character walk, jump, fall and crouch, with steps, ramps and walls.",
+    "USonarComponent": "sonar",
+    "USonarComponent.Description": "Measures how far walls, steps, ramps, drops and objects are, for playing without sight."
   },
   "Componente": {
     "BodyType.Tooltip": "Static does not move, kinematic is moved by the game and dynamic is moved by physics.",
@@ -1427,7 +1461,8 @@
   "Character": {
     "StandingHeight.Tooltip": "Standing height, in centimeters.",
     "CrouchedHeight.Tooltip": "Crouched height, in centimeters.",
-    "MeshNativeHeight.Tooltip": "Height of the unscaled mesh, in centimeters."
+    "MeshNativeHeight.Tooltip": "Height of the unscaled mesh, in centimeters.",
+    "BodyRadius.Tooltip": "Body radius used for collisions, in centimeters."
   },
   "Movimiento": {
     "MaxWalkSpeed.Tooltip": "Maximum walking speed, in cm/s.",
@@ -1437,14 +1472,18 @@
     "JumpZVelocity.Tooltip": "Vertical speed when jumping, in cm/s.",
     "GravityZ.Tooltip": "Gravity, in cm/s² (negative is down).",
     "AirControl.Tooltip": "Steering in the air, from 0 to 1.",
-    "GroundZ.Tooltip": "Height of the provisional flat ground, in cm.",
+    "GroundZ.Tooltip": "Height of the infinite flat ground, in cm.",
     "WalkableCenter.Tooltip": "Center of the walkable area (X and Y only).",
     "WalkableHalfExtent.Tooltip": "Half the side of the walkable area, in cm. 0 = no limit.",
     "bOrientRotationToMovement.Tooltip": "If true, the character turns to where it walks.",
     "RotationRate.Tooltip": "Turning speed toward the walking direction, in degrees/s.",
     "Mode.None": "not moving",
     "Mode.Walking": "on the ground",
-    "Mode.Falling": "in the air"
+    "Mode.Falling": "in the air",
+    "MaxWalkableSlope.Tooltip": "Steepest slope that can be walked on. Steeper ones are slippery.",
+    "MaxStepHeight.Tooltip": "Highest step that can be climbed by walking, in cm.",
+    "PushForce.Tooltip": "Force used to push physics objects, in newtons.",
+    "bUseGroundPlane.Tooltip": "Adds an infinite flat ground at height GroundZ. Turn it off if the level has pits."
   },
   "GameDemo": {
     "Delante": "ahead",
@@ -1471,9 +1510,20 @@
     "BalizaCercanaFrase": "Nearest beacon: {}, {} m away, {}.",
     "EstadoAgachado": "Character crouching.",
     "EstadoDePie": "Character standing.",
-    "AyudaF7": "F7 or LB read the position and the nearest beacon.",
+    "AyudaF7": "F7 or LB read the position and the nearest beacon. F8 or D-pad up tell what is around.",
     "MirarRatonSi": "Mouse look on.",
-    "MirarRatonNo": "Mouse look off: turn with the arrow keys or the right stick."
+    "MirarRatonNo": "Mouse look off: turn with the arrow keys or the right stick.",
+    "MenuSonar": "S&onar: what is around\tF8",
+    "NombreBaliza": "{} beacon",
+    "NombreEscalera": "stairs",
+    "NombrePlataforma": "platform",
+    "NombreRampa": "ramp",
+    "NombrePared": "wall",
+    "NombreZona": "rest area",
+    "ZonaEntrar": "You enter the rest area.",
+    "ZonaSalir": "You leave the rest area.",
+    "Choque": "Bump: {}.",
+    "EstadoZona": " In the rest area."
   },
   "AActor": {
     "Location": "Location",
@@ -1538,12 +1588,17 @@
     "WalkableCenter": "Walkable area center",
     "WalkableHalfExtent": "Walkable area half extent",
     "bOrientRotationToMovement": "Turn toward movement",
-    "RotationRate": "Turn rate"
+    "RotationRate": "Turn rate",
+    "MaxWalkableSlope": "Maximum slope",
+    "MaxStepHeight": "Maximum step height",
+    "PushForce": "Push force",
+    "bUseGroundPlane": "Infinite flat ground"
   },
   "ACharacter": {
     "StandingHeight": "Standing height",
     "CrouchedHeight": "Crouched height",
-    "MeshNativeHeight": "Native mesh height"
+    "MeshNativeHeight": "Native mesh height",
+    "BodyRadius": "Body radius"
   },
   "APawn": {
     "bUseControllerRotationYaw": "Turn with controller",
@@ -1666,5 +1721,47 @@
     "Magenta": "magenta",
     "Oscuro": "dark {}",
     "Claro": "light {}"
+  },
+  "USonarComponent": {
+    "MaxDistance": "Range",
+    "FanAngle": "Scan angle",
+    "DirectionCount": "Number of directions",
+    "BodyHeight": "Body height",
+    "StepHeight": "Step height",
+    "WalkableSlope": "Walkable slope",
+    "DropHeight": "Drop height"
+  },
+  "Sonar": {
+    "MaxDistance.Tooltip": "How far it explores.",
+    "FanAngle.Tooltip": "Total angle covered by the scan, centered ahead.",
+    "DirectionCount.Tooltip": "How many directions the scan is split into.",
+    "BodyHeight.Tooltip": "Height of the walker. Anything higher is not in the way.",
+    "StepHeight.Tooltip": "Up to this height, an obstacle is a step and not a wall.",
+    "WalkableSlope.Tooltip": "Up to this angle, a slope is a ramp and not a wall.",
+    "DropHeight.Tooltip": "Fall height from which a drop is reported.",
+    "Centimetros": "{} centimeters",
+    "UnMetro": "1 meter",
+    "Metros": "{} meters",
+    "MetrosDecimal": "{}.{} meters",
+    "Delante": "ahead",
+    "DelanteDerecha": "ahead to the right",
+    "DelanteIzquierda": "ahead to the left",
+    "Derecha": "to the right",
+    "Izquierda": "to the left",
+    "DetrasDerecha": "behind to the right",
+    "DetrasIzquierda": "behind to the left",
+    "Detras": "behind",
+    "Tipo.Clear": "clear",
+    "Tipo.Wall": "wall",
+    "Tipo.Step": "step",
+    "Tipo.Ramp": "ramp",
+    "Tipo.Drop": "drop",
+    "Tipo.Character": "character",
+    "Tipo.Movable": "movable object",
+    "FraseLibre": "{}, clear up to {}",
+    "FraseEscalon": "{}, step {} centimeters high at {}",
+    "Frase": "{}, {} at {}",
+    "TodoLibre": "All clear.",
+    "Libres": "Clear: {}."
   }
 }

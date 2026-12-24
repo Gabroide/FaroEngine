@@ -6,6 +6,8 @@
 
 #include "Components/CameraComponent.h"
 #include "Components/CharacterMovementComponent.h"
+#include "Components/ShapeComponents.h"
+#include "Components/SonarComponent.h"
 #include "Components/SpringArmComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Character.h"
@@ -30,13 +32,76 @@ namespace Faro
     {
         constexpr float BeaconDistance = 1000.0f;   // cm del centro a cada baliza
         constexpr float WalkableHalfExtent = 1500.0f; // área de 30 × 30 m
+        constexpr float BeaconRadius = 45.0f;
+        constexpr float BeaconHalfHeight = 137.0f;
         constexpr float NearBeaconRadius = 250.0f;  // "junto a la baliza"
         constexpr float LeaveBeaconRadius = 350.0f; // histéresis: no repetir el aviso al rozar el límite
         constexpr float ShadowFocusRadius = 1200.0f;
         constexpr double ProximityWarningInterval = 2.0; // s entre avisos de borde o baliza
 
+        // Clave en la escena de un cubo de un metro: cada obstáculo es ese cubo estirado.
+        constexpr const char* CubeMeshKey = "Demo/Cubo";
+
+        Renderer::FMeshData MakeCubeMesh()
+        {
+            Renderer::FMeshData Data;
+            Data.Name = "Cubo";
+            const FVector3 Axes[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+            for (int32 Face = 0; Face < 6; ++Face)
+            {
+                const float Sign = Face % 2 == 0 ? 1.0f : -1.0f;
+                const FVector3 Normal = Axes[Face / 2] * Sign;
+                const FVector3 U = Axes[(Face / 2 + 1) % 3];
+                const FVector3 V = Axes[(Face / 2 + 2) % 3] * Sign; // U x V = Normal: triángulos en sentido horario vistos desde fuera.
+                const uint32 First = static_cast<uint32>(Data.Vertices.size());
+                for (int32 Corner = 0; Corner < 4; ++Corner)
+                {
+                    const float S = (Corner == 1 || Corner == 2) ? 1.0f : 0.0f;
+                    const float T = Corner >= 2 ? 1.0f : 0.0f;
+                    const FVector3 P = (Normal + U * (2.0f * S - 1.0f) + V * (2.0f * T - 1.0f)) * 50.0f;
+                    Data.Vertices.push_back({{P.X, P.Y, P.Z}, {Normal.X, Normal.Y, Normal.Z}, {U.X, U.Y, U.Z, 1.0f}, {S, T}});
+                }
+                for (const uint32 Index : {0u, 1u, 2u, 0u, 2u, 3u})
+                {
+                    Data.Indices.push_back(First + Index);
+                }
+            }
+            Renderer::FMeshMaterialDesc Material;
+            Material.Name = "Piedra";
+            Material.BaseColor = FLinearColor(0.55f, 0.52f, 0.47f);
+            Material.Metallic = 0.0f;
+            Material.Roughness = 0.9f;
+            Data.Materials.push_back(std::move(Material));
+            Data.Sections.push_back({0, static_cast<uint32>(Data.Indices.size()), 0});
+            Data.ComputeBounds();
+            return Data;
+        }
+
+        // Obstáculo: una caja de colisión con el cubo estirado hasta su tamaño. Label es lo que se dice al chocar.
+        UBoxComponent* SpawnBox(UWorld& World, FName Name, const FString& Label, const FVector3& Center, const FVector3& Extent,
+                                const FRotator& Rotation = FRotator::Zero)
+        {
+            FActorSpawnParameters Parameters;
+            Parameters.Name = Name;
+            AActor* Actor = World.SpawnActorDeferred(AActor::StaticClass(), Center, Rotation, Parameters);
+            if (Actor == nullptr)
+            {
+                return nullptr;
+            }
+            Actor->ActorLabel = Label;
+            auto* Box = Actor->CreateDefaultSubobject<UBoxComponent>("Colision");
+            Actor->SetRootComponent(Box);
+            Box->BoxExtent = Extent;
+            auto* Mesh = Actor->CreateDefaultSubobject<UStaticMeshComponent>("Malla");
+            Mesh->AttachToComponent(Box);
+            Mesh->SetRelativeScale3D(Extent * 0.02f); // El cubo mide 100 y la caja, dos veces Extent.
+            Mesh->SetMeshPath(CubeMeshKey);
+            World.FinishSpawning(Actor);
+            return Box;
+        }
+
         // Baliza: un actor con una malla (el faro de muestra a tamaño real).
-        AActor* SpawnBeacon(UWorld& World, FName Name, const FVector3& Location)
+        AActor* SpawnBeacon(UWorld& World, FName Name, const FString& Label, const FVector3& Location)
         {
             FActorSpawnParameters Parameters;
             Parameters.Name = Name;
@@ -48,6 +113,11 @@ namespace Faro
             auto* Mesh = Beacon->CreateDefaultSubobject<UStaticMeshComponent>("Malla");
             Mesh->SetMeshPath("Meshes/Muestra.gltf");
             Beacon->SetRootComponent(Mesh);
+            Beacon->ActorLabel = Label;
+            auto* Body = Beacon->CreateDefaultSubobject<UCapsuleComponent>("Colision");
+            Body->AttachToComponent(Mesh);
+            Body->SetCapsuleSize(BeaconRadius, BeaconHalfHeight);
+            Body->SetRelativeLocation(FVector3(0.0f, 0.0f, BeaconHalfHeight));
             World.FinishSpawning(Beacon);
             return Beacon;
         }
@@ -114,6 +184,7 @@ namespace Faro
         // Las mismas órdenes en el menú de la ventana: así se hacen también solo con el ratón.
         Window.AddSystemMenuCommand(FARO_TEXT("GameDemo", "MenuLeerEstado", "&Leer estado del personaje\tF7").ToString(),
                                     [this] { AnnounceStatus(); });
+        Window.AddSystemMenuCommand(FARO_TEXT("GameDemo", "MenuSonar", "S&onar: qué hay alrededor\tF8").ToString(), [this] { AnnounceSonar(); });
         Window.AddSystemMenuCommand(FARO_TEXT("GameDemo", "MenuCentrarCamara", "C&entrar la cámara\tR").ToString(), [this] { CenterView(); });
         Window.AddSystemMenuCommand(FARO_TEXT("GameDemo", "MenuMirarRaton", "Mirar con el ratón (act&ivar o desactivar)").ToString(),
                                     [this] { ToggleMouseLook(); });
@@ -134,7 +205,67 @@ namespace Faro
         int32 Index = 0;
         for (const FBeacon& Beacon : Beacons)
         {
-            SpawnBeacon(*World, FName(FString::Printf("Baliza_{}", ++Index)), Beacon.Location);
+            SpawnBeacon(*World, FName(FString::Printf("Baliza_{}", ++Index)),
+                        FormatText(FARO_TEXT("GameDemo", "NombreBaliza", "baliza {}"), Beacon.Name), Beacon.Location);
+        }
+        BuildObstacles();
+    }
+
+    void FGameDemo::BuildObstacles()
+    {
+        // Noreste: una escalera sube a una plataforma de un metro y una rampa baja por el otro lado.
+        const FString Stairs = FARO_TEXT("GameDemo", "NombreEscalera", "escalera").ToString();
+        constexpr int32 StepCount = 4;
+        constexpr float StepRise = 20.0f;
+        for (int32 Index = 0; Index < StepCount; ++Index)
+        {
+            const float HalfHeight = StepRise * 0.5f * static_cast<float>(Index + 1);
+            SpawnBox(*World, FName(FString::Printf("Peldano_{}", Index + 1)), Stairs,
+                     FVector3(345.0f + 30.0f * static_cast<float>(Index), 500.0f, HalfHeight), FVector3(15.0f, 100.0f, HalfHeight));
+        }
+        SpawnBox(*World, "Plataforma", FARO_TEXT("GameDemo", "NombrePlataforma", "plataforma").ToString(), FVector3(600.0f, 500.0f, 50.0f),
+                 FVector3(150.0f, 100.0f, 50.0f));
+        // Veinte grados: el borde de arriba toca la plataforma y el de abajo, el suelo.
+        SpawnBox(*World, "Rampa", FARO_TEXT("GameDemo", "NombreRampa", "rampa").ToString(), FVector3(885.7f, 500.0f, 45.3f),
+                 FVector3(146.2f, 100.0f, 5.0f), FRotator(-20.0f, 0.0f, 0.0f));
+        // Suroeste: una pared.
+        SpawnBox(*World, "Pared", FARO_TEXT("GameDemo", "NombrePared", "pared").ToString(), FVector3(-500.0f, -500.0f, 125.0f),
+                 FVector3(20.0f, 200.0f, 125.0f));
+        // Sureste: una zona que se nota al entrar y al salir. La losa que la señala no estorba.
+        const FString Zone = FARO_TEXT("GameDemo", "NombreZona", "zona de descanso").ToString();
+        SpawnBox(*World, "Losa", Zone, FVector3(-500.0f, 500.0f, 0.0f), FVector3(150.0f, 150.0f, 2.0f))
+            ->SetCollisionProfile(Physics::ECollisionProfile::NoCollision);
+        AActor* Area = World->SpawnActorDeferred<AActor>(FVector3(-500.0f, 500.0f, 100.0f));
+        auto* Trigger = Area->CreateDefaultSubobject<UBoxComponent>("Colision");
+        Area->SetActorLocation(FVector3(-500.0f, 500.0f, 100.0f));
+        Trigger->BoxExtent = FVector3(150.0f, 150.0f, 100.0f);
+        Trigger->CollisionProfile = Physics::ECollisionProfile::Trigger;
+        World->FinishSpawning(Area);
+        const auto IsPlayer = [this](const UPrimitiveComponent* Other) { return GetCharacter() != nullptr && Other->GetOwner() == GetCharacter(); };
+        Trigger->OnBeginOverlap.Add([this, IsPlayer](UPrimitiveComponent*, UPrimitiveComponent* Other) {
+            if (IsPlayer(Other))
+            {
+                bInRestArea = true;
+                Announce(FARO_TEXT("GameDemo", "ZonaEntrar", "Entras en la zona de descanso.").ToString(), ECue::Success, "Faro.Zona");
+                OnStatusChanged.Broadcast();
+            }
+        });
+        Trigger->OnEndOverlap.Add([this, IsPlayer](UPrimitiveComponent*, UPrimitiveComponent* Other) {
+            if (IsPlayer(Other))
+            {
+                bInRestArea = false;
+                Announce(FARO_TEXT("GameDemo", "ZonaSalir", "Sales de la zona de descanso.").ToString(), ECue::Info, "Faro.Zona");
+                OnStatusChanged.Broadcast();
+            }
+        });
+    }
+
+    void FGameDemo::LoadMeshes(Renderer::FMeshScene& Scene)
+    {
+        FString Error;
+        if (Scene.AddMesh(CubeMeshKey, MakeCubeMesh(), Error) == nullptr)
+        {
+            FARO_LOG(LogGameDemo, Error, "Los obstáculos se verán con la malla de muestra. {}", Error);
         }
     }
 
@@ -157,6 +288,15 @@ namespace Faro
         ACharacter* Character = GetCharacter();
         UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
         Movement->WalkableHalfExtent = WalkableHalfExtent;
+        Character->AddComponent(USonarComponent::StaticClass(), "Sonar");
+        Movement->OnHitWall.Add([this](UPrimitiveComponent* Other) {
+            if (Other != nullptr && GameTime - LastWallWarning >= ProximityWarningInterval)
+            {
+                LastWallWarning = GameTime;
+                Announce(FormatText(FARO_TEXT("GameDemo", "Choque", "Choque: {}."), Other->GetOwner()->GetActorLabel()), ECue::Warning,
+                         "Faro.Choque");
+            }
+        });
         Movement->OnCrouchChanged.Add([this](bool bCrouched) {
             Announce(bCrouched ? FARO_TEXT("GameDemo", "Agachado", "Agachado.").ToString()
                                : FARO_TEXT("GameDemo", "DePie", "De pie.").ToString());
@@ -166,7 +306,7 @@ namespace Faro
             if (GameTime - LastProximityWarning >= ProximityWarningInterval)
             {
                 LastProximityWarning = GameTime;
-                Announce(FARO_TEXT("GameDemo", "Borde", "Borde del nivel.").ToString(), ECue::Warning);
+                Announce(FARO_TEXT("GameDemo", "Borde", "Borde del nivel.").ToString(), ECue::Warning, "Faro.Choque");
             }
         });
     }
@@ -314,6 +454,7 @@ namespace Faro
         {
             return FARO_TEXT("GameDemo", "SinJuego", "Juego: no disponible.").ToString();
         }
+        const FString Area = bInRestArea ? FARO_TEXT("GameDemo", "EstadoZona", " En la zona de descanso.").ToString() : FString();
         if (!bLive)
         {
             FString Text = Character->IsCrouched() ? FARO_TEXT("GameDemo", "EstadoAgachado", "Personaje agachado.").ToString()
@@ -323,8 +464,9 @@ namespace Faro
                 Text.Append(" ");
                 Text += FormatText(FARO_TEXT("GameDemo", "JuntoABaliza", "Junto a la baliza {}."), Beacons[static_cast<size_t>(NearBeacon)].Name.View());
             }
+            Text += Area;
             Text.Append(" ");
-            Text += FARO_TEXT("GameDemo", "AyudaF7", "F7 o LB leen la posición y la baliza más cercana.").ToString();
+            Text += FARO_TEXT("GameDemo", "AyudaF7", "F7 o LB leen la posición y la baliza más cercana. F8 o cruceta arriba dicen qué hay alrededor.").ToString();
             return Text;
         }
         FString Text;
@@ -334,12 +476,27 @@ namespace Faro
             Text.Append(" ");
         }
         Text += DescribeNearestBeacon();
+        Text += Area;
         return Text;
     }
 
     void FGameDemo::AnnounceStatus()
     {
-        Announce(BuildStatusText(true));
+        Announce(BuildStatusText(true), ECue::None, "Faro.Consulta");
+    }
+
+    void FGameDemo::AnnounceSonar()
+    {
+        const ACharacter* Character = GetCharacter();
+        const APlayerController* Player = GetPlayer();
+        const auto* Sonar = Character != nullptr ? Character->FindComponentByClass<USonarComponent>() : nullptr;
+        if (Sonar == nullptr || Player == nullptr)
+        {
+            Announce(FARO_TEXT("GameDemo", "SinJuego", "Juego: no disponible.").ToString());
+            return;
+        }
+        // "Delante" es hacia donde mira la cámara: hacia allí se anda al avanzar.
+        Announce(USonarComponent::DescribeScan(Sonar->Scan(Player->GetControlRotation().Yaw)), ECue::None, "Faro.Consulta");
     }
 
     void FGameDemo::CenterView()
@@ -364,12 +521,13 @@ namespace Faro
                      : FARO_TEXT("GameDemo", "MirarRatonNo", "Mirar con el ratón desactivado: gira con las flechas o la palanca derecha.").ToString());
     }
 
-    void FGameDemo::Announce(const FString& Message, ECue Cue)
+    void FGameDemo::Announce(const FString& Message, ECue Cue, const char* Group)
     {
+        LastMessage = Message;
         FARO_LOG(LogGameDemo, Log, "{}", Message);
         if (AnnounceFunction)
         {
-            AnnounceFunction(Message, Cue);
+            AnnounceFunction(Message, Cue, Group);
         }
     }
 }

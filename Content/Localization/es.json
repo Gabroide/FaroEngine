@@ -29,7 +29,8 @@
     "Rotación": "Rotación",
     "Saltar": "Saltar",
     "Suelo": "Suelo",
-    "Organización": "Organización"
+    "Organización": "Organización",
+    "Sonar": "Sonar"
   },
   "Reflexion": {
     "TipoBool": "sí o no",
@@ -1132,7 +1133,37 @@
     "ColocarSinNivel": "No se puede colocar: la vista 3D no está disponible.",
     "ColocarOcupado": "Termina primero el gesto del ratón en la vista 3D.",
     "HistColocar": "Colocar {}",
-    "ActorColocado": "Colocado {} en el nivel, seleccionado. {}"
+    "ActorColocado": "Colocado {} en el nivel, seleccionado. {}",
+    "ColisionBloquea": "bloquea al jugador",
+    "ColisionDetecta": "detecta al jugador sin bloquearlo",
+    "ColisionIgnora": "no afecta al jugador",
+    "ColisionCaja": "Caja de colisión, {} por {} por {} centímetros, {}",
+    "ColisionEsfera": "Esfera de colisión, {} centímetros de radio, {}",
+    "ColisionCapsula": "Cápsula de colisión, {} centímetros de radio y {} de alto, {}",
+    "ColisionNoValida": "Forma de colisión con medidas no válidas: no hará nada al jugar",
+    "HistQuitarColision": "Quitar la colisión de {}",
+    "HistAnadirColision": "Añadir colisión a {}",
+    "ColisionQuitada": "Quitada 1 forma de colisión.",
+    "ColisionesQuitadas": "Quitadas {} formas de colisión.",
+    "ColisionFallo": "No se pudo añadir la colisión.",
+    "ColisionAnadida": "Añadida a {}: {}.",
+    "ColisionOculta": "Los contornos de colisión están ocultos.",
+    "MenuColisiones": "&Ver contornos de colisión",
+    "DescColisiones": "Muestra u oculta las formas de colisión: con trazo continuo, las que bloquean al jugador; a rayas, las que solo lo detectan; con puntos, las que no le afectan.",
+    "ColisionesSi": "Contornos de colisión visibles.",
+    "ColisionesNo": "Contornos de colisión ocultos.",
+    "MenuColision": "Co&lisión",
+    "MenuColisionCaja": "Añadir &caja",
+    "DescColisionCaja": "Añade a cada actor seleccionado una caja de colisión del tamaño de su malla.",
+    "MenuColisionEsfera": "Añadir &esfera",
+    "DescColisionEsfera": "Añade a cada actor seleccionado una esfera de colisión tan ancha como el lado mayor de su malla.",
+    "MenuColisionCapsula": "Añadir cá&psula",
+    "DescColisionCapsula": "Añade a cada actor seleccionado una cápsula de colisión vertical que rodea su malla.",
+    "MenuColisionQuitar": "&Quitar la colisión",
+    "DescColisionQuitar": "Quita las formas de colisión de los actores seleccionados, salvo la que sea la pieza principal del actor.",
+    "ColisionNadaQueQuitar": "Lo seleccionado no tiene formas de colisión que se puedan quitar.",
+    "ColisionSinActor": "Selecciona antes un actor.",
+    "ColisionPrincipal": "Se conserva la que es la pieza principal del actor."
   },
   "Assets": {
     "AssetSinId": "el asset no tiene un identificador válido.",
@@ -1263,12 +1294,13 @@
     "JuegoEnPausa": "Juego y animación en pausa.",
     "JuegoReanudado": "Juego y animación reanudados.",
     "MenuPausarJuego": "&Pausar o reanudar el juego\tF5",
-    "EscenaJuego": "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño; hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales.",
+    "EscenaJuego": "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño; hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales. Entre ellas, una escalera con plataforma y rampa al noreste, una pared al suroeste y una zona de descanso al sureste.",
     "CocinadoFallo": "No se ha podido abrir el contenido cocinado. {}",
     "CocinadoSinMallas": "El contenido cocinado no tiene ninguna malla.",
     "CocinadoSinMalla": "El contenido cocinado no tiene la malla {}.",
     "CocinadoIlegible": "La malla {} no se puede usar. {}",
-    "CocinadoListo": "Contenido cocinado: {} assets. Las balizas usan la malla {}."
+    "CocinadoListo": "Contenido cocinado: {} assets. Las balizas usan la malla {}.",
+    "UltimoAviso": "Último aviso: {}"
   },
   "Actor": {
     "Location.Tooltip": "Posición en centímetros.",
@@ -1336,7 +1368,9 @@
     "ACharacter": "personaje",
     "ACharacter.Description": "Pawn que anda, salta, cae y se agacha, con cámara en tercera persona.",
     "UCharacterMovementComponent": "movimiento de personaje",
-    "UCharacterMovementComponent.Description": "Hace andar, saltar, caer y agacharse a un personaje sobre un suelo plano (provisional, sin física)."
+    "UCharacterMovementComponent.Description": "Hace andar, saltar, caer y agacharse a un personaje, con escalones, rampas y paredes.",
+    "USonarComponent": "sonar",
+    "USonarComponent.Description": "Mide a qué distancia hay paredes, escalones, rampas, desniveles u objetos, para jugar sin ver."
   },
   "Componente": {
     "BodyType.Tooltip": "Estático no se mueve, cinemático lo mueve el juego y dinámico lo mueve la física.",
@@ -1427,7 +1461,8 @@
   "Character": {
     "StandingHeight.Tooltip": "Altura de pie, en centímetros.",
     "CrouchedHeight.Tooltip": "Altura agachado, en centímetros.",
-    "MeshNativeHeight.Tooltip": "Altura de la malla sin escalar, en centímetros."
+    "MeshNativeHeight.Tooltip": "Altura de la malla sin escalar, en centímetros.",
+    "BodyRadius.Tooltip": "Radio del cuerpo al chocar, en centímetros."
   },
   "Movimiento": {
     "MaxWalkSpeed.Tooltip": "Velocidad máxima andando, en cm/s.",
@@ -1437,14 +1472,18 @@
     "JumpZVelocity.Tooltip": "Velocidad vertical al saltar, en cm/s.",
     "GravityZ.Tooltip": "Gravedad, en cm/s² (negativa hacia abajo).",
     "AirControl.Tooltip": "Control de la dirección en el aire, de 0 a 1.",
-    "GroundZ.Tooltip": "Altura del suelo plano provisional, en cm.",
+    "GroundZ.Tooltip": "Altura del suelo plano infinito, en cm.",
     "WalkableCenter.Tooltip": "Centro del área caminable (solo X e Y).",
     "WalkableHalfExtent.Tooltip": "Mitad del lado del área caminable, en cm. 0 = sin límite.",
     "bOrientRotationToMovement.Tooltip": "Si es verdadero, el personaje gira hacia donde anda.",
     "RotationRate.Tooltip": "Velocidad de giro hacia la dirección de marcha, en grados/s.",
     "Mode.None": "sin movimiento",
     "Mode.Walking": "en el suelo",
-    "Mode.Falling": "en el aire"
+    "Mode.Falling": "en el aire",
+    "MaxWalkableSlope.Tooltip": "Inclinación máxima por la que se puede andar. En una mayor se resbala.",
+    "MaxStepHeight.Tooltip": "Altura máxima de escalón que se sube andando, en cm.",
+    "PushForce.Tooltip": "Fuerza con la que empuja los objetos físicos, en newtons.",
+    "bUseGroundPlane.Tooltip": "Añade un suelo plano infinito a la altura GroundZ. Desactívalo si el nivel tiene fosos."
   },
   "GameDemo": {
     "Delante": "delante",
@@ -1471,9 +1510,20 @@
     "BalizaCercanaFrase": "Baliza más cercana: {}, a {} m, {}.",
     "EstadoAgachado": "Personaje agachado.",
     "EstadoDePie": "Personaje de pie.",
-    "AyudaF7": "F7 o LB leen la posición y la baliza más cercana.",
+    "AyudaF7": "F7 o LB leen la posición y la baliza más cercana. F8 o cruceta arriba dicen qué hay alrededor.",
     "MirarRatonSi": "Mirar con el ratón activado.",
-    "MirarRatonNo": "Mirar con el ratón desactivado: gira con las flechas o la palanca derecha."
+    "MirarRatonNo": "Mirar con el ratón desactivado: gira con las flechas o la palanca derecha.",
+    "MenuSonar": "S&onar: qué hay alrededor\tF8",
+    "NombreBaliza": "baliza {}",
+    "NombreEscalera": "escalera",
+    "NombrePlataforma": "plataforma",
+    "NombreRampa": "rampa",
+    "NombrePared": "pared",
+    "NombreZona": "zona de descanso",
+    "ZonaEntrar": "Entras en la zona de descanso.",
+    "ZonaSalir": "Sales de la zona de descanso.",
+    "Choque": "Choque: {}.",
+    "EstadoZona": " En la zona de descanso."
   },
   "AActor": {
     "Location": "Ubicación",
@@ -1538,12 +1588,17 @@
     "WalkableCenter": "Centro del área caminable",
     "WalkableHalfExtent": "Medio lado del área caminable",
     "bOrientRotationToMovement": "Girar hacia donde anda",
-    "RotationRate": "Velocidad de giro"
+    "RotationRate": "Velocidad de giro",
+    "MaxWalkableSlope": "Inclinación máxima",
+    "MaxStepHeight": "Altura máxima de escalón",
+    "PushForce": "Fuerza de empuje",
+    "bUseGroundPlane": "Suelo plano infinito"
   },
   "ACharacter": {
     "StandingHeight": "Altura de pie",
     "CrouchedHeight": "Altura agachado",
-    "MeshNativeHeight": "Altura original de la malla"
+    "MeshNativeHeight": "Altura original de la malla",
+    "BodyRadius": "Radio del cuerpo"
   },
   "APawn": {
     "bUseControllerRotationYaw": "Girar con el controlador",
@@ -1666,5 +1721,47 @@
     "Magenta": "magenta",
     "Oscuro": "{} oscuro",
     "Claro": "{} claro"
+  },
+  "USonarComponent": {
+    "MaxDistance": "Alcance",
+    "FanAngle": "Ángulo del barrido",
+    "DirectionCount": "Número de direcciones",
+    "BodyHeight": "Altura del cuerpo",
+    "StepHeight": "Altura de escalón",
+    "WalkableSlope": "Inclinación transitable",
+    "DropHeight": "Altura de desnivel"
+  },
+  "Sonar": {
+    "MaxDistance.Tooltip": "Hasta dónde explora.",
+    "FanAngle.Tooltip": "Ángulo total que abarca el barrido, centrado delante.",
+    "DirectionCount.Tooltip": "En cuántas direcciones se reparte el barrido.",
+    "BodyHeight.Tooltip": "Altura de quien camina. Lo que quede más alto no estorba.",
+    "StepHeight.Tooltip": "Hasta esta altura, un obstáculo es un escalón y no una pared.",
+    "WalkableSlope.Tooltip": "Hasta esta inclinación, una cuesta es una rampa y no una pared.",
+    "DropHeight.Tooltip": "Caída a partir de la cual se avisa de un desnivel.",
+    "Centimetros": "{} centímetros",
+    "UnMetro": "1 metro",
+    "Metros": "{} metros",
+    "MetrosDecimal": "{},{} metros",
+    "Delante": "delante",
+    "DelanteDerecha": "delante a la derecha",
+    "DelanteIzquierda": "delante a la izquierda",
+    "Derecha": "a la derecha",
+    "Izquierda": "a la izquierda",
+    "DetrasDerecha": "detrás a la derecha",
+    "DetrasIzquierda": "detrás a la izquierda",
+    "Detras": "detrás",
+    "Tipo.Clear": "libre",
+    "Tipo.Wall": "pared",
+    "Tipo.Step": "escalón",
+    "Tipo.Ramp": "rampa",
+    "Tipo.Drop": "desnivel",
+    "Tipo.Character": "personaje",
+    "Tipo.Movable": "objeto móvil",
+    "FraseLibre": "{}, libre hasta {}",
+    "FraseEscalon": "{}, escalón de {} centímetros a {}",
+    "Frase": "{}, {} a {}",
+    "TodoLibre": "Camino libre.",
+    "Libres": "Libre: {}."
   }
 }

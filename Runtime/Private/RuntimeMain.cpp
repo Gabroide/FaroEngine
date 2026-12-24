@@ -220,7 +220,8 @@ namespace
                     ? FString::Printf("{}{}\n{}",
                                       FARO_TEXT("Runtime", "EscenaJuego",
                                                 "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño; "
-                                                "hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales.")
+                                                "hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales. Entre ellas, una escalera con "
+                                                "plataforma y rampa al noreste, una pared al suroeste y una zona de descanso al sureste.")
                                           .ToString(),
                                       bPaused ? FARO_TEXT("Runtime", "JuegoEnPausaSufijo", " Juego en pausa.").ToString() : FString(),
                                       Game->BuildStatusText(bIncludeFps))
@@ -237,7 +238,11 @@ namespace
                                 "Escena 3D: un triángulo y un cubo con cuadros, quietos (animaciones reducidas).")
                           .ToString()
                     : FARO_TEXT("Runtime", "EscenaGirando", "Escena 3D: un triángulo y un cubo con cuadros, girando.").ToString();
-            return FString::Printf(
+            // Solo en pantalla y lo primero, para que no se recorte: el lector ya lo ha oído como anuncio.
+            const FString Last = bIncludeFps && Game != nullptr && !Game->GetLastMessage().IsEmpty()
+                                     ? FormatText(FARO_TEXT("Runtime", "UltimoAviso", "Último aviso: {}"), Game->GetLastMessage()) + "\n"
+                                     : FString();
+            return Last + FString::Printf(
                 "Faro Runtime ({})\n"
                 "Sistema: {}\n"
                 "{}\n"
@@ -245,7 +250,7 @@ namespace
                 "Ventana: {} por {} píxeles, {} PPP ({} %){}.\n"
                 "{}\n"
                 "{}\n\n"
-                "F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar el juego y la animación. F7: leer el estado del personaje. "
+                "F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar el juego y la animación. F7: leer el estado del personaje. F8: sonar. "
                 "Alt+Espacio: menú de la ventana.",
                 FARO_CONFIG_NAME, FSystemSettings::Describe(Settings),
                 Scene, bPaused ? "en pausa" : Settings.bReduceMotion ? "quieta (animaciones reducidas)" : "en movimiento", Window.GetClientWidth(),
@@ -460,6 +465,13 @@ int main()
             OutResult = 0;
             return true;
         }
+        // F8: qué hay alrededor del personaje.
+        if (Message == WM_KEYDOWN && WParam == VK_F8 && (LParam & (1 << 30)) == 0)
+        {
+            Game.AnnounceSonar();
+            OutResult = 0;
+            return true;
+        }
         return Accessible.HandleMessage(Message, WParam, LParam, OutResult);
     });
     Window.AddSystemMenuCommand(FARO_TEXT("Runtime", "MenuPausarJuego", "&Pausar o reanudar el juego\tF5").ToString(),
@@ -510,16 +522,18 @@ int main()
     });
     // Nivel de prueba (05C). Necesita la entrada iniciada (presta su Input Mapping al jugador).
     if (bSceneAvailable && SceneViewport.IsShowingMesh() &&
-        Game.Initialize(Window, Input, [&](const FString& Message, FGameDemo::ECue Cue) {
+        Game.Initialize(Window, Input, [&](const FString& Message, FGameDemo::ECue Cue, const char* Group) {
             if (Cue != FGameDemo::ECue::None)
             {
                 AccessibilityKit::PlayCue(Cue == FGameDemo::ECue::Warning ? AccessibilityKit::EAnnounceCue::Warning
+                                          : Cue == FGameDemo::ECue::Info  ? AccessibilityKit::EAnnounceCue::Info
                                                                           : AccessibilityKit::EAnnounceCue::Success);
             }
-            Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Juego");
+            Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, Group);
         }))
     {
         Panel.SetGame(&Game);
+        FGameDemo::LoadMeshes(SceneViewport.GetMeshScene());
         bool bCooked = false;
         if (const FString Text = UseCookedContent(SceneViewport.GetMeshScene(), Game, bCooked); !Text.IsEmpty())
         {
@@ -535,9 +549,10 @@ int main()
             Accessible.Announce(Text, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Contenido");
         }
         Game.OnStatusChanged.Add([&] { RefreshDescription(); });
-        // Start y LB del mando: las mismas funciones que F5 y F7.
+        // Start, LB y cruceta arriba del mando: las mismas funciones que F5, F7 y F8.
         Input.OnPauseRequested.Add([&TogglePause] { TogglePause(); });
         Input.OnReadStatusRequested.Add([&Game] { Game.AnnounceStatus(); });
+        Input.OnSonarRequested.Add([&Game] { Game.AnnounceSonar(); });
     }
     else
     {

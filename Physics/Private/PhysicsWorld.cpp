@@ -703,6 +703,18 @@ namespace Faro::Physics
         }
     }
 
+    bool FPhysicsWorld::SetShape(FCollisionBodyId Id, const FShapePtr& Shape)
+    {
+        FRigidBody* Body = Impl->Find(Id);
+        if (Body == nullptr || Body->IsDynamic() || !Impl->Collision.SetShape(Id, Shape))
+        {
+            return false;
+        }
+        Body->ShapeRadius = Shape->IsConvex() ? static_cast<const FConvexShape&>(*Shape).GetRadius() : 0.0f;
+        Impl->Touch(*Body);
+        return true;
+    }
+
     void FPhysicsWorld::SetLinearVelocity(FCollisionBodyId Id, const FVector3& Velocity)
     {
         FRigidBody* Body = Impl->Find(Id);

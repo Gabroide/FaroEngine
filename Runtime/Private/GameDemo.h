@@ -7,6 +7,8 @@
 //  - Cuatro balizas (faros de 2,75 m) a 10 m en los puntos cardinales: Norte (+X), Este (+Y),
 //    Sur (−X) y Oeste (−Y). El personaje es un faro más pequeño (1,8 m): se distingue por la forma,
 //    el tamaño y porque se mueve, no solo por el color.
+//  - Obstáculos (09C): al noreste, una escalera, una plataforma y una rampa; al suroeste, una pared; al
+//    sureste, una zona que avisa al entrar y al salir. Las balizas también cierran el paso.
 //  - Un área caminable de 30 × 30 m con borde invisible.
 //
 // ACCESIBILIDAD (para jugar sin ver la pantalla):
@@ -15,6 +17,8 @@
 //  - Los avisos de borde y baliza se espacian (como mucho uno cada 2 s).
 //  - F7, LB del mando o el menú de la ventana leen el estado: posición, estado del personaje y la baliza más
 //    cercana con su distancia y dirección RELATIVA a la cámara ("delante a la izquierda").
+//  - F8, la cruceta arriba o el menú dicen qué hay alrededor (USonarComponent): paredes, escalones, rampas,
+//    con distancia y dirección. Al chocar se dice con qué.
 //  - El mismo texto está en la franja de estado y en la descripción UIA de la ventana.
 //  - F5 (o Start) pausa también el juego, no solo las animaciones.
 //  - Solo ratón: el menú de la ventana (clic en el icono) tiene "Leer estado", "Centrar la cámara"
@@ -49,9 +53,12 @@ namespace Faro
         {
             None,
             Warning,
-            Success
+            Success,
+            Info
         };
-        using FAnnounceFunction = std::function<void(const FString& Message, ECue Cue)>;
+        // Grupo: un aviso solo sustituye a los pendientes de su mismo grupo. Así, chocar mientras se anda no
+        // borra la respuesta que el jugador acaba de pedir.
+        using FAnnounceFunction = std::function<void(const FString& Message, ECue Cue, const char* Group)>;
 
         FGameDemo() = default;
         ~FGameDemo();
@@ -66,6 +73,8 @@ namespace Faro
         // Pasa la cámara del personaje y las mallas del mundo a la escena 3D.
         void UpdateScene(Renderer::FMeshScene& Scene) const;
 
+        // Prepara en la escena las mallas que el nivel no saca de un archivo.
+        static void LoadMeshes(Renderer::FMeshScene& Scene);
         // Malla de las balizas (08B): Key es la clave con la que está en la escena y Bottom, la Z más baja de
         // la malla, para que se apoyen en el suelo.
         void SetBeaconMesh(const FString& Key, float Bottom);
@@ -75,6 +84,10 @@ namespace Faro
         // junto a una baliza), para que la descripción nunca quede desfasada ni cambie continuamente.
         [[nodiscard]] FString BuildStatusText(bool bLive = true) const;
         void AnnounceStatus();
+        // Lo último anunciado, para mostrarlo en la franja: quien no usa lector también tiene que enterarse.
+        // Vacío si no ha habido nada.
+        [[nodiscard]] const FString& GetLastMessage() const noexcept { return LastMessage; }
+        void AnnounceSonar();
         void CenterView();
         void ToggleMouseLook();
 
@@ -90,9 +103,10 @@ namespace Faro
         };
 
         void BuildLevel();
+        void BuildObstacles();
         void BindCharacterEvents();
         void CheckBeaconProximity();
-        void Announce(const FString& Message, ECue Cue = ECue::None);
+        void Announce(const FString& Message, ECue Cue = ECue::None, const char* Group = "Faro.Juego");
         [[nodiscard]] ACharacter* GetCharacter() const;
         [[nodiscard]] APlayerController* GetPlayer() const;
         [[nodiscard]] FString DescribeNearestBeacon() const;
@@ -106,5 +120,8 @@ namespace Faro
         // (rozar el borde en zigzag no debe llenar la cola del lector de señales y frases).
         double GameTime = 0.0;
         double LastProximityWarning = -100.0;
+        double LastWallWarning = -100.0;
+        bool bInRestArea = false;
+        FString LastMessage;
     };
 }

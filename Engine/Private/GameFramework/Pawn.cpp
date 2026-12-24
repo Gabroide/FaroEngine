@@ -1,6 +1,7 @@
 // Pawn.cpp — APawn y ACharacter (ver GameFramework/Pawn.h y Character.h).
 #include "Components/CameraComponent.h"
 #include "Components/CharacterMovementComponent.h"
+#include "Components/ShapeComponents.h"
 #include "Components/SpringArmComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Object/GarbageCollector.h"
@@ -107,6 +108,13 @@ namespace Faro
         Root = CreateDefaultSubobject<USceneComponent>("Raiz");
         SetRootComponent(Root);
 
+        // Cinemática: la mueve el movimiento de personaje, que decide por dónde se puede pasar. La física
+        // solo la usa para empujar cuerpos y para avisar de los solapes.
+        Capsule = CreateDefaultSubobject<UCapsuleComponent>("Capsula");
+        Capsule->AttachToComponent(Root);
+        Capsule->BodyType = Physics::EBodyType::Kinematic;
+        Capsule->CollisionProfile = Physics::ECollisionProfile::Pawn;
+
         Mesh = CreateDefaultSubobject<UStaticMeshComponent>("Malla");
         Mesh->AttachToComponent(Root);
         Mesh->SetMeshPath("Meshes/Muestra.gltf");
@@ -169,7 +177,7 @@ namespace Faro
 
     void ACharacter::UpdateBodyHeight()
     {
-        if (Mesh == nullptr || CameraBoom == nullptr)
+        if (Capsule == nullptr || Mesh == nullptr || CameraBoom == nullptr)
         {
             return;
         }
@@ -178,6 +186,13 @@ namespace Faro
         const float Uniform = StandingHeight / MeshNativeHeight;
         const float CrouchRatio = IsCrouched() ? CrouchedHeight / StandingHeight : 1.0f;
         Mesh->SetRelativeScale3D(FVector3(Uniform, Uniform, Uniform * CrouchRatio));
+        const float HalfHeight = GetCurrentHeight() * 0.5f;
+        const float Radius = FMath::Min(BodyRadius, HalfHeight);
+        if (Capsule->CapsuleRadius != Radius || Capsule->CapsuleHalfHeight != HalfHeight)
+        {
+            Capsule->SetCapsuleSize(Radius, HalfHeight);
+        }
+        Capsule->SetRelativeLocation(FVector3(0.0f, 0.0f, HalfHeight));
         // El brazo sale de los hombros (85 % de la altura actual).
         CameraBoom->SetRelativeLocation(FVector3(0.0f, 0.0f, GetCurrentHeight() * 0.85f));
         BaseEyeHeight = GetCurrentHeight() * 0.9f;
@@ -203,6 +218,7 @@ namespace Faro
     {
         Super::AddReferencedObjects(Collector);
         Collector.AddReferencedObject(Root);
+        Collector.AddReferencedObject(Capsule);
         Collector.AddReferencedObject(Mesh);
         Collector.AddReferencedObject(CameraBoom);
         Collector.AddReferencedObject(FollowCamera);

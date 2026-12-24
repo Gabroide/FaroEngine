@@ -59,6 +59,7 @@ namespace Faro
         // mismas funciones que F5 y F7.
         TMulticastDelegate<> OnPauseRequested;
         TMulticastDelegate<> OnReadStatusRequested;
+        TMulticastDelegate<> OnSonarRequested; // cruceta arriba; en el teclado, F8
 
         // Se emite cuando cambia el conjunto de acciones activas.
         TMulticastDelegate<> OnActiveActionsChanged;

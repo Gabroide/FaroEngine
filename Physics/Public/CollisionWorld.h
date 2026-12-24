@@ -95,6 +95,8 @@ namespace Faro::Physics
         bool RemoveBody(FCollisionBodyId Id);
         bool SetPose(FCollisionBodyId Id, const FPose& Pose);
         bool SetFilter(FCollisionBodyId Id, const FCollisionFilter& Filter);
+        // Cambia la forma sin cambiar de identificador. Devuelve false también si Shape es nullptr.
+        bool SetShape(FCollisionBodyId Id, FShapePtr Shape);
         // nullptr si el cuerpo ya no existe. El puntero deja de valer al añadir cuerpos.
         [[nodiscard]] const FCollisionBodyDesc* FindBody(FCollisionBodyId Id) const;
         [[nodiscard]] int32 GetBodyCount() const noexcept { return Tree.GetProxyCount(); }

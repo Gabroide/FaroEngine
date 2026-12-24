@@ -71,6 +71,8 @@ namespace Faro::Editor
         FARO_PROPERTY("Viewport", bool, bViewportAntiFlicker) = false;
         FARO_PROPERTY("Viewport", bool, bViewportShadows) = true;
         FARO_PROPERTY("Viewport", bool, bViewportSkyAndFog) = true;
+        // Contornos de las formas de colisión (09C), que al jugar no se ven.
+        FARO_PROPERTY("Viewport", bool, bViewportCollision) = true;
         // Edición con teclado (06B).
         FARO_PROPERTY("Viewport", EViewportTraversalOrder, ViewportTraversal) = EViewportTraversalOrder::Distance;
         FARO_PROPERTY("Viewport", int32, ViewportMoveStep) = 10;

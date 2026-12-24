@@ -95,6 +95,18 @@ namespace Faro::Physics
         return true;
     }
 
+    bool FCollisionWorld::SetShape(FCollisionBodyId Id, FShapePtr Shape)
+    {
+        if (!FindBody(Id) || !Shape)
+        {
+            return false;
+        }
+        FBody& Body = Bodies[static_cast<size_t>(Id.Index)];
+        Body.Desc.Shape = std::move(Shape);
+        Tree.Move(Body.Proxy, Body.Desc.Shape->ComputeBounds(Body.Desc.Pose));
+        return true;
+    }
+
     void FCollisionWorld::FindPairs(TArray<FBodyPair>& OutPairs, std::span<const float> Margins) const
     {
         check(Margins.size() == Bodies.size());

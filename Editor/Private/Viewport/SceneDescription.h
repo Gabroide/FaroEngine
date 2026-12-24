@@ -36,6 +36,7 @@ namespace Faro::Editor
         FTransform Transform;          // posición, rotación y escala del actor
         FWorldBox Box;                 // caja en el mundo (de su malla)
         TArray<FString> Components;    // "Malla (malla estática)"
+        TArray<FString> Collisions;    // "Caja de colisión, 100 por…, bloquea al jugador"
         bool bSelected = false;
     };
 

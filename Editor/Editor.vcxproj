@@ -56,6 +56,7 @@
     <ClCompile Include="Private\Viewport\EditorWorld.cpp" />
     <ClCompile Include="Private\Viewport\KeyboardEdit.cpp" />
     <ClCompile Include="Private\Viewport\SceneDescription.cpp" />
+    <ClCompile Include="Private\Viewport\CollisionView.cpp" />
     <ClCompile Include="Private\Dialogs\TransformDialog.cpp" />
     <ClCompile Include="Private\Dialogs\FindActorDialog.cpp" />
     <ClCompile Include="Private\EditorMainWindow.cpp" />
@@ -94,6 +95,7 @@
     <ClInclude Include="Private\Viewport\EditorWorld.h" />
     <ClInclude Include="Private\Viewport\KeyboardEdit.h" />
     <ClInclude Include="Private\Viewport\SceneDescription.h" />
+    <ClInclude Include="Private\Viewport\CollisionView.h" />
     <ClInclude Include="Private\Dialogs\TransformDialog.h" />
     <ClInclude Include="Private\Dialogs\FindActorDialog.h" />
     <ClInclude Include="Private\Dialogs\AssetPickerDialog.h" />

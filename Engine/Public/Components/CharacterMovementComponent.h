@@ -1,24 +1,27 @@
-// CharacterMovementComponent.h — movimiento PROVISIONAL de un personaje: andar, saltar, caer y
-// agacharse, sin física real (llegará en la etapa 09 con colisiones de verdad).
+// CharacterMovementComponent.h — movimiento de un personaje: andar, subir escalones y rampas, saltar,
+// caer y agacharse, chocando con el mundo físico.
 //
-// MODELO (deliberadamente sencillo y determinista, para que las pruebas den siempre lo mismo):
-//  - La posición del actor son sus PIES (en Unreal es el centro de la cápsula): así el suelo es
-//    una comparación directa con GroundZ.
-//  - El suelo es un plano horizontal infinito a la altura GroundZ. Opcionalmente, el área
-//    caminable es un cuadrado de lado 2·WalkableHalfExtent centrado en WalkableCenter: al llegar al
-//    borde el personaje se detiene (es una pared invisible) y se emite OnHitBoundary, para poder
-//    avisar con sonido o voz a quien no ve el borde.
-//  - Andando: la velocidad horizontal se acerca a (entrada · velocidad máxima) con aceleración
-//    MaxAcceleration si hay entrada, o frena con BrakingDeceleration si no la hay.
-//  - En el aire: la gravedad GravityZ (negativa) actúa sobre la velocidad vertical y el control
-//    horizontal se reduce a AirControl (0 = ninguno, 1 = como en el suelo).
-//  - Agacharse: solo en el suelo; reduce la velocidad máxima y la altura. Saltar estando agachado
-//    primero levanta al personaje (es lo que espera casi todo el mundo).
-//  - Orientación: si bOrientRotationToMovement, el actor gira hacia la dirección de la entrada a
-//    RotationRate grados por segundo (por el camino más corto).
+// NO es un cuerpo dinámico: un jugador que rebota, vuelca o resbala es difícil de manejar. La cápsula del
+// personaje (la primera UCapsuleComponent del pawn) se BARRE por el mundo y este código decide qué hacer
+// con cada choque:
+//  - Suelo: superficie con inclinación de hasta MaxWalkableSlope grados. Más inclinada, se resbala.
+//  - Escalón: obstáculo cuya parte de arriba queda como mucho a MaxStepHeight. Se prueba a subir, avanzar y
+//    bajar; si al final hay suelo, se ha subido. Al bajar una escalera se sigue pegado al suelo.
+//  - Pared: el resto. Se resbala a lo largo de ella y OnHitWall avisa una vez.
+//  - Cuerpo dinámico: se empuja con PushForce.
 //
-// Integración por Euler semiimplícito (primero velocidad, luego posición): estable y suficiente
-// con el paso de 1/60 s; pasos muy largos (más de 0,1 s, por ejemplo tras un parón) se dividen.
+// La posición del actor son sus PIES (en Unreal es el centro de la cápsula).
+//
+// SUELO PLANO: además, con bUseGroundPlane hay un suelo infinito a la altura GroundZ. Permite probar un
+// personaje sin construir un nivel; en un nivel con fosos hay que desactivarlo. Un pawn sin cápsula solo
+// tiene ese suelo. Opcionalmente el área caminable es un cuadrado de lado 2·WalkableHalfExtent: al llegar
+// al borde el personaje se detiene y se emite OnHitBoundary, para avisar a quien no ve el borde.
+//
+// Andando, la velocidad se acerca a (entrada · velocidad máxima) con MaxAcceleration, o frena con
+// BrakingDeceleration. En el aire actúa GravityZ y el control se reduce a AirControl. Saltar estando
+// agachado primero levanta al personaje. Bajo un techo bajo no se levanta hasta que hay sitio.
+//
+// Integración por Euler semiimplícito (primero velocidad, luego posición); los pasos de más de 0,1 s se dividen.
 #pragma once
 
 #include "Components/ActorComponent.h"
@@ -29,6 +32,7 @@
 namespace Faro
 {
     class APawn;
+    class UPrimitiveComponent;
 
     FARO_ENUM(EMovementMode, uint8, None, Walking, Falling);
 
@@ -39,7 +43,7 @@ namespace Faro
         FARO_CLASS(UCharacterMovementComponent, UActorComponent)
         FARO_ACCESSIBILITY(FARO_TEXT("Tipos", "UCharacterMovementComponent", "movimiento de personaje"),
                            FARO_TEXT("Tipos", "UCharacterMovementComponent.Description",
-                                     "Hace andar, saltar, caer y agacharse a un personaje sobre un suelo plano (provisional, sin física)."))
+                                     "Hace andar, saltar, caer y agacharse a un personaje, con escalones, rampas y paredes."))
     public:
         UCharacterMovementComponent();
 
@@ -64,9 +68,22 @@ namespace Faro
         FARO_PROPERTY("Saltar", float, AirControl,
                       .Step(0.05)
                       .Range(0.0, 1.0).Tooltip(FARO_TEXT("Movimiento", "AirControl.Tooltip", "Control de la dirección en el aire, de 0 a 1."))) = 0.35f;
+        FARO_PROPERTY("Suelo", float, MaxWalkableSlope,
+                      .Units(PropertyUnits::Degrees()).Step(5)
+                      .Range(0, 89).Tooltip(FARO_TEXT("Movimiento", "MaxWalkableSlope.Tooltip",
+                                                      "Inclinación máxima por la que se puede andar. En una mayor se resbala."))) = 45.0f;
+        FARO_PROPERTY("Suelo", float, MaxStepHeight,
+                      .Units(PropertyUnits::Centimeters()).Step(5)
+                      .Min(0).Tooltip(FARO_TEXT("Movimiento", "MaxStepHeight.Tooltip", "Altura máxima de escalón que se sube andando, en cm."))) = 45.0f;
+        FARO_PROPERTY("Suelo", float, PushForce,
+                      .Step(50)
+                      .Min(0).Tooltip(FARO_TEXT("Movimiento", "PushForce.Tooltip", "Fuerza con la que empuja los objetos físicos, en newtons."))) = 500.0f;
+        FARO_PROPERTY("Suelo", bool, bUseGroundPlane,
+                      .Tooltip(FARO_TEXT("Movimiento", "bUseGroundPlane.Tooltip",
+                                         "Añade un suelo plano infinito a la altura GroundZ. Desactívalo si el nivel tiene fosos."))) = true;
         FARO_PROPERTY("Suelo", float, GroundZ,
                       .Units(PropertyUnits::Centimeters())
-                      .Tooltip(FARO_TEXT("Movimiento", "GroundZ.Tooltip", "Altura del suelo plano provisional, en cm."))) = 0.0f;
+                      .Tooltip(FARO_TEXT("Movimiento", "GroundZ.Tooltip", "Altura del suelo plano infinito, en cm."))) = 0.0f;
         FARO_PROPERTY("Suelo", FVector3, WalkableCenter,
                       .Units(PropertyUnits::Centimeters()).Step(10)
                       .Tooltip(FARO_TEXT("Movimiento", "WalkableCenter.Tooltip", "Centro del área caminable (solo X e Y).")));
@@ -107,6 +124,10 @@ namespace Faro
         TMulticastDelegate<EMovementMode, EMovementMode> OnMovementModeChanged; // anterior, nuevo
         // Se emite una vez al chocar con el borde (no en cada fotograma mientras se empuja).
         TMulticastDelegate<> OnHitBoundary;
+        // Una vez al empujar contra algo que no se puede subir ni mover. El argumento puede ser nullptr.
+        TMulticastDelegate<UPrimitiveComponent*> OnHitWall;
+        // Quiso levantarse o saltar bajo un techo demasiado bajo. Una vez hasta que lo consigue.
+        TMulticastDelegate<> OnStandUpBlocked;
 
     protected:
         void BeginPlay() override;
@@ -114,14 +135,21 @@ namespace Faro
 
     private:
         void Step(APawn& Pawn, const FVector3& Input, float DeltaSeconds);
+        // Falso si no cabe de pie. Avisa la primera vez.
+        [[nodiscard]] bool TryStandUp(APawn& Pawn);
         void SetMovementMode(EMovementMode NewMode);
         void SetCrouched(bool bNewCrouched);
 
         FVector3 Velocity;
+        FVector3 FloorNormal = FVector3(0.0f, 0.0f, 1.0f);
         EMovementMode MovementMode = EMovementMode::Walking;
         bool bJumpRequested = false;
         bool bWantsToCrouch = false;
         bool bCrouched = false;
         bool bTouchingBoundary = false;
+        bool bTouchingWall = false;
+        bool bStandUpBlocked = false;
+        // Quien aparece sobre una plataforma empieza de pie en ella, sin anunciar un aterrizaje.
+        bool bFirstStep = true;
     };
 }

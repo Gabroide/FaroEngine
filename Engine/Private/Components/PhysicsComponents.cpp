@@ -118,6 +118,15 @@ namespace Faro
         }
     }
 
+    void UPrimitiveComponent::UpdatePhysicsShape()
+    {
+        Physics::FPhysicsWorld* Physics = GetPhysics();
+        if (Physics == nullptr || !Body.IsValid() || !Physics->SetShape(Body, CreateCollisionShape()))
+        {
+            RebuildPhysicsBody();
+        }
+    }
+
     void UPrimitiveComponent::BeginPlay()
     {
         Super::BeginPlay();
@@ -379,7 +388,7 @@ namespace Faro
     {
         CapsuleRadius = NewRadius;
         CapsuleHalfHeight = NewHalfHeight;
-        RebuildPhysicsBody();
+        UpdatePhysicsShape();
     }
 
     Physics::FShapePtr UCapsuleComponent::CreateCollisionShape() const

@@ -107,6 +107,10 @@ namespace Faro
         // Para ignorarse a sí mismo en un rayo.
         [[nodiscard]] Physics::FCollisionBodyId GetBodyId() const noexcept { return Body; }
 
+        // Forma con la escala mundial ya aplicada, también en el editor, donde no hay cuerpo. nullptr si las
+        // medidas no son válidas.
+        [[nodiscard]] Physics::FShapePtr BuildCollisionShape() const { return CreateCollisionShape(); }
+
         void PostEditChangeProperty(FName PropertyName) override;
 
     protected:
@@ -114,6 +118,8 @@ namespace Faro
         [[nodiscard]] virtual Physics::FShapePtr CreateCollisionShape() const = 0;
         // Para los derivados, al cambiar sus medidas en juego.
         void RebuildPhysicsBody();
+        // Como RebuildPhysicsBody, pero sin cortar los solapes siempre que el cuerpo no sea dinámico.
+        void UpdatePhysicsShape();
 
         void BeginPlay() override;
         void EndPlay(EEndPlayReason Reason) override;

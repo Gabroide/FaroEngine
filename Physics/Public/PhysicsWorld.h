@@ -92,6 +92,9 @@ namespace Faro::Physics
         // Solo cinemáticos: llegará a Target en la próxima simulación, empujando lo que encuentre.
         void SetKinematicTarget(FCollisionBodyId Id, const FPose& Target);
         void SetFilter(FCollisionBodyId Id, const FCollisionFilter& Filter);
+        // Cambia la forma conservando los solapes en curso: quien se agacha dentro de una zona no sale y vuelve
+        // a entrar. Solo estáticos y cinemáticos (la masa de un dinámico depende de su forma); si no, false.
+        bool SetShape(FCollisionBodyId Id, const FShapePtr& Shape);
         void SetLinearVelocity(FCollisionBodyId Id, const FVector3& Velocity);
         void SetAngularVelocity(FCollisionBodyId Id, const FVector3& Velocity);
         // Se mantienen durante la próxima simulación y luego se olvidan.

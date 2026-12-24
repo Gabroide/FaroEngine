@@ -49,6 +49,7 @@ namespace Faro
         Mapper.AddAction("RestablecerAsignaciones", "Restablecer asignaciones", EInputValueType::Digital);
         Mapper.AddAction("Pausar", "Pausar", EInputValueType::Digital);
         Mapper.AddAction("LeerEstado", "Leer estado", EInputValueType::Digital);
+        Mapper.AddAction("Sonar", "Sonar", EInputValueType::Digital);
         static_cast<void>(Move);
         static_cast<void>(Look);
 
@@ -115,6 +116,7 @@ namespace Faro
         // del juego esté detenida por un remapeo).
         SystemContext.Map("Pausar", EKeys::GamepadStart);
         SystemContext.Map("LeerEstado", EKeys::GamepadLeftShoulder);
+        SystemContext.Map("Sonar", EKeys::GamepadDPadUp);
     }
 
     bool FInputDemo::Initialize(FWindow& Window, FAnnounceFunction InAnnounce)
@@ -161,6 +163,7 @@ namespace Faro
         Mapper.FindAction("RestablecerAsignaciones")->OnStarted.Add([this](const FInputActionValue&) { ResetBindings(); });
         Mapper.FindAction("Pausar")->OnStarted.Add([this](const FInputActionValue&) { OnPauseRequested.Broadcast(); });
         Mapper.FindAction("LeerEstado")->OnStarted.Add([this](const FInputActionValue&) { OnReadStatusRequested.Broadcast(); });
+        Mapper.FindAction("Sonar")->OnStarted.Add([this](const FInputActionValue&) { OnSonarRequested.Broadcast(); });
 
         // Las mismas órdenes en el menú de la ventana: accesibles solo con el ratón.
         Window.AddSystemMenuCommand("Remapear &Saltar\tF2", [this] { StartCapture(); });
@@ -424,7 +427,7 @@ namespace Faro
     {
         return "Mover: WASD o palanca izquierda; mantener el botón izquierdo del ratón avanza. "
                "Mirar: ratón (se puede desactivar en el menú de la ventana). Girar la cámara: flechas o palanca derecha. "
-               "Centrar la cámara: R, RB o el menú de la ventana. Pausar: F5 o Start. Leer el estado: F7 o LB. "
+               "Centrar la cámara: R, RB o el menú de la ventana. Pausar: F5 o Start. Leer el estado: F7 o LB. Sonar: F8 o cruceta arriba. "
                "Saltar: Espacio, botón derecho o A. Agacharse: C, botón central o B. Disparar: F o gatillo derecho. "
                "Interactuar: E, botón lateral trasero o X. "
                "Inspeccionar: doble toque de Q, doble clic del botón lateral delantero o doble toque de Y.";

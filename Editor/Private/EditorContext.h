@@ -107,6 +107,11 @@ namespace Faro::Editor
         Ungroup,
         AlignToFloor,
         SnapToSurface,
+        // Formas de colisión de toda la selección (09C).
+        AddBoxCollision,
+        AddSphereCollision,
+        AddCapsuleCollision,
+        RemoveCollision,
         // Descripciones habladas (06C): la escena entera y la selección en detalle.
         DescribeScene,
         DescribeSelection,

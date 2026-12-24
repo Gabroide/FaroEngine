@@ -72,6 +72,7 @@
 #include "SystemSettings.h"
 #include "Outliner/OutlinerModel.h"
 #include "Transactions/TransactionHistory.h"
+#include "Viewport/CollisionView.h"
 #include "Viewport/EditorWorld.h"
 #include "Viewport/Gizmo.h"
 #include "Viewport/KeyboardEdit.h"
@@ -954,6 +955,22 @@ namespace Faro::Editor
                     Renderer::FOverlayBatch WorldBatch;
                     WorldBatch.Transform = View.GetViewProjection();
                     const FEditorSelection& Selection = EditorWorld.GetSelection();
+                    if (Context.Preferences == nullptr || Context.Preferences->bViewportCollision)
+                    {
+                        // Debajo de la selección y del gizmo: con lo que se trabaja queda siempre encima.
+                        const FLinearColor Collision = bContrast ? Colors.Center : FLinearColor(0.35f, 0.95f, 1.0f);
+                        for (const AActor* Actor : EditorWorld.GetVisibleActors())
+                        {
+                            for (const UActorComponent* Component : Actor->GetComponents())
+                            {
+                                if (const auto* Primitive = Component != nullptr ? Cast<const UPrimitiveComponent>(Component) : nullptr)
+                                {
+                                    AddCollisionOutline(View, *Primitive, Settings.LinePixels * 0.67f, Settings.OutlinePixels, Collision,
+                                                        Outline, WorldBatch.Triangles);
+                                }
+                            }
+                        }
+                    }
                     for (const AActor* Actor : Selection.Get())
                     {
                         // El principal, con el doble de grosor: se distingue por la forma, no por el color.
@@ -1461,7 +1478,13 @@ namespace Faro::Editor
                 case EViewportEditAction::Duplicate:
                 case EViewportEditAction::AlignToFloor:
                 case EViewportEditAction::SnapToSurface:
+                case EViewportEditAction::AddBoxCollision:
+                case EViewportEditAction::AddSphereCollision:
+                case EViewportEditAction::AddCapsuleCollision:
                     return !Selection.IsEmpty();
+                case EViewportEditAction::RemoveCollision:
+                    return std::any_of(Selection.Get().begin(), Selection.Get().end(),
+                                       [](const AActor* Actor) { return HasRemovableCollision(*Actor); });
                 case EViewportEditAction::Group:
                     return Selection.Num() >= 2;
                 case EViewportEditAction::Ungroup:
@@ -1521,7 +1544,9 @@ namespace Faro::Editor
                 }
                 FEditorSelection& Selection = EditorWorld.GetSelection();
                 const bool bChangesAll = Action == EViewportEditAction::DeleteSelection || Action == EViewportEditAction::AlignToFloor ||
-                                         Action == EViewportEditAction::SnapToSurface;
+                                         Action == EViewportEditAction::SnapToSurface || Action == EViewportEditAction::AddBoxCollision ||
+                                         Action == EViewportEditAction::AddSphereCollision ||
+                                         Action == EViewportEditAction::AddCapsuleCollision || Action == EViewportEditAction::RemoveCollision;
                 if ((bChangesAll && RefuseIfLocked(Selection.Get())) ||
                     (Action == EViewportEditAction::ExactTransform && RefuseIfLocked({Selection.GetPrimary()})))
                 {
@@ -1610,6 +1635,39 @@ namespace Faro::Editor
                 case EViewportEditAction::SnapToSurface:
                     Text = DropSelection(Action == EViewportEditAction::SnapToSurface);
                     break;
+                case EViewportEditAction::AddBoxCollision:
+                    Text = AddCollisionToSelection(ECollisionShapeKind::Box);
+                    break;
+                case EViewportEditAction::AddSphereCollision:
+                    Text = AddCollisionToSelection(ECollisionShapeKind::Sphere);
+                    break;
+                case EViewportEditAction::AddCapsuleCollision:
+                    Text = AddCollisionToSelection(ECollisionShapeKind::Capsule);
+                    break;
+                case EViewportEditAction::RemoveCollision:
+                {
+                    int32 Count = 0;
+                    {
+                        const FScopedTransaction Transaction(
+                            &History, MakeChangeLabel(FARO_TEXT("Editor", "HistQuitarColision", "Quitar la colisión de {}"), Selection.Get()),
+                            Selection.Get());
+                        for (AActor* Actor : Selection.Get())
+                        {
+                            Count += RemoveCollision(*Actor);
+                        }
+                    }
+                    SyncScene();
+                    Text = Count == 1 ? FARO_TEXT("Editor", "ColisionQuitada", "Quitada 1 forma de colisión.").ToString()
+                                      : FormatText(FARO_TEXT("Editor", "ColisionesQuitadas", "Quitadas {} formas de colisión."), Count);
+                    if (std::any_of(Selection.Get().begin(), Selection.Get().end(), [](const AActor* Actor) {
+                            return Cast<const UPrimitiveComponent>(Actor->GetRootComponent()) != nullptr;
+                        }))
+                    {
+                        Text = FString::Printf("{} {}", Text,
+                                               FARO_TEXT("Editor", "ColisionPrincipal", "Se conserva la que es la pieza principal del actor.").ToString());
+                    }
+                    break;
+                }
                 case EViewportEditAction::ModeTranslate:
                 case EViewportEditAction::ModeRotate:
                 case EViewportEditAction::ModeScale:
@@ -1968,6 +2026,43 @@ namespace Faro::Editor
 
             // Fin (suelo) y Mayús+Fin (superficie de debajo). Cada actor seleccionado cae por su
             // cuenta; los seleccionados no sirven de apoyo entre sí (se mueven a la vez).
+            // Una forma por actor, del tamaño de su malla. Se anuncia la del principal.
+            FString AddCollisionToSelection(ECollisionShapeKind Kind)
+            {
+                const FEditorSelection& Selection = EditorWorld.GetSelection();
+                const UPrimitiveComponent* Added = nullptr;
+                {
+                    const FScopedTransaction Transaction(
+                        &History, MakeChangeLabel(FARO_TEXT("Editor", "HistAnadirColision", "Añadir colisión a {}"), Selection.Get()),
+                        Selection.Get());
+                    for (AActor* Actor : Selection.Get())
+                    {
+                        FVector3 Corners[8];
+                        GetActorCorners(*Actor, Corners);
+                        const UPrimitiveComponent* Component = AddCollision(*Actor, Kind, Corners);
+                        Added = Actor == Selection.GetPrimary() ? Component : Added;
+                    }
+                }
+                SyncScene();
+                if (Added == nullptr)
+                {
+                    return FARO_TEXT("Editor", "ColisionFallo", "No se pudo añadir la colisión.").ToString();
+                }
+                FString Text = FormatText(FARO_TEXT("Editor", "ColisionAnadida", "Añadida a {}: {}."), Selection.GetPrimary()->GetActorLabel(),
+                                          DescribeCollision(*Added));
+                if (Selection.Num() > 1)
+                {
+                    Text = FString::Printf("{} {}", Text,
+                                           FormatText(FARO_TEXT("Editor", "ResultadoVarios", "Con él cambiaron otros {} actores."), Selection.Num() - 1));
+                }
+                if (Context.Preferences != nullptr && !Context.Preferences->bViewportCollision)
+                {
+                    Text = FString::Printf("{} {}", Text,
+                                           FARO_TEXT("Editor", "ColisionOculta", "Los contornos de colisión están ocultos.").ToString());
+                }
+                return Text;
+            }
+
             FString DropSelection(bool bOntoSurface)
             {
                 FEditorSelection& Selection = EditorWorld.GetSelection();
@@ -2286,6 +2381,10 @@ namespace Faro::Editor
                         {
                             Info.Components.push_back(FString::Printf("{} ({})", Component->GetName().ToString(),
                                                                       Component->GetClass().GetDisplayName().ToString()));
+                            if (const auto* Primitive = Cast<const UPrimitiveComponent>(Component))
+                            {
+                                Info.Collisions.push_back(DescribeCollision(*Primitive));
+                            }
                         }
                     }
                 }
@@ -2901,6 +3000,10 @@ namespace Faro::Editor
                 if (!Prefs->bViewportSkyAndFog)
                 {
                     Parts.push_back(FARO_TEXT("Editor", "ModoSinCielo", "Sin cielo ni niebla.").ToString());
+                }
+                if (!Prefs->bViewportCollision)
+                {
+                    Parts.push_back(FARO_TEXT("Editor", "ColisionOculta", "Los contornos de colisión están ocultos.").ToString());
                 }
                 return FString::Join(Parts, " ");
             }

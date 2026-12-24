@@ -570,3 +570,14 @@ Core ← Tests (y el resto según lo que se pruebe)
   que no es la raíz se desengancha al jugar; los del mismo actor no chocan entre sí.
 - **Orden del fotograma**: DuringPhysics → simular → posiciones → solapes → choques → PostPhysics. Los eventos se guardan y se emiten al final:
   dentro se puede destruir cualquier cosa. `OnHit` avisa una vez por contacto (no en cada paso, como Unreal).
+
+### Etapa 09C — Personaje, colisiones en el editor y sonar
+- **`UCharacterMovementComponent`** no es un cuerpo dinámico: barre la cápsula (cinemática, perfil Pawn) y decide en cada choque: rampa
+  (≤ `MaxWalkableSlope`), escalón (arriba, adelante y abajo, ≤ `MaxStepHeight`), pared (resbala) o cuerpo dinámico (`PushForce`).
+- **Canto de un peldaño**: la cápsula da ahí una normal inclinada; un rayo justo detrás del canto dice si la superficie es suelo.
+- **Suelo plano** (`bUseGroundPlane`, activo de serie): se conserva para usar un personaje sin construir un nivel. Con fosos, desactivarlo.
+- **`FPhysicsWorld::SetShape`** cambia la forma sin cortar solapes: agacharse dentro de una zona no es salir y volver a entrar.
+- **`CollisionView`** (Editor/Viewport, puro): contorno, descripción, añadir, quitar y copiar formas. Duplicar un actor copia las suyas.
+- **`USonarComponent`**: rayos a cuatro alturas por dirección y muestras del suelo cada 50 cm siguiendo su altura, para que bajar una escalera no
+  parezca un desnivel. Clasifica por tipo de cuerpo, normal y altura del borde superior.
+- **Avisos del Runtime por grupos** (consulta, zona, choque, juego): uno nuevo solo sustituye a los pendientes de su grupo.

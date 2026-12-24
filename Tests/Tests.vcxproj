@@ -57,6 +57,8 @@
     <ClCompile Include="..\Editor\Private\Viewport\KeyboardEdit.cpp" />
     <ClCompile Include="Private\KeyboardEditTests.cpp" />
     <ClCompile Include="..\Editor\Private\Viewport\SceneDescription.cpp" />
+    <ClCompile Include="..\Editor\Private\Viewport\CollisionView.cpp" />
+    <ClCompile Include="Private\CollisionViewTests.cpp" />
     <ClCompile Include="Private\DetailsTests.cpp" />
     <ClCompile Include="..\Editor\Private\Details\ColorText.cpp" />
     <ClCompile Include="..\Editor\Private\Details\DetailsModel.cpp" />
@@ -95,6 +97,8 @@
     <ClCompile Include="Private\CollisionTests.cpp" />
     <ClCompile Include="Private\PhysicsTests.cpp" />
     <ClCompile Include="Private\PhysicsComponentTests.cpp" />
+    <ClCompile Include="Private\CharacterPhysicsTests.cpp" />
+    <ClCompile Include="Private\SonarTests.cpp" />
     <ClCompile Include="Private\ComponentTests.cpp" />
     <ClCompile Include="Private\GameFrameworkTests.cpp" />
     <ClCompile Include="Private\DelegateTests.cpp" />

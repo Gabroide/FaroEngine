@@ -19,6 +19,7 @@ lector de pantalla y limitaciones conocidas.
 | R / RB | Centrar la cámara detrás del personaje (también en el menú de sistema) | Runtime (nivel 05C) |
 | F5 / Start | Pausar o reanudar el juego y la animación (también en el menú de sistema) | Runtime |
 | F7 / LB | Leer el estado del personaje: posición, estado y baliza más cercana (también en el menú de sistema) | Runtime (nivel 05C) |
+| F8 / cruceta arriba | Sonar: qué hay alrededor del personaje y a qué distancia (también en el menú de sistema) | Runtime (nivel 05C) |
 | F6 / Mayús+F6 | Panel siguiente / anterior (incluye la barra de herramientas; también en Ver) | Editor |
 | Ctrl+Tab / Ctrl+Mayús+Tab | Pestaña siguiente / anterior de la zona activa (también en Ver) | Editor |
 | Alt+Mayús+Flechas | Ensanchar, estrechar, alargar o acortar el panel activo (Ver > Tamaño del panel activo) | Editor |
@@ -41,6 +42,7 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+Mayús+I | Describir selección: tipo, transformación, tamaño, componentes y solapes (Ver) | Editor, foco en el viewport |
 | Ctrl+Mayús+Más / Ctrl+Mayús+Menos | Contornos y líneas del viewport más gruesos / más finos, de 1 a 8 px (Ver > Modos visuales) | Editor |
 | Ctrl+Mayús+B | Anti-parpadeo: el brillo cambia de forma gradual (Ver > Modos visuales) | Editor |
+| Ctrl+Mayús+X | Mostrar u ocultar los contornos de colisión (Ver > Modos visuales) | Editor |
 | Ctrl+Mayús+R | Medir y anunciar el rendimiento del viewport (Ver > Modos visuales) | Editor |
 | W / E / R | Gizmo de mover / rotar / escalar (Editar > Transformar) | Editor, foco en el viewport |
 | L / G | Alternar ejes locales o del mundo / ajuste a rejilla (Editar > Transformar) | Editor, foco en el viewport |
@@ -442,6 +444,7 @@ lector de pantalla y limitaciones conocidas.
 | Modos visuales del viewport: Anti-parpadeo (brillo gradual) | Ctrl+Mayús+B | Limita lo rápido que cambia el brillo de la imagen: ningún destello ni corte brusco, a cambio de fundidos cortos al mover la cámara. |
 | Modos visuales del viewport: Sombras | sin atajo | Muestra u oculta la sombra que proyecta el sol. |
 | Modos visuales del viewport: Cielo y niebla | sin atajo | Muestra el cielo de fondo, el suelo y la niebla de la distancia, o solo el objeto sobre un fondo liso. |
+| Modos visuales del viewport: Ver contornos de colisión | Ctrl+Mayús+X | Muestra u oculta las formas de colisión: con trazo continuo, las que bloquean al jugador; a rayas, las que solo lo detectan; con puntos, las que no le afectan. |
 | Modos visuales del viewport: Anunciar rendimiento | Ctrl+Mayús+R | Dice cuántos fotogramas por segundo dibuja el viewport y cuánto tarda cada uno. |
 | Sonidos del viewport: Tono al ajustar a la rejilla | sin atajo | Suena un tono corto cada vez que el gizmo salta al siguiente paso de la rejilla. |
 | Sonidos del viewport: Aviso de solape | sin atajo | Suena un tono grave cuando el actor movido empieza a meterse dentro de otro. |
@@ -462,6 +465,10 @@ lector de pantalla y limitaciones conocidas.
 | Desagrupar | Ctrl+Mayús+G | Deshace los grupos de los actores seleccionados. |
 | Alinear con el suelo | Fin | Baja o sube cada actor seleccionado hasta que su base toca el suelo (altura 0). |
 | Ajustar a la superficie de debajo | Mayús+Fin | Deja caer cada actor seleccionado hasta apoyarlo en el actor que tiene debajo o, si no hay ninguno, en el suelo. |
+| Colisión: Añadir caja | sin atajo | Añade a cada actor seleccionado una caja de colisión del tamaño de su malla. |
+| Colisión: Añadir esfera | sin atajo | Añade a cada actor seleccionado una esfera de colisión tan ancha como el lado mayor de su malla. |
+| Colisión: Añadir cápsula | sin atajo | Añade a cada actor seleccionado una cápsula de colisión vertical que rodea su malla. |
+| Colisión: Quitar la colisión | sin atajo | Quita las formas de colisión de los actores seleccionados, salvo la que sea la pieza principal del actor. |
 | Ocultar en la vista | Ctrl+H | Oculta o vuelve a mostrar en la vista 3D lo seleccionado, con todo lo que cuelga de ello. Los ocultos siguen en el World Outliner. |
 | Bloquear | Ctrl+L | Bloquea o desbloquea lo seleccionado: un actor bloqueado se puede elegir, pero no mover, editar ni eliminar. |
 
@@ -851,6 +858,21 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   información que necesitará el sonar de la etapa 09C para describir el entorno sin verlo.
 - Los resultados salen siempre en el mismo orden para el mismo estado, así que lo anunciado a partir de ellos no variará sin motivo.
 
+### Etapa 09C — Física III: personaje, colisiones visibles y sonar
+- **Contornos de colisión** (Ctrl+Mayús+X, visibles de serie): el trazo dice qué le pasa al jugador, no el color. Continuo, lo bloquea; a
+  rayas, lo detecta; con puntos, no le afecta. Con alto contraste usan el color de texto del sistema.
+- **La misma información con palabras**: «Caja de colisión, 100 por 100 por 50 centímetros, bloquea al jugador». Se dice al añadirla, en la
+  descripción de la selección (Ctrl+Mayús+I) y en la ayuda UIA de cada actor. Las medidas son las reales, con la escala aplicada.
+- **Actores > Colisión** (también en los menús contextuales del viewport y del World Outliner y en la paleta): añadir caja, esfera o cápsula del
+  tamaño de la malla, o quitarlas (menos la que sea la pieza principal del actor). Actúa sobre toda la selección y se deshace. Si los contornos están ocultos, el anuncio lo dice.
+- **Sonar** (`USonarComponent`, para cualquier juego): distingue pared, escalón, rampa, desnivel, personaje y objeto móvil, con distancia y
+  dirección. En el Runtime, F8, la cruceta arriba o el menú de la ventana: «Delante, pared a 2,5 metros. A la derecha, escalón de 18
+  centímetros a 1 metro. Libre: a la izquierda.» «Delante» es hacia donde mira la cámara. Funciona también en pausa.
+- **Choques y zonas en el Runtime**: al chocar se dice con qué («Choque: escalera.»), con señal de aviso y como mucho cada 2 segundos. Entrar
+  y salir de la zona de descanso se anuncia con señales distintas, y F7 y la descripción de la ventana dicen si se está dentro. El último aviso
+  se ve también arriba en la franja, para quien no usa lector. Los choques no sustituyen a la respuesta de F7 o F8. El personaje sube solo los escalones de hasta 45 centímetros, sin pedir un salto.
+- Para otros juegos: `OnHitWall` avisa una vez por choque y `OnStandUpBlocked`, cuando no cabe de pie.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -944,6 +966,10 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   Un mensaje de error muy largo puede no caber en el diálogo de nombre. No se ha probado con lectores.
 - Etapa 09A: sin interfaz ni atajos nuevos. Las colisiones todavía no se ven, no suenan ni se anuncian.
 - Etapa 09B: sin atajos ni paneles nuevos. Los componentes físicos aparecen en Detalles con los editores de siempre: tipo de cuerpo y perfil
-  de colisión son listas con nombres en palabras («dinámico», «zona de detección»), y masa y medidas dicen su unidad completa. El editor
-  todavía no puede añadir componentes, así que solo se ven en actores creados por código. Las formas de colisión no se dibujan, y los choques no
-  suenan ni se anuncian: `FComponentHit::ApproachSpeed` está pensado para graduar esos sonidos (etapa 10). No se ha probado con lectores.
+  de colisión son listas con nombres en palabras («dinámico», «zona de detección»), y masa y medidas dicen su unidad completa. Desde
+  la 09C el editor añade y dibuja colisiones. Los choques entre cuerpos no suenan ni se anuncian: `FComponentHit::ApproachSpeed` está pensado para graduar esos sonidos (etapa 10). No se ha probado con lectores.
+- Etapa 09C: las órdenes de añadir y quitar colisión no tienen atajo propio (menú o paleta). Una forma añadida se cambia desde Detalles, no con el
+  gizmo. Dos choques distintos en menos de 2 segundos dan un solo aviso, y el sonar no conoce el borde invisible del nivel. En aristas muy largas,
+  los puntos parecen rayas cortas. El sonar no distingue una baliza de una pared, no mide huecos más estrechos que medio metro y no usa sonidos (etapa 10). Los contornos
+  se dibujan encima de todo, también los de actores tapados por otros. Las medidas de la caja no dicen cuál es el fondo, el ancho y el alto, y
+  `OnStandUpBlocked` no se repite si se vuelve a intentar. Las colisiones añadidas no se recuperan al cargar el nivel desde su JSON. No se ha probado con lectores.

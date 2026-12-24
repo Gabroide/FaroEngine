@@ -1035,6 +1035,42 @@ namespace Faro::Editor
                         .Execute = Edit(EViewportEditAction::SnapToSurface),
                         .CanExecute = CanEdit(EViewportEditAction::SnapToSurface)});
 
+        // Formas de colisión (09C): valen con el foco en el viewport o en el árbol.
+        AddMenu("Actores", "Actores.Colision", FARO_TEXT("Editor", "MenuColision", "Co&lisión"));
+        struct FCollisionEntry
+        {
+            const char* Id;
+            FText Label;
+            FText Description;
+            EViewportEditAction Action;
+        };
+        const FCollisionEntry CollisionEntries[] = {
+            {"Actores.Colision.Caja", FARO_TEXT("Editor", "MenuColisionCaja", "Añadir &caja"),
+             FARO_TEXT("Editor", "DescColisionCaja", "Añade a cada actor seleccionado una caja de colisión del tamaño de su malla."),
+             EViewportEditAction::AddBoxCollision},
+            {"Actores.Colision.Esfera", FARO_TEXT("Editor", "MenuColisionEsfera", "Añadir &esfera"),
+             FARO_TEXT("Editor", "DescColisionEsfera", "Añade a cada actor seleccionado una esfera de colisión tan ancha como el lado mayor de su malla."),
+             EViewportEditAction::AddSphereCollision},
+            {"Actores.Colision.Capsula", FARO_TEXT("Editor", "MenuColisionCapsula", "Añadir cá&psula"),
+             FARO_TEXT("Editor", "DescColisionCapsula", "Añade a cada actor seleccionado una cápsula de colisión vertical que rodea su malla."),
+             EViewportEditAction::AddCapsuleCollision},
+            {"Actores.Colision.Quitar", FARO_TEXT("Editor", "MenuColisionQuitar", "&Quitar la colisión"),
+             FARO_TEXT("Editor", "DescColisionQuitar", "Quita las formas de colisión de los actores seleccionados, salvo la que sea la pieza principal del actor."),
+             EViewportEditAction::RemoveCollision},
+        };
+        for (const FCollisionEntry& Entry : CollisionEntries)
+        {
+            Add("Actores.Colision", {.Id = FName(Entry.Id),
+                                     .Label = Entry.Label,
+                                     .Description = Entry.Description,
+                                     .Execute = Edit(Entry.Action),
+                                     .CanExecute = CanEdit(Entry.Action),
+                                     .DisabledText = Entry.Action == EViewportEditAction::RemoveCollision
+                                                         ? FARO_TEXT("Editor", "ColisionNadaQueQuitar",
+                                                                     "Lo seleccionado no tiene formas de colisión que se puedan quitar.")
+                                                         : FARO_TEXT("Editor", "ColisionSinActor", "Selecciona antes un actor.")});
+        }
+
         // Ocultar y bloquear (07C): sobre lo seleccionado, esté el foco en el viewport o en el árbol.
         Commands.AddMenuSeparator("Actores");
         const auto OutlinerToggle = [&](const char* Id, FText Label, FText Description, FKeyChord DefaultChord, EOutlinerAction Action) {
@@ -1130,6 +1166,7 @@ namespace Faro::Editor
         Commands.AddMenuCommand("Viewport", "Actores.Encuadrar");
         Commands.AddMenuCommand("Viewport", "Actores.Ocultar");
         Commands.AddMenuCommand("Viewport", "Actores.Bloquear");
+        Commands.AddSubmenu("Viewport", "Actores.Colision");
         Commands.AddSubmenu("Viewport", "Editar.Transformar");
         Commands.AddSubmenu("Viewport", "Ver.Camara");
         Commands.AddMenuSeparator("Viewport");
@@ -1148,6 +1185,7 @@ namespace Faro::Editor
         Commands.AddMenuSeparator("Outliner");
         Commands.AddMenuCommand("Outliner", "Actores.Ocultar");
         Commands.AddMenuCommand("Outliner", "Actores.Bloquear");
+        Commands.AddSubmenu("Outliner", "Actores.Colision");
         Commands.AddMenuCommand("Outliner", "Actores.Encuadrar");
         Commands.AddMenuCommand("Outliner", "Actores.Duplicar");
         Commands.AddMenuSeparator("Outliner");
@@ -1869,6 +1907,19 @@ namespace Faro::Editor
                                                               Preferences.bViewportSkyAndFog));
                            },
                            .IsChecked = [this] { return Preferences.bViewportSkyAndFog; }});
+        Add("Ver.Visual", {.Id = "Visual.Colisiones",
+                           .Label = FARO_TEXT("Editor", "MenuColisiones", "&Ver contornos de colisión"),
+                           .Description = FARO_TEXT("Editor", "DescColisiones",
+                                                    "Muestra u oculta las formas de colisión: con trazo continuo, las que bloquean al jugador; a rayas, las "
+                                                    "que solo lo detectan; con puntos, las que no le afectan."),
+                           .DefaultChord = Chord('X', Ctrl | Shift),
+                           .Execute = [this, ApplyVisual] {
+                               Preferences.bViewportCollision = !Preferences.bViewportCollision;
+                               ApplyVisual(Preferences.bViewportCollision
+                                               ? FARO_TEXT("Editor", "ColisionesSi", "Contornos de colisión visibles.").ToString()
+                                               : FARO_TEXT("Editor", "ColisionesNo", "Contornos de colisión ocultos.").ToString());
+                           },
+                           .IsChecked = [this] { return Preferences.bViewportCollision; }});
         Commands.AddMenuSeparator("Ver.Visual");
         Add("Ver.Visual", {.Id = "Visual.Rendimiento",
                            .Label = FARO_TEXT("Editor", "MenuRendimiento", "Anunciar rendi&miento"),
