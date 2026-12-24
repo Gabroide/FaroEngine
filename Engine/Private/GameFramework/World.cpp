@@ -4,7 +4,10 @@
 #include <algorithm>
 
 #include "Assert.h"
+#include "AudioEngine.h"
+#include "Components/CameraComponent.h"
 #include "Components/PrimitiveComponent.h"
+#include "GameFramework/Controller.h"
 #include "GameFramework/GameModeBase.h"
 #include "Object/GarbageCollector.h"
 
@@ -150,6 +153,11 @@ namespace Faro
 
         for (const ETickGroup Group : TickGroupsInOrder)
         {
+            if (Group == ETickGroup::PostUpdateWork)
+            {
+                // Con el personaje y la cámara ya movidos, y antes de que los sonidos calculen distancias.
+                UpdateAudioListener();
+            }
             for (const FTickEntry& Entry : Snapshot)
             {
                 AActor* Actor = Entry.Actor;
@@ -190,6 +198,16 @@ namespace Faro
         for (ULevel* Level : Unloads)
         {
             DoUnloadSubLevel(Level);
+        }
+    }
+
+    void UWorld::UpdateAudioListener() const
+    {
+        const APlayerController* const Player = GetFirstPlayerController();
+        const UCameraComponent* const Camera = Player != nullptr ? Player->GetViewCamera() : nullptr;
+        if (Camera != nullptr)
+        {
+            Audio::FAudioEngine::Get().SetListener({Camera->GetComponentLocation(), Camera->GetForwardVector(), Camera->GetUpVector()});
         }
     }
 

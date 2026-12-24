@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <unordered_set>
 
+#include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Details/DetailsModel.h" // FoldForSearch
 #include "GameFramework/Actor.h"
@@ -23,6 +24,7 @@ namespace Faro::Editor
             case EAssetType::Material: return FormatText(FARO_TEXT("Editor", "ContNombreMaterial", "El material {}"), Info.GetName());
             case EAssetType::Texture: return FormatText(FARO_TEXT("Editor", "ContNombreTextura", "La textura {}"), Info.GetName());
             case EAssetType::Sound: return FormatText(FARO_TEXT("Editor", "ContNombreSonido", "El sonido {}"), Info.GetName());
+            case EAssetType::SoundCue: return FormatText(FARO_TEXT("Editor", "ContNombreCue", "El Sound Cue {}"), Info.GetName());
             case EAssetType::Unknown: break;
             }
             return Info.GetName();
@@ -172,6 +174,7 @@ namespace Faro::Editor
         case EAssetType::Material: return FARO_TEXT("Editor", "ContTipoMaterial", "Material");
         case EAssetType::Texture: return FARO_TEXT("Editor", "ContTipoTextura", "Textura");
         case EAssetType::Sound: return FARO_TEXT("Editor", "ContTipoSonido", "Sonido");
+        case EAssetType::SoundCue: return FARO_TEXT("Editor", "ContTipoCue", "Sound Cue");
         case EAssetType::Unknown: break;
         }
         return FARO_TEXT("Editor", "ContTipoDesconocido", "Desconocido");
@@ -281,17 +284,37 @@ namespace Faro::Editor
     }
 
     // --- Referencias --------------------------------------------------------------------------------
+    namespace
+    {
+        // Las propiedades de un actor que apuntan a un asset.
+        [[nodiscard]] TArray<FString*> GetAssetPaths(AActor& Actor)
+        {
+            TArray<FString*> Paths;
+            if (auto* const Mesh = Actor.FindComponentByClass<UStaticMeshComponent>())
+            {
+                Paths.push_back(&Mesh->MeshPath);
+            }
+            for (UAudioComponent* const Sound : Actor.GetComponentsByClass<UAudioComponent>())
+            {
+                Paths.push_back(&Sound->SoundPath);
+            }
+            std::erase_if(Paths, [](const FString* Path) { return !Path->EndsWith(AssetExtension); });
+            return Paths;
+        }
+    }
+
     TArray<AActor*> FindActorsUsingAsset(const TArray<AActor*>& Actors, const FAssetRegistry& Registry, const FGuid& Id)
     {
         TArray<AActor*> Result;
         for (AActor* const Actor : Actors)
         {
-            const auto* const Mesh = Actor->FindComponentByClass<UStaticMeshComponent>();
-            if (Mesh == nullptr || !Mesh->MeshPath.EndsWith(AssetExtension))
-            {
-                continue;
-            }
-            if (const FAssetInfo* const Info = Registry.FindByReference(Mesh->MeshPath.View()); Info != nullptr && Info->Header.Id == Id)
+            const TArray<FString*> Paths = GetAssetPaths(*Actor);
+            if (std::any_of(Paths.begin(), Paths.end(),
+                            [&](const FString* Path)
+                            {
+                                const FAssetInfo* const Info = Registry.FindByReference(Path->View());
+                                return Info != nullptr && Info->Header.Id == Id;
+                            }))
             {
                 Result.push_back(Actor);
             }
@@ -299,23 +322,37 @@ namespace Faro::Editor
         return Result;
     }
 
+    std::function<bool(const FString& Path)> MakeAssetTypeFilter(const FAssetRegistry* Registry, const FString& Types)
+    {
+        if (Registry == nullptr || Types.IsEmpty())
+        {
+            return {};
+        }
+        return [Registry, Wanted = Types.Split(";", true)](const FString& Path)
+        {
+            if (!Path.EndsWith(AssetExtension))
+            {
+                return true;
+            }
+            const FAssetInfo* const Info = Registry->FindByReference(Path.View());
+            return Info != nullptr && std::find(Wanted.begin(), Wanted.end(), GetAssetTypeName(Info->Header.Type)) != Wanted.end();
+        };
+    }
+
     int32 RefreshActorMeshPaths(const TArray<AActor*>& Actors, const FAssetRegistry& Registry)
     {
-        int32 Count = 0;
+        int32 Count = 0; // actores cambiados
         for (AActor* const Actor : Actors)
         {
-            auto* const Mesh = Actor->FindComponentByClass<UStaticMeshComponent>();
-            const FAssetInfo* const Info =
-                Mesh != nullptr && Mesh->MeshPath.EndsWith(AssetExtension) ? Registry.FindByReference(Mesh->MeshPath.View()) : nullptr;
-            if (Info == nullptr)
+            bool bChanged = false;
+            for (FString* const Path : GetAssetPaths(*Actor))
             {
-                continue;
+                const FAssetInfo* const Info = Registry.FindByReference(Path->View());
+                const FString Current = Info != nullptr ? FString::Printf("{}{}", Info->Path, AssetExtension) : *Path;
+                bChanged |= Current != *Path;
+                *Path = Current;
             }
-            if (const FString Current = FString::Printf("{}{}", Info->Path, AssetExtension); Mesh->MeshPath != Current)
-            {
-                Mesh->SetMeshPath(Current);
-                ++Count;
-            }
+            Count += bChanged ? 1 : 0;
         }
         return Count;
     }

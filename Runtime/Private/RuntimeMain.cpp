@@ -20,6 +20,8 @@
 // controlado con teclado, ratón o mando. F5 pausa el juego; F7 lee el estado del personaje.
 // Etapa 08B: con --contenido <carpeta> lee los assets cocinados por el editor y pone una de sus mallas en
 // las balizas: la de --malla </Game/Ruta> o, si no se dice, la primera.
+// Etapa 10: balizas que suenan, música y volúmenes con F9, + y − (VolumeControl.h). Con --contenido,
+// --musica </Game/Ruta> pone de fondo un sonido o un Sound Cue cocinado.
 #include <windows.h>
 
 #include <shellapi.h>
@@ -31,6 +33,8 @@
 
 #include "Assets/AssetCooker.h"
 #include "Assets/AssetMesh.h"
+#include "Assets/SoundLibrary.h"
+#include "AudioEngine.h"
 #include "EngineLoop.h"
 #include "GameDemo.h"
 #include "InputDemo.h"
@@ -43,6 +47,7 @@
 #include "Announcer.h"
 #include "AccessibleWindowRoot.h"
 #include "SceneViewport.h"
+#include "VolumeControl.h"
 #include "Window.h"
 
 using namespace Faro;
@@ -101,6 +106,8 @@ namespace
 
         // Nivel de prueba (05C): si está, la escena lo describe y su estado entra en el texto.
         void SetGame(const FGameDemo* InGame) noexcept { Game = InGame; }
+        // Lo último dicho de los volúmenes: también tiene que verse.
+        void SetVolumeText(const FString& Text) { VolumeText = Text; }
 
         void SetSceneWindow(HWND InSceneWindow, bool bInSceneAvailable, bool bInShowingMesh)
         {
@@ -242,7 +249,8 @@ namespace
             const FString Last = bIncludeFps && Game != nullptr && !Game->GetLastMessage().IsEmpty()
                                      ? FormatText(FARO_TEXT("Runtime", "UltimoAviso", "Último aviso: {}"), Game->GetLastMessage()) + "\n"
                                      : FString();
-            return Last + FString::Printf(
+            const FString Volume = bIncludeFps && !VolumeText.IsEmpty() ? VolumeText + "\n" : FString();
+            return Volume + Last + FString::Printf(
                 "Faro Runtime ({})\n"
                 "Sistema: {}\n"
                 "{}\n"
@@ -251,6 +259,7 @@ namespace
                 "{}\n"
                 "{}\n\n"
                 "F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar el juego y la animación. F7: leer el estado del personaje. F8: sonar. "
+                "F9: elegir un volumen; más y menos lo cambian; Ctrl+F9 lo silencia. "
                 "Alt+Espacio: menú de la ventana.",
                 FARO_CONFIG_NAME, FSystemSettings::Describe(Settings),
                 Scene, bPaused ? "en pausa" : Settings.bReduceMotion ? "quieta (animaciones reducidas)" : "en movimiento", Window.GetClientWidth(),
@@ -264,6 +273,7 @@ namespace
         FEngineLoop& Loop;
         const FInputDemo& Input;
         const FGameDemo* Game = nullptr;
+        FString VolumeText;
         HFONT Font = nullptr;
         HWND SceneWindow = nullptr;
         bool bSceneAvailable = false;
@@ -358,6 +368,7 @@ namespace
     {
         std::filesystem::path Directory;
         FString MeshPath;
+        FString MusicPath;
         int Count = 0;
         LPWSTR* const Args = CommandLineToArgvW(GetCommandLineW(), &Count);
         for (int Index = 1; Args != nullptr && Index + 1 < Count; ++Index)
@@ -370,6 +381,10 @@ namespace
             {
                 MeshPath = FString::FromWide(Args[++Index]);
             }
+            else if (lstrcmpiW(Args[Index], L"--musica") == 0)
+            {
+                MusicPath = FString::FromWide(Args[++Index]);
+            }
         }
         LocalFree(Args);
         bOutSuccess = false;
@@ -377,11 +392,24 @@ namespace
         {
             return FString();
         }
-        FCookedAssets Assets;
+        // Los sonidos se cargan cuando hacen falta: el contenido tiene que seguir abierto toda la partida.
+        static FCookedAssets Assets;
         FString Error;
         if (!Assets.Open(Directory, Error))
         {
             return FormatText(FARO_TEXT("Runtime", "CocinadoFallo", "No se ha podido abrir el contenido cocinado. {}"), Error);
+        }
+        const FAssetLoader Loader = [](const FGuid& Id, FAsset& Out, FString& OutError) { return Assets.Load(Id, Out, OutError); };
+        FSoundLibrary::Get().SetSource(
+            [](std::string_view Path)
+            {
+                const FCookedAssets::FEntry* const Found = Assets.FindByPath(Path);
+                return Found != nullptr ? Found->Id : FGuid();
+            },
+            Loader);
+        if (!MusicPath.IsEmpty() && !Game.SetMusic(MusicPath))
+        {
+            return FormatText(FARO_TEXT("Runtime", "CocinadoSinMusica", "El contenido cocinado no tiene el sonido {}, o no se puede leer."), MusicPath);
         }
         const FCookedAssets::FEntry* Entry = MeshPath.IsEmpty() ? nullptr : Assets.FindByPath(MeshPath.View());
         if (MeshPath.IsEmpty())
@@ -396,7 +424,6 @@ namespace
         }
         Renderer::FMeshData Mesh;
         std::vector<FString> Warnings;
-        const FAssetLoader Loader = [&Assets](const FGuid& Id, FAsset& Out, FString& OutError) { return Assets.Load(Id, Out, OutError); };
         const bool bRead = BuildRenderMesh(Entry->Id, Loader, Mesh, Warnings, Error);
         for (const FString& Warning : Warnings)
         {
@@ -440,17 +467,23 @@ int main()
 
     FInputDemo Input;
     FGameDemo Game;
+    FVolumeControl Volumes;
     FStatusPanel Panel(Window, Loop, Input);
     AccessibilityKit::FAccessibleWindowRoot Accessible(Window.GetNativeHandle());
     // F5 (o el menú de sistema): pausar o reanudar todo lo que se mueve. Se anuncia el estado.
     auto TogglePause = [&] {
         Panel.SetPaused(!Panel.IsPaused());
+        // La interfaz y los avisos siguen sonando en pausa; las balizas callan porque el mundo no avanza.
+        for (const Audio::EAudioGroup Group : {Audio::EAudioGroup::Music, Audio::EAudioGroup::Effects, Audio::EAudioGroup::Voice})
+        {
+            Audio::FAudioEngine::Get().SetGroupPaused(Group, Panel.IsPaused());
+        }
         Accessible.Announce(Panel.IsPaused() ? FARO_TEXT("Runtime", "JuegoEnPausa", "Juego y animación en pausa.").ToString()
                                              : FARO_TEXT("Runtime", "JuegoReanudado", "Juego y animación reanudados.").ToString(),
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Animacion");
         Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility(), false));
     };
-    Window.SetMessageHook([&Accessible, &TogglePause, &Game](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
+    Window.SetMessageHook([&Accessible, &TogglePause, &Game, &Volumes, &Input](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
         // Bit 30 de LParam: la tecla ya estaba pulsada (autorrepetición); solo cuenta la primera.
         if (Message == WM_KEYDOWN && WParam == VK_F5 && (LParam & (1 << 30)) == 0)
         {
@@ -469,6 +502,12 @@ int main()
         if (Message == WM_KEYDOWN && WParam == VK_F8 && (LParam & (1 << 30)) == 0)
         {
             Game.AnnounceSonar();
+            OutResult = 0;
+            return true;
+        }
+        // F9, + y −: volúmenes. Al asignar una tecla son teclas como las demás. Solo + y − se repiten.
+        if (Message == WM_KEYDOWN && !Input.IsCapturing() && (WParam != VK_F9 || (LParam & (1 << 30)) == 0) && Volumes.HandleKey(WParam))
+        {
             OutResult = 0;
             return true;
         }
@@ -520,6 +559,11 @@ int main()
         RefreshDescription();
         FARO_LOG(LogRuntime, Log, "Acción activa: {}.", Input.DescribeActiveActions());
     });
+    // Después de la entrada, que es quien monta /Saved.
+    Volumes.Initialize(Window, [&](const FString& Message) {
+        Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Volumen");
+        Panel.SetVolumeText(Message);
+    });
     // Nivel de prueba (05C). Necesita la entrada iniciada (presta su Input Mapping al jugador).
     if (bSceneAvailable && SceneViewport.IsShowingMesh() &&
         Game.Initialize(Window, Input, [&](const FString& Message, FGameDemo::ECue Cue, const char* Group) {
@@ -568,6 +612,8 @@ int main()
     Loop.OnFixedTick.Add([&Panel](double Step) { Panel.FixedTick(Step); });
     Loop.OnTick.Add([&](double Delta) {
         Game.Tick(Delta, Panel.IsPaused());
+        Volumes.Tick(Delta);
+        Audio::FAudioEngine::Get().Update(static_cast<float>(Delta)); // tras el mundo, que ya ha movido al oyente
         Game.UpdateScene(SceneViewport.GetMeshScene());
         SceneViewport.Tick(Delta, !FSystemSettings::Get().ShouldReduceMotion() && !Panel.IsPaused());
         Shaders.PollHotReload();
@@ -626,6 +672,8 @@ int main()
     Shaders.Shutdown();
     RenderDevice.Shutdown();
     Game.Shutdown();
+    Volumes.Shutdown();
+    Audio::FAudioEngine::Get().Shutdown();
     Input.Shutdown();
     Window.SetMessageHook(nullptr);
     FLog::RemoveSink(ConsoleSink);

@@ -26,6 +26,7 @@
 #include "Assets/AssetCooker.h"
 #include "EditorContext.h"
 #include "EditorMainWindow.h"
+#include "AudioEngine.h"
 #include "FaroBuild.h"
 #include "FileSystem/VirtualFileSystem.h"
 #include "Paths.h"
@@ -149,6 +150,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
         }
     }
 
+    Audio::FAudioEngine::Get().Shutdown(); // antes de cerrar COM, del que depende XAudio2
     FLog::RemoveSink(LogSink);
     AccessibilityKit::ShutdownAccessibleControls();
     if (SUCCEEDED(ComResult))

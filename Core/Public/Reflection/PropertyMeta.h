@@ -36,6 +36,7 @@ namespace Faro
         // No vacío = la propiedad (FString) es la ruta de un asset con una de estas extensiones,
         // separadas por ";" ("gltf;obj"). El editor ofrece un buscador además del texto.
         FString AssetExtensionList;
+        FString AssetTypeList;
         bool bReadOnly = false;
         // Se guarda y se deshace como las demás, pero el panel Detalles no la enseña: se cambia en
         // otro sitio (el nombre y la carpeta de un actor, en el World Outliner).
@@ -81,6 +82,12 @@ namespace Faro
         FPropertyMeta& AssetExtensions(FString Extensions)
         {
             AssetExtensionList = std::move(Extensions);
+            return *this;
+        }
+        // Con "fasset" entre las extensiones: qué tipos de asset valen ("Sound;SoundCue"). Vacío = todos.
+        FPropertyMeta& AssetTypes(FString Types)
+        {
+            AssetTypeList = std::move(Types);
             return *this;
         }
         // Visible en el editor pero no editable (SetValue lo rechaza).

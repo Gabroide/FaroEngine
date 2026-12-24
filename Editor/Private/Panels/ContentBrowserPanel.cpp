@@ -7,10 +7,11 @@
 //   - Cuadrícula: el mismo ListView con miniaturas. El rótulo lleva nombre y tipo: la imagen solo adorna.
 //
 //   Teclado                          Ratón                          Qué hace
-//   Intro                            doble clic                     abre la carpeta o coloca la malla
+//   Intro                            doble clic                     abre la carpeta o el cue, coloca la malla o suena
 //   Colocar en el nivel              arrastrar a la vista 3D        crea un actor
 //   Mover a otra carpeta             arrastrar a una carpeta        mueve sin perder referencias
 //   Añadir a una colección           arrastrar a una colección      la colección solo lo apunta
+//   Espacio                          Escuchar o parar, en el menú   reproduce el sonido elegido
 //   Retroceso                        clic en el árbol               sube a la carpeta que la contiene
 #include <windows.h>
 
@@ -23,10 +24,13 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "AccessibleControls.h"
 #include "AccessibleSplitter.h"
+#include "Assets/AssetPayloads.h"
 #include "Assets/AssetRegistry.h"
+#include "SoundCue.h"
 #include "Content/AssetThumbnail.h"
 #include "Content/ContentModel.h"
 #include "Content/ContentShell.h"
@@ -60,7 +64,8 @@ namespace Faro::Editor
         constexpr std::string_view CollectionsPath = "/Saved/Config/ContentCollections.json";
 
         // Orden del filtro de tipo. Unknown = todos.
-        constexpr EAssetType FilterTypes[] = {EAssetType::Unknown, EAssetType::StaticMesh, EAssetType::Material, EAssetType::Texture, EAssetType::Sound};
+        constexpr EAssetType FilterTypes[] = {EAssetType::Unknown, EAssetType::StaticMesh, EAssetType::Material, EAssetType::Texture, EAssetType::Sound,
+                                               EAssetType::SoundCue};
 
         [[nodiscard]] FText GetFilterName(EAssetType Type)
         {
@@ -70,6 +75,7 @@ namespace Faro::Editor
             case EAssetType::Material: return FARO_TEXT("Editor", "ContFiltroMateriales", "Materiales");
             case EAssetType::Texture: return FARO_TEXT("Editor", "ContFiltroTexturas", "Texturas");
             case EAssetType::Sound: return FARO_TEXT("Editor", "ContFiltroSonidos", "Sonidos");
+            case EAssetType::SoundCue: return FARO_TEXT("Editor", "ContFiltroCues", "Sound Cues");
             case EAssetType::Unknown: break;
             }
             return FARO_TEXT("Editor", "ContFiltroTodos", "Todos los tipos");
@@ -1394,6 +1400,51 @@ namespace Faro::Editor
                 StartRename();
             }
 
+            // Con los sonidos elegidos ya dentro: lo habitual es querer variar entre ellos.
+            void CreateSoundCue()
+            {
+                Audio::FSoundCue Cue;
+                FAsset Asset;
+                Asset.Header.Id = FGuid::NewGuid();
+                Asset.Header.Type = EAssetType::SoundCue;
+                for (const FContentItem& Item : bTreeIsOperand ? TArray<FContentItem>{} : GetSelectedItems())
+                {
+                    if (Item.Kind == EContentItem::Asset && Item.Type == EAssetType::Sound)
+                    {
+                        Cue.Root.Children.push_back({.Type = Audio::ESoundCueNode::Sound, .Sound = Item.Id});
+                        Asset.Header.Dependencies.push_back({Item.Id, Item.Path});
+                    }
+                }
+                const FString Base = FARO_TEXT("Editor", "ContCueNombre", "Cue nuevo").ToString();
+                FString Name = Base;
+                for (int32 Number = 2; Context.Assets->FindByPath(FString::Printf("{}/{}", Place.Path, Name).View()) != nullptr; ++Number)
+                {
+                    Name = FString::Printf("{} {}", Base, Number);
+                }
+                const FString Path = FString::Printf("{}/{}", Place.Path, Name);
+                Asset.Payload = WriteSoundCuePayload(Cue);
+                FString Error;
+                if (!Cue.Validate(Error) || !Context.Assets->Save(Path, Asset, Error))
+                {
+                    Report(Error, false);
+                    return;
+                }
+                ClearSearch();
+                SendMessageW(TypeFilter, CB_SETCURSEL, 0, 0);
+                Context.OnAssetsChanged.Broadcast(); // rehace también esta lista
+                SetFocus(List);
+                FContentItem Wanted;
+                Wanted.Id = Asset.Header.Id;
+                Wanted.Path = Path;
+                SelectOnly(Wanted);
+                bTreeIsOperand = false;
+                StartRename();
+                // Después: el foco que entra en el cuadro del nombre cortaría la frase.
+                ReportLater(FormatText(FARO_TEXT("Editor", "ContCueCreado", "Creado {}. Sonidos dentro: {}. Escribe su nombre; después, Intro lo abre."), Name,
+                                       Cue.Root.Children.size()),
+                            true);
+            }
+
             void StartRename()
             {
                 if (bTreeIsOperand)
@@ -1712,6 +1763,12 @@ namespace Faro::Editor
                 return Main != nullptr && Main->Kind == EContentItem::Asset ? Main : nullptr;
             }
 
+            [[nodiscard]] const FContentItem* GetMainSound() const
+            {
+                const FContentItem* const Main = GetMainAsset();
+                return Main != nullptr && (Main->Type == EAssetType::Sound || Main->Type == EAssetType::SoundCue) ? Main : nullptr;
+            }
+
             [[nodiscard]] bool CanAct(EContentAction Action) const
             {
                 if (Context.Assets == nullptr || bDragging || (Context.History != nullptr && Context.History->IsOpen()))
@@ -1735,6 +1792,11 @@ namespace Faro::Editor
                 case EContentAction::RemoveFromCollection: return Place.Kind == EContentPlace::Collection && !bTreeIsOperand && !GetOperands().empty();
                 case EContentAction::DeleteCollection: return Place.Kind == EContentPlace::Collection;
                 case EContentAction::Reimport: return GetMainAsset() != nullptr && Context.ReimportAsset;
+                case EContentAction::PreviewSound: return GetMainSound() != nullptr && Context.PreviewSound;
+                case EContentAction::DescribeSound: return GetMainSound() != nullptr && Context.DescribeSound;
+                case EContentAction::NewSoundCue: return Place.Kind == EContentPlace::Folder;
+                case EContentAction::EditSoundCue:
+                    return GetMainSound() != nullptr && GetMainSound()->Type == EAssetType::SoundCue && Context.EditSoundCue;
                 case EContentAction::Search:
                 case EContentAction::ToggleGrid: return true;
                 case EContentAction::SelectAll: return !Items.empty();
@@ -1764,6 +1826,19 @@ namespace Faro::Editor
                     }
                     break;
                 case EContentAction::NewFolder: CreateFolder(); break;
+                case EContentAction::PreviewSound: Context.PreviewSound(FGuid(GetMainSound()->Id)); break;
+                case EContentAction::DescribeSound:
+                {
+                    // Pedida por la persona: se dice con cualquier verbosidad.
+                    const FString Text = Context.DescribeSound(GetMainSound()->Id);
+                    Context.Announce({.Text = Text,
+                                      .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                      .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                      .ActivityId = "Faro.Content"});
+                    break;
+                }
+                case EContentAction::NewSoundCue: CreateSoundCue(); break;
+                case EContentAction::EditSoundCue: Context.EditSoundCue(FGuid(GetMainSound()->Id)); break;
                 case EContentAction::FindReferences:
                 {
                     const FContentItem Asset = *GetMainAsset();
@@ -1842,6 +1917,14 @@ namespace Faro::Editor
                     GoTo({EContentPlace::Folder, FString(Main->Path)});
                     Context.SetStatus(DescribeList(), true);
                 }
+                else if (CanAct(EContentAction::EditSoundCue))
+                {
+                    OnAction(EContentAction::EditSoundCue);
+                }
+                else if (CanAct(EContentAction::PreviewSound))
+                {
+                    OnAction(EContentAction::PreviewSound);
+                }
                 else if (Main->Kind == EContentItem::Asset && CanAct(EContentAction::Place))
                 {
                     Context.PlaceAsset(Main->Id, std::nullopt); // si no es una malla, dice por qué no se puede
@@ -1898,6 +1981,26 @@ namespace Faro::Editor
                         }
                         return 0;
                     }
+                    if (Window == Panel->List && WParam == VK_SPACE && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_SHIFT) >= 0 &&
+                        !Panel->IsTypingName() && Panel->CanAct(EContentAction::PreviewSound))
+                    {
+                        Panel->bSwallowSpace = true; // su WM_CHAR iría a la búsqueda por nombre de la lista
+                        if ((LParam & (1 << 30)) == 0)
+                        {
+                            Panel->OnAction(EContentAction::PreviewSound);
+                        }
+                        return 0;
+                    }
+                    break;
+                case WM_CHAR:
+                    if (Window == Panel->List)
+                    {
+                        if (WParam == L' ' && std::exchange(Panel->bSwallowSpace, false))
+                        {
+                            return 0;
+                        }
+                        Panel->LastTypedAt = WParam > L' ' || Panel->IsTypingName() ? GetTickCount64() : 0;
+                    }
                     break;
                 case WM_RBUTTONDOWN:
                     if (Window == Panel->Tree)
@@ -1953,6 +2056,9 @@ namespace Faro::Editor
                 return DefSubclassProc(Window, Message, WParam, LParam);
             }
 
+            // Escribiendo el principio de un nombre para saltar a él, un espacio es parte del nombre.
+            [[nodiscard]] bool IsTypingName() const { return LastTypedAt != 0 && GetTickCount64() - LastTypedAt < 1000; }
+
             // Con el teclado, el menú sale junto al elemento con el foco. -1 = donde decida la ventana.
             [[nodiscard]] LPARAM GetMenuPosition(HWND Window) const
             {
@@ -1979,6 +2085,8 @@ namespace Faro::Editor
                 return MAKELPARAM(Corner.x, Corner.y);
             }
 
+            uint64 LastTypedAt = 0; // última letra escrita en la lista
+            bool bSwallowSpace = false;
             HWND TreeLabel = nullptr;
             HWND Tree = nullptr;
             HWND SearchLabel = nullptr;

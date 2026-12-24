@@ -255,25 +255,30 @@ namespace Faro::Editor
     {
         for (const UPrimitiveComponent* Original : GetRemovable(Source))
         {
-            const UClass& Class = Original->GetClass();
-            auto* Copy = Cast<UPrimitiveComponent>(Target.AddComponent(Class, Original->GetName()));
-            if (Copy == nullptr)
-            {
-                continue;
-            }
-            if (Target.GetRootComponent() != nullptr)
-            {
-                Copy->AttachToComponent(Target.GetRootComponent(), EAttachmentRule::KeepRelative);
-            }
-            // dynamic_cast<void*>: la reflexión espera la dirección del objeto completo.
-            if (!FBinarySerializer::Load(FBinarySerializer::Save(Class, dynamic_cast<const void*>(Original)), Class, dynamic_cast<void*>(Copy)))
-            {
-                FARO_LOG(LogObject, Error, "No se pudieron copiar las propiedades de {}.", Original->GetName());
-            }
-            for (const FProperty* Property : Class.GetProperties())
-            {
-                Copy->PostEditChangeProperty(Property->GetName()); // Rehace lo que se deriva de los valores.
-            }
+            CopyComponent(*Original, Target);
+        }
+    }
+
+    void CopyComponent(const USceneComponent& Original, AActor& Target)
+    {
+        const UClass& Class = Original.GetClass();
+        auto* Copy = Cast<USceneComponent>(Target.AddComponent(Class, Original.GetName()));
+        if (Copy == nullptr)
+        {
+            return;
+        }
+        if (Target.GetRootComponent() != nullptr)
+        {
+            Copy->AttachToComponent(Target.GetRootComponent(), EAttachmentRule::KeepRelative);
+        }
+        // dynamic_cast<void*>: la reflexión espera la dirección del objeto completo.
+        if (!FBinarySerializer::Load(FBinarySerializer::Save(Class, dynamic_cast<const void*>(&Original)), Class, dynamic_cast<void*>(Copy)))
+        {
+            FARO_LOG(LogObject, Error, "No se pudieron copiar las propiedades de {}.", Original.GetName());
+        }
+        for (const FProperty* Property : Class.GetProperties())
+        {
+            Copy->PostEditChangeProperty(Property->GetName()); // Rehace lo que se deriva de los valores.
         }
     }
 }

@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "AccessibleScene.h"
-#include "AudioCues.h"
+#include "AudioSpatial.h"
 #include "TestFramework.h"
 
 #pragma comment(lib, "ole32.lib")

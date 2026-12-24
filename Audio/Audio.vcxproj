@@ -43,12 +43,22 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Public\AudioModule.h" />
-    <ClInclude Include="Public\AudioCues.h" />
+    <ClInclude Include="Public\AudioEngine.h" />
+    <ClInclude Include="Public\AudioMixer.h" />
+    <ClInclude Include="Public\AudioSpatial.h" />
+    <ClInclude Include="Public\SoundCue.h" />
+    <ClInclude Include="Public\SoundReader.h" />
+    <ClInclude Include="Private\BinauralEffect.h" />
     <ClInclude Include="Public\SoundData.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\AudioModule.cpp" />
-    <ClCompile Include="Private\AudioCues.cpp" />
+    <ClCompile Include="Private\AudioEngine.cpp" />
+    <ClCompile Include="Private\AudioMixer.cpp" />
+    <ClCompile Include="Private\AudioSpatial.cpp" />
+    <ClCompile Include="Private\BinauralEffect.cpp" />
+    <ClCompile Include="Private\SoundCue.cpp" />
+    <ClCompile Include="Private\SoundReader.cpp" />
     <ClCompile Include="Private\SoundData.cpp" />
   </ItemGroup>
   <ItemGroup>

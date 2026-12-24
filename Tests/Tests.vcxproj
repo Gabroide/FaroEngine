@@ -58,6 +58,8 @@
     <ClCompile Include="Private\KeyboardEditTests.cpp" />
     <ClCompile Include="..\Editor\Private\Viewport\SceneDescription.cpp" />
     <ClCompile Include="..\Editor\Private\Viewport\CollisionView.cpp" />
+    <ClCompile Include="..\Editor\Private\Sound\SoundCueModel.cpp" />
+    <ClCompile Include="..\Editor\Private\Sound\SoundEdit.cpp" />
     <ClCompile Include="Private\CollisionViewTests.cpp" />
     <ClCompile Include="Private\DetailsTests.cpp" />
     <ClCompile Include="..\Editor\Private\Details\ColorText.cpp" />
@@ -99,6 +101,9 @@
     <ClCompile Include="Private\PhysicsComponentTests.cpp" />
     <ClCompile Include="Private\CharacterPhysicsTests.cpp" />
     <ClCompile Include="Private\SonarTests.cpp" />
+    <ClCompile Include="Private\AudioTests.cpp" />
+    <ClCompile Include="Private\SoundEditTests.cpp" />
+    <ClCompile Include="Private\AudioComponentTests.cpp" />
     <ClCompile Include="Private\ComponentTests.cpp" />
     <ClCompile Include="Private\GameFrameworkTests.cpp" />
     <ClCompile Include="Private\DelegateTests.cpp" />

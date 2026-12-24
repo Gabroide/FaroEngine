@@ -26,6 +26,11 @@ namespace Faro
 
     [[nodiscard]] FText GetSonarObstacleDisplayName(ESonarObstacle Type);
 
+    // Para decir dónde está algo: "delante a la derecha" (grados respecto a delante, positivo a la derecha) y
+    // "5 metros".
+    [[nodiscard]] FString DescribeRelativeAngle(float Angle);
+    [[nodiscard]] FString DescribeMeters(float Centimeters);
+
     struct FSonarHit
     {
         ESonarObstacle Type = ESonarObstacle::Clear;

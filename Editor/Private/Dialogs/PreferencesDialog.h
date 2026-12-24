@@ -22,6 +22,8 @@ namespace Faro::Editor
         // Fuente vigente del editor (cambia al aplicar otra fuente o tamaño).
         std::function<HFONT()> GetFont;
         std::function<float()> GetDpiScale;
+        // Abre los volúmenes por grupo (10), que tienen su propio diálogo y se guardan aparte.
+        std::function<void(HWND Owner)> OpenVolume;
     };
 
     // Devuelve true si se aceptó. InOutPreferences queda con lo elegido (o como estaba si se canceló).

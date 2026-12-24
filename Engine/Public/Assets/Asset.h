@@ -36,6 +36,7 @@ namespace Faro
         Material,
         Texture,
         Sound,
+        SoundCue,
     };
 
     // Nombre estable que se escribe en el JSON ("StaticMesh"). El nombre visible lo traduce el editor.
@@ -49,7 +50,8 @@ namespace Faro
         bool bRecomputeNormals = false; // mallas: ignorar las normales del archivo
         bool bImportMaterials = true;   // mallas: crear también sus materiales y texturas
         bool bGenerateMipmaps = true;   // texturas (también las que trae una malla)
-        bool bForceMono = false;        // sonidos: mezclar a un canal (necesario para situarlos en 3D)
+        bool bForceMono = false;        // sonidos: mezclar a un canal (ahorra memoria si se sitúan en 3D)
+        bool bStreamOgg = false;        // sonidos OGG: dejarlos comprimidos y decodificar al sonar (música)
 
         bool operator==(const FAssetImportSettings&) const = default;
     };

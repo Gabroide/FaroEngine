@@ -146,6 +146,8 @@ namespace Faro
         friend class UPrimitiveComponent; // Se apunta en PhysicsComponents.
 
         void SimulatePhysics(float DeltaSeconds);
+        // Se escucha desde la cámara del jugador.
+        void UpdateAudioListener() const;
         void DoUnloadSubLevel(ULevel* Level);
         void FlushPendingActorRemovals();
         bool ReadLevelFile(std::string_view VirtualPath, FJsonValue& OutJson, FString* OutError) const;

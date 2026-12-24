@@ -57,6 +57,12 @@
     <ClCompile Include="Private\Viewport\KeyboardEdit.cpp" />
     <ClCompile Include="Private\Viewport\SceneDescription.cpp" />
     <ClCompile Include="Private\Viewport\CollisionView.cpp" />
+    <ClCompile Include="Private\EditorAudio.cpp" />
+    <ClCompile Include="Private\Sound\SoundCueModel.cpp" />
+    <ClCompile Include="Private\Sound\SoundEdit.cpp" />
+    <ClCompile Include="Private\Dialogs\SoundCueDialog.cpp" />
+    <ClCompile Include="Private\Dialogs\VolumeDialog.cpp" />
+    <ClCompile Include="Private\Dialogs\ModalDialog.cpp" />
     <ClCompile Include="Private\Dialogs\TransformDialog.cpp" />
     <ClCompile Include="Private\Dialogs\FindActorDialog.cpp" />
     <ClCompile Include="Private\EditorMainWindow.cpp" />
@@ -96,6 +102,12 @@
     <ClInclude Include="Private\Viewport\KeyboardEdit.h" />
     <ClInclude Include="Private\Viewport\SceneDescription.h" />
     <ClInclude Include="Private\Viewport\CollisionView.h" />
+    <ClInclude Include="Private\Sound\SoundCueModel.h" />
+    <ClInclude Include="Private\Sound\SoundEdit.h" />
+    <ClInclude Include="Private\Dialogs\SoundCueDialog.h" />
+    <ClInclude Include="Private\Dialogs\VolumeDialog.h" />
+    <ClInclude Include="Private\Dialogs\ModalDialog.h" />
+    <ClInclude Include="Private\Sound\SoundPump.h" />
     <ClInclude Include="Private\Dialogs\TransformDialog.h" />
     <ClInclude Include="Private\Dialogs\FindActorDialog.h" />
     <ClInclude Include="Private\Dialogs\AssetPickerDialog.h" />

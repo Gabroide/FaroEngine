@@ -270,13 +270,27 @@ namespace Faro::Editor
         }
         case EAssetType::Sound:
         {
+            Audio::FSoundData Stored;
             Audio::FSoundData Sound;
-            if (Loader(Id, Asset, Error) && ReadSoundPayload(Asset.Payload, Sound, Error))
+            if (Loader(Id, Asset, Error) && ReadSoundPayload(Asset.Payload, Stored, Error) && Audio::DecodeSound(Stored, Sound, Error))
             {
                 DrawSound(Image, Sound, Fore);
                 return Image;
             }
             break;
+        }
+        case EAssetType::SoundCue:
+        {
+            // Un origen que se reparte en tres: "de aquí sale uno de estos sonidos".
+            const int32 Unit = std::max(1, Size / 16);
+            Fill(Image, Unit * 2, Unit * 7, Unit * 5, Unit * 9, Fore);
+            Fill(Image, Unit * 5, Unit * 3, Unit * 6, Unit * 13, Fore);
+            for (const int32 Row : {3, 7, 11})
+            {
+                Fill(Image, Unit * 6, Unit * Row, Unit * 9, Unit * (Row + 1), Fore);
+                Fill(Image, Unit * 9, Unit * (Row - 1), Unit * 14, Unit * (Row + 2), Fore);
+            }
+            return Image;
         }
         case EAssetType::Unknown: break;
         }

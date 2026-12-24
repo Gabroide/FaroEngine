@@ -27,6 +27,7 @@
 #include "AccessibleExpander.h"
 #include "Details/ColorText.h"
 #include "Details/DetailsModel.h"
+#include "Content/ContentModel.h"
 #include "Dialogs/AssetPickerDialog.h"
 #include "Dialogs/ColorDialog.h"
 #include "Panels/EditorPanel.h"
@@ -943,7 +944,8 @@ namespace Faro::Editor
             else if (Row.Editor == EDetailsEditor::Asset)
             {
                 FString Path = Model.IsMixed(Row) ? FString() : Model.GetValueText(Row);
-                if (RunAssetPickerDialog(Owner, Row.Name, Row.GetLeaf().GetMeta().AssetExtensionList, Path, Context.Font, Context.DpiScale))
+                if (RunAssetPickerDialog(Owner, Row.Name, Row.GetLeaf().GetMeta().AssetExtensionList, Path, Context.Font, Context.DpiScale, true,
+                                         MakeAssetTypeFilter(Context.Assets, Row.GetLeaf().GetMeta().AssetTypeList)))
                 {
                     ReportResult(Record(Row, [&] { return Model.SetFromText(Row, Path); }), true);
                 }

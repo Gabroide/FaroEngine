@@ -9,6 +9,7 @@
 #include "GameFramework/Actor.h"
 #include "Serialization/Serialization.h"
 #include "String/TextLocalization.h"
+#include "Sound/SoundEdit.h"
 #include "TestFramework.h"
 #include "Viewport/EditorWorld.h"
 
@@ -173,6 +174,15 @@ FARO_TEST(Content, Referencias)
     FString Error;
     FARO_EXPECT(F.Registry.MoveFolder("/Game/Casas", "/Game/Pueblo", Error));
     FARO_EXPECT(RefreshActorMeshPaths(Actors, F.Registry) == 1 && RefreshActorMeshPaths(Actors, F.Registry) == 0);
+    // Lo mismo con los sonidos (10): cuentan como uso y siguen al asset.
+    UAudioComponent* const Sound = AddAudio(*Actor, false, "/Game/Pueblo/Pared.fasset");
+    FARO_EXPECT(FindActorsUsingAsset(Actors, F.Registry, F.Material) == TArray<AActor*>{Actor});
+    FARO_EXPECT(F.Registry.MoveAsset(F.Material, "/Game/Pueblo/Muro", Error) && RefreshActorMeshPaths(Actors, F.Registry) == 1);
+    FARO_EXPECT(Sound->SoundPath == "/Game/Pueblo/Muro.fasset");
+    FARO_EXPECT(F.Registry.MoveAsset(F.Material, "/Game/Pueblo/Pared", Error) && RemoveAudio(*Actor) == 1);
+    // Al elegir un asset para una propiedad solo salen los de su tipo.
+    const auto Accept = MakeAssetTypeFilter(&F.Registry, "Material;Texture");
+    FARO_EXPECT(Accept("/Game/Pueblo/Pared.fasset") && !Accept("/Game/Pueblo/Casa.fasset") && Accept("/Engine/Meshes/Muestra.gltf"));
     FARO_EXPECT(FEditorWorld::GetMeshPath(*Actor) == "/Game/Pueblo/Casa.fasset");
     const TArray<AActor*> Copies = World.DuplicateActors({Actor}, {10.0f, 0.0f, 0.0f});
     FARO_EXPECT(Copies.size() == 1 && Copies[0]->GetActorLabel() == "Casa_2" && FEditorWorld::GetMeshPath(*Copies[0]) == "/Game/Pueblo/Casa.fasset");

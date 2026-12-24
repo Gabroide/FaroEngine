@@ -444,7 +444,11 @@ namespace Faro::Editor
         {
             AddCheck(State, &FAssetImportSettings::bForceMono, FARO_TEXT("Editor", "ImportarMono", "Convertir los sonidos a m&ono"),
                      FARO_TEXT("Editor", "ImportarMonoAyuda",
-                               "Mezcla los canales en uno. Actívalo en los sonidos que salen de un punto de la escena; no en la música."));
+                               "Mezcla los canales en uno. Ahorra memoria en los sonidos que salen de un punto de la escena; no lo uses en la música."));
+            AddCheck(State, &FAssetImportSettings::bStreamOgg, FARO_TEXT("Editor", "ImportarStreaming", "Música: dejar los OGG &comprimidos"),
+                     FARO_TEXT("Editor", "ImportarStreamingAyuda",
+                               "Se descomprimen mientras suenan y ocupan unas diez veces menos memoria. Para música y sonidos largos. "
+                               "No afecta a los WAV, y con esta opción los OGG no se convierten a mono."));
         }
         State.OkButton =
             CreateControl(State, L"Button", WS_TABSTOP | BS_DEFPUSHBUTTON, IDOK, FARO_TEXT("Editor", "ImportarAceptar", "Importar").ToString());

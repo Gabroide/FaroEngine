@@ -163,10 +163,12 @@ namespace Faro
             Writer.WriteString(Header.SubObject.View());
             Writer.WriteValue(Header.Settings.UnitScale);
             for (const bool bFlag : {Header.Settings.bRecomputeNormals, Header.Settings.bImportMaterials,
-                                     Header.Settings.bGenerateMipmaps, Header.Settings.bForceMono})
+                                     Header.Settings.bGenerateMipmaps})
             {
                 Writer.WriteValue(static_cast<uint8>(bFlag ? 1 : 0));
             }
+            // Los dos ajustes de sonido comparten byte: así los archivos anteriores a bStreamOgg siguen valiendo.
+            Writer.WriteValue(static_cast<uint8>((Header.Settings.bForceMono ? 1 : 0) | (Header.Settings.bStreamOgg ? 2 : 0)));
             Writer.WriteValue(static_cast<uint32>(Header.Dependencies.size()));
             for (const FAssetDependency& Dependency : Header.Dependencies)
             {
@@ -182,7 +184,7 @@ namespace Faro
                 OutError = FARO_TEXT("Assets", "AssetSinId", "el asset no tiene un identificador válido.").ToString();
                 return false;
             }
-            if (Header.Type == EAssetType::Unknown || Header.Type > EAssetType::Sound)
+            if (Header.Type == EAssetType::Unknown || Header.Type > EAssetType::SoundCue)
             {
                 OutError = FARO_TEXT("Assets", "AssetTipoDesconocido", "el tipo de asset es desconocido.").ToString();
                 return false;
@@ -215,10 +217,13 @@ namespace Faro
             Out.SubObject = Reader.ReadString();
             Out.Settings.UnitScale = Reader.ReadValue<float>();
             for (bool* const Flag : {&Out.Settings.bRecomputeNormals, &Out.Settings.bImportMaterials,
-                                     &Out.Settings.bGenerateMipmaps, &Out.Settings.bForceMono})
+                                     &Out.Settings.bGenerateMipmaps})
             {
                 *Flag = Reader.ReadValue<uint8>() != 0;
             }
+            const uint8 SoundFlags = Reader.ReadValue<uint8>();
+            Out.Settings.bForceMono = (SoundFlags & 1) != 0;
+            Out.Settings.bStreamOgg = (SoundFlags & 2) != 0;
             const uint32 DependencyCount = Reader.ReadValue<uint32>();
             for (uint32 Index = 0; Index < DependencyCount && !Reader.HasError(); ++Index)
             {
@@ -384,6 +389,7 @@ namespace Faro
         case EAssetType::Material: return "Material";
         case EAssetType::Texture: return "Texture";
         case EAssetType::Sound: return "Sound";
+        case EAssetType::SoundCue: return "SoundCue";
         case EAssetType::Unknown: break;
         }
         return "Unknown";
@@ -391,7 +397,8 @@ namespace Faro
 
     EAssetType ParseAssetType(std::string_view Name) noexcept
     {
-        for (const EAssetType Type : {EAssetType::StaticMesh, EAssetType::Material, EAssetType::Texture, EAssetType::Sound})
+        for (const EAssetType Type : {EAssetType::StaticMesh, EAssetType::Material, EAssetType::Texture, EAssetType::Sound,
+                                      EAssetType::SoundCue})
         {
             if (Name == GetAssetTypeName(Type))
             {
@@ -505,6 +512,10 @@ namespace Faro
         Settings.Add("ImportMaterials", FJsonValue::MakeBool(Header.Settings.bImportMaterials));
         Settings.Add("GenerateMipmaps", FJsonValue::MakeBool(Header.Settings.bGenerateMipmaps));
         Settings.Add("ForceMono", FJsonValue::MakeBool(Header.Settings.bForceMono));
+        if (Header.Settings.bStreamOgg) // solo si se usa: no cambia el texto de los assets que ya existían
+        {
+            Settings.Add("StreamOgg", FJsonValue::MakeBool(true));
+        }
 
         FJsonValue& Dependencies = Root.Add("Dependencies", FJsonValue::MakeArray());
         for (const FAssetDependency& Dependency : Header.Dependencies)
@@ -576,6 +587,7 @@ namespace Faro
         Header.Settings.bImportMaterials = Field(Settings, "ImportMaterials").AsBool(Defaults.bImportMaterials);
         Header.Settings.bGenerateMipmaps = Field(Settings, "GenerateMipmaps").AsBool(Defaults.bGenerateMipmaps);
         Header.Settings.bForceMono = Field(Settings, "ForceMono").AsBool(Defaults.bForceMono);
+        Header.Settings.bStreamOgg = Field(Settings, "StreamOgg").AsBool(Defaults.bStreamOgg);
 
         const FJsonValue& Dependencies = Field(Root, "Dependencies");
         for (int32 Index = 0; Index < Dependencies.Num(); ++Index)

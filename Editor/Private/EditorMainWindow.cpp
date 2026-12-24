@@ -1,5 +1,7 @@
 ﻿// EditorMainWindow.cpp — ventana principal del editor (ver EditorMainWindow.h).
 #include "EditorMainWindow.h"
+#include "AudioEngine.h"
+#include "Sound/SoundPump.h"
 
 #include <windows.h>
 
@@ -259,6 +261,7 @@ namespace Faro::Editor
 
         Context.DpiScale = static_cast<float>(GetDpiForWindow(Hwnd)) / 96.0f;
         UpdateFont();
+        StartAudio();
         RegisterCommands();
         LoadShortcuts();
         CreateMenuBar();
@@ -1166,6 +1169,10 @@ namespace Faro::Editor
         // Tras una espera larga (ventana minimizada, menú abierto) no se da un salto de golpe.
         const double Delta = LastTickSeconds > 0.0 ? std::min(Now - LastTickSeconds, 0.1) : 0.0;
         LastTickSeconds = Now;
+        if (Audio::FAudioEngine::Get().HasSounds())
+        {
+            PumpAudio(); // un tono pedido por un panel: a partir de aquí sigue solo
+        }
         if (Hwnd == nullptr || IsIconic(Hwnd))
         {
             // Minimizada no se dibuja nada (WM_SIZE despertará el bucle), pero los archivos de origen se

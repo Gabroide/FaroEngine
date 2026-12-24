@@ -39,4 +39,6 @@ namespace Faro::Editor
     int32 RemoveCollision(AActor& Actor);
     [[nodiscard]] bool HasRemovableCollision(const AActor& Actor);
     void CopyCollision(const AActor& Source, AActor& Target);
+    // Copia un componente de otro actor, con su nombre y sus valores, y lo engancha a la raíz de Target.
+    void CopyComponent(const USceneComponent& Original, AActor& Target);
 }

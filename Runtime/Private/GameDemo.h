@@ -9,6 +9,7 @@
 //    el tamaño y porque se mueve, no solo por el color.
 //  - Obstáculos (09C): al noreste, una escalera, una plataforma y una rampa; al suroeste, una pared; al
 //    sureste, una zona que avisa al entrar y al salir. Las balizas también cierran el paso.
+//  - Sonido (10): cada baliza pita desde su sitio, con un tono propio, y suena una música de fondo suave.
 //  - Un área caminable de 30 × 30 m con borde invisible.
 //
 // ACCESIBILIDAD (para jugar sin ver la pantalla):
@@ -78,6 +79,8 @@ namespace Faro
         // Malla de las balizas (08B): Key es la clave con la que está en la escena y Bottom, la Z más baja de
         // la malla, para que se apoyen en el suelo.
         void SetBeaconMesh(const FString& Key, float Bottom);
+        // Cambia la música de fondo por un sonido o un Sound Cue del contenido cocinado. false si no se puede.
+        bool SetMusic(const FString& Path);
 
         // Texto del estado. bLive = true (franja y F7): con posición, velocidad y baliza más cercana,
         // que cambian sin parar. false (descripción UIA): solo lo que cambia por eventos (agachado,
@@ -100,10 +103,12 @@ namespace Faro
         {
             FString Name;
             FVector3 Location;
+            float ToneFrequency = 880.0f; // distinta en cada una: se reconocen sin ir hasta ellas
         };
 
         void BuildLevel();
         void BuildObstacles();
+        void BuildMusic();
         void BindCharacterEvents();
         void CheckBeaconProximity();
         void Announce(const FString& Message, ECue Cue = ECue::None, const char* Group = "Faro.Juego");

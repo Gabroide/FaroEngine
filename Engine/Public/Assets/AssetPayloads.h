@@ -11,6 +11,7 @@
 
 #include "Guid.h"
 #include "MeshData.h"
+#include "SoundCue.h"
 #include "SoundData.h"
 #include "TextureData.h"
 
@@ -37,9 +38,12 @@ namespace Faro
     [[nodiscard]] std::vector<uint8> WriteMaterialPayload(const FMaterialAssetData& Data);
     [[nodiscard]] std::vector<uint8> WriteTexturePayload(const Renderer::FTextureData& Data);
     [[nodiscard]] std::vector<uint8> WriteSoundPayload(const Audio::FSoundData& Data);
+    // Los sonidos del cue van también en las dependencias de la cabecera.
+    [[nodiscard]] std::vector<uint8> WriteSoundCuePayload(const Audio::FSoundCue& Cue);
 
     bool ReadMeshPayload(std::span<const uint8> Bytes, FStaticMeshAssetData& Out, FString& OutError);
     bool ReadMaterialPayload(std::span<const uint8> Bytes, FMaterialAssetData& Out, FString& OutError);
     bool ReadTexturePayload(std::span<const uint8> Bytes, Renderer::FTextureData& Out, FString& OutError);
     bool ReadSoundPayload(std::span<const uint8> Bytes, Audio::FSoundData& Out, FString& OutError);
+    bool ReadSoundCuePayload(std::span<const uint8> Bytes, Audio::FSoundCue& Out, FString& OutError);
 }

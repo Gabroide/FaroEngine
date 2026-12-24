@@ -25,6 +25,12 @@ namespace Faro
 {
     class AActor;
     class FAssetRegistry;
+    struct FSoundPlayback;
+}
+
+namespace Faro::Audio
+{
+    struct FPlayParams;
 }
 
 namespace Faro::Editor
@@ -112,6 +118,11 @@ namespace Faro::Editor
         AddSphereCollision,
         AddCapsuleCollision,
         RemoveCollision,
+        // Sonidos de los actores (10).
+        AddSound,
+        AddBeacon,
+        RemoveSound,
+        ListenSound,
         // Descripciones habladas (06C): la escena entera y la selección en detalle.
         DescribeScene,
         DescribeSelection,
@@ -164,6 +175,11 @@ namespace Faro::Editor
         RemoveFromCollection,
         DeleteCollection,
         Reimport,
+        // Sonidos y Sound Cues (10).
+        PreviewSound,
+        DescribeSound,
+        NewSoundCue,
+        EditSoundCue,
     };
 
     struct FEditorContext
@@ -244,6 +260,14 @@ namespace Faro::Editor
         std::function<void(const AccessibilityKit::FAnnounceRequest& Request)> NotifyWhenReady;
         // Reimporta un asset con sus opciones guardadas y anuncia el resultado.
         std::function<void(const FGuid& Asset)> ReimportAsset;
+        // --- Sonido (10) ------------------------------------------------------------------------
+        // Reproduce el sonido o el cue o, si ya sonaba, lo para.
+        std::function<void(const FGuid& Asset)> PreviewSound;
+        // Lo mismo con cualquier sonido ya preparado. Key lo identifica para saber si es el que suena; What
+        // va a la barra de estado. Devuelve lo que haya que decir, o vacío.
+        std::function<FString(const FString& Key, const FString& What, FSoundPlayback Playback, const Audio::FPlayParams& Params)> TogglePreview;
+        std::function<FString(const FGuid& Asset)> DescribeSound;
+        std::function<void(const FGuid& Asset)> EditSoundCue;
         // Muestra el texto en la barra de estado y, si bAnnounce, lo anuncia por UIA con
         // importancia normal (se dice salvo con verbosidad mínima; siempre queda en el historial).
         std::function<void(const FString& Text, bool bAnnounce)> SetStatus;

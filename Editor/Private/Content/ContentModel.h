@@ -5,6 +5,8 @@
 // o, si se busca, lo que coincide en él y en todas sus subcarpetas.
 #pragma once
 
+#include <functional>
+
 #include <vector>
 
 #include "Assets/AssetRegistry.h"
@@ -110,6 +112,10 @@ namespace Faro::Editor
     // Actores cuya malla es ese asset.
     [[nodiscard]] TArray<AActor*> FindActorsUsingAsset(const TArray<AActor*>& Actors, const FAssetRegistry& Registry, const FGuid& Id);
     // Pone la ruta actual en los actores que guardan una antigua. Devuelve cuántos ha cambiado.
+    // Para elegir un asset: deja pasar los .fasset de esos tipos ("Sound;SoundCue") y cualquier otro archivo.
+    // Vacía (sin filtro) si Types lo está o no hay registro. Registry debe vivir más que la función.
+    [[nodiscard]] std::function<bool(const FString& Path)> MakeAssetTypeFilter(const FAssetRegistry* Registry, const FString& Types);
+    // También los sonidos.
     int32 RefreshActorMeshPaths(const TArray<AActor*>& Actors, const FAssetRegistry& Registry);
 
     // Quién usa el asset y qué usa él, en líneas para leer con las flechas.

@@ -297,7 +297,7 @@ namespace Faro
             static bool ReadSound(const std::filesystem::path& Source, FAsset& Asset, FString& OutError)
             {
                 Audio::FSoundData Sound;
-                if (!Audio::ImportSound(Source, Sound, OutError))
+                if (!Audio::ImportSound(Source, Sound, OutError, Asset.Header.Settings.bStreamOgg))
                 {
                     return false;
                 }

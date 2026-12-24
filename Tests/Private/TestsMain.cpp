@@ -16,6 +16,7 @@
 #include "FaroBuild.h"
 #include "Log.h"
 #include "Memory.h"
+#include "AudioEngine.h"
 #include "TestFramework.h"
 
 int main(int ArgCount, char* ArgValues[])
@@ -56,6 +57,8 @@ int main(int ArgCount, char* ArgValues[])
         }
     }
 
+    // El motor de audio compartido, mudo: las pruebas no deben pitar.
+    Faro::Audio::FAudioEngine::Get().DisableDevice();
     Faro::Tests::FTestRunResult Result = Faro::Tests::RunTests(Filter, bQuiet);
 
     if (bLeakOnPurpose)

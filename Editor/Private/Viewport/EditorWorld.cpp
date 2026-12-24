@@ -9,6 +9,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/World.h"
 #include "Object/GarbageCollector.h"
+#include "Sound/SoundEdit.h"
 #include "Viewport/CollisionView.h"
 
 namespace Faro::Editor
@@ -248,6 +249,7 @@ namespace Faro::Editor
             }
             Copy->SetActorTransform(Transform); // rotación exacta, sin pasar por ángulos
             CopyCollision(*Source, *Copy);
+            CopyAudio(*Source, *Copy);
             Copies.push_back(Copy);
             Sources.push_back(Source);
         }

@@ -209,9 +209,82 @@ namespace Faro
         return true;
     }
 
+    namespace
+    {
+        // Un sonido sin comprimir empieza por su frecuencia, que nunca es cero: el cero anuncia uno comprimido.
+        constexpr uint32 CompressedSoundMark = 0;
+
+        void WriteCueNode(FMemoryWriter& Writer, const Audio::FSoundCueNode& Node)
+        {
+            Writer.WriteValue(static_cast<uint8>(Node.Type));
+            WriteGuid(Writer, Node.Sound);
+            Writer.WriteValue(Node.MinSemitones);
+            Writer.WriteValue(Node.MaxSemitones);
+            Writer.WriteValue(Node.VolumePercent);
+            Writer.WriteValue(static_cast<uint32>(Node.Children.size()));
+            for (const Audio::FSoundCueNode& Child : Node.Children)
+            {
+                WriteCueNode(Writer, Child);
+            }
+        }
+
+        // Budget y Depth paran un archivo dañado antes de que agote la memoria o la pila.
+        Audio::FSoundCueNode ReadCueNode(FMemoryReader& Reader, int32 Depth, int32& Budget)
+        {
+            Audio::FSoundCueNode Node;
+            Node.Type = static_cast<Audio::ESoundCueNode>(Reader.ReadValue<uint8>());
+            Node.Sound = ReadGuid(Reader);
+            Node.MinSemitones = Reader.ReadValue<float>();
+            Node.MaxSemitones = Reader.ReadValue<float>();
+            Node.VolumePercent = Reader.ReadValue<int32>();
+            const uint32 Count = Reader.ReadValue<uint32>();
+            if (--Budget < 0 || (Count > 0 && Depth >= Audio::FSoundCue::MaxDepth))
+            {
+                Reader.Skip(Reader.Remaining() + 1); // marca el error
+                return Node;
+            }
+            for (uint32 Index = 0; Index < Count && !Reader.HasError(); ++Index)
+            {
+                Node.Children.push_back(ReadCueNode(Reader, Depth + 1, Budget));
+            }
+            return Node;
+        }
+    }
+
+    std::vector<uint8> WriteSoundCuePayload(const Audio::FSoundCue& Cue)
+    {
+        FMemoryWriter Writer;
+        WriteCueNode(Writer, Cue.Root);
+        return Writer.TakeBuffer();
+    }
+
+    bool ReadSoundCuePayload(std::span<const uint8> Bytes, Audio::FSoundCue& Out, FString& OutError)
+    {
+        FMemoryReader Reader(Bytes);
+        int32 Budget = Audio::FSoundCue::MaxNodes;
+        Audio::FSoundCue Result;
+        Result.Root = ReadCueNode(Reader, 1, Budget);
+        if (!Finish(Reader, OutError) || !Result.Validate(OutError))
+        {
+            return false;
+        }
+        Out = std::move(Result);
+        return true;
+    }
+
     std::vector<uint8> WriteSoundPayload(const Audio::FSoundData& Data)
     {
         FMemoryWriter Writer;
+        if (Data.IsStreamed())
+        {
+            Writer.WriteValue(CompressedSoundMark);
+            Writer.WriteValue(Data.SampleRate);
+            Writer.WriteValue(Data.ChannelCount);
+            Writer.WriteValue(Data.CompressedFrames);
+            Writer.WriteValue(Data.CompressedPeak);
+            WriteList(Writer, Data.Compressed);
+            return Writer.TakeBuffer();
+        }
         Writer.WriteValue(Data.SampleRate);
         Writer.WriteValue(Data.ChannelCount);
         WriteList(Writer, Data.Samples);
@@ -223,8 +296,20 @@ namespace Faro
         FMemoryReader Reader(Bytes);
         Audio::FSoundData Result;
         Result.SampleRate = Reader.ReadValue<uint32>();
-        Result.ChannelCount = Reader.ReadValue<uint16>();
-        ReadList(Reader, Result.Samples);
+        if (Result.SampleRate == CompressedSoundMark)
+        {
+            Result.SampleRate = Reader.ReadValue<uint32>();
+            Result.ChannelCount = Reader.ReadValue<uint16>();
+            Result.CompressedFrames = Reader.ReadValue<uint64>();
+            const float Peak = Reader.ReadValue<float>();
+            Result.CompressedPeak = Peak >= 0.0f && Peak <= 1.0f ? Peak : 1.0f; // solo informa
+            ReadList(Reader, Result.Compressed);
+        }
+        else
+        {
+            Result.ChannelCount = Reader.ReadValue<uint16>();
+            ReadList(Reader, Result.Samples);
+        }
         if (!Finish(Reader, OutError))
         {
             return false;

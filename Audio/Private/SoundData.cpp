@@ -55,9 +55,23 @@ namespace Faro::Audio
         }
     }
 
+    float FSoundData::GetPeak() const noexcept
+    {
+        if (IsStreamed())
+        {
+            return CompressedPeak;
+        }
+        int32 Peak = 0;
+        for (const int16 Sample : Samples)
+        {
+            Peak = std::max(Peak, std::abs(static_cast<int32>(Sample)));
+        }
+        return static_cast<float>(std::min(Peak, 32767)) / 32767.0f;
+    }
+
     void FSoundData::ConvertToMono()
     {
-        if (ChannelCount <= 1)
+        if (ChannelCount <= 1 || IsStreamed())
         {
             return;
         }
@@ -164,7 +178,41 @@ namespace Faro::Audio
         return true;
     }
 
-    bool ImportSound(const std::filesystem::path& Path, FSoundData& Out, FString& OutError)
+    bool ImportOggStreamed(std::span<const uint8> Data, FSoundData& Out, FString& OutError)
+    {
+        // Se decodifica una vez al importar: un archivo dañado debe fallar aquí y no a mitad de una partida,
+        // y de paso se conocen la duración exacta y el pico.
+        FSoundData Decoded;
+        if (!ImportOgg(Data, Decoded, OutError))
+        {
+            return false;
+        }
+        if (Decoded.ChannelCount > 2)
+        {
+            OutError = FARO_TEXT("Assets", "SonidoOggCanales", "para reproducirse por partes, el OGG debe ser mono o estéreo.").ToString();
+            return false;
+        }
+        FSoundData Result;
+        Result.SampleRate = Decoded.SampleRate;
+        Result.ChannelCount = Decoded.ChannelCount;
+        Result.CompressedFrames = Decoded.GetFrameCount();
+        Result.CompressedPeak = Decoded.GetPeak();
+        Result.Compressed.assign(Data.begin(), Data.end());
+        Out = std::move(Result);
+        return true;
+    }
+
+    bool DecodeSound(const FSoundData& In, FSoundData& Out, FString& OutError)
+    {
+        if (In.IsStreamed())
+        {
+            return ImportOgg(In.Compressed, Out, OutError);
+        }
+        Out = In;
+        return true;
+    }
+
+    bool ImportSound(const std::filesystem::path& Path, FSoundData& Out, FString& OutError, bool bStreamOgg)
     {
         std::ifstream File(Path, std::ios::binary | std::ios::ate);
         const std::streamoff Size = File ? static_cast<std::streamoff>(File.tellg()) : -1;
@@ -174,6 +222,68 @@ namespace Faro::Audio
             OutError = FARO_TEXT("Assets", "SonidoIlegible", "el archivo de sonido está vacío o no se puede leer.").ToString();
             return false;
         }
-        return HasTag(Bytes, 0, "OggS") ? ImportOgg(Bytes, Out, OutError) : ImportWav(Bytes, Out, OutError);
+        if (!HasTag(Bytes, 0, "OggS"))
+        {
+            return ImportWav(Bytes, Out, OutError);
+        }
+        return bStreamOgg ? ImportOggStreamed(Bytes, Out, OutError) : ImportOgg(Bytes, Out, OutError);
+    }
+
+    FString DescribeDuration(double Seconds)
+    {
+        if (Seconds < 59.95)
+        {
+            const int32 Tenths = static_cast<int32>(std::lround(std::max(Seconds, 0.0) * 10.0));
+            if (Tenths == 0)
+            {
+                return FARO_TEXT("Audio", "DuracionBreve", "menos de una décima de segundo").ToString();
+            }
+            if (Tenths == 10)
+            {
+                return FARO_TEXT("Audio", "DuracionUnSegundo", "1 segundo").ToString();
+            }
+            // El separador decimal depende del idioma: va en el texto traducido.
+            return Tenths % 10 == 0 ? FormatText(FARO_TEXT("Audio", "DuracionSegundos", "{} segundos"), Tenths / 10)
+                                    : FormatText(FARO_TEXT("Audio", "DuracionDecimas", "{},{} segundos"), Tenths / 10, Tenths % 10);
+        }
+        const int64 Total = std::llround(Seconds);
+        const int64 Minutes = Total / 60;
+        const int64 Rest = Total % 60;
+        const FString MinuteText = Minutes == 1 ? FARO_TEXT("Audio", "DuracionUnMinuto", "1 minuto").ToString()
+                                                : FormatText(FARO_TEXT("Audio", "DuracionMinutos", "{} minutos"), Minutes);
+        if (Rest == 0)
+        {
+            return MinuteText;
+        }
+        const FString RestText = Rest == 1 ? FARO_TEXT("Audio", "DuracionUnSegundo", "1 segundo").ToString()
+                                           : FormatText(FARO_TEXT("Audio", "DuracionSegundos", "{} segundos"), Rest);
+        return FormatText(FARO_TEXT("Audio", "DuracionMinutosSegundos", "{} y {}"), MinuteText, RestText);
+    }
+
+    FString DescribeSound(const FSoundData& Sound)
+    {
+        const FString Channels = Sound.ChannelCount == 1   ? FARO_TEXT("Audio", "Mono", "Mono").ToString()
+                                 : Sound.ChannelCount == 2 ? FARO_TEXT("Audio", "Estereo", "Estéreo").ToString()
+                                                           : FormatText(FARO_TEXT("Audio", "Canales", "{} canales"), Sound.ChannelCount);
+        const float Peak = Sound.GetPeak();
+        const int32 Tenths = Peak > 0.0f ? static_cast<int32>(std::lround(-200.0 * std::log10(static_cast<double>(Peak)))) : 0;
+        FString PeakText;
+        if (Peak <= 0.0f)
+        {
+            PeakText = FARO_TEXT("Audio", "PicoSilencio", "Es silencio: no se oirá nada").ToString();
+        }
+        else if (Tenths <= 0)
+        {
+            PeakText = FARO_TEXT("Audio", "PicoMaximo", "Pico en el máximo: puede estar saturado").ToString();
+        }
+        else
+        {
+            PeakText = FormatText(FARO_TEXT("Audio", "Pico", "Pico: {},{} decibelios por debajo del máximo"), Tenths / 10, Tenths % 10);
+        }
+        const FString Text = FormatText(FARO_TEXT("Audio", "Descripcion", "Duración: {}. {}. {} hercios. {}."),
+                                        DescribeDuration(Sound.GetDuration()), Channels, Sound.SampleRate, PeakText);
+        return Sound.IsStreamed()
+                   ? FormatText(FARO_TEXT("Audio", "DescripcionComprimido", "{} Comprimido: se descomprime mientras suena."), Text)
+                   : Text;
     }
 }

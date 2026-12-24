@@ -55,10 +55,12 @@
     <ClCompile Include="Private\RuntimeMain.cpp" />
     <ClCompile Include="Private\InputDemo.cpp" />
     <ClCompile Include="Private\GameDemo.cpp" />
+    <ClCompile Include="Private\VolumeControl.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Private\InputDemo.h" />
     <ClInclude Include="Private\GameDemo.h" />
+    <ClInclude Include="Private\VolumeControl.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.vcxproj">

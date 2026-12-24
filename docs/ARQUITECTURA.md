@@ -457,7 +457,7 @@ Core ← Tests (y el resto según lo que se pruebe)
   encima/debajo, una unidad por frase (la del componente mayor); solape = interpenetración > 0,5 cm en los tres
   ejes (apoyarse no cuenta); el solape se anuncia solo cuando cambia.
 - **Audio provisional**: tonos senoidales XAudio2 (voz mono por tono, paneo con la matriz de salida, envolvente
-  contra chasquidos), arranque perezoso, mudo sin dispositivo. Lo sustituirá el sistema de audio de la etapa 10.
+  contra chasquidos), arranque perezoso, mudo sin dispositivo. Sustituido en la etapa 10 (`AudioCues` ya no existe).
   Tres preferencias apagadas de serie y subordinadas a `bUiSounds`; cada sonido acompaña a un texto.
 
 ### Etapa 07A — Detalles por reflexión
@@ -581,3 +581,18 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **`USonarComponent`**: rayos a cuatro alturas por dirección y muestras del suelo cada 50 cm siguiendo su altura, para que bajar una escalera no
   parezca un desnivel. Clasifica por tipo de cuerpo, normal y altura del borde superior.
 - **Avisos del Runtime por grupos** (consulta, zona, choque, juego): uno nuevo solo sustituye a los pendientes de su grupo.
+
+### Etapa 10 — Audio
+- **`FAudioEngine`** (Audio): los sonidos pedidos existen hasta que acaban; en cada `Update` los más importantes (prioridad y volumen) reciben una voz de
+  XAudio2 y los demás avanzan en silencio. Así se resuelven a la vez el límite de voces, la falta de dispositivo y su cambio en caliente.
+- **Cadena**: fuente → efecto binaural (XAPO propio, solo en salida estéreo) → submezcla del grupo → maestro. `AudioMixer` son los seis volúmenes, en JSON.
+- **Espacialización**: X3DAudio da el reparto entre altavoces; el retardo entre oídos y los filtros de sombra de la cabeza se calculan en
+  `AudioSpatial` (puro, con pruebas). Un sonido estéreo se pasa a mono al situarlo.
+- **Streaming**: el OGG largo se guarda comprimido (`bStreamOgg`) y `FSoundReader` lo decodifica en un hilo propio; el resto del motor de audio es de un solo hilo.
+- **`FSoundCue`**: árbol de nodos Sonido, Aleatorio, Tono y Concatenar que se resuelve a una lista de pasos al sonar. Los pasos se encadenan en
+  `Update`: puede haber un hueco de hasta un fotograma entre dos.
+- **`UAudioComponent`** (Engine): atenuación, oclusión por rayo contra la física, prioridad y grupo. `UAudioBeaconComponent` añade el pitido periódico.
+  `FSoundLibrary` carga sonidos y cues por ruta, del editor o del contenido cocinado. El oyente lo pone `UWorld::UpdateAudioListener`.
+- **Editor**: `SoundCueModel` y `SoundEdit` puros (también en Tests); `EditorAudio.cpp` tiene la preescucha y los diálogos. `PumpAudio` mantiene vivo el
+  audio dentro de los diálogos modales. `FModalDialog` es la base común de los diálogos nuevos.
+- **`FPropertyMeta::AssetTypes`** limita el selector de assets a los tipos que admite la propiedad.

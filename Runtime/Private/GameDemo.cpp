@@ -4,6 +4,8 @@
 #include <cmath>
 #include <format>
 
+#include "Assets/SoundLibrary.h"
+#include "Components/AudioComponent.h"
 #include "Components/CameraComponent.h"
 #include "Components/CharacterMovementComponent.h"
 #include "Components/ShapeComponents.h"
@@ -100,8 +102,40 @@ namespace Faro
             return Box;
         }
 
-        // Baliza: un actor con una malla (el faro de muestra a tamaño real).
-        AActor* SpawnBeacon(UWorld& World, FName Name, const FString& Label, const FVector3& Location)
+        constexpr const char* MusicPath = "generado:musica";
+
+        // Ocho segundos de acordes suaves que enlazan consigo mismos. Hecha por código: el repositorio no
+        // guarda música de nadie, y así el nivel suena sin importar nada.
+        Audio::FSoundData MakeMusic()
+        {
+            constexpr uint32 SampleRate = 22050;
+            constexpr double ChordSeconds = 2.0;
+            constexpr double Chords[4][3] = {{220.0, 261.63, 329.63}, {174.61, 220.0, 261.63}, {130.81, 196.0, 329.63}, {196.0, 246.94, 293.66}};
+            Audio::FSoundData Data;
+            Data.SampleRate = SampleRate;
+            Data.ChannelCount = 1;
+            const size_t ChordFrames = static_cast<size_t>(ChordSeconds * SampleRate);
+            Data.Samples.reserve(ChordFrames * 4);
+            for (const auto& Chord : Chords)
+            {
+                for (size_t Frame = 0; Frame < ChordFrames; ++Frame)
+                {
+                    const double Time = static_cast<double>(Frame) / SampleRate;
+                    // Cada acorde nace y muere en silencio: ni el cambio ni la vuelta al principio chasquean.
+                    const double Envelope = std::sin(3.14159265358979 * Time / ChordSeconds);
+                    double Value = 0.0;
+                    for (const double Frequency : Chord)
+                    {
+                        Value += std::sin(6.28318530717959 * Frequency * Time) / 3.0;
+                    }
+                    Data.Samples.push_back(static_cast<int16>(Value * Envelope * Envelope * 12000.0));
+                }
+            }
+            return Data;
+        }
+
+        // Baliza: un actor con una malla (el faro de muestra a tamaño real) y un sonido que la sitúa de oído.
+        AActor* SpawnBeacon(UWorld& World, FName Name, const FString& Label, const FVector3& Location, const FString& SoundName, float ToneFrequency)
         {
             FActorSpawnParameters Parameters;
             Parameters.Name = Name;
@@ -118,6 +152,12 @@ namespace Faro
             Body->AttachToComponent(Mesh);
             Body->SetCapsuleSize(BeaconRadius, BeaconHalfHeight);
             Body->SetRelativeLocation(FVector3(0.0f, 0.0f, BeaconHalfHeight));
+            auto* Sound = Beacon->CreateDefaultSubobject<UAudioBeaconComponent>("Sonido");
+            Sound->AttachToComponent(Mesh);
+            Sound->SetRelativeLocation(FVector3(0.0f, 0.0f, BeaconHalfHeight));
+            Sound->BeaconName = SoundName;
+            Sound->ToneFrequency = ToneFrequency;
+            Sound->Interval = 3.0f; // son cuatro: más seguido, se taparían entre sí
             World.FinishSpawning(Beacon);
             return Beacon;
         }
@@ -197,18 +237,47 @@ namespace Faro
     {
         World->SpawnActor<APlayerStart>(FVector3::Zero, FRotator::Zero, {"InicioJugador", nullptr});
         Beacons = {
-            {FARO_TEXT("GameDemo", "BalizaNorte", "Norte").ToString(), FVector3(BeaconDistance, 0.0f, 0.0f)},
-            {FARO_TEXT("GameDemo", "BalizaEste", "Este").ToString(), FVector3(0.0f, BeaconDistance, 0.0f)},
-            {FARO_TEXT("GameDemo", "BalizaSur", "Sur").ToString(), FVector3(-BeaconDistance, 0.0f, 0.0f)},
-            {FARO_TEXT("GameDemo", "BalizaOeste", "Oeste").ToString(), FVector3(0.0f, -BeaconDistance, 0.0f)},
+            {FARO_TEXT("GameDemo", "BalizaNorte", "Norte").ToString(), FVector3(BeaconDistance, 0.0f, 0.0f), 880.0f},
+            {FARO_TEXT("GameDemo", "BalizaEste", "Este").ToString(), FVector3(0.0f, BeaconDistance, 0.0f), 659.26f},
+            {FARO_TEXT("GameDemo", "BalizaSur", "Sur").ToString(), FVector3(-BeaconDistance, 0.0f, 0.0f), 440.0f},
+            {FARO_TEXT("GameDemo", "BalizaOeste", "Oeste").ToString(), FVector3(0.0f, -BeaconDistance, 0.0f), 554.37f},
         };
         int32 Index = 0;
         for (const FBeacon& Beacon : Beacons)
         {
             SpawnBeacon(*World, FName(FString::Printf("Baliza_{}", ++Index)),
-                        FormatText(FARO_TEXT("GameDemo", "NombreBaliza", "baliza {}"), Beacon.Name), Beacon.Location);
+                        FormatText(FARO_TEXT("GameDemo", "NombreBaliza", "baliza {}"), Beacon.Name), Beacon.Location, Beacon.Name, Beacon.ToneFrequency);
         }
         BuildObstacles();
+        BuildMusic();
+    }
+
+    void FGameDemo::BuildMusic()
+    {
+        FSoundLibrary::Get().AddGenerated(MusicPath, MakeMusic());
+        AActor* const Actor = World->SpawnActorDeferred<AActor>(FVector3::Zero);
+        auto* const Music = Actor->CreateDefaultSubobject<UAudioComponent>("Musica");
+        Actor->ActorLabel = FARO_TEXT("GameDemo", "NombreMusica", "música").ToString();
+        Music->SoundPath = MusicPath;
+        Music->Group = Audio::EAudioGroup::Music;
+        Music->bSpatial = false;
+        Music->bLoop = true;
+        Music->Volume = 0.4f; // de fondo: no debe tapar ni las balizas ni al lector de pantalla
+        World->FinishSpawning(Actor);
+    }
+
+    bool FGameDemo::SetMusic(const FString& Path)
+    {
+        for (AActor* const Actor : World != nullptr ? World->GetAllActors() : TArray<AActor*>{})
+        {
+            if (auto* const Music = Cast<UAudioComponent>(Actor->FindComponentByName("Musica")))
+            {
+                Music->Stop();
+                Music->SoundPath = Path;
+                return Music->Play();
+            }
+        }
+        return false;
     }
 
     void FGameDemo::BuildObstacles()

@@ -595,6 +595,27 @@ namespace Faro::Editor
                                                FARO_TEXT("Editor", "DescContAnadirCol",
                                                          "Apunta lo elegido en una colección, nueva o ya existente. No mueve ni copia nada."),
                                                Chord('L', Ctrl | Shift), EContentAction::AddToCollection, NoAssetChosen));
+        Commands.AddMenuSeparator("Editar.Contenido");
+        const FText OnlySounds = FARO_TEXT("Editor", "ContSoloSonido", "Elige antes un sonido o un Sound Cue en la lista del Content Browser.");
+        Add("Editar.Contenido", ContentCommand("Contenido.Escuchar", FARO_TEXT("Editor", "MenuContEscuchar", "Escuc&har o parar"),
+                                               FARO_TEXT("Editor", "DescContEscuchar",
+                                                         "Reproduce el sonido o el Sound Cue elegido o, si ya suena, lo para. En la lista basta con pulsar "
+                                                         "Espacio."),
+                                               {}, EContentAction::PreviewSound, OnlySounds));
+        Add("Editar.Contenido", ContentCommand("Contenido.DescribirSonido", FARO_TEXT("Editor", "MenuContDescribirSonido", "&Describir el sonido"),
+                                               FARO_TEXT("Editor", "DescContDescribirSonido",
+                                                         "Dice la duración, los canales, la frecuencia y el pico del sonido, o qué toca el Sound Cue."),
+                                               Chord('I', Ctrl), EContentAction::DescribeSound, OnlySounds));
+        Add("Editar.Contenido", ContentCommand("Contenido.CueNuevo", FARO_TEXT("Editor", "MenuContCueNuevo", "Sound Cue n&uevo"),
+                                               FARO_TEXT("Editor", "DescContCueNuevo",
+                                                         "Crea un Sound Cue en la carpeta que se está viendo, con los sonidos elegidos dentro, y pide su nombre. "
+                                                         "Intro sobre él lo abre."),
+                                               {}, EContentAction::NewSoundCue,
+                                               FARO_TEXT("Editor", "ContCueSinCarpeta", "En una colección no se crean recursos: ve antes a una carpeta.")));
+        Add("Editar.Contenido", ContentCommand("Contenido.EditarCue", FARO_TEXT("Editor", "MenuContEditarCue", "Modi&ficar el Sound Cue..."),
+                                               FARO_TEXT("Editor", "DescContEditarCue", "Abre el árbol de piezas del Sound Cue elegido. Es lo mismo que Intro."),
+                                               {}, EContentAction::EditSoundCue,
+                                               FARO_TEXT("Editor", "ContSoloCue", "Elige antes un Sound Cue en la lista del Content Browser.")));
         const FText NoCollection = FARO_TEXT("Editor", "ContSinColeccion", "Ve antes a una colección en el árbol del Content Browser.");
         Add("Editar.Contenido", ContentCommand("Contenido.QuitarColeccion", FARO_TEXT("Editor", "MenuContQuitarCol", "&Quitar de la colección"),
                                                FARO_TEXT("Editor", "DescContQuitarCol", "Saca lo elegido de la colección que se está viendo, sin borrarlo."),
@@ -635,6 +656,12 @@ namespace Faro::Editor
                                                 "Abre las preferencias de accesibilidad: verbosidad, fuente, foco, sonidos, animaciones y colores."),
                        .DefaultChord = Chord(VK_OEM_COMMA, Ctrl),
                        .Execute = [this] { OpenPreferences(); }});
+        Add("Editar", {.Id = "Editar.Volumen",
+                       .Label = FARO_TEXT("Editor", "MenuVolumen", "&Volumen..."),
+                       .Description = FARO_TEXT("Editor", "DescVolumen",
+                                                "Ajusta o silencia la música, los efectos, la voz, la interfaz y los avisos de accesibilidad."),
+                       .DefaultChord = Chord(VK_OEM_COMMA, Ctrl | Shift),
+                       .Execute = [this] { OpenVolume(Hwnd); }});
 
         // --- Ver -----------------------------------------------------------------------
         AddMenu(Root, "Ver", FARO_TEXT("Editor", "MenuVer", "&Ver"));
@@ -1071,6 +1098,34 @@ namespace Faro::Editor
                                                          : FARO_TEXT("Editor", "ColisionSinActor", "Selecciona antes un actor.")});
         }
 
+        // Sonidos (10): igual que las formas de colisión.
+        AddMenu("Actores", "Actores.Sonido", FARO_TEXT("Editor", "MenuSonido", "Son&ido"));
+        const FCollisionEntry SoundEntries[] = {
+            {"Actores.Sonido.Anadir", FARO_TEXT("Editor", "MenuSonidoAnadir", "Añadir &sonido..."),
+             FARO_TEXT("Editor", "DescSonidoAnadir", "Pide un sonido o un Sound Cue y lo añade a cada actor seleccionado. Se ajusta en Detalles."),
+             EViewportEditAction::AddSound},
+            {"Actores.Sonido.Baliza", FARO_TEXT("Editor", "MenuSonidoBaliza", "Añadir &baliza"),
+             FARO_TEXT("Editor", "DescSonidoBaliza",
+                       "Añade a cada actor seleccionado una baliza: un aviso que suena cada cierto tiempo para poder ir hacia él de oído."),
+             EViewportEditAction::AddBeacon},
+            {"Actores.Sonido.Escuchar", FARO_TEXT("Editor", "MenuSonidoEscuchar", "&Escuchar o parar"),
+             FARO_TEXT("Editor", "DescSonidoEscuchar", "Reproduce el sonido del actor principal como se oye desde la cámara o, si ya suena, lo para."),
+             EViewportEditAction::ListenSound},
+            {"Actores.Sonido.Quitar", FARO_TEXT("Editor", "MenuSonidoQuitar", "&Quitar los sonidos"),
+             FARO_TEXT("Editor", "DescSonidoQuitar", "Quita los sonidos y las balizas de los actores seleccionados."), EViewportEditAction::RemoveSound},
+        };
+        for (const FCollisionEntry& Entry : SoundEntries)
+        {
+            Add("Actores.Sonido", {.Id = FName(Entry.Id),
+                                   .Label = Entry.Label,
+                                   .Description = Entry.Description,
+                                   .Execute = Edit(Entry.Action),
+                                   .CanExecute = CanEdit(Entry.Action),
+                                   .DisabledText = Entry.Action == EViewportEditAction::AddSound || Entry.Action == EViewportEditAction::AddBeacon
+                                                       ? FARO_TEXT("Editor", "SonidoSinActor", "Selecciona antes un actor.")
+                                                       : FARO_TEXT("Editor", "SonidoNinguno", "Lo seleccionado no tiene sonidos.")});
+        }
+
         // Ocultar y bloquear (07C): sobre lo seleccionado, esté el foco en el viewport o en el árbol.
         Commands.AddMenuSeparator("Actores");
         const auto OutlinerToggle = [&](const char* Id, FText Label, FText Description, FKeyChord DefaultChord, EOutlinerAction Action) {
@@ -1167,6 +1222,7 @@ namespace Faro::Editor
         Commands.AddMenuCommand("Viewport", "Actores.Ocultar");
         Commands.AddMenuCommand("Viewport", "Actores.Bloquear");
         Commands.AddSubmenu("Viewport", "Actores.Colision");
+        Commands.AddSubmenu("Viewport", "Actores.Sonido");
         Commands.AddSubmenu("Viewport", "Editar.Transformar");
         Commands.AddSubmenu("Viewport", "Ver.Camara");
         Commands.AddMenuSeparator("Viewport");
@@ -1186,6 +1242,7 @@ namespace Faro::Editor
         Commands.AddMenuCommand("Outliner", "Actores.Ocultar");
         Commands.AddMenuCommand("Outliner", "Actores.Bloquear");
         Commands.AddSubmenu("Outliner", "Actores.Colision");
+        Commands.AddSubmenu("Outliner", "Actores.Sonido");
         Commands.AddMenuCommand("Outliner", "Actores.Encuadrar");
         Commands.AddMenuCommand("Outliner", "Actores.Duplicar");
         Commands.AddMenuSeparator("Outliner");
@@ -1200,7 +1257,8 @@ namespace Faro::Editor
 
         // Menú contextual del Content Browser (08B): actúa sobre lo elegido en la lista o en el árbol.
         Commands.AddMenu("ContentBrowser", FText());
-        for (const char* Id : {"Contenido.Colocar", "Contenido.Referencias", "Contenido.Reimportar", "", "Contenido.Renombrar", "Contenido.Mover",
+        for (const char* Id : {"Contenido.Colocar", "Contenido.Referencias", "Contenido.Reimportar", "", "Contenido.Escuchar",
+                               "Contenido.DescribirSonido", "Contenido.EditarCue", "Contenido.CueNuevo", "", "Contenido.Renombrar", "Contenido.Mover",
                                "Contenido.Eliminar", "Contenido.CarpetaNueva", "", "Contenido.AnadirColeccion", "Contenido.QuitarColeccion",
                                "Contenido.EliminarColeccion", "", "Contenido.Buscar", "Contenido.Cuadricula", "Contenido.Subir", "Contenido.Actualizar",
                                "Archivo.Importar", ""})
@@ -1647,6 +1705,7 @@ namespace Faro::Editor
         };
         Callbacks.GetFont = [this] { return Font; };
         Callbacks.GetDpiScale = [this] { return Context.DpiScale; };
+        Callbacks.OpenVolume = [this](HWND Owner) { OpenVolume(Owner); };
         FEditorPreferences Edited = Preferences;
         if (RunPreferencesDialog(Hwnd, Edited, Callbacks))
         {

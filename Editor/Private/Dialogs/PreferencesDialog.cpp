@@ -43,6 +43,7 @@ namespace Faro::Editor
             IdSpatialSound,
             IdApply = 120,
             IdReset,
+            IdVolume,
         };
 
         // Una fila: etiqueta visible (con letra de acceso) y su control.
@@ -66,6 +67,7 @@ namespace Faro::Editor
             HWND CancelButton = nullptr;
             HWND ApplyButton = nullptr;
             HWND ResetButton = nullptr;
+            HWND VolumeButton = nullptr;
             std::vector<std::wstring> FontFaces; // [0] = "" (fuente del sistema)
             bool bDone = false;
             bool bAccepted = false;
@@ -223,7 +225,7 @@ namespace Faro::Editor
             const int RowHeight = static_cast<int>(Metrics.tmHeight) + State.Px(12.0f);
             const int ControlWidth = std::max(State.Px(260.0f), static_cast<int>(Metrics.tmAveCharWidth) * 34);
             const int ButtonWidth = std::max(State.Px(100.0f), static_cast<int>(Metrics.tmAveCharWidth) * 13);
-            const int ClientWidth = std::max(Margin * 2 + LabelWidth + Gap + ControlWidth, Margin * 2 + ButtonWidth * 4 + Gap * 3);
+            const int ClientWidth = std::max(Margin * 2 + LabelWidth + Gap + ControlWidth, Margin * 2 + ButtonWidth * 5 + Gap * 4);
             const int ClientHeight = Margin * 2 + RowCount * (RowHeight + Gap) + RowHeight + Gap;
 
             if (bResizeWindow)
@@ -272,6 +274,7 @@ namespace Faro::Editor
                 MoveWindow(Button, X, Y, ButtonWidth, RowHeight, TRUE);
                 X -= ButtonWidth + Gap;
             }
+            MoveWindow(State.VolumeButton, Margin, Y, ButtonWidth, RowHeight, TRUE);
         }
 
         void ApplyFontToChildren(FDialogState& State)
@@ -380,6 +383,9 @@ namespace Faro::Editor
                     return 0;
                 case IdApply:
                     ApplyNow(*State);
+                    return 0;
+                case IdVolume:
+                    State->Callbacks->OpenVolume(Window);
                     return 0;
                 case IdReset:
                     ShowValues(*State, FEditorPreferences());
@@ -634,6 +640,14 @@ namespace Faro::Editor
                 CreateControl(State, L"BUTTON", Entry.Label.ToString(), WS_TABSTOP | BS_AUTOCHECKBOX, Entry.Id);
             AccessibilityKit::SetContextHelp(State.Rows[Entry.Row].Control, Entry.Help.ToString());
         }
+
+        State.VolumeButton = CreateControl(State, L"BUTTON", FARO_TEXT("Editor", "PrefVolumen", "Vol&umen...").ToString(),
+                                           WS_TABSTOP | BS_PUSHBUTTON, IdVolume);
+        AccessibilityKit::SetContextHelp(State.VolumeButton,
+                                         FARO_TEXT("Editor", "PrefVolumenAyuda",
+                                                   "Volumen de la música, los efectos, la voz, la interfaz y los avisos de accesibilidad. Se guarda "
+                                                   "aparte y vale también para el juego.")
+                                             .ToString());
 
         // --- Botones (orden de Tab: Aceptar, Cancelar, Aplicar, Restablecer) ------------------
         State.OkButton = CreateControl(State, L"BUTTON", FARO_TEXT("Editor", "PrefAceptar", "Aceptar").ToString(),

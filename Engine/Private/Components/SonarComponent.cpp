@@ -64,50 +64,50 @@ namespace Faro
                 return bHit;
             }
         };
+    }
 
-        FString DescribeMeters(float Centimeters)
+    FString DescribeMeters(float Centimeters)
+    {
+        const int32 Tens = static_cast<int32>(Centimeters / 10.0f + 0.5f);
+        if (Tens < 10)
         {
-            const int32 Tens = static_cast<int32>(Centimeters / 10.0f + 0.5f);
-            if (Tens < 10)
-            {
-                return FormatText(FARO_TEXT("Sonar", "Centimetros", "{} centímetros"), Tens * 10);
-            }
-            if (Tens == 10)
-            {
-                return FARO_TEXT("Sonar", "UnMetro", "1 metro").ToString();
-            }
-            // El separador decimal depende del idioma: va en el texto traducido.
-            return Tens % 10 == 0 ? FormatText(FARO_TEXT("Sonar", "Metros", "{} metros"), Tens / 10)
-                                  : FormatText(FARO_TEXT("Sonar", "MetrosDecimal", "{},{} metros"), Tens / 10, Tens % 10);
+            return FormatText(FARO_TEXT("Sonar", "Centimetros", "{} centímetros"), Tens * 10);
         }
+        if (Tens == 10)
+        {
+            return FARO_TEXT("Sonar", "UnMetro", "1 metro").ToString();
+        }
+        // El separador decimal depende del idioma: va en el texto traducido.
+        return Tens % 10 == 0 ? FormatText(FARO_TEXT("Sonar", "Metros", "{} metros"), Tens / 10)
+                              : FormatText(FARO_TEXT("Sonar", "MetrosDecimal", "{},{} metros"), Tens / 10, Tens % 10);
+    }
 
-        FString DescribeAngle(float Angle)
+    FString DescribeRelativeAngle(float Angle)
+    {
+        const float Unwound = FMath::UnwindDegrees(Angle);
+        const float Size = std::abs(Unwound);
+        const bool bRight = Unwound > 0.0f;
+        if (Size <= 22.5f)
         {
-            const float Unwound = FMath::UnwindDegrees(Angle);
-            const float Size = std::abs(Unwound);
-            const bool bRight = Unwound > 0.0f;
-            if (Size <= 22.5f)
-            {
-                return FARO_TEXT("Sonar", "Delante", "delante").ToString();
-            }
-            if (Size <= 67.5f)
-            {
-                return (bRight ? FARO_TEXT("Sonar", "DelanteDerecha", "delante a la derecha")
-                               : FARO_TEXT("Sonar", "DelanteIzquierda", "delante a la izquierda"))
-                    .ToString();
-            }
-            if (Size <= 112.5f)
-            {
-                return (bRight ? FARO_TEXT("Sonar", "Derecha", "a la derecha") : FARO_TEXT("Sonar", "Izquierda", "a la izquierda")).ToString();
-            }
-            if (Size <= 157.5f)
-            {
-                return (bRight ? FARO_TEXT("Sonar", "DetrasDerecha", "detrás a la derecha")
-                               : FARO_TEXT("Sonar", "DetrasIzquierda", "detrás a la izquierda"))
-                    .ToString();
-            }
-            return FARO_TEXT("Sonar", "Detras", "detrás").ToString();
+            return FARO_TEXT("Sonar", "Delante", "delante").ToString();
         }
+        if (Size <= 67.5f)
+        {
+            return (bRight ? FARO_TEXT("Sonar", "DelanteDerecha", "delante a la derecha")
+                           : FARO_TEXT("Sonar", "DelanteIzquierda", "delante a la izquierda"))
+                .ToString();
+        }
+        if (Size <= 112.5f)
+        {
+            return (bRight ? FARO_TEXT("Sonar", "Derecha", "a la derecha") : FARO_TEXT("Sonar", "Izquierda", "a la izquierda")).ToString();
+        }
+        if (Size <= 157.5f)
+        {
+            return (bRight ? FARO_TEXT("Sonar", "DetrasDerecha", "detrás a la derecha")
+                           : FARO_TEXT("Sonar", "DetrasIzquierda", "detrás a la izquierda"))
+                .ToString();
+        }
+        return FARO_TEXT("Sonar", "Detras", "detrás").ToString();
     }
 
     FText GetSonarObstacleDisplayName(ESonarObstacle Type)
@@ -267,7 +267,7 @@ namespace Faro
 
     FString USonarComponent::DescribeHit(const FSonarHit& Hit)
     {
-        const FString Direction = DescribeAngle(Hit.Angle);
+        const FString Direction = DescribeRelativeAngle(Hit.Angle);
         const FString Distance = DescribeMeters(Hit.Distance);
         if (Hit.Type == ESonarObstacle::Clear)
         {
@@ -302,7 +302,7 @@ namespace Faro
         {
             if (Hit.Type == ESonarObstacle::Clear)
             {
-                Free += (Free.empty() ? "" : ", ") + DescribeAngle(Hit.Angle).ToStdString();
+                Free += (Free.empty() ? "" : ", ") + DescribeRelativeAngle(Hit.Angle).ToStdString();
                 ++FreeCount;
                 continue;
             }

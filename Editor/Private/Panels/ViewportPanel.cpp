@@ -43,7 +43,7 @@
 // (AccessibilityKit::FAccessibleScene) con un hijo por actor, en el orden de Tab, con nombre,
 // tipo, dirección respecto a la cámara, rectángulo en pantalla y patrón de selección; el panel
 // es su ISceneItemSource. Ctrl+Mayús+D describe la escena y Ctrl+Mayús+I la selección (textos en
-// Viewport/SceneDescription.h). Sonidos opcionales con Audio::FAudioCues: tono al saltar de
+// Viewport/SceneDescription.h). Sonidos opcionales con Audio::FAudioEngine: tono al saltar de
 // rejilla, aviso de solape y un tono situado que dice dónde está lo seleccionado.
 #include <algorithm>
 #include <chrono>
@@ -57,10 +57,15 @@
 #include "AccessibleScene.h"
 #include "Assets/AssetMesh.h"
 #include "Assets/AssetRegistry.h"
-#include "AudioCues.h"
+#include "Assets/SoundLibrary.h"
+#include "AudioEngine.h"
 #include "Components/ActorComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/SonarComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Content/ContentModel.h"
 #include "GameFramework/Actor.h"
+#include "Dialogs/AssetPickerDialog.h"
 #include "Dialogs/FindActorDialog.h"
 #include "Dialogs/TransformDialog.h"
 #include "FileSystem/VirtualFileSystem.h"
@@ -71,6 +76,7 @@
 #include "SceneViewport.h"
 #include "SystemSettings.h"
 #include "Outliner/OutlinerModel.h"
+#include "Sound/SoundEdit.h"
 #include "Transactions/TransactionHistory.h"
 #include "Viewport/CollisionView.h"
 #include "Viewport/EditorWorld.h"
@@ -226,7 +232,6 @@ namespace Faro::Editor
                     SetWindowLongPtrW(Surface, GWLP_USERDATA, 0);
                 }
                 SurfaceRoot.reset();
-                Audio::FAudioCues::Get().Shutdown();
                 EditorWorld.Shutdown();
                 Viewport.Shutdown();
                 Shaders.Shutdown();
@@ -797,6 +802,10 @@ namespace Faro::Editor
                 else if (MouseOp != EMouseOp::None)
                 {
                     Problem = FARO_TEXT("Editor", "ColocarOcupado", "Termina primero el gesto del ratón en la vista 3D.").ToString();
+                }
+                else if (Info != nullptr && (Info->Header.Type == EAssetType::Sound || Info->Header.Type == EAssetType::SoundCue))
+                {
+                    Problem = FARO_TEXT("Editor", "ColocarSonido", "Un sonido va en un actor: selecciona el actor y usa Actores, Sonido, Añadir sonido.").ToString();
                 }
                 else if (Info == nullptr || Info->Header.Type != EAssetType::StaticMesh)
                 {
@@ -1481,7 +1490,13 @@ namespace Faro::Editor
                 case EViewportEditAction::AddBoxCollision:
                 case EViewportEditAction::AddSphereCollision:
                 case EViewportEditAction::AddCapsuleCollision:
+                case EViewportEditAction::AddSound:
+                case EViewportEditAction::AddBeacon:
                     return !Selection.IsEmpty();
+                case EViewportEditAction::RemoveSound:
+                    return std::any_of(Selection.Get().begin(), Selection.Get().end(), [](const AActor* Actor) { return HasRemovableAudio(*Actor); });
+                case EViewportEditAction::ListenSound:
+                    return Selection.GetPrimary() != nullptr && Selection.GetPrimary()->FindComponentByClass<UAudioComponent>() != nullptr;
                 case EViewportEditAction::RemoveCollision:
                     return std::any_of(Selection.Get().begin(), Selection.Get().end(),
                                        [](const AActor* Actor) { return HasRemovableCollision(*Actor); });
@@ -1546,10 +1561,22 @@ namespace Faro::Editor
                 const bool bChangesAll = Action == EViewportEditAction::DeleteSelection || Action == EViewportEditAction::AlignToFloor ||
                                          Action == EViewportEditAction::SnapToSurface || Action == EViewportEditAction::AddBoxCollision ||
                                          Action == EViewportEditAction::AddSphereCollision ||
-                                         Action == EViewportEditAction::AddCapsuleCollision || Action == EViewportEditAction::RemoveCollision;
+                                         Action == EViewportEditAction::AddCapsuleCollision || Action == EViewportEditAction::RemoveCollision ||
+                                         Action == EViewportEditAction::AddSound || Action == EViewportEditAction::AddBeacon ||
+                                         Action == EViewportEditAction::RemoveSound;
                 if ((bChangesAll && RefuseIfLocked(Selection.Get())) ||
                     (Action == EViewportEditAction::ExactTransform && RefuseIfLocked({Selection.GetPrimary()})))
                 {
+                    return;
+                }
+                if (Action == EViewportEditAction::ListenSound)
+                {
+                    ListenToActor(*Selection.GetPrimary());
+                    return;
+                }
+                if (Action == EViewportEditAction::AddSound)
+                {
+                    AskSound();
                     return;
                 }
                 const TArray<FString> OverlapsBefore = PrimaryOverlaps();
@@ -1644,6 +1671,29 @@ namespace Faro::Editor
                 case EViewportEditAction::AddCapsuleCollision:
                     Text = AddCollisionToSelection(ECollisionShapeKind::Capsule);
                     break;
+                case EViewportEditAction::AddSound: // atendidas arriba
+                case EViewportEditAction::ListenSound:
+                    break;
+                case EViewportEditAction::AddBeacon:
+                    Text = AddAudioToSelection(true, FString());
+                    break;
+                case EViewportEditAction::RemoveSound:
+                {
+                    int32 Count = 0;
+                    {
+                        const FScopedTransaction Transaction(
+                            &History, MakeChangeLabel(FARO_TEXT("Editor", "HistQuitarSonidos", "Quitar los sonidos de {}"), Selection.Get()),
+                            Selection.Get());
+                        for (AActor* Actor : Selection.Get())
+                        {
+                            Count += RemoveAudio(*Actor);
+                        }
+                    }
+                    SyncScene();
+                    Text = Count == 1 ? FARO_TEXT("Editor", "SonidoQuitado", "Quitado 1 sonido.").ToString()
+                                      : FormatText(FARO_TEXT("Editor", "SonidosQuitados", "Quitados {} sonidos."), Count);
+                    break;
+                }
                 case EViewportEditAction::RemoveCollision:
                 {
                     int32 Count = 0;
@@ -2063,6 +2113,98 @@ namespace Faro::Editor
                 return Text;
             }
 
+            // Uno por actor. Se anuncia el del principal.
+            FString AddAudioToSelection(bool bBeacon, const FString& SoundPath)
+            {
+                const FEditorSelection& Selection = EditorWorld.GetSelection();
+                const UAudioComponent* Added = nullptr;
+                {
+                    const FScopedTransaction Transaction(&History,
+                                                         MakeChangeLabel(bBeacon ? FARO_TEXT("Editor", "HistAnadirBaliza", "Añadir baliza a {}")
+                                                                                 : FARO_TEXT("Editor", "HistAnadirSonido", "Añadir sonido a {}"),
+                                                                         Selection.Get()),
+                                                         Selection.Get());
+                    for (AActor* Actor : Selection.Get())
+                    {
+                        const UAudioComponent* const Component = AddAudio(*Actor, bBeacon, SoundPath);
+                        Added = Actor == Selection.GetPrimary() ? Component : Added;
+                    }
+                }
+                SyncScene();
+                if (Added == nullptr)
+                {
+                    return FARO_TEXT("Editor", "SonidoNoAnadido", "No se pudo añadir el sonido.").ToString();
+                }
+                const FString Text = FormatText(FARO_TEXT("Editor", "SonidoAnadido", "Añadido a {}: {}. Se ajusta en Detalles."),
+                                                Selection.GetPrimary()->GetActorLabel(), DescribeAudio(*Added));
+                return Selection.Num() == 1
+                           ? Text
+                           : FString::Printf("{} {}", Text,
+                                             FormatText(FARO_TEXT("Editor", "ResultadoVarios", "Con él cambiaron otros {} actores."), Selection.Num() - 1));
+            }
+
+            void AskSound()
+            {
+                const HWND Focus = GetFocus();
+                FString Path;
+                const bool bChosen =
+                    RunAssetPickerDialog(GetAncestor(Hwnd, GA_ROOT), FARO_TEXT("Editor", "SonidoElegir", "Sonido o Sound Cue que se añade").ToString(),
+                                         "fasset", Path, Context.Font, Context.DpiScale, false, MakeAssetTypeFilter(Context.Assets, "Sound;SoundCue"));
+                if (Focus != nullptr && IsWindow(Focus))
+                {
+                    SetFocus(Focus);
+                }
+                if (!bChosen || Path.IsEmpty())
+                {
+                    return;
+                }
+                const FString Text = AddAudioToSelection(false, Path);
+                bNeedsFrame = true;
+                UpdateDescription();
+                Context.NotifyWhenReady({.Text = Text, .Cue = AccessibilityKit::EAnnounceCue::Success, .ActivityId = "Faro.Edicion"});
+            }
+
+            // Como se oye desde la cámara del viewport. El texto dice además qué es.
+            void ListenToActor(const AActor& Actor)
+            {
+                const auto* const Component = Actor.FindComponentByClass<UAudioComponent>();
+                const auto* const Beacon = Cast<const UAudioBeaconComponent>(Component);
+                FSoundPlayback Playback;
+                FString Text;
+                if (Beacon != nullptr && Beacon->SoundPath.IsEmpty())
+                {
+                    Playback.Segments.push_back({.Sound = std::make_shared<Audio::FSoundData>(Beacon->MakeBeaconTone())});
+                }
+                else if (!FSoundLibrary::Get().MakePlayback(Component->SoundPath.View(), ListenState, Playback, Text))
+                {
+                    Text = Component->SoundPath.IsEmpty() ? FARO_TEXT("Editor", "SonidoPorElegir", "Falta elegir el sonido: propiedad Sonido, en Detalles.").ToString()
+                                                          : Text;
+                }
+                if (!Playback.Segments.empty())
+                {
+                    const FSceneCamera Camera = MakeSceneCamera();
+                    Audio::FAudioEngine::Get().SetListener({.Location = Camera.Position, .Forward = Camera.Forward, .Up = Camera.Up});
+                    Audio::FPlayParams Params = Component->MakePlayParams();
+                    Params.bLoop = false; // un aviso basta para reconocerlo
+                    Text = Context.TogglePreview(FString::Printf("actor:{}", Actor.GetName()), DescribeAudio(*Component), std::move(Playback), Params);
+                    // Demasiado lejos de la cámara no suena, y sin decirlo parecería que la orden falla.
+                    const float Reach = Component->InnerRadius + Component->FalloffDistance;
+                    const float Distance = (Component->GetComponentLocation() - Camera.Position).Length();
+                    if (Text.IsEmpty() && Component->bSpatial && Distance >= Reach)
+                    {
+                        Text = FormatText(FARO_TEXT("Editor", "SonidoLejos", "No se oye desde aquí: está a {} de la cámara y llega hasta {}."),
+                                          DescribeMeters(Distance), DescribeMeters(Reach));
+                    }
+                }
+                if (!Text.IsEmpty())
+                {
+                    Context.Announce({.Text = Text,
+                                      .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                      .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                      .ActivityId = "Faro.Edicion"});
+                }
+            }
+
             FString DropSelection(bool bOntoSurface)
             {
                 FEditorSelection& Selection = EditorWorld.GetSelection();
@@ -2274,6 +2416,7 @@ namespace Faro::Editor
             }
 
             FEditorWorld EditorWorld;
+            Audio::FSoundCueState ListenState; // para que un cue no repita al volver a escucharlo
             FTransactionHistory History{EditorWorld};
             TArray<AActor*> DrawnActors; // índice del búfer de selección → actor
             std::set<std::string> LoadedMeshes;   // claves añadidas a la escena
@@ -2431,7 +2574,7 @@ namespace Faro::Editor
                 }
                 if (!After.empty() && IsSoundEnabled(&FEditorPreferences::bViewportOverlapSound))
                 {
-                    Audio::FAudioCues::Get().PlayTone({.FrequencyHz = 196.0f, .DurationSeconds = 0.2f, .Pan = PrimaryPan(), .Gain = 0.55f});
+                    Audio::FAudioEngine::Get().PlayTone({.FrequencyHz = 196.0f, .DurationSeconds = 0.2f, .Pan = PrimaryPan(), .Gain = 0.55f});
                 }
                 return Text.IsEmpty() ? Note : FString::Printf("{} {}", Text, Note);
             }
@@ -2458,7 +2601,7 @@ namespace Faro::Editor
             {
                 if (IsSoundEnabled(&FEditorPreferences::bViewportSnapSound))
                 {
-                    Audio::FAudioCues::Get().PlayTone({.FrequencyHz = 1320.0f, .DurationSeconds = 0.03f, .Pan = PrimaryPan(), .Gain = 0.3f});
+                    Audio::FAudioEngine::Get().PlayTone({.FrequencyHz = 1320.0f, .DurationSeconds = 0.03f, .Pan = PrimaryPan(), .Gain = 0.3f});
                 }
             }
 
@@ -2471,7 +2614,7 @@ namespace Faro::Editor
                 }
                 const FSceneCamera Camera = MakeSceneCamera();
                 const FSpatialCue Cue = ComputeSpatialCue(GetBoxCenter(GetActorBox(Actor)) - Camera.Position, Camera);
-                Audio::FAudioCues::Get().PlayTone(
+                Audio::FAudioEngine::Get().PlayTone(
                     {.FrequencyHz = 660.0f * Cue.Pitch, .DurationSeconds = 0.14f, .Pan = Cue.Pan, .Gain = 0.5f * Cue.Gain});
             }
 

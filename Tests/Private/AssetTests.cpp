@@ -16,6 +16,7 @@
 #include "Assets/AssetImporter.h"
 #include "Assets/AssetMesh.h"
 #include "Assets/AssetPayloads.h"
+#include "SoundReader.h"
 #include "Paths.h"
 #include "TestFramework.h"
 
@@ -929,4 +930,54 @@ FARO_TEST(Asset, CocinarYCargar)
 
     WriteFile(Out / CookedIndexName, "FINXroto");
     FARO_EXPECT(!Cooked.Open(Out, Error) && Cooked.GetEntries().empty());
+}
+
+// La música OGG se queda comprimida, y leerla por trozos da lo mismo que descomprimirla entera.
+FARO_TEST(Asset, OggComprimido)
+{
+    FFixture Fixture(L"OggComprimido");
+    WriteFile(Fixture.Sources / L"musica.ogg", MakeOgg(40));
+    FString Error;
+    Audio::FSoundData Whole;
+    FARO_EXPECT(Fixture.Import(L"musica.ogg") && ReadSoundPayload(Fixture.Load(Fixture.Result.MainAsset).Payload, Whole, Error) && !Whole.IsStreamed());
+    FARO_EXPECT(Fixture.Import(L"musica.ogg", {.bStreamOgg = true}));
+    const FAsset Asset = Fixture.Load(Fixture.Result.MainAsset);
+    auto Streamed = std::make_shared<Audio::FSoundData>();
+    FARO_EXPECT(ReadSoundPayload(Asset.Payload, *Streamed, Error) && Streamed->IsStreamed() && Asset.Header.Settings.bStreamOgg);
+    FARO_EXPECT(Streamed->GetFrameCount() == Whole.GetFrameCount() && Streamed->GetPeak() == Whole.GetPeak());
+
+    const std::unique_ptr<Audio::FSoundReader> Reader = Audio::FSoundReader::Open(Streamed);
+    std::vector<int16> All;
+    std::vector<int16> Chunk(333);
+    while (const size_t Got = Reader != nullptr ? Reader->Read(Chunk, false) : 0)
+    {
+        All.insert(All.end(), Chunk.begin(), Chunk.begin() + static_cast<std::ptrdiff_t>(Got));
+    }
+    FARO_EXPECT(All == Whole.Samples);
+    Reader->Seek(1000);
+    FARO_EXPECT(Reader->Read(Chunk, false) == 333 && std::equal(Chunk.begin(), Chunk.end(), Whole.Samples.begin() + 1000));
+
+    // Texto y binario conservan la opción; un comprimido dañado no se acepta.
+    FAsset Copy;
+    FARO_EXPECT(ReadAssetText(WriteAssetText(Asset).View(), Copy, Error) && Copy == Asset);
+    FARO_EXPECT(ReadAssetBinary(WriteAssetBinary(Asset), Copy, Error) && Copy == Asset);
+    Audio::FSoundData Broken;
+    FARO_EXPECT(!ReadSoundPayload(std::span(Asset.Payload).first(Asset.Payload.size() - 1), Broken, Error));
+}
+
+FARO_TEST(Asset, SoundCue)
+{
+    Audio::FSoundCue Cue;
+    Cue.Root.Children = {{.Sound = FGuid::NewGuid()}, {.Type = Audio::ESoundCueNode::Pitch, .MinSemitones = -1, .VolumePercent = 80, .Children = {{.Sound = FGuid::NewGuid()}}}};
+    const std::vector<uint8> Bytes = WriteSoundCuePayload(Cue);
+    Audio::FSoundCue Loaded;
+    FString Error;
+    FARO_EXPECT(ReadSoundCuePayload(Bytes, Loaded, Error) && Loaded == Cue);
+    // Cortado por cualquier sitio, o con basura: error, nunca un bloqueo.
+    for (size_t Size = 0; Size < Bytes.size(); ++Size)
+    {
+        FARO_EXPECT(!ReadSoundCuePayload(std::span(Bytes).first(Size), Loaded, Error));
+    }
+    const std::vector<uint8> Garbage(400, uint8{1});
+    FARO_EXPECT(!ReadSoundCuePayload(Garbage, Loaded, Error));
 }

@@ -126,8 +126,9 @@ namespace Faro::Editor
             RECT Client = {};
             GetClientRect(State.Window, &Client);
             const int Line = static_cast<int>(Metrics.tmHeight);
-            const int Margin = State.Px(10.0f);
-            const int Gap = State.Px(4.0f);
+            const int Focus = Theme::GetDialogFocusMargin(State.Window); // hueco para el marco de foco
+            const int Margin = std::max(State.Px(10.0f), Focus + 1);
+            const int Gap = std::max(State.Px(4.0f), Focus);
             const int Width = Client.right - 2 * Margin;
             const int ButtonWidth = std::max(State.Px(110.0f), Line * 6);
             const int ButtonHeight = Line + State.Px(12.0f);
@@ -280,6 +281,9 @@ namespace Faro::Editor
                                          : DescribeCount(*State));
                 }
                 return 0;
+            case WM_PAINT:
+                Theme::PaintDialogFocus(Window);
+                return 0;
             case WM_CTLCOLORSTATIC:
             case WM_CTLCOLOREDIT:
             case WM_CTLCOLORLISTBOX:
@@ -332,7 +336,7 @@ namespace Faro::Editor
     }
 
     bool RunAssetPickerDialog(HWND Owner, const FString& Subject, const FString& Extensions, FString& InOutPath, HFONT Font, float DpiScale,
-                              bool bAllowNone)
+                              bool bAllowNone, const FAssetPathFilter& Accept)
     {
         static bool bRegistered = false;
         if (!bRegistered)
@@ -352,13 +356,17 @@ namespace Faro::Editor
 
         FPickerState State;
         State.Assets = FindAssets(Extensions, bAllowNone);
+        if (Accept)
+        {
+            std::erase_if(State.Assets, [&Accept](const FString& Path) { return !Path.IsEmpty() && !Accept(Path); });
+        }
         State.Font = Font;
         State.DpiScale = DpiScale;
 
         RECT OwnerRect = {};
         GetWindowRect(Owner, &OwnerRect);
         RECT Frame = {0, 0, State.Px(560.0f), State.Px(400.0f)};
-        const DWORD Style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
+        const DWORD Style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN;
         const DWORD ExStyle = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
         AdjustWindowRectExForDpi(&Frame, Style, FALSE, ExStyle, GetDpiForWindow(Owner));
         const int Width = Frame.right - Frame.left;
@@ -399,6 +407,7 @@ namespace Faro::Editor
         ShowWindow(State.Window, SW_SHOW);
         SetFocus(State.Edit);
 
+        HWND LastFocus = nullptr;
         MSG Message = {};
         bool bQuit = false;
         while (!State.bDone)
@@ -421,6 +430,7 @@ namespace Faro::Editor
                 TranslateMessage(&Message);
                 DispatchMessageW(&Message);
             }
+            Theme::UpdateDialogFocus(State.Window, LastFocus);
         }
         EnableWindow(Owner, TRUE);
         DestroyWindow(State.Window);

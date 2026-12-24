@@ -363,6 +363,10 @@ lector de pantalla y limitaciones conocidas.
 | Content Browser: Buscar referencias | Alt+Mayús+R | Muestra quién usa el recurso elegido, contando el nivel abierto, y qué recursos usa él. |
 | Content Browser: Reimportar lo elegido | sin atajo | Vuelve a leer el archivo de origen de los recursos elegidos, con las mismas opciones. |
 | Content Browser: Añadir a una colección | Ctrl+Mayús+L | Apunta lo elegido en una colección, nueva o ya existente. No mueve ni copia nada. |
+| Content Browser: Escuchar o parar | sin atajo | Reproduce el sonido o el Sound Cue elegido o, si ya suena, lo para. En la lista basta con pulsar Espacio. |
+| Content Browser: Describir el sonido | Ctrl+I | Dice la duración, los canales, la frecuencia y el pico del sonido, o qué toca el Sound Cue. |
+| Content Browser: Sound Cue nuevo | sin atajo | Crea un Sound Cue en la carpeta que se está viendo, con los sonidos elegidos dentro, y pide su nombre. Intro sobre él lo abre. |
+| Content Browser: Modificar el Sound Cue | sin atajo | Abre el árbol de piezas del Sound Cue elegido. Es lo mismo que Intro. |
 | Content Browser: Quitar de la colección | sin atajo | Saca lo elegido de la colección que se está viendo, sin borrarlo. |
 | Content Browser: Eliminar la colección | sin atajo | Elimina la colección que se está viendo. Sus recursos siguen en su sitio. |
 | Content Browser: Buscar recursos | Ctrl+F | Lleva el foco al cuadro de búsqueda del Content Browser. |
@@ -371,6 +375,7 @@ lector de pantalla y limitaciones conocidas.
 | Content Browser: Subir a la carpeta superior | Retroceso | Muestra la carpeta que contiene a la actual. |
 | Content Browser: Actualizar | F5 | Vuelve a leer del disco las carpetas y los recursos, y dice si alguno tiene referencias rotas. |
 | Preferencias | Ctrl+Coma | Abre las preferencias de accesibilidad: verbosidad, fuente, foco, sonidos, animaciones y colores. |
+| Volumen | Ctrl+Mayús+Coma | Ajusta o silencia la música, los efectos, la voz, la interfaz y los avisos de accesibilidad. |
 
 ##### Ver
 
@@ -469,6 +474,10 @@ lector de pantalla y limitaciones conocidas.
 | Colisión: Añadir esfera | sin atajo | Añade a cada actor seleccionado una esfera de colisión tan ancha como el lado mayor de su malla. |
 | Colisión: Añadir cápsula | sin atajo | Añade a cada actor seleccionado una cápsula de colisión vertical que rodea su malla. |
 | Colisión: Quitar la colisión | sin atajo | Quita las formas de colisión de los actores seleccionados, salvo la que sea la pieza principal del actor. |
+| Sonido: Añadir sonido | sin atajo | Pide un sonido o un Sound Cue y lo añade a cada actor seleccionado. Se ajusta en Detalles. |
+| Sonido: Añadir baliza | sin atajo | Añade a cada actor seleccionado una baliza: un aviso que suena cada cierto tiempo para poder ir hacia él de oído. |
+| Sonido: Escuchar o parar | sin atajo | Reproduce el sonido del actor principal como se oye desde la cámara o, si ya suena, lo para. |
+| Sonido: Quitar los sonidos | sin atajo | Quita los sonidos y las balizas de los actores seleccionados. |
 | Ocultar en la vista | Ctrl+H | Oculta o vuelve a mostrar en la vista 3D lo seleccionado, con todo lo que cuelga de ello. Los ocultos siguen en el World Outliner. |
 | Bloquear | Ctrl+L | Bloquea o desbloquea lo seleccionado: un actor bloqueado se puede elegir, pero no mover, editar ni eliminar. |
 
@@ -748,7 +757,7 @@ contexto «Viewport»: con el foco en otro panel las teclas siguen siendo de ese
 - Prueba automática con un cliente IUIAutomation real (lista, tipo, posición en el conjunto, Select y patrón
   Selection); pendiente la prueba manual con NVDA/JAWS/Narrador.
 - Limitaciones: ids UIA por puntero (un actor nuevo en la dirección de uno borrado antes de sincronizar heredaría
-  su id); audio sin recuperación si cambia el dispositivo y con arranque perezoso; tono de solape grave (196 Hz) poco
+  su id); tono de solape grave (196 Hz) poco
   audible en portátiles; plurales fijos («1 seleccionados»); la ayuda del viewport escribe los atajos a mano;
   no se comprobó si la hija «Imagen de la escena» sigue en el árbol UIA.
 
@@ -872,6 +881,30 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   y salir de la zona de descanso se anuncia con señales distintas, y F7 y la descripción de la ventana dicen si se está dentro. El último aviso
   se ve también arriba en la franja, para quien no usa lector. Los choques no sustituyen a la respuesta de F7 o F8. El personaje sube solo los escalones de hasta 45 centímetros, sin pedir un salto.
 - Para otros juegos: `OnHitWall` avisa una vez por choque y `OnStandUpBlocked`, cuando no cabe de pie.
+
+### Etapa 10 — Audio
+- **Nada solo por sonido**: escuchar dice qué suena («Suena PasoA.») y al pararlo, «Parado.»; un sonido que no se puede oír explica por qué.
+- **Describir un sonido** (Ctrl+I en el Content Browser): duración, canales, frecuencia y pico; de un Sound Cue, qué hará al sonar («Suena
+  uno al azar entre 2: PasoA; PasoB»). También se dice con palabras cada sonido de un actor y hasta dónde se oye.
+- **Espacio** en la lista del Content Browser escucha o para, solo si lo elegido es un sonido o un cue; si se está escribiendo para buscar por nombre, el
+  espacio forma parte del nombre. Intro escucha un sonido y abre un cue. Con ratón: menús contextuales, menú Editar y doble clic.
+- **Volumen de los sonidos** (Ctrl+Mayús+Coma, Editar > Volumen y botón «Volumen…» de Preferencias): un deslizador y una casilla Silenciar por grupo
+  (General, Música, Efectos, Voz, Interfaz y Accesibilidad). Se oye al moverlos; Cancelar lo deja como estaba. **Accesibilidad es un grupo aparte**
+  para bajar la música sin perder balizas ni avisos.
+- **Editor de Sound Cues**: árbol y campos, no un grafo de nodos: se maneja entero con teclado. En el árbol, Supr quita, Alt+Arriba y Alt+Abajo
+  mueven y Espacio escucha; todo tiene botón. Una frase describe el cue entero y cambia con cada edición; se llega a ella con Tab.
+- **Texto grande**: los diálogos nuevos que no caben en la pantalla tienen barra de desplazamiento y siguen al foco.
+- **Actores > Sonido** (y menús contextuales): añadir sonido o baliza, escuchar y quitar. Actúa sobre toda la selección y se deshace.
+- **Balizas** (`UAudioBeaconComponent`): sonido periódico para orientarse sin ver; cada una con su tono y, si se quiere, más seguido al acercarse.
+- **Runtime**: las cuatro balizas suenan con tonos distintos y hay música. F9 y Mayús+F9 eligen el grupo de volumen, + y − lo cambian de cinco en cinco
+  y Ctrl+F9 lo silencia; las cuatro órdenes están también en el menú de la ventana. El cambio se anuncia, se oye y se ve en la franja. F5 (pausa)
+  calla la partida, no los avisos.
+- Los volúmenes se conservan entre sesiones y el editor y el Runtime comparten el archivo (`Saved/Config/Audio.json`, uno por configuración de compilación).
+- Limitaciones de severidad baja (revisión a11y): el editor de cues no avisa al descartar cambios con Esc ni muestra dentro si está sonando; el selector no
+  distingue un sonido de un cue ni deja escucharlo antes; Espacio e Intro no salen en la lista de atajos; los diálogos nuevos no se reajustan si cambia
+  el PPP o el contraste con ellos abiertos; el diálogo de volumen no dice que falta salida de audio; + y − no se pueden reasignar en el Runtime.
+- Limitaciones: con auriculares la derecha y la izquierda se distinguen bien, delante y detrás se parecen (girar lo aclara) y la altura no se
+  distingue: no es una HRTF medida. El modo «Mono» de Windows anula la dirección: ahí queda el sonar (F8), que lo dice con palabras.
 
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única

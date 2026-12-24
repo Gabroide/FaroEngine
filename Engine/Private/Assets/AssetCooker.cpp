@@ -169,7 +169,7 @@ namespace Faro
             const uint8 Type = Reader.ReadValue<uint8>();
             Entry.Type = static_cast<EAssetType>(Type);
             Entry.Path = Reader.ReadString();
-            bValid = Type <= static_cast<uint8>(EAssetType::Sound) && IsSafePath(Entry.Path.View());
+            bValid = Type <= static_cast<uint8>(EAssetType::SoundCue) && IsSafePath(Entry.Path.View());
             Result.push_back(std::move(Entry));
         }
         if (!bValid || Reader.HasError() || Reader.Remaining() != 0)

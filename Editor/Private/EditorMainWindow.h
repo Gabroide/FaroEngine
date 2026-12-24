@@ -20,6 +20,7 @@
 #include "AccessibleWindowRoot.h"
 #include "Assets/AssetImporter.h"
 #include "Assets/AssetRegistry.h"
+#include "Assets/SoundLibrary.h"
 #include "Commands/EditorCommands.h"
 #include "EditorContext.h"
 #include "FileSystem/VirtualFileSystem.h"
@@ -148,6 +149,14 @@ namespace Faro::Editor
         // La importación bloquea la ventana: si va a tardar, se dice antes de empezar.
         void AnnounceLongImport(const TArray<std::filesystem::path>& Sources);
         void ReimportAll(const std::vector<FGuid>& Ids, const FText& One, const FText& Many, bool bRequested);
+        // Sonido (EditorAudio.cpp, 10).
+        void StartAudio();
+        void PreviewSound(const FGuid& Id);
+        [[nodiscard]] FString TogglePreview(const FString& Key, const FString& What, FSoundPlayback Playback, const Audio::FPlayParams& Params);
+        [[nodiscard]] FString GetSoundName(const FGuid& Id) const;
+        [[nodiscard]] FString DescribeSoundAsset(const FGuid& Id) const;
+        void EditSoundCue(const FGuid& Id);
+        void OpenVolume(HWND Owner);
         // Como Notify, pero el anuncio espera a que el foco se asiente (al cerrar un diálogo su voz lo
         // taparía) y a que la ventana esté activa (en segundo plano, el lector lo descartaría).
         void NotifyWhenReady(const AccessibilityKit::FAnnounceRequest& Request);
