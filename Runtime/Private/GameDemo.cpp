@@ -446,6 +446,7 @@ namespace Faro
             if (FVector3::Distance(FVector3(Location.X, Location.Y, 0.0f), Beacons[Index].Location) <= NearBeaconRadius)
             {
                 NearBeacon = static_cast<int32>(Index);
+                Beacons[Index].bVisited = true;
                 // La descripción se actualiza siempre; la frase y la señal, espaciadas.
                 if (GameTime - LastProximityWarning >= ProximityWarningInterval)
                 {
@@ -575,6 +576,25 @@ namespace Faro
         {
             Player->CenterView();
         }
+    }
+
+    void FGameDemo::SetMouseLookEnabled(bool bEnabled)
+    {
+        if (APlayerController* const Player = GetPlayer())
+        {
+            Player->bMouseLookEnabled = bEnabled;
+        }
+    }
+
+    bool FGameDemo::IsMouseLookEnabled() const
+    {
+        const APlayerController* const Player = GetPlayer();
+        return Player != nullptr && Player->bMouseLookEnabled;
+    }
+
+    int32 FGameDemo::GetVisitedBeaconCount() const
+    {
+        return static_cast<int32>(std::ranges::count(Beacons, true, &FBeacon::bVisited));
     }
 
     void FGameDemo::ToggleMouseLook()

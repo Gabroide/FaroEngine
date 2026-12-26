@@ -655,3 +655,13 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **`FGraphTextSpan`**: de qué nodo es cada trozo del texto. Con eso el cursor y la selección se siguen entre vistas.
 - **La verdad es el documento**: el asset no guarda el texto. `FGraphCanvas::ReplaceDocument` lo aplica en un paso y `SetLock` impide cambiar el grafo mientras haya texto con errores.
 - **Órdenes**: `NeedsAppliedText` decide cuáles aplican antes el texto y `WorksInText` cuáles tienen sentido en él.
+
+### Etapa 12A — Interfaz de juego: widgets y foco
+- **Modo retenido**: un árbol de `UWidget` (`Engine/UI`) que se mide, se coloca y produce una lista de dibujo (`Renderer::FUIDrawList`). Los widgets no conocen Direct2D: miden con
+  `IUITextMeasurer`, y por eso las pruebas usan un medidor de medidas fijas.
+- **`FUIRenderer`** dibuja la lista con Direct2D sobre la misma textura de la escena, antes del post-proceso: los filtros de daltonismo también valen para la interfaz.
+- **`FWidgetNavigator`** es el único que sabe de entrada. Teclado, mando y ratón acaban en `DoAction` o `Pointer*`; la 12B usará lo mismo para la tecnología de apoyo.
+- **Foco por geometría**: las flechas van al más cercano en su dirección, primero dentro del mismo `UScrollBox`; a los lados, solo en la misma fila.
+- **Vida**: el dueño de la pantalla pone la raíz en el recolector; el navegador usa referencias débiles porque cualquier acción puede cerrar la pantalla.
+- **Entrada**: con la interfaz abierta el juego recibe un estado neutro y, al cerrarla, espera a que se suelten los botones. `FInputDevice` descarta Raw Input mientras hay un menú de Windows abierto.
+- **Ratón**: `FMenuDemo` se fía de los mensajes de la ventana y no de `WindowFromPoint`, que ve como obstáculo las capas transparentes.

@@ -13,6 +13,8 @@
 // Desde 06A, para el editor: una superposición (gizmos, selección) dibujada encima de la escena
 // antes del post-proceso (así el filtro de daltonismo también la corrige) y la selección con el
 // ratón por búfer de identificadores (FPickingPass) sobre las instancias de la malla.
+// Desde 12A, para el juego: la interfaz 2D (FUIDrawList), también antes del post-proceso para que el
+// filtro de daltonismo y el anti-parpadeo la alcancen.
 #pragma once
 
 #include <chrono>
@@ -24,6 +26,7 @@
 #include "PickingPass.h"
 #include "PostProcess.h"
 #include "SwapChain.h"
+#include "UIRenderer.h"
 
 namespace Faro::Renderer
 {
@@ -74,6 +77,12 @@ namespace Faro::Renderer
         [[nodiscard]] uint32 GetWidth() const noexcept { return PendingWidth; }
         [[nodiscard]] uint32 GetHeight() const noexcept { return PendingHeight; }
 
+        // --- Interfaz de juego (12A) ----------------------------------------------------------
+        // Se dibuja encima de todo en cada fotograma hasta que se cambie (vacía = nada).
+        void SetUI(FUIDrawList List) { UIList = std::move(List); }
+        // Para medir texto con la misma fuente con la que se dibujará.
+        [[nodiscard]] FUIRenderer& GetUIRenderer() noexcept { return UI; }
+
         // Anti-parpadeo: avisar de un cambio de contenido y saber si el fundido sigue en curso.
         void RestartAntiFlickerSettle() noexcept { PostProcess.RestartSettle(); }
         [[nodiscard]] bool IsAntiFlickerSettling() const noexcept { return PostProcess.IsSettling(); }
@@ -94,6 +103,8 @@ namespace Faro::Renderer
         FOverlayRenderer Overlay;
         FPickingPass Picking;
         TArray<FOverlayBatch> OverlayBatches;
+        FUIRenderer UI;
+        FUIDrawList UIList;
         FString MeshError;
         // Intervalos entre fotogramas seguidos (solo tiene sentido mientras se dibuja sin parar).
         static constexpr uint32 FrameSampleCount = 60;

@@ -54,6 +54,7 @@ namespace Faro::Renderer
 
     void FSceneViewport::OnDeviceLost()
     {
+        UI.ReleaseTarget();
         PostProcess.Release();
         Overlay.Release();
         Picking.Release();
@@ -86,6 +87,7 @@ namespace Faro::Renderer
         PendingHeight = Height;
         if (Device != nullptr && Width > 0 && Height > 0)
         {
+            UI.ReleaseTarget(); // sin post-proceso apunta al búfer de la swap chain, y eso impide redimensionarla
             SwapChain.Resize(*Device, Width, Height);
         }
     }
@@ -142,6 +144,10 @@ namespace Faro::Renderer
             {
                 Overlay.Render(Device->GetDevice(), Context, Batch);
             }
+        }
+        if (!UIList.IsEmpty())
+        {
+            UI.Render(Target, UIList);
         }
         if (SceneTarget != nullptr)
         {

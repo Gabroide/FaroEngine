@@ -47,7 +47,7 @@ namespace Faro
         Mapper.AddAction("RemapearSalto", "Remapear salto", EInputValueType::Digital);
         Mapper.AddAction("AlternarConmutar", "Alternar mantener o conmutar", EInputValueType::Digital);
         Mapper.AddAction("RestablecerAsignaciones", "Restablecer asignaciones", EInputValueType::Digital);
-        Mapper.AddAction("Pausar", "Pausar", EInputValueType::Digital);
+        Mapper.AddAction("AbrirMenu", "Abrir el menú", EInputValueType::Digital);
         Mapper.AddAction("LeerEstado", "Leer estado", EInputValueType::Digital);
         Mapper.AddAction("Sonar", "Sonar", EInputValueType::Digital);
         static_cast<void>(Move);
@@ -114,7 +114,8 @@ namespace Faro
         SystemContext.Map("RestablecerAsignaciones", EKeys::GamepadRightThumb, {}, EInputTrigger::DoubleTap);
         // Solo el mando: en el teclado, F5 y F7 los atiende la ventana (funcionan aunque la entrada
         // del juego esté detenida por un remapeo).
-        SystemContext.Map("Pausar", EKeys::GamepadStart);
+        SystemContext.Map("AbrirMenu", EKeys::Escape);
+        SystemContext.Map("AbrirMenu", EKeys::GamepadStart);
         SystemContext.Map("LeerEstado", EKeys::GamepadLeftShoulder);
         SystemContext.Map("Sonar", EKeys::GamepadDPadUp);
     }
@@ -161,7 +162,7 @@ namespace Faro
         Mapper.FindAction("RemapearSalto")->OnStarted.Add([this](const FInputActionValue&) { StartCapture(); });
         Mapper.FindAction("AlternarConmutar")->OnStarted.Add([this](const FInputActionValue&) { ToggleHoldMode(); });
         Mapper.FindAction("RestablecerAsignaciones")->OnStarted.Add([this](const FInputActionValue&) { ResetBindings(); });
-        Mapper.FindAction("Pausar")->OnStarted.Add([this](const FInputActionValue&) { OnPauseRequested.Broadcast(); });
+        Mapper.FindAction("AbrirMenu")->OnStarted.Add([this](const FInputActionValue&) { OnMenuRequested.Broadcast(); });
         Mapper.FindAction("LeerEstado")->OnStarted.Add([this](const FInputActionValue&) { OnReadStatusRequested.Broadcast(); });
         Mapper.FindAction("Sonar")->OnStarted.Add([this](const FInputActionValue&) { OnSonarRequested.Broadcast(); });
 
@@ -189,6 +190,7 @@ namespace Faro
 
     void FInputDemo::StartCapture()
     {
+        OnCaptureStarting.Broadcast();
         bCapturing = true;
         bCaptureArmed = false;
         CaptureDeadline = FPlatformTime::Seconds() + CaptureTimeout;
@@ -218,6 +220,21 @@ namespace Faro
         Device.Detach();
     }
 
+    namespace
+    {
+        bool IsAnyButtonDown(const FInputState& State)
+        {
+            for (uint16 Code = 1; Code < KeyCodeCount; ++Code)
+            {
+                if (const FKey Key(Code); State.IsDown(Key) && !Key.IsAxis())
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
     void FInputDemo::Tick()
     {
         Device.Poll();
@@ -225,9 +242,15 @@ namespace Faro
         {
             HandleCapture();
         }
+        else if (const double Time = FPlatformTime::Seconds(); UIInput && UIInput(Device.GetState(), Time, Mapper.GetSettings().Accessibility))
+        {
+            Mapper.Update(NeutralState, Time);
+            bWaitForRelease = true;
+        }
         else
         {
-            Mapper.Update(Device.GetState(), FPlatformTime::Seconds());
+            bWaitForRelease = bWaitForRelease && IsAnyButtonDown(Device.GetState());
+            Mapper.Update(bWaitForRelease ? NeutralState : Device.GetState(), Time);
         }
         Device.EndFrame();
 
@@ -427,7 +450,7 @@ namespace Faro
     {
         return "Mover: WASD o palanca izquierda; mantener el botón izquierdo del ratón avanza. "
                "Mirar: ratón (se puede desactivar en el menú de la ventana). Girar la cámara: flechas o palanca derecha. "
-               "Centrar la cámara: R, RB o el menú de la ventana. Pausar: F5 o Start. Leer el estado: F7 o LB. Sonar: F8 o cruceta arriba. "
+               "Centrar la cámara: R, RB o el menú de la ventana. Menú del juego: Escape o Start. Pausar: F5. Leer el estado: F7 o LB. Sonar: F8 o cruceta arriba. "
                "Saltar: Espacio, botón derecho o A. Agacharse: C, botón central o B. Disparar: F o gatillo derecho. "
                "Interactuar: E, botón lateral trasero o X. "
                "Inspeccionar: doble toque de Q, doble clic del botón lateral delantero o doble toque de Y.";

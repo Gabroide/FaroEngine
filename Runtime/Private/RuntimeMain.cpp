@@ -22,6 +22,8 @@
 // las balizas: la de --malla </Game/Ruta> o, si no se dice, la primera.
 // Etapa 10: balizas que suenan, música y volúmenes con F9, + y − (VolumeControl.h). Con --contenido,
 // --musica </Game/Ruta> pone de fondo un sonido o un Sound Cue cocinado.
+// Etapa 12A: Escape o Start abren un menú hecho con los widgets del motor (MenuDemo.h), que pausa el juego.
+// Mientras está abierto, la escena ocupa toda la ventana y la franja de estado no se dibuja.
 #include <windows.h>
 
 #include <shellapi.h>
@@ -38,6 +40,7 @@
 #include "EngineLoop.h"
 #include "GameDemo.h"
 #include "InputDemo.h"
+#include "MenuDemo.h"
 #include "FaroBuild.h"
 #include "Log.h"
 #include "Paths.h"
@@ -106,6 +109,7 @@ namespace
 
         // Nivel de prueba (05C): si está, la escena lo describe y su estado entra en el texto.
         void SetGame(const FGameDemo* InGame) noexcept { Game = InGame; }
+        void SetMenuOpen(bool bInMenuOpen) noexcept { bMenuOpen = bInMenuOpen; }
         // Lo último dicho de los volúmenes: también tiene que verse.
         void SetVolumeText(const FString& Text) { VolumeText = Text; }
 
@@ -131,6 +135,13 @@ namespace
                 return;
             }
 
+            // El menú necesita la ventana entera, sobre todo con texto grande.
+            if (bMenuOpen && SceneWindow != nullptr)
+            {
+                PlaceScene(Width, Height);
+                return;
+            }
+
             const FSystemAccessibilitySettings& Settings = FSystemSettings::Get().GetAccessibility();
             // En alto contraste se usan SOLO los colores que el usuario eligió en el sistema.
             const COLORREF Background = Settings.bHighContrast ? GetSysColor(COLOR_WINDOW) : RGB(24, 28, 36);
@@ -152,12 +163,7 @@ namespace
             SelectObject(WindowDc, MeasureFont);
             const int32 BandHeight = std::min(static_cast<int32>(Measure.bottom) + 3 * Margin + BarHeight, Height * 2 / 3);
             const int32 BandTop = Height - BandHeight;
-            if (SceneWindow != nullptr && (BandTop != LastBandTop || Width != LastWidth))
-            {
-                LastBandTop = BandTop;
-                LastWidth = Width;
-                MoveWindow(SceneWindow, 0, 0, Width, BandTop, FALSE);
-            }
+            PlaceScene(Width, BandTop);
 
             // Doble búfer: se dibuja en memoria y se copia de una vez, sin parpadeo.
             HDC Dc = CreateCompatibleDC(WindowDc);
@@ -200,6 +206,16 @@ namespace
         }
 
     private:
+        void PlaceScene(int32 Width, int32 Height)
+        {
+            if (SceneWindow != nullptr && (Height != LastBandTop || Width != LastWidth))
+            {
+                LastBandTop = Height;
+                LastWidth = Width;
+                MoveWindow(SceneWindow, 0, 0, Width, Height, FALSE);
+            }
+        }
+
         void EnsureFont()
         {
             if (Font != nullptr)
@@ -250,7 +266,9 @@ namespace
                                      ? FormatText(FARO_TEXT("Runtime", "UltimoAviso", "Último aviso: {}"), Game->GetLastMessage()) + "\n"
                                      : FString();
             const FString Volume = bIncludeFps && !VolumeText.IsEmpty() ? VolumeText + "\n" : FString();
-            return Volume + Last + FString::Printf(
+            const FString Menu =
+                bMenuOpen ? FARO_TEXT("Runtime", "MenuAbierto", "Menú de pausa abierto. F7: leer el menú. Escape: cerrarlo.").ToString() + "\n" : FString();
+            return Menu + Volume + Last + FString::Printf(
                 "Faro Runtime ({})\n"
                 "Sistema: {}\n"
                 "{}\n"
@@ -258,7 +276,7 @@ namespace
                 "Ventana: {} por {} píxeles, {} PPP ({} %){}.\n"
                 "{}\n"
                 "{}\n\n"
-                "F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar el juego y la animación. F7: leer el estado del personaje. F8: sonar. "
+                "Escape: menú del juego. F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar el juego y la animación. F7: leer el estado del personaje. F8: sonar. "
                 "F9: elegir un volumen; más y menos lo cambian; Ctrl+F9 lo silencia. "
                 "Alt+Espacio: menú de la ventana.",
                 FARO_CONFIG_NAME, FSystemSettings::Describe(Settings),
@@ -279,6 +297,7 @@ namespace
         bool bSceneAvailable = false;
         bool bShowingMesh = false; // malla de muestra (04B) o, si no cargó, la escena de 04A
         bool bPaused = false;
+        bool bMenuOpen = false;
         int32 LastBandTop = -1;
         int32 LastWidth = -1;
         double Phase = 0.0;
@@ -468,22 +487,34 @@ int main()
     FInputDemo Input;
     FGameDemo Game;
     FVolumeControl Volumes;
+    FMenuDemo Menu;
     FStatusPanel Panel(Window, Loop, Input);
     AccessibilityKit::FAccessibleWindowRoot Accessible(Window.GetNativeHandle());
     // F5 (o el menú de sistema): pausar o reanudar todo lo que se mueve. Se anuncia el estado.
-    auto TogglePause = [&] {
-        Panel.SetPaused(!Panel.IsPaused());
+    auto SetPaused = [&](bool bPaused) {
+        Panel.SetPaused(bPaused);
         // La interfaz y los avisos siguen sonando en pausa; las balizas callan porque el mundo no avanza.
         for (const Audio::EAudioGroup Group : {Audio::EAudioGroup::Music, Audio::EAudioGroup::Effects, Audio::EAudioGroup::Voice})
         {
             Audio::FAudioEngine::Get().SetGroupPaused(Group, Panel.IsPaused());
         }
+    };
+    // El menú pausa el juego; al cerrarlo, todo queda como estaba: quien lo había parado con F5 lo quiere parado.
+    bool bPausedBeforeMenu = false;
+    auto TogglePause = [&] {
+        if (Menu.IsOpen())
+        {
+            bPausedBeforeMenu = false;
+            Menu.Close(); // reanudar con el menú delante dejaría al personaje sin control
+            return;
+        }
+        SetPaused(!Panel.IsPaused());
         Accessible.Announce(Panel.IsPaused() ? FARO_TEXT("Runtime", "JuegoEnPausa", "Juego y animación en pausa.").ToString()
                                              : FARO_TEXT("Runtime", "JuegoReanudado", "Juego y animación reanudados.").ToString(),
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Animacion");
         Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility(), false));
     };
-    Window.SetMessageHook([&Accessible, &TogglePause, &Game, &Volumes, &Input](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
+    Window.SetMessageHook([&Accessible, &TogglePause, &Game, &Volumes, &Input, &Menu](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
         // Bit 30 de LParam: la tecla ya estaba pulsada (autorrepetición); solo cuenta la primera.
         if (Message == WM_KEYDOWN && WParam == VK_F5 && (LParam & (1 << 30)) == 0)
         {
@@ -494,7 +525,7 @@ int main()
         // F7: leer el estado del personaje (posición, estado y baliza más cercana).
         if (Message == WM_KEYDOWN && WParam == VK_F7 && (LParam & (1 << 30)) == 0)
         {
-            Game.AnnounceStatus();
+            Menu.IsOpen() ? Menu.AnnounceContents() : Game.AnnounceStatus();
             OutResult = 0;
             return true;
         }
@@ -550,6 +581,7 @@ int main()
     if (!Input.Initialize(Window, [&](const FString& Message) {
             RefreshDescription();
             Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Entrada");
+            Menu.ShowMessage(Message);
         }))
     {
         FARO_LOG(LogRuntime, Error, "La entrada no se pudo iniciar: solo funcionarán los atajos de la ventana.");
@@ -563,6 +595,7 @@ int main()
     Volumes.Initialize(Window, [&](const FString& Message) {
         Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Volumen");
         Panel.SetVolumeText(Message);
+        Menu.ShowMessage(Message);
     });
     // Nivel de prueba (05C). Necesita la entrada iniciada (presta su Input Mapping al jugador).
     if (bSceneAvailable && SceneViewport.IsShowingMesh() &&
@@ -593,14 +626,37 @@ int main()
             Accessible.Announce(Text, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Contenido");
         }
         Game.OnStatusChanged.Add([&] { RefreshDescription(); });
-        // Start, LB y cruceta arriba del mando: las mismas funciones que F5, F7 y F8.
-        Input.OnPauseRequested.Add([&TogglePause] { TogglePause(); });
+        FMenuDemo::FCallbacks MenuCallbacks;
+        MenuCallbacks.Announce = [&](const FString& Message) {
+            Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Menu");
+        };
+        MenuCallbacks.OnOpenChanged = [&](bool bOpen) {
+            Panel.SetMenuOpen(bOpen);
+            if (bOpen)
+            {
+                bPausedBeforeMenu = Panel.IsPaused();
+            }
+            SetPaused(bOpen || bPausedBeforeMenu);
+            RefreshDescription();
+        };
+        MenuCallbacks.ResumeOnClose = [&bPausedBeforeMenu] { bPausedBeforeMenu = false; };
+        MenuCallbacks.IsPaused = [&Panel] { return Panel.IsPaused(); };
+        MenuCallbacks.Quit = [MainHwnd] { PostMessageW(MainHwnd, WM_CLOSE, 0, 0); };
+        Menu.Initialize(Window, Game, std::move(MenuCallbacks));
+        Input.SetUIInput([&Menu](const FInputState& State, double Now, const FInputAccessibilityOptions& Options) {
+            return Menu.HandleInput(State, Now, Options);
+        });
+        Input.OnMenuRequested.Add([&Menu] { Menu.Open(); });
+        // Las teclas van a ser para el remapeo: con el menú delante, parecería que no responde.
+        Input.OnCaptureStarting.Add([&Menu] { Menu.Close(); });
+        // LB y cruceta arriba del mando: las mismas funciones que F7 y F8.
         Input.OnReadStatusRequested.Add([&Game] { Game.AnnounceStatus(); });
         Input.OnSonarRequested.Add([&Game] { Game.AnnounceSonar(); });
     }
     else
     {
         FARO_LOG(LogRuntime, Warning, "El nivel de prueba no está disponible (sin escena 3D o sin malla): se muestra la escena de 04B.");
+        Input.OnMenuRequested.Add([&TogglePause] { TogglePause(); }); // sin menú, al menos se puede pausar
     }
     // La entrada se lee al principio del fotograma, antes de la lógica del juego.
     Loop.OnPreTick.Add([&Input](double) { Input.Tick(); });
@@ -623,6 +679,8 @@ int main()
         Panel.Render(Alpha);
         if (bSceneAvailable)
         {
+            // Aquí y no en el tick: Panel.Render acaba de fijar el tamaño de la vista.
+            Menu.UpdateView(SceneViewport, FSystemSettings::Get().GetAccessibility());
             SceneViewport.RenderFrame(MakeSceneStyle(FSystemSettings::Get().GetAccessibility()), true);
         }
     };
@@ -668,6 +726,7 @@ int main()
 
     FSystemSettings::Get().OnChanged.Remove(SettingsHandle);
     // Antes de quitar el registro: el dispositivo informa al cerrarse de los objetos COM vivos.
+    Menu.Shutdown();
     SceneViewport.Shutdown();
     Shaders.Shutdown();
     RenderDevice.Shutdown();

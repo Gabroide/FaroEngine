@@ -75,6 +75,8 @@ namespace Faro
         FDelegateHandle MessageHandle;
         std::array<FGamepadSlot, MaxGamepads> Gamepads{};
         bool bHasFocus = true;
+        // Hay un menú de Windows abierto (el de sistema): sus teclas y clics no son del juego.
+        bool bInSystemMenu = false;
         // Primera mitad de un carácter UTF-16 fuera del plano básico (emoji...), a la espera de
         // la segunda, que llega en el siguiente WM_CHAR.
         wchar_t PendingHighSurrogate = 0;

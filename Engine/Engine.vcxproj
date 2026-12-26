@@ -80,6 +80,10 @@
     <ClInclude Include="Public\GameFramework\HUD.h" />
     <ClInclude Include="Public\Components\CharacterMovementComponent.h" />
     <ClInclude Include="Public\Components\SonarComponent.h" />
+    <ClInclude Include="Public\UI\Widget.h" />
+    <ClInclude Include="Public\UI\PanelWidgets.h" />
+    <ClInclude Include="Public\UI\ControlWidgets.h" />
+    <ClInclude Include="Public\UI\WidgetNavigation.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\EngineModule.cpp" />
@@ -110,6 +114,10 @@
     <ClCompile Include="Private\GameFramework\Pawn.cpp" />
     <ClCompile Include="Private\Components\CharacterMovementComponent.cpp" />
     <ClCompile Include="Private\Components\SonarComponent.cpp" />
+    <ClCompile Include="Private\UI\Widget.cpp" />
+    <ClCompile Include="Private\UI\PanelWidgets.cpp" />
+    <ClCompile Include="Private\UI\ControlWidgets.cpp" />
+    <ClCompile Include="Private\UI\WidgetNavigation.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Renderer\Renderer.vcxproj">

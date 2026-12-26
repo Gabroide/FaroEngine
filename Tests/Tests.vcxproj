@@ -119,6 +119,7 @@
     <ClCompile Include="Private\DelegateTests.cpp" />
     <ClCompile Include="Private\TimerTests.cpp" />
     <ClCompile Include="Private\GameplayTagTests.cpp" />
+    <ClCompile Include="Private\WidgetTests.cpp" />
     <ClCompile Include="Private\TestFramework.cpp" />
     <ClCompile Include="Private\TestsMain.cpp" />
   </ItemGroup>

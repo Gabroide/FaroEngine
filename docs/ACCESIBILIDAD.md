@@ -17,8 +17,12 @@ lector de pantalla y limitaciones conocidas.
 | Espacio / botón der. del ratón / A | Saltar | Runtime (nivel 05C) |
 | C / botón central / B | Agacharse (admite mantener o conmutar) | Runtime (nivel 05C) |
 | R / RB | Centrar la cámara detrás del personaje (también en el menú de sistema) | Runtime (nivel 05C) |
-| F5 / Start | Pausar o reanudar el juego y la animación (también en el menú de sistema) | Runtime |
-| F7 / LB | Leer el estado del personaje: posición, estado y baliza más cercana (también en el menú de sistema) | Runtime (nivel 05C) |
+| F5 | Pausar o reanudar el juego y la animación (también en el menú de sistema) | Runtime |
+| Esc / Start | Abrir o cerrar el menú de pausa (también en el menú de sistema) | Runtime (nivel 05C) |
+| Tab, flechas / cruceta o palanca izquierda | Mover el foco por el menú; las flechas también cambian el deslizador | Runtime, menú de pausa |
+| Intro o Espacio / A, Esc / B | Elegir, y volver o cerrar la lista desplegada | Runtime, menú de pausa |
+| Inicio, Fin, Re Pág, Av Pág / palanca derecha | Primera y última opción, y desplazar el menú | Runtime, menú de pausa |
+| F7 / LB | Leer el estado del personaje: posición, estado y baliza más cercana (también en el menú de sistema). Con el menú de pausa abierto, leer el menú | Runtime (nivel 05C) |
 | F8 / cruceta arriba | Sonar: qué hay alrededor del personaje y a qué distancia (también en el menú de sistema) | Runtime (nivel 05C) |
 | F6 / Mayús+F6 | Panel siguiente / anterior (incluye la barra de herramientas; también en Ver) | Editor |
 | Ctrl+Tab / Ctrl+Mayús+Tab | Pestaña siguiente / anterior de la zona activa (también en Ver) | Editor |
@@ -730,7 +734,7 @@ teclado, ratón, mando o lector de pantalla:
     cualquier dirección girando), el derecho salta y el central agacha. Leer el estado, centrar la cámara,
     pausar y desactivar «mirar con el ratón» están en el menú de la ventana (clic en el icono).
   - Mando: la palanca izquierda mueve y la derecha gira; A salta, B agacha y RB centra la cámara. Start
-    pausa y LB lee el estado, así que quien juega solo con mando también puede pausar y orientarse.
+    abre el menú de pausa (12A) y LB lee el estado, así que quien juega solo con mando también puede pausar y orientarse.
   Sin teclas modificadoras solas: Control y Mayúsculas son de los lectores de pantalla.
 - **Mirar y Girar separados**: el ratón da un desplazamiento y la palanca o las flechas una velocidad
   (`LookYawRate`, `LookPitchRate`). Así ninguno cambia de sensibilidad con los FPS. Sensibilidad, velocidades,
@@ -1063,7 +1067,23 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Solo con ratón**: botón, menú Grafo > Texto y problemas, y menú contextual propio (deshacer, cortar, copiar, pegar, aplicar, descartar, punto de ruptura).
 - Colores del tema (alto contraste incluido), letra y tamaño del editor, y marco de foco de al menos 3 píxeles.
 
+### Etapa 12A — Interfaz de juego: widgets y foco
+- **Menú de pausa de prueba** (Esc, Start o el menú de la ventana): se usa entero con teclado, con mando o con ratón. Pausa el juego y, al cerrarlo con Esc, Start o B, lo deja
+  como estaba; Continuar lo reanuda siempre. Sus ajustes duran hasta cerrar el programa (se guardarán en la 12D).
+- **Lo que se dice**: al abrir, título, pausa, balizas y dónde está el foco; al mover el foco, nombre, valor, rol, estado y descripción; al cambiar un valor, solo lo que cambia. F7 o LB leen el menú entero.
+- **Nombre, rol y descripción** en los once widgets. `FindWidgetAccessibilityProblems` avisa en el registro de los que no tienen nombre al enseñar una pantalla.
+- **Foco visible**: marco de 3 a 8 píxeles (nunca menos de 3), con borde contrario por fuera y por dentro para que se distinga sobre cualquier fondo. Grosor y color se eligen en el menú. Nada lo tapa.
+- **Foco siempre a la vista**: la zona se desplaza sola hasta él, también al cambiar el tamaño o al aparecer un aviso. Si la rueda lo saca de la vista, Intro o A primero lo enseñan
+  y no pulsan a ciegas. Si el widget se desactiva, el foco pasa al siguiente. Tab da la vuelta: no hay trampas.
+- **Mando**: la palanca necesita pasar por el centro al abrir el menú, para que caminar no mueva el foco. Repetición con el retardo del jugador.
+- **Ratón**: un clic solo cuenta si se suelta encima. Las listas largas tienen flechas para quien no tiene rueda. Una capa transparente de otro programa encima no lo bloquea (falta probarlo con Lupa).
+- **Tamaño**: DPI, tamaño de texto de Windows y 100–200 % del menú se multiplican; lo que no cabe se desplaza. **Alto contraste**: colores de Windows; el color del marco se desactiva y se explica al lado.
+- **Nunca solo color**: marca en la casilla, punto en la opción elegida, valor escrito en deslizador y barra.
+- **Menú de sistema**: sus teclas y clics ya no llegan al juego (antes, el Intro que elegía una orden podía pulsar algo después).
+
 ## Limitaciones conocidas
+- Etapa 12A: los widgets aún no están en el árbol UIA: el lector no los recorre ni los toca, solo oye los anuncios; llegarán en la 12B, con la voz propia. Las teclas de la interfaz no se cambian desde el
+  menú (12D). El menú no tiene sonidos propios.
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
 - Etapa 01A: sin interfaz ni atajos nuevos. El registro solo llega a la consola y a archivos; el

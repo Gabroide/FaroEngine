@@ -93,6 +93,11 @@ namespace Faro
         void AnnounceSonar();
         void CenterView();
         void ToggleMouseLook();
+        // Para el menú (12A), que ya dice él el cambio.
+        void SetMouseLookEnabled(bool bEnabled);
+        [[nodiscard]] bool IsMouseLookEnabled() const;
+        [[nodiscard]] int32 GetBeaconCount() const noexcept { return static_cast<int32>(Beacons.size()); }
+        [[nodiscard]] int32 GetVisitedBeaconCount() const;
 
         // Se emite cuando cambia algo que dice BuildStatusText de forma relevante (estado del
         // personaje o baliza cercana), nunca por tiempo: la descripción UIA no debe cambiar sin parar.
@@ -104,6 +109,7 @@ namespace Faro
             FString Name;
             FVector3 Location;
             float ToneFrequency = 880.0f; // distinta en cada una: se reconocen sin ir hasta ellas
+            bool bVisited = false;
         };
 
         void BuildLevel();

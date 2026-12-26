@@ -97,7 +97,23 @@ namespace Faro
         switch (Message)
         {
         case WM_INPUT:
-            HandleRawInput(LParam);
+            if (!bInSystemMenu)
+            {
+                HandleRawInput(LParam);
+            }
+            break;
+
+        case WM_ENTERMENULOOP:
+            // Con un menú de Windows abierto el bucle del juego no avanza, pero Raw Input sigue llegando: sin esto,
+            // el Intro que elige una orden del menú pulsaría después algo en el juego. También se descarta lo de
+            // este fotograma, que incluye la propia tecla que abrió el menú (Alt+Espacio).
+            bInSystemMenu = true;
+            State.EndFrame();
+            State.ReleaseAll(FPlatformTime::Seconds());
+            break;
+
+        case WM_EXITMENULOOP:
+            bInSystemMenu = false;
             break;
 
         case WM_CHAR:

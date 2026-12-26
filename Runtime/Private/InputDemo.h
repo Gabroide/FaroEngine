@@ -14,8 +14,9 @@
 //    La tecla nueva sustituye a la asignación del mismo dispositivo (teclado, ratón o mando).
 //  - Mantener o conmutar: F3 o doble toque de la palanca izquierda.
 //  - Restablecer asignaciones: F4 o doble toque de la palanca derecha.
-//  - Pausar el juego: F5 o Start. Leer el estado del personaje: F7 o LB (05C: así quien juega solo
-//    con mando también puede pausar y orientarse). F5 y F7 los atiende la ventana; aquí solo el mando.
+//  - Abrir el menú, que pausa el juego: Escape o Start (12A). Mientras está abierto, la entrada es suya.
+//  - Leer el estado del personaje: F7 o LB (05C: así quien juega solo con mando también puede
+//    orientarse). F5 (pausar sin menú) y F7 los atiende la ventana; aquí solo el mando.
 // Las tres órdenes también están en el menú de la ventana (clic en el icono o Alt+Espacio), para
 // hacerlas solo con el ratón. Pasarán a ser Comandos cuando exista ese sistema.
 // Los ajustes se guardan en Saved/Config/Input.json junto al ejecutable y se cargan al arrancar.
@@ -55,9 +56,14 @@ namespace Faro
         // Controles de juego en una frase (para el panel y la ayuda).
         [[nodiscard]] static FString DescribeGameControls();
 
-        // Órdenes del sistema pedidas desde el mando (Start, LB): las conecta el Runtime a las
-        // mismas funciones que F5 y F7.
-        TMulticastDelegate<> OnPauseRequested;
+        // Interfaz que se queda la entrada mientras está abierta (el menú). Recibe el estado del fotograma y
+        // devuelve si era suya. El juego ve entonces una entrada vacía: nada queda pulsado a medias.
+        using FUIInputFunction = std::function<bool(const FInputState& State, double Now, const FInputAccessibilityOptions& Options)>;
+        void SetUIInput(FUIInputFunction Function) { UIInput = std::move(Function); }
+
+        // Órdenes del sistema: las conecta el Runtime. LB hace lo mismo que F7.
+        TMulticastDelegate<> OnMenuRequested; // Escape o Start
+        TMulticastDelegate<> OnCaptureStarting; // va a pedir una tecla para Saltar
         TMulticastDelegate<> OnReadStatusRequested;
         TMulticastDelegate<> OnSonarRequested; // cruceta arriba; en el teclado, F8
 
@@ -80,6 +86,9 @@ namespace Faro
         FInputMappingContext GameContext{"Juego"};
         FInputMappingContext SystemContext{"Sistema"};
         FAnnounceFunction AnnounceFunction;
+        FUIInputFunction UIInput;
+        FInputState NeutralState; // sin nada pulsado
+        bool bWaitForRelease = false; // el A o el Espacio que cierra el menú no debe hacer saltar al personaje
         bool bCapturing = false;
         bool bCaptureArmed = false; // la tecla que inició la captura ya se soltó
         double CaptureDeadline = 0.0;

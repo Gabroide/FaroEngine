@@ -63,6 +63,7 @@
     <ClInclude Include="Public\PostProcess.h" />
     <ClInclude Include="Public\OverlayRenderer.h" />
     <ClInclude Include="Public\PickingPass.h" />
+    <ClInclude Include="Public\UIRenderer.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\RendererModule.cpp" />
@@ -83,6 +84,7 @@
     <ClCompile Include="Private\ShadowMap.cpp" />
     <ClCompile Include="Private\ColorVision.cpp" />
     <ClCompile Include="Private\PostProcess.cpp" />
+    <ClCompile Include="Private\UIRenderer.cpp" />
     <ClCompile Include="Private\OverlayRenderer.cpp" />
     <ClCompile Include="Private\PickingPass.cpp" />
   </ItemGroup>
