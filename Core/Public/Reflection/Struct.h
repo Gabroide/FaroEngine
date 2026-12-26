@@ -29,12 +29,14 @@ namespace Faro
         using FRegisterMembersFunction = void (*)(UStruct& Struct);
 
         UStruct(const char* InName, const UStruct* InSuperStruct, FCastToSuperFunction InCastToSuper, size_t InSize,
-                FRegisterMembersFunction InRegisterMembers);
-        virtual ~UStruct() = default;
+                FRegisterMembersFunction InRegisterMembers, const char* InIdentity = "");
+        virtual ~UStruct(); // lo quita del catálogo
         UStruct(const UStruct&) = delete;
         UStruct& operator=(const UStruct&) = delete;
 
         [[nodiscard]] FName GetName() const noexcept { return Name; }
+        // Nombre decorado por el compilador: único y el mismo en el editor y en la DLL de un juego.
+        [[nodiscard]] const char* GetIdentity() const noexcept { return Identity; }
         // Nombre legible y traducible. Si el tipo declaró FARO_ACCESSIBILITY, el de ahí; si no,
         // espacio de nombres "Tipos", clave = nombre del tipo (fuente: el propio identificador).
         [[nodiscard]] FText GetDisplayName() const;
@@ -74,11 +76,12 @@ namespace Faro
     protected:
         // Para UClass: el registro necesita saber ya en el constructor si es una clase.
         UStruct(const char* InName, const UStruct* InSuperStruct, FCastToSuperFunction InCastToSuper, size_t InSize,
-                FRegisterMembersFunction InRegisterMembers, bool bInIsClass);
+                FRegisterMembersFunction InRegisterMembers, const char* InIdentity, bool bInIsClass);
 
     private:
         bool bIsClass = false;
         FName Name;
+        const char* Identity;
         const UStruct* SuperStruct;
         FCastToSuperFunction CastToSuper;
         size_t Size;
@@ -98,7 +101,7 @@ namespace Faro
         using FConstructFunction = void* (*)();
 
         UClass(const char* InName, const UClass* InSuperClass, FCastToSuperFunction InCastToSuper, size_t InSize,
-               FRegisterMembersFunction InRegisterMembers, FConstructFunction InConstruct = nullptr);
+               FRegisterMembersFunction InRegisterMembers, FConstructFunction InConstruct = nullptr, const char* InIdentity = "");
 
         [[nodiscard]] const UClass* GetSuperClass() const noexcept { return static_cast<const UClass*>(GetSuperStruct()); }
 

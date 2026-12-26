@@ -285,6 +285,12 @@ namespace Faro::Editor
     {
         FARO_LOG(LogEditor, Log, "{}", Request.Text);
         SetStatus(Request.Text, false);
+        if (Request.ActivityId == FString("Faro.Codigo"))
+        {
+            // Del código del juego interesa cómo ha quedado: al volver de otro programa, "Compilando" ya no
+            // es verdad. Los de assets hablan de cosas distintas y se acumulan.
+            std::erase_if(PendingNotices, [&](const AccessibilityKit::FAnnounceRequest& Notice) { return Notice.ActivityId == Request.ActivityId; });
+        }
         PendingNotices.push_back(Request);
         PendingNoticesAt = 0.0;
     }
@@ -315,7 +321,7 @@ namespace Faro::Editor
         if (const size_t Count = PendingNotices.size(); Count > 1)
         {
             FString Text = Count > MaxSpoken
-                               ? FormatText(FARO_TEXT("Editor", "AvisosAcumulados", "{} avisos de assets, todos en el registro. Los últimos:"), Count)
+                               ? FormatText(FARO_TEXT("Editor", "AvisosAcumulados", "{} avisos, todos en el registro. Los últimos:"), Count)
                                : FString();
             for (size_t Index = Count > MaxSpoken ? Count - MaxSpoken : 0; Index < Count; ++Index)
             {

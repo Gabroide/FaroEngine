@@ -22,11 +22,13 @@ namespace Faro
             int64 Value = 0;
         };
 
-        UEnum(const char* InName, const char* EntriesText, bool bInSigned, uint8 InUnderlyingSize);
+        UEnum(const char* InName, const char* EntriesText, bool bInSigned, uint8 InUnderlyingSize, const char* InIdentity = "");
+        ~UEnum(); // lo quita del catálogo
         UEnum(const UEnum&) = delete;
         UEnum& operator=(const UEnum&) = delete;
 
         [[nodiscard]] FName GetName() const noexcept { return Name; }
+        [[nodiscard]] const char* GetIdentity() const noexcept { return Identity; } // ver UStruct::GetIdentity
         [[nodiscard]] FText GetDisplayName() const;
         [[nodiscard]] bool IsSigned() const noexcept { return bSigned; }
         [[nodiscard]] uint8 GetUnderlyingSize() const noexcept { return UnderlyingSize; }
@@ -44,6 +46,7 @@ namespace Faro
 
     private:
         FName Name;
+        const char* Identity;
         bool bSigned;
         uint8 UnderlyingSize;
         std::vector<FEntry> Entries;

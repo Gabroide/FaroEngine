@@ -49,15 +49,16 @@ namespace Faro
     // --- UStruct --------------------------------------------------------------------------------
 
     UStruct::UStruct(const char* InName, const UStruct* InSuperStruct, FCastToSuperFunction InCastToSuper, size_t InSize,
-                     FRegisterMembersFunction InRegisterMembers)
-        : UStruct(InName, InSuperStruct, InCastToSuper, InSize, InRegisterMembers, false)
+                     FRegisterMembersFunction InRegisterMembers, const char* InIdentity)
+        : UStruct(InName, InSuperStruct, InCastToSuper, InSize, InRegisterMembers, InIdentity, false)
     {
     }
 
     UStruct::UStruct(const char* InName, const UStruct* InSuperStruct, FCastToSuperFunction InCastToSuper, size_t InSize,
-                     FRegisterMembersFunction InRegisterMembers, bool bInIsClass)
+                     FRegisterMembersFunction InRegisterMembers, const char* InIdentity, bool bInIsClass)
         : bIsClass(bInIsClass)
         , Name(InName)
+        , Identity(InIdentity)
         , SuperStruct(InSuperStruct)
         , CastToSuper(InCastToSuper)
         , Size(InSize)
@@ -70,6 +71,8 @@ namespace Faro
         }
         FReflectionRegistry::RegisterStruct(*this);
     }
+
+    UStruct::~UStruct() { FReflectionRegistry::Unregister(*this); }
 
     void UStruct::SetAccessibilityMetadata(FText InDisplayName, FText InDescription)
     {
@@ -212,8 +215,8 @@ namespace Faro
     // --- UClass ---------------------------------------------------------------------------------
 
     UClass::UClass(const char* InName, const UClass* InSuperClass, FCastToSuperFunction InCastToSuper, size_t InSize,
-                   FRegisterMembersFunction InRegisterMembers, FConstructFunction InConstruct)
-        : UStruct(InName, InSuperClass, InCastToSuper, InSize, InRegisterMembers, true)
+                   FRegisterMembersFunction InRegisterMembers, FConstructFunction InConstruct, const char* InIdentity)
+        : UStruct(InName, InSuperClass, InCastToSuper, InSize, InRegisterMembers, InIdentity, true)
         , Construct(InConstruct)
     {
     }

@@ -44,8 +44,11 @@ namespace Faro
         }
     }
 
-    UEnum::UEnum(const char* InName, const char* EntriesText, bool bInSigned, uint8 InUnderlyingSize)
+    UEnum::~UEnum() { FReflectionRegistry::Unregister(*this); }
+
+    UEnum::UEnum(const char* InName, const char* EntriesText, bool bInSigned, uint8 InUnderlyingSize, const char* InIdentity)
         : Name(InName)
+        , Identity(InIdentity)
         , bSigned(bInSigned)
         , UnderlyingSize(InUnderlyingSize)
     {

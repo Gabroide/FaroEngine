@@ -114,6 +114,12 @@ namespace Faro::Editor
         void SetActor(AActor* NewActor) { SetActors({NewActor}); }
         // Como la selección del editor: el último es el principal.
         void SetActors(const TArray<AActor*>& NewActors);
+        // Suelta también los objetos de serie: ningún puntero a clases ni propiedades queda aquí (11A).
+        void Release()
+        {
+            SetActors({});
+            Defaults.Reset();
+        }
         [[nodiscard]] AActor* GetActor() const { return Actors.empty() ? nullptr : Actors.back().Get(); }
         // Los que aún existen.
         [[nodiscard]] TArray<AActor*> GetActors() const;

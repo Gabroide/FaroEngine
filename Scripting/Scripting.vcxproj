@@ -43,9 +43,18 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Public\ScriptingModule.h" />
+    <ClInclude Include="Public\BuildOutput.h" />
+    <ClInclude Include="Public\GameModule.h" />
+    <ClInclude Include="Public\GameModuleBuilder.h" />
+    <ClInclude Include="Public\GameModuleLoader.h" />
+    <ClInclude Include="Public\GameModuleTemplate.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\ScriptingModule.cpp" />
+    <ClCompile Include="Private\BuildOutput.cpp" />
+    <ClCompile Include="Private\GameModuleBuilder.cpp" />
+    <ClCompile Include="Private\GameModuleLoader.cpp" />
+    <ClCompile Include="Private\GameModuleTemplate.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.vcxproj">

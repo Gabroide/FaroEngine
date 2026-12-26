@@ -85,7 +85,7 @@ namespace Faro
             Record.CategoryName = Category.GetName();
             Record.Verbosity = Verbosity;
             Record.Message = std::move(Message);
-            Record.File = File;
+            Record.File = File != nullptr ? File : "";
             Record.Line = Line;
             Record.Time = std::chrono::system_clock::now();
             Record.SequenceNumber = State.NextSequenceNumber++;

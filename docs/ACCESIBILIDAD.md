@@ -26,6 +26,8 @@ lector de pantalla y limitaciones conocidas.
 | Flechas, Re Pág, Av Pág, Inicio, Fin | Mover el separador enfocado | Editor, sobre un separador |
 | Mayús+F10 / tecla Aplicación / clic derecho | Menú contextual del panel o pestaña (mover, ocultar, tamaño, paleta) | Editor, sobre una pestaña o un panel |
 | Ctrl+Mayús+P | Paleta de comandos (Herramientas > Paleta) | Editor |
+| Ctrl+Alt+F11 | Compilar el código C++ del juego y recargarlo sin cerrar el editor (Código) | Editor |
+| F8 / Mayús+F8 | Error de compilación siguiente / anterior en el Output Log (Código) | Editor |
 | Ctrl+1 … Ctrl+6 | Ir al Viewport, World Outliner, Detalles, Content Browser, Output Log o Historial (Ver > Ir al panel) | Editor |
 | Esc | Volver al viewport (salvo lista desplegada o edición de etiqueta) | Editor |
 | F1 | Ayuda del control o panel con el foco (Ayuda > Ayuda del elemento con el foco); también en Preferencias | Editor |
@@ -464,6 +466,7 @@ lector de pantalla y limitaciones conocidas.
 |---|---|---|
 | Añadir actor vacío | sin atajo | Añade al nivel un actor sin componentes. |
 | Crear actor con malla | Insert | Crea un actor con la malla de muestra en el suelo, en el centro de la vista, y lo selecciona. |
+| Añadir actor de juego | sin atajo | Elige una clase de actor del código del juego y crea un actor en el centro de la vista. |
 | Encuadrar la selección | F | Acerca la cámara hasta que la selección ocupa la vista; sin selección, encuadra todo el nivel. |
 | Duplicar | Ctrl+D | Crea una copia de cada actor seleccionado, desplazada un paso de mover en X y en Y, y selecciona las copias. |
 | Agrupar | Ctrl+G | Agrupa los actores seleccionados: a partir de ahora, elegir uno selecciona todo el grupo. |
@@ -487,6 +490,17 @@ lector de pantalla y limitaciones conocidas.
 |---|---|---|
 | Construir todo | sin atajo | Construye iluminación, navegación y scripts. |
 | Reproducir en el editor | sin atajo | Prueba el nivel dentro del editor. |
+
+##### Código
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Compilar y recargar | Ctrl+Alt+F11 | Compila el código del juego y sustituye el que está en uso sin cerrar el editor. Los actores del nivel conservan sus valores. |
+| Cancelar la compilación | sin atajo | Detiene la compilación en marcha y deja el código que ya estaba cargado. |
+| Error siguiente | F8 | Va en el Output Log al siguiente error de compilación y lo lee: archivo, línea y mensaje. |
+| Error anterior | Mayús+F8 | Va en el Output Log al error de compilación anterior y lo lee: archivo, línea y mensaje. |
+| Crear módulo de juego | sin atajo | Crea en la carpeta Game un proyecto de C++ para el juego, con un actor de ejemplo. |
+| Abrir en Visual Studio | sin atajo | Abre el código del juego para editarlo. |
 
 ##### Herramientas
 
@@ -905,6 +919,26 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   el PPP o el contraste con ellos abiertos; el diálogo de volumen no dice que falta salida de audio; + y − no se pueden reasignar en el Runtime.
 - Limitaciones: con auriculares la derecha y la izquierda se distinguen bien, delante y detrás se parecen (girar lo aclara) y la altura no se
   distingue: no es una HRTF medida. El modo «Mono» de Windows anula la dirección: ahí queda el sonar (F8), que lo dice con palabras.
+
+### Etapa 11A — Código C++ del juego y recarga en caliente
+- **Menú Código**: Compilar y recargar (**Ctrl+Alt+F11**), Cancelar la compilación, Error siguiente (**F8**), Error anterior (**Mayús+F8**), Crear módulo
+  de juego y Abrir en Visual Studio. Una orden no disponible dice por qué. **Actores > Añadir actor de juego** elige la clase en una lista con su
+  nombre legible y el interno.
+- **Compilar no bloquea**: se anuncia al empezar y al terminar, y mientras tanto se sigue trabajando. Si se está en otro programa, el resultado se dice al volver.
+- **Resultado con palabras y con sonido**: «Código de MiJuego cargado en 5 segundos. Clases: 1. Actores del nivel actualizados: 2.», o cuántos errores hay
+  y cuál es el primero. Se avisa también si se ha vaciado el historial de deshacer.
+- **Errores legibles**: «Source\Faro.cpp, línea 12, columna 5: 'x': identificador no declarado (C2065)», sin el proyecto, y sin la ruta completa si el
+  archivo es del juego. Un aviso tratado como error dice cuál es el aviso. De un mensaje muy largo se dice el principio; entero está en el registro.
+- **F8** muestra el Output Log, elige la línea entera (Ctrl+C la copia), lleva allí el foco y dice «Error 2 de 5.»; la línea la lee
+  el lector. Con el foco ya en el registro, o si se ha limpiado, el anuncio dice también el error. Al dar la vuelta avisa: «Desde el principio.», y si
+  tiene que quitar el filtro, también lo dice.
+- **Detalles** conserva el foco en la misma propiedad o categoría al recargar, también con otro programa delante. Lo que se está escribiendo no se aplica
+  a medias: sigue en el campo. La selección y los grupos tampoco se pierden.
+- Al abrir el editor el código se carga solo; con verbosidad mínima solo se anuncia si algo falla.
+- Limitaciones: durante una compilación larga no hay avisos de progreso; F8 no abre el archivo en la línea del error.
+- Limitaciones de severidad baja (revisión a11y): Cancelar la compilación, Añadir actor de juego, Crear módulo y Abrir en Visual Studio no tienen atajo;
+  durante una compilación F8 dice que no hay errores; con más de 100, F8 recorre los 100 primeros sin decirlo; el motivo de no poder compilar junta dos
+  causas; tras recargar puede sonar el aviso de selección del viewport; si una recarga pierde actores, el World Outliner puede seguir mostrándolos.
 
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única

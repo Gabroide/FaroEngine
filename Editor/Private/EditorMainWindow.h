@@ -24,6 +24,8 @@
 #include "Commands/EditorCommands.h"
 #include "EditorContext.h"
 #include "FileSystem/VirtualFileSystem.h"
+#include "GameModuleBuilder.h"
+#include "GameModuleLoader.h"
 #include "Layout/EditorLayout.h"
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorPreferences.h"
@@ -157,6 +159,19 @@ namespace Faro::Editor
         [[nodiscard]] FString DescribeSoundAsset(const FGuid& Id) const;
         void EditSoundCue(const FGuid& Id);
         void OpenVolume(HWND Owner);
+        // Código C++ del juego (EditorScripting.cpp, 11A).
+        void StartScripting(); // si ya hay un módulo, lo compila y lo carga
+        void CreateGameCode();
+        void OpenGameCode();
+        void BuildGameCode(); // en segundo plano; al terminar se recarga solo
+        // Recoge el resultado de la compilación; devuelve la espera en ms.
+        [[nodiscard]] DWORD TickScripting();
+        void OnGameCodeBuilt(const Scripting::FGameBuildResult& Result);
+        void ReloadGameCode();
+        void GoToBuildError(int32 Direction);
+        void PlaceGameActor();
+        [[nodiscard]] TArray<const UClass*> GetGameActorClasses() const;
+        [[nodiscard]] FString GetGameName() const;
         // Como Notify, pero el anuncio espera a que el foco se asiente (al cerrar un diálogo su voz lo
         // taparía) y a que la ventana esté activa (en segundo plano, el lector lo descartaría).
         void NotifyWhenReady(const AccessibilityKit::FAnnounceRequest& Request);
@@ -175,6 +190,8 @@ namespace Faro::Editor
         HWND ZoneTabs[DockZoneCount] = {};
         TArray<EEditorPanelId> ZoneTabPanels[DockZoneCount]; // lo que muestra cada control de pestañas
         AccessibilityKit::FAccessibleSplitter Splitters[SplitterCount];
+        // Antes que los paneles, para destruirse después: los actores del juego viven en el viewport.
+        Scripting::FGameModule GameModule;
         std::unique_ptr<FEditorPanel> Panels[EditorPanelCount];
         std::unique_ptr<AccessibilityKit::FAccessibleWindowRoot> AccessibleRoot;
 
@@ -196,6 +213,14 @@ namespace Faro::Editor
         // Lo último elegido al importar, para la siguiente vez.
         FString LastImportFolder = "/Game";
         FAssetImportSettings LastImportSettings;
+        // Código del juego (11A).
+        std::filesystem::path GameProject; // vacío si no hay módulo
+        Scripting::FGameModuleBuilder GameBuilder;
+        std::filesystem::path PendingModule; // compilado y a la espera de poder recargarse
+        double BuildSeconds = 0.0;
+        bool bStartupBuild = false; // la de arrancar el editor: nadie la ha pedido
+        TArray<Scripting::FBuildDiagnostic> BuildErrors; // de la última compilación
+        int32 CurrentBuildError = INDEX_NONE; // el último al que ha ido F8
         uint64 LastHistoryRevision = 0; // para activar o desactivar los botones Deshacer y Rehacer
     };
 }

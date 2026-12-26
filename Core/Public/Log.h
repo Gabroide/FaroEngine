@@ -74,7 +74,7 @@ namespace Faro
         std::string CategoryName;
         ELogVerbosity Verbosity = ELogVerbosity::Log;
         std::string Message; // UTF-8.
-        const char* File = nullptr;
+        std::string File; // copia: el texto puede ser de una DLL de juego que luego se descarga
         int32 Line = 0;
         std::chrono::system_clock::time_point Time;
         uint64 SequenceNumber = 0; // Orden global de llegada; útil para el Output Log.
@@ -177,6 +177,14 @@ namespace Faro
 
 #define FARO_DECLARE_LOG_CATEGORY(CategoryName) extern ::Faro::FLogCategory CategoryName
 
+// Las categorías del motor. Son variables, no funciones: para que la DLL de un juego use las del
+// editor hay que decirle al compilador que vienen de fuera (dllimport).
+#if defined(FARO_GAME_MODULE)
+#define FARO_DECLARE_ENGINE_LOG_CATEGORY(CategoryName) extern __declspec(dllimport) ::Faro::FLogCategory CategoryName
+#else
+#define FARO_DECLARE_ENGINE_LOG_CATEGORY(CategoryName) FARO_DECLARE_LOG_CATEGORY(CategoryName)
+#endif
+
 #define FARO_DEFINE_LOG_CATEGORY(CategoryName, DefaultVerbosity) \
     ::Faro::FLogCategory CategoryName{#CategoryName, ::Faro::ELogVerbosity::DefaultVerbosity}
 
@@ -193,5 +201,5 @@ namespace Faro
     } while (0)
 
 // Categorías propias de Core.
-FARO_DECLARE_LOG_CATEGORY(LogCore);
-FARO_DECLARE_LOG_CATEGORY(LogMemory);
+FARO_DECLARE_ENGINE_LOG_CATEGORY(LogCore);
+FARO_DECLARE_ENGINE_LOG_CATEGORY(LogMemory);

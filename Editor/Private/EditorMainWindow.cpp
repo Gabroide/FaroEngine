@@ -183,6 +183,22 @@ namespace Faro::Editor
         Context.Preferences = &Preferences;
         Context.SavePreferences = [this] { SavePreferences(); };
         Context.SetStatus = [this](const FString& Text, bool bAnnounce) { SetStatus(Text, bAnnounce); };
+        Context.GetPanelFocus = [this]() -> HWND
+        {
+            HWND Focus = GetFocus();
+            return Focus != nullptr ? Focus : (IsWindow(SavedFocus) ? SavedFocus : nullptr);
+        };
+        Context.SetPanelFocus = [this](HWND Control)
+        {
+            if (GetActiveWindow() == Hwnd)
+            {
+                SetFocus(Control);
+            }
+            else
+            {
+                SavedFocus = Control; // sin robar el foco al otro programa
+            }
+        };
         Context.Announce = [this](const AccessibilityKit::FAnnounceRequest& Request) { Notify(Request); };
         Context.NotifyWhenReady = [this](const AccessibilityKit::FAnnounceRequest& Request) { NotifyWhenReady(Request); };
         Context.ReimportAsset = [this](const FGuid& Asset)
@@ -290,6 +306,7 @@ namespace Faro::Editor
                     .Cue = AccessibilityKit::EAnnounceCue::Warning});
         }
         ScanAssets();
+        StartScripting();
         FARO_LOG(LogEditor, Log, "Editor iniciado con {} paneles.", EditorPanelCount);
         return true;
     }
@@ -1169,6 +1186,11 @@ namespace Faro::Editor
         // Tras una espera larga (ventana minimizada, menú abierto) no se da un salto de golpe.
         const double Delta = LastTickSeconds > 0.0 ? std::min(Now - LastTickSeconds, 0.1) : 0.0;
         LastTickSeconds = Now;
+        // Al minimizar, Windows quita el foco antes de avisar con WM_ACTIVATE: se recuerda de antemano.
+        if (HWND Focus = GetFocus(); Hwnd != nullptr && Focus != nullptr && IsChild(Hwnd, Focus))
+        {
+            SavedFocus = Focus;
+        }
         if (Audio::FAudioEngine::Get().HasSounds())
         {
             PumpAudio(); // un tono pedido por un panel: a partir de aquí sigue solo
@@ -1177,7 +1199,7 @@ namespace Faro::Editor
         {
             // Minimizada no se dibuja nada (WM_SIZE despertará el bucle), pero los archivos de origen se
             // siguen vigilando: es cuando se trabaja en el otro programa. Lo que pase se dirá al volver.
-            return Hwnd == nullptr ? INFINITE : std::min(TickAssets(Now), FlushPendingNotices(Now));
+            return Hwnd == nullptr ? INFINITE : std::min({TickAssets(Now), TickScripting(), FlushPendingNotices(Now)});
         }
         DWORD Wait = INFINITE;
         // Guardado diferido de las preferencias (modos visuales del viewport, 04C): mantener
@@ -1195,6 +1217,7 @@ namespace Faro::Editor
             }
         }
         Wait = std::min(Wait, TickAssets(Now));
+        Wait = std::min(Wait, TickScripting());
         Wait = std::min(Wait, FlushPendingNotices(Now));
         for (const std::unique_ptr<FEditorPanel>& Panel : Panels)
         {

@@ -80,6 +80,8 @@
     <ClCompile Include="Private\Dialogs\AssetPickerDialog.cpp" />
     <ClCompile Include="Private\Dialogs\ImportDialog.cpp" />
     <ClCompile Include="Private\EditorAssets.cpp" />
+    <ClCompile Include="Private\EditorScripting.cpp" />
+    <ClCompile Include="Private\Scripting\GameReload.cpp" />
     <ClCompile Include="Private\Dialogs\ColorDialog.cpp" />
     <ClCompile Include="Private\Details\ColorText.cpp" />
     <ClCompile Include="Private\Details\DetailsModel.cpp" />
@@ -118,6 +120,7 @@
     <ClInclude Include="Private\Transactions\ActorSnapshot.h" />
     <ClInclude Include="Private\Outliner\OutlinerModel.h" />
     <ClInclude Include="Private\Transactions\TransactionHistory.h" />
+    <ClInclude Include="Private\Scripting\GameReload.h" />
     <ClInclude Include="Private\EditorContext.h" />
     <ClInclude Include="Private\EditorMainWindow.h" />
     <ClInclude Include="Private\Commands\EditorCommands.h" />
@@ -141,4 +144,6 @@
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- Exporta la API del motor a los módulos de juego (11A). -->
+  <Import Project="..\tools\FaroExports.targets" />
 </Project>

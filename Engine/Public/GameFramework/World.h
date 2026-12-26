@@ -28,7 +28,7 @@
 #include "Object/Object.h"
 #include "TimerManager.h"
 
-FARO_DECLARE_LOG_CATEGORY(LogWorld);
+FARO_DECLARE_ENGINE_LOG_CATEGORY(LogWorld);
 
 namespace Faro
 {

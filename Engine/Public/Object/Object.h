@@ -38,7 +38,7 @@
 #include "String/FaroString.h"
 #include "String/Name.h"
 
-FARO_DECLARE_LOG_CATEGORY(LogObject);
+FARO_DECLARE_ENGINE_LOG_CATEGORY(LogObject);
 
 namespace Faro
 {

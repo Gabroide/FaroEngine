@@ -38,7 +38,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <!-- API pública de los módulos de los que depende (directos y transitivos). -->
-      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)AccessibilityKit\Public;$(FaroRoot)Editor\Private\Layout;$(FaroRoot)Editor\Private;$(FaroRoot)Editor\Private\Commands;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)Scripting\Public;$(FaroRoot)AccessibilityKit\Public;$(FaroRoot)Editor\Private\Layout;$(FaroRoot)Editor\Private;$(FaroRoot)Editor\Private\Commands;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -49,6 +49,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\EditorLayoutTests.cpp" />
+    <ClCompile Include="Private\ScriptingTests.cpp" />
+    <ClCompile Include="..\Editor\Private\Scripting\GameReload.cpp" />
     <ClCompile Include="Private\EditorCommandsTests.cpp" />
     <!-- Lógica pura del editor: se compila aquí porque el Editor es un .exe y no se puede enlazar. -->
     <ClCompile Include="..\Editor\Private\Layout\EditorLayout.cpp" />
@@ -119,9 +121,14 @@
     <ProjectReference Include="..\Platform\Platform.vcxproj">
       <Project>{F4A70002-0000-4000-8000-000000000002}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\Scripting\Scripting.vcxproj">
+      <Project>{F4A70007-0000-4000-8000-000000000007}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\Engine\Engine.vcxproj">
       <Project>{F4A70006-0000-4000-8000-000000000006}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- Exporta la API del motor a los módulos de juego (11A). -->
+  <Import Project="..\tools\FaroExports.targets" />
 </Project>

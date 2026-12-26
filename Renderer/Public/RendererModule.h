@@ -13,4 +13,4 @@ namespace Faro::Renderer
 }
 
 // Categoría de registro del Renderer (dispositivo, shaders, capa de depuración).
-FARO_DECLARE_LOG_CATEGORY(LogRenderer);
+FARO_DECLARE_ENGINE_LOG_CATEGORY(LogRenderer);

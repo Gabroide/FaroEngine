@@ -51,4 +51,4 @@ namespace Faro
     };
 }
 
-FARO_DECLARE_LOG_CATEGORY(LogLocalization);
+FARO_DECLARE_ENGINE_LOG_CATEGORY(LogLocalization);

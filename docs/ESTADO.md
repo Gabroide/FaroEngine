@@ -3,7 +3,7 @@
 > Fuente de verdad entre sesiones; se actualiza al cerrar cada etapa. Máx. 150 líneas (resumir las antiguas).
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **11A** (ver `docs/etapas/`).
+Ninguna en curso. Siguiente: **11B** (ver `docs/etapas/`).
 
 ## Etapas completadas
 - **00–03C** — Solución, Core, Plataforma y editor Win32 (paneles, Comandos/atajos/paleta, anuncios, Preferencias). Revisión a11y.
@@ -11,47 +11,35 @@ Ninguna en curso. Siguiente: **11A** (ver `docs/etapas/`).
 - **06A–07C** — Viewport: selección por IDs, gizmos, edición por teclado, actores UIA, descripciones habladas, sonidos. Detalles por reflexión, deshacer/rehacer con panel Historial (Ctrl+6) y World Outliner con edición múltiple. Revisión a11y.
 - **08A–08B** — Assets con GUID y dependencias, importar/reimportar (Ctrl+Mayús+O/U/J), Content Browser, colocar en el nivel y cocinado. Revisión a11y.
 - **09A–09C** — Physics: formas, consultas, cuerpos rígidos, canales y eventos. **09C** — Personaje con cápsula (paredes, rampas, escalones, techos, empuje), sonar accesible (F8 en el Runtime) y colisiones visibles, descritas y editables en el editor (Ctrl+Mayús+X, Actores > Colisión). Revisión a11y.
-- **10** — Audio: XAudio2 con voces virtuales, sonido 3D para auriculares, mezclador por grupos, streaming OGG, Sound Cues, componentes de sonido y baliza, preescucha y volúmenes en editor y Runtime. Revisión a11y. 333 pruebas.
+- **10** — Audio: XAudio2 con voces virtuales, sonido 3D para auriculares, mezclador por grupos, streaming OGG, Sound Cues, componentes de sonido y baliza, preescucha y volúmenes en editor y Runtime. Revisión a11y.
+- **11A** — Scripting C++: módulo de juego (DLL) generado por el editor en `Game/`, compilación con MSBuild en segundo plano, recarga en caliente que conserva actores e historial (Ctrl+Alt+F11) y errores recorribles en el Output Log (F8). Revisión a11y. 340 pruebas.
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes), `.editorconfig`. ThirdParty: `cgltf/`, `stb/`, `ThirdPartyImpl_*.c`.
-- Core/Public: `FaroBuild.h`, `CoreTypes.h`, `Assert.h`, `Log.h`, `Memory.h`, `LinearAllocator.h`, `PoolAllocator.h`,
-  `Math/*.h` (`FaroMath.h`), `Paths.h`, `String/{FaroString,Name,Text,TextLocalization}.h`, `Json/Json.h`,
+- Core/Public: `FaroBuild.h`, `CoreTypes.h`, `Assert.h`, `Log.h`, `Memory.h`, `LinearAllocator.h`, `PoolAllocator.h`, `Math/*.h` (`FaroMath.h`), `Paths.h`, `String/{FaroString,Name,Text,TextLocalization}.h`, `Json/Json.h`,
   `Reflection/*.h`, `Containers/Array.h`, `Serialization/Serialization.h` (+`MemoryArchive.h`), `FileSystem/VirtualFileSystem.h`, `Delegate.h`, `Async/JobSystem.h`.
-- Engine/Public: `Object/{Object,GarbageCollector,WeakObjectPtr}.h`, `GameFramework/{Actor,Level,World}.h`
-  (guardar/cargar en `Private/GameFramework/LevelSerialization.cpp`), `GameFramework/WorldRenderScene.h`,
-  `Components/{ActorComponent,SceneComponent,StaticMeshComponent,CameraComponent,LightComponent,SpringArmComponent}.h`
-  (los cuatro últimos en `Private/Components/RenderComponents.cpp`), `Delegates/DynamicDelegate.h`, `TimerManager.h`,
-  `GameplayTags/GameplayTags.h`, `GameFramework/{Pawn,Character,Controller,GameModeBase,GameStateBase,HUD}.h`
-  (en `Private/GameFramework/{GameFramework,Pawn}.cpp`), `Components/CharacterMovementComponent.h`.
+- Engine/Public: `Object/{Object,GarbageCollector,WeakObjectPtr}.h`, `GameFramework/{Actor,Level,World}.h` (guardar/cargar en `Private/GameFramework/LevelSerialization.cpp`), `GameFramework/WorldRenderScene.h`, `Components/{ActorComponent,SceneComponent,StaticMeshComponent,CameraComponent,LightComponent,SpringArmComponent}.h`
+  (los cuatro últimos en `Private/Components/RenderComponents.cpp`), `Delegates/DynamicDelegate.h`, `TimerManager.h`, `GameplayTags/GameplayTags.h`, `GameFramework/{Pawn,Character,Controller,GameModeBase,GameStateBase,HUD}.h` (en `Private/GameFramework/{GameFramework,Pawn}.cpp`), `Components/CharacterMovementComponent.h`.
 - Platform/Public: `Window.h`, `SystemSettings.h`, `PlatformTime.h`, `FrameTimer.h`, `PlatformLog.h`, `InputKeys.h`, `InputState.h`, `InputDevice.h`. Engine/Public: `EngineLoop.h`, `Input/InputMapping.h`.
-- Renderer/Public: `RendererModule.h` (`LogRenderer`), `RenderDevice.h`, `GpuResources.h`, `SwapChain.h`,
-  `ShaderLibrary.h`, `DemoScene.h`, `SceneViewport.h`, `TextureData.h`, `MeshData.h` (+`Private/MeshImport.cpp`),
-  `Material.h`, `Camera.h`, `StaticMesh.h`, `MeshScene.h`, `Lighting.h`, `ShadowMap.h`, `ColorVision.h`,
-  `PostProcess.h`. Shaders `Content/Shaders/{Basic,MeshPBR,ShadowDepth,Sky,PostProcess}.hlsl` →
-  `Binaries/<p>/<c>/Shaders/<Nombre>_VS.cso`/`_PS.cso` (bloque `CustomBuild` en `Renderer.vcxproj`; copiarlo).
+- Renderer/Public: `RendererModule.h` (`LogRenderer`), `RenderDevice.h`, `GpuResources.h`, `SwapChain.h`, `ShaderLibrary.h`, `DemoScene.h`, `SceneViewport.h`, `TextureData.h`, `MeshData.h` (+`Private/MeshImport.cpp`), `Material.h`, `Camera.h`, `StaticMesh.h`, `MeshScene.h`, `Lighting.h`, `ShadowMap.h`, `ColorVision.h`,
+  `PostProcess.h`. Shaders `Content/Shaders/{Basic,MeshPBR,ShadowDepth,Sky,PostProcess}.hlsl` → `Binaries/<p>/<c>/Shaders/<Nombre>_VS.cso`/`_PS.cso` (bloque `CustomBuild` en `Renderer.vcxproj`; copiarlo).
 - Content/Meshes: `Muestra.gltf/.bin`, `Muestra_Torre.png` (generados por `tools/generar_muestra_gltf.py`). AccessibilityKit/Public: `AccessibleWindowRoot.h`, `AccessibleScene.h`, `Accessible{Splitter,Expander,Controls}.h`, `Announcer.h`.
 - Content: `Localization/es.json`, `en.json` (espacios `Plataforma`, `Editor`, `Accesibilidad`, `Renderer`, `Runtime`…).
-- Editor/Private/Viewport (06A–06C, puros, también en Tests): `ViewportView.h`, `Gizmo`, `EditorWorld`, `KeyboardEdit`,
-  `SceneDescription`. AccessibilityKit `AccessibleScene.h`. Renderer: `OverlayRenderer.h` (`Overlay.hlsl`), `PickingPass.h` (`Picking.hlsl`).
-- Editor/Private, puros, también en Tests: `Details` (07A: `DetailsModel`, `ColorText`; Engine/Public `PropertyUnits.h`), `Transactions` (07B: `ActorSnapshot`, `TransactionHistory`),
-  `Outliner` (07C: `OutlinerModel`; panel en `Panels/OutlinerPanel.cpp`).
+- Editor/Private/Viewport (06A–06C, puros, también en Tests): `ViewportView.h`, `Gizmo`, `EditorWorld`, `KeyboardEdit`, `SceneDescription`. AccessibilityKit `AccessibleScene.h`. Renderer: `OverlayRenderer.h` (`Overlay.hlsl`), `PickingPass.h` (`Picking.hlsl`).
+- Editor/Private, puros, también en Tests: `Details` (07A: `DetailsModel`, `ColorText`; Engine/Public `PropertyUnits.h`), `Transactions` (07B: `ActorSnapshot`, `TransactionHistory`), `Outliner` (07C: `OutlinerModel`; panel en `Panels/OutlinerPanel.cpp`).
 - Assets (08A): Core `Guid.h`; Audio `SoundData.h`; Engine/Public `Assets/{Asset,AssetPayloads,AssetRegistry,AssetImporter}.h`; Editor/Private `EditorAssets.cpp` (órdenes, vigilancia, anuncios), `Dialogs/ImportDialog`; Tests `AssetTests.cpp`.
-- Content Browser (08B): Engine/Public `Assets/{AssetCooker,AssetMesh}.h`; Editor/Private `Content/{ContentModel,AssetThumbnail,ContentShell}`
-  (el modelo, puro, también en Tests), `Panels/ContentBrowserPanel.cpp`, `Dialogs/NameDialog`; Tests `ContentTests.cpp`.
+- Content Browser (08B): Engine/Public `Assets/{AssetCooker,AssetMesh}.h`; Editor/Private `Content/{ContentModel,AssetThumbnail,ContentShell}` (el modelo, puro, también en Tests), `Panels/ContentBrowserPanel.cpp`, `Dialogs/NameDialog`; Tests `ContentTests.cpp`.
 - Physics (09A): Public `{Aabb,CollisionShape,DynamicBvh,Collision,CollisionWorld}.h`; Private `Gjk`, `ConvexHull`, `PhysicsMath.h` (`double`); Tests `CollisionTests.cpp`.
 - Physics (09B): Public `{PhysicsWorld,CollisionProfile}.h`; Private `ContactSolver`, `MassProperties`; Engine `Components/{PrimitiveComponent,ShapeComponents}.h`
   (en `Private/Components/PhysicsComponents.cpp`), `UWorld::SimulatePhysics`; Tests `PhysicsTests.cpp`, `PhysicsComponentTests.cpp`. 09C: Engine `Components/SonarComponent.h`; Editor `Viewport/CollisionView` (puro, también en Tests); Tests `{CharacterPhysics,Sonar,CollisionView}Tests.cpp`.
 - Audio (10): Public `{AudioEngine,AudioMixer,AudioSpatial,SoundCue,SoundData,SoundReader}.h`, Private `BinauralEffect`; Engine `Components/AudioComponent.h`, `Assets/SoundLibrary.h`; Editor `EditorAudio.cpp`,
   `Sound/{SoundCueModel,SoundEdit}` (puros, también en Tests), `Dialogs/{ModalDialog,VolumeDialog,SoundCueDialog}`; Runtime `VolumeControl`; Tests `{Audio,AudioComponent,SoundEdit}Tests.cpp`.
-- Editor/Private: `EditorMain.cpp` (bucle `PeekMessage` + `Tick` + `MsgWaitForMultipleObjectsEx`), `EditorContext.h`,
-  `EditorMainWindow.h/.cpp` (`Tick`), `Layout/EditorLayout`, `Panels/EditorPanel` (virtual `Tick(dt)` → espera en ms),
-  `Panels/{Viewport,Outliner,Details,ContentBrowser,OutputLog,History}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`,
-  `Commands/{EditorCommands,CommandPalette}`, `Dialogs/{TextViewer,Preferences,FindActor,Transform,Color,AssetPicker}Dialog`, `Preferences/{EditorPreferences,EditorTheme}`.
+- Scripting (11A): Public `{GameModule,GameModuleTemplate,GameModuleBuilder,GameModuleLoader,BuildOutput}.h`; Editor `EditorScripting.cpp`, `Scripting/GameReload` (puro, también en Tests); `tools/{exportar_simbolos.ps1,FaroExports.targets}`; Tests `ScriptingTests.cpp`.
+- Editor/Private: `EditorMain.cpp` (bucle `PeekMessage` + `Tick` + `MsgWaitForMultipleObjectsEx`), `EditorContext.h`, `EditorMainWindow.h/.cpp` (`Tick`), `Layout/EditorLayout`, `Panels/EditorPanel` (virtual `Tick(dt)` → espera en ms),
+  `Panels/{Viewport,Outliner,Details,ContentBrowser,OutputLog,History}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`, `Commands/{EditorCommands,CommandPalette}`, `Dialogs/{TextViewer,Preferences,FindActor,Transform,Color,AssetPicker}Dialog`, `Preferences/{EditorPreferences,EditorTheme}`.
   Config en `Saved/Config/{EditorLayout,EditorAccessibility}.json`. `Editor.exe --exportar-atajos <archivo.md>`.
 - Runtime: `RuntimeMain.cpp` (ventana hija de escena + franja GDI, F5 pausa, F7 estado), `InputDemo.h/.cpp`, `GameDemo.h/.cpp`.
-- Tests/Private: `TestsMain.cpp`, `TestFramework.h/.cpp`, `*Tests.cpp` (… `RendererTests`, `MeshTests`, `LightingTests` con WARP). Tests compila
-  directamente `EditorLayout.cpp`, `EditorCommands.cpp`, `EditorPreferences.cpp` y `Announcer.cpp`.
+- Tests/Private: `TestsMain.cpp`, `TestFramework.h/.cpp`, `*Tests.cpp` (… `RendererTests`, `MeshTests`, `LightingTests` con WARP). Tests compila directamente `EditorLayout.cpp`, `EditorCommands.cpp`, `EditorPreferences.cpp` y `Announcer.cpp`.
 
 ## APIs públicas relevantes
 - `FARO_DEBUG/DEVELOPMENT/RELEASE` (0/1), `check`, `ensure`, `verify`, `FARO_LOG(Cat, Nivel, Fmt, ...)`; sinks consola, archivo, memoria.
@@ -93,6 +81,8 @@ Ninguna en curso. Siguiente: **11A** (ver `docs/etapas/`).
   `OnHitWall`, `OnStandUpBlocked`); `USonarComponent` (`Ping`, `Scan`, `DescribeHit/Scan`), `FSonarHit`, `ESonarObstacle`; editor `DescribeCollision`, `BuildCollisionOutline`, `Add/Remove/CopyCollision`.
 - 10 (`Faro::Audio`): `FAudioEngine` (`Play`, `Update`), `FAudioMixSettings`, `EAudioGroup`, `FAttenuation`, `FSoundCue`; `UAudioComponent`, `UAudioBeaconComponent`, `FSoundLibrary`, `UWorld::UpdateAudioListener`; `FPropertyMeta::AssetTypes`;
   editor `FModalDialog`, `Add/Remove/Copy/DescribeAudio`, `PumpAudio`. `Runtime.exe --musica </Game/X>` (con `--contenido`).
+- 11A (`Faro::Scripting`): `FARO_IMPLEMENT_GAME_MODULE`, `CreateGameModule`, `FindGameProject`, `FGameModuleBuilder`, `ParseBuildErrors`, `FGameModule`; Core `FARO_GAME_MODULE`, `FARO_DECLARE_ENGINE_LOG_CATEGORY`, `UStruct::GetIdentity`; editor `ReloadGameModule`,
+  `FTransactionHistory::RecreateAround`; contexto `OnGameCodeUnloading/Reloaded`, `PlaceActorOfClass`, `ShowLogMessage`, `Get/SetPanelFocus`.
 - Editor (privado): `FEditorLayout`, `FEditorPanel` (`Tick`), `FEditorContext` (`Announce`, `bViewportAnimationPaused`,
   `ViewportCamera(EViewportCameraAction)`, `HasViewportCamera`, `IsViewportOrthographic`, `IsViewportViewActive`, `Preferences`, `SavePreferences`, `RedrawViewport`, `DescribeViewportPerformance`),
   `FKeyChord`, `FCommandInfo`, `FCommandRegistry`, `RunCommandPalette`, `ShowTextViewer`,
@@ -129,8 +119,8 @@ Ninguna en curso. Siguiente: **11A** (ver `docs/etapas/`).
 - Colisiones (09A): forma = núcleo + radio, escala al crearla; normal de A a B y separación negativa = penetración; malla = superficie de dos caras; barrido por avance conservador.
 - Física (09B): subpasos con contactos blandos; reposo por islas; gana la respuesta menos restrictiva; se simula entre DuringPhysics y PostPhysics y los
   eventos salen al final; `OnHit` una vez por contacto; el cuerpo solo existe al jugar; los componentes de un mismo actor no chocan. Personaje (09C): cápsula cinemática que barre, no cuerpo dinámico; posición = pies; suelo plano activo de serie. Ver ARQUITECTURA.md.
-
 - Audio (10): sonido pedido ≠ voz real (gana la prioridad); X3DAudio + retardo y filtros propios, sin HRTF; estéreo a mono si es 3D; Accesibilidad es un grupo aparte; volúmenes en su propio diálogo. Ver ARQUITECTURA.md.
+- Scripting (11A): el ejecutable exporta el motor con un `.def` generado y la DLL enlaza contra él; tipos únicos por nombre decorado; recargar = fotografiar, destruir, cambiar la DLL y rehacer, con vuelta atrás. Todo tipo reflejado del motor necesita su `FARO_IMPLEMENT_*`; quien guarde clases o propiedades fuera del nivel las suelta en `OnGameCodeUnloading`.
 
 ## Deuda técnica / pendientes
 - El registro usa `std::string` internamente. `FARO_IMPLEMENT_*` en una `.lib` no se ejecuta si nadie usa ese `.obj`. Reflexión sin GC; structs/listas no son parámetro de funciones reflejadas. Serialización sin polimorfismo. `TArray` fuera de `FMemory`; ningún exe escribe registro; `FTransform` no uniforme inexacto; nada seguro entre hilos.
@@ -145,5 +135,6 @@ Ninguna en curso. Siguiente: **11A** (ver `docs/etapas/`).
   detección sin activarla; un hijo no suma masa a su padre; sin resistencia a rodar; en Debug, 200 cuerpos no llegan a 60 FPS al caer.
 - Personaje (09C): una plataforma móvil no lo arrastra en horizontal; con fosos hay que quitar `bUseGroundPlane`; la colisión añadida en el editor no se recrea al cargar el JSON del nivel; `test.cmd Development Transaction` aislado falla (en la suite completa pasa). Bajas a11y: medidas sin nombre de eje; `OnStandUpBlocked` no se repite.
 - Audio (10): hueco de hasta un fotograma entre pasos de un cue; delante y detrás se parecen; un sonido no se coloca solo en el nivel, se añade a un actor. Bajas a11y: ver ACCESIBILIDAD.md.
-- Pendiente (03A–10): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
+- Scripting (11A): `Runtime.exe` no carga el módulo de juego; un solo módulo; compilar exige Visual Studio con C++; sin progreso; F8 no abre el archivo. Bajas a11y: ver ACCESIBILIDAD.md.
+- Pendiente (03A–11A): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
   ver el giro con animaciones activadas (en el equipo de desarrollo están reducidas); 60 FPS con Ctrl+Mayús+R en GPU real.

@@ -10,6 +10,7 @@
 #include "GameFramework/World.h"
 #include "Object/GarbageCollector.h"
 #include "Sound/SoundEdit.h"
+#include "Transactions/ActorSnapshot.h"
 #include "Viewport/CollisionView.h"
 
 namespace Faro::Editor
@@ -191,6 +192,20 @@ namespace Faro::Editor
         return Actor;
     }
 
+    AActor* FEditorWorld::SpawnClassActor(const UClass& Class, const FVector3& Location)
+    {
+        if (World == nullptr || !Class.CanConstruct() || !Class.IsChildOf(AActor::StaticClass()))
+        {
+            return nullptr;
+        }
+        // Sin la A de los actores: es un prefijo del código, no parte del nombre.
+        const std::string_view ClassName = Class.GetName().ToString().View();
+        const bool bPrefix = ClassName.size() > 1 && ClassName[0] == 'A' && ClassName[1] >= 'A' && ClassName[1] <= 'Z';
+        FActorSpawnParameters Parameters;
+        Parameters.Name = MakeFreeName(FString(bPrefix ? ClassName.substr(1) : ClassName));
+        return World->SpawnActor(Class, Location, FRotator::Zero, Parameters);
+    }
+
     int32 FEditorWorld::DestroyActors(const TArray<AActor*>& Actors)
     {
         int32 Count = 0;
@@ -239,6 +254,19 @@ namespace Faro::Editor
             }
             FTransform Transform = Source->GetActorTransform();
             Transform.Translation = Transform.Translation + Offset;
+            // Una clase del juego se copia entera, con sus propiedades: solo ella sabe qué la compone (11A).
+            if (&Source->GetClass() != &AActor::StaticClass())
+            {
+                if (AActor* Copy = SpawnClassActor(Source->GetClass(), Transform.Translation))
+                {
+                    FActorSnapshot::Capture(*Source).Restore(*Copy);
+                    Copy->ActorLabel = FString(); // el nombre visible no se repite
+                    Copy->SetActorTransform(Transform);
+                    Copies.push_back(Copy);
+                    Sources.push_back(Source);
+                }
+                continue;
+            }
             const FString MeshPath = GetMeshPath(*Source);
             const bool bAsset = MeshPath.EndsWith(AssetExtension);
             AActor* Copy = SpawnMeshActor(Transform.Translation, MeshPath,

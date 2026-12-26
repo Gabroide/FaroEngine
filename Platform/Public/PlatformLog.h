@@ -3,4 +3,4 @@
 
 #include "Log.h"
 
-FARO_DECLARE_LOG_CATEGORY(LogPlatform);
+FARO_DECLARE_ENGINE_LOG_CATEGORY(LogPlatform);

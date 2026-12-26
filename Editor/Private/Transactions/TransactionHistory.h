@@ -21,7 +21,9 @@
 // Solo lógica, sin ventanas: lo prueban los Tests.
 #pragma once
 
+#include <functional>
 #include <optional>
+#include <unordered_map>
 
 #include "Containers/Array.h"
 #include "String/FaroString.h"
@@ -35,6 +37,9 @@ namespace Faro::Editor
 
     // "Mover Faro_3" con un actor, "Mover 3 actores" con varios. Pattern: "Mover {}".
     [[nodiscard]] FString MakeChangeLabel(const FText& Pattern, const TArray<AActor*>& Actors);
+
+    // Clase vieja → la que la sustituye tras recargar el código del juego; nula si ya no existe (11A).
+    using FClassRemap = std::unordered_map<const UClass*, const UClass*>;
 
     class FTransactionHistory
     {
@@ -76,6 +81,15 @@ namespace Faro::Editor
         bool GoTo(int32 NewPosition);
         void Clear();
 
+        // --- Recargar el código del juego (11A) --------------------------------------------------
+        // Destruye Actors, llama a Swap (que cambia la DLL) y los vuelve a crear como estaban, también su
+        // sitio en el nivel, sus grupos y la selección. No es un paso del historial: no hay nada que deshacer.
+        // Swap recibe las clases que hacen falta para rehacerlos. Los pasos ya apuntados pasan a usar las
+        // clases nuevas; si alguna ya no existe, se olvidan todos (bOutCleared). Devuelve cuántos no se
+        // han podido rehacer por falta de su clase.
+        int32 RecreateAround(const TArray<AActor*>& Actors, const std::function<FClassRemap(const TArray<const UClass*>& Needed)>& Swap,
+                             bool& bOutCleared);
+
         // Cambia cada vez que cambia el historial: el panel lo compara para saber si repintar.
         [[nodiscard]] uint64 GetRevision() const noexcept { return Revision; }
 
@@ -112,6 +126,8 @@ namespace Faro::Editor
         bool Finish(FTransaction& Transaction) const;
         void Apply(const FTransaction& Transaction, bool bAfter);
         void MergeIntoLast(FTransaction&& Newer);
+        // Falso si alguna de sus clases ya no existe.
+        static bool RemapClasses(FTransaction& Transaction, const FClassRemap& Remap);
 
         FEditorWorld& World;
         TArray<FTransaction> Transactions;

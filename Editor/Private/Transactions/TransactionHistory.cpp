@@ -186,6 +186,80 @@ namespace Faro::Editor
         ++Revision;
     }
 
+    // --- Recargar el código del juego --------------------------------------------------------------
+
+    bool FTransactionHistory::RemapClasses(FTransaction& Transaction, const FClassRemap& Remap)
+    {
+        bool bComplete = true;
+        const auto Replace = [&](const UClass*& Class) {
+            if (const auto Found = Remap.find(Class); Found != Remap.end())
+            {
+                Class = Found->second;
+                bComplete = bComplete && Class != nullptr;
+            }
+        };
+        for (FActorChange& Change : Transaction.Changes)
+        {
+            for (std::optional<FActorSnapshot>* Snapshot : {&Change.Before, &Change.After})
+            {
+                if (*Snapshot)
+                {
+                    Replace((*Snapshot)->Class);
+                    for (FComponentSnapshot& Component : (*Snapshot)->Components)
+                    {
+                        Replace(Component.Class);
+                    }
+                }
+            }
+        }
+        return bComplete;
+    }
+
+    int32 FTransactionHistory::RecreateAround(const TArray<AActor*>& Actors,
+                                              const std::function<FClassRemap(const TArray<const UClass*>& Needed)>& Swap, bool& bOutCleared)
+    {
+        check(!IsOpen());
+        // La misma fotografía que haría una transacción que los borrara, y para rehacerlos, deshacerla.
+        Open = FTransaction{};
+        Open.Before = CaptureScene();
+        AddTouched(Actors);
+        FTransaction Saved = std::move(Open);
+        Open = FTransaction{};
+
+        TArray<const UClass*> Needed;
+        for (const FActorChange& Change : Saved.Changes)
+        {
+            Needed.push_back(Change.Before->Class);
+            for (const FComponentSnapshot& Component : Change.Before->Components)
+            {
+                Needed.push_back(Component.Class);
+            }
+        }
+        std::sort(Needed.begin(), Needed.end());
+        Needed.erase(std::unique(Needed.begin(), Needed.end()), Needed.end());
+
+        World.DestroyActors(Actors);
+        const FClassRemap Remap = Swap(Needed);
+
+        bOutCleared = false;
+        for (FTransaction& Transaction : Transactions)
+        {
+            bOutCleared = !RemapClasses(Transaction, Remap) || bOutCleared;
+        }
+        if (bOutCleared)
+        {
+            Clear();
+        }
+        RemapClasses(Saved, Remap);
+        const size_t Lost = std::erase_if(Saved.Changes, [](const FActorChange& Change) { return Change.Before->Class == nullptr; });
+        for (FActorChange& Change : Saved.Changes)
+        {
+            std::erase_if(Change.Before->Components, [](const FComponentSnapshot& Component) { return Component.Class == nullptr; });
+        }
+        Apply(Saved, false);
+        return static_cast<int32>(Lost);
+    }
+
     AActor* FTransactionHistory::Find(FName Name) const
     {
         const UWorld* Level = World.GetWorld();

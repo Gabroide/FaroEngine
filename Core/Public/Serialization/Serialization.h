@@ -10,7 +10,7 @@
 #include "Reflection/Property.h"
 #include "Reflection/Struct.h"
 
-FARO_DECLARE_LOG_CATEGORY(LogSerialization);
+FARO_DECLARE_ENGINE_LOG_CATEGORY(LogSerialization);
 
 namespace Faro::Serialization
 {

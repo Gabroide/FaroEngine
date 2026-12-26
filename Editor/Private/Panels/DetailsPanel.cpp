@@ -82,6 +82,8 @@ namespace Faro::Editor
             ~FDetailsPanel() override
             {
                 bIgnoreNotifications = true;
+                Context.OnGameCodeUnloading.Remove(GameUnloadingHandle);
+                Context.OnGameCodeReloaded.Remove(GameReloadedHandle);
                 Context.DetailsAction = nullptr;
                 Context.CanDetailsAction = nullptr;
                 Context.IsDetailsOnlyModified = nullptr;
@@ -210,6 +212,15 @@ namespace Faro::Editor
                 }
 
                 Context.DetailsAction = [this](EDetailsAction Action) { OnAction(Action); };
+                // Recargar el código del juego (11A): las filas apuntan a propiedades de sus clases.
+                GameUnloadingHandle = Context.OnGameCodeUnloading.Add([this] {
+                    ReleasedFocus = CaptureFocus();
+                    Model.Release();
+                    bReleased = true;
+                });
+                GameReloadedHandle = Context.OnGameCodeReloaded.Add([this] {
+                    Bind(Context.GetSelectedActors ? Context.GetSelectedActors() : TArray<AActor*>{});
+                });
                 Context.CanDetailsAction = [this](EDetailsAction Action) { return CanAct(Action); };
                 Context.IsDetailsOnlyModified = [this] { return IsOnlyModified(); };
                 Context.CommitPendingEdits = [this] {
@@ -373,6 +384,24 @@ namespace Faro::Editor
             void Bind(const TArray<AActor*>& Actors);
             [[nodiscard]] FString MakeTitle() const;
             void UpdateTitle();
+            // Dónde está el foco, dicho de forma que sobreviva a rehacer las filas. El nombre no basta: dos
+            // componentes pueden tener una propiedad que se llame igual.
+            struct FFocusMark
+            {
+                FString CategoryKey;
+                FString CategoryTitle;
+                FString Name; // vacío: el foco está en la cabecera
+                int Part = PartEditor;
+                bool bDirty = false; // hay texto sin aplicar: Text, con la selección en Start y End
+                std::wstring Text;
+                DWORD Start = 0;
+                DWORD End = 0;
+            };
+            [[nodiscard]] FFocusMark CaptureFocus();
+            [[nodiscard]] int32 FindRow(const FFocusMark& Mark) const;
+            [[nodiscard]] HWND FindFocusTarget(const FFocusMark& Mark);
+            void RestoreUnsaved(const FFocusMark& Mark);
+
             void DestroyRows();
             void CreateRows();
             void CreateRow(int32 Index);
@@ -433,6 +462,11 @@ namespace Faro::Editor
             HWND Scroll = nullptr;
 
             FDetailsModel Model;
+            // Al recargar el código del juego (11A): dónde estaba el foco cuando se soltó el modelo.
+            bool bReleased = false;
+            FFocusMark ReleasedFocus;
+            FDelegateHandle GameUnloadingHandle;
+            FDelegateHandle GameReloadedHandle;
             TArray<FRowUi> RowUis;
             TArray<FHeaderUi> Headers;
             std::unordered_set<std::string> Collapsed;       // categorías plegadas por el usuario
@@ -570,25 +604,104 @@ namespace Faro::Editor
             }
         }
 
+        FDetailsPanel::FFocusMark FDetailsPanel::CaptureFocus()
+        {
+            FFocusMark Mark;
+            HWND Focus = Context.GetPanelFocus();
+            if (Focus == nullptr || GetParent(Focus) != Scroll)
+            {
+                return Mark;
+            }
+            const TArray<FDetailsCategory>& Categories = Model.GetCategories();
+            const int32 Row = RowOf(Focus);
+            const size_t Category = static_cast<size_t>(Row != INDEX_NONE ? GetRow(Row).Category : GetDlgCtrlID(Focus) - IdHeaderBase);
+            if (Category < Categories.size())
+            {
+                Mark.CategoryKey = Categories[Category].Key;
+                Mark.CategoryTitle = Categories[Category].Title;
+            }
+            if (Row != INDEX_NONE)
+            {
+                Mark.Name = GetRow(Row).Name;
+                Mark.Part = (GetDlgCtrlID(Focus) - IdRowBase) % IdsPerRow;
+                if (IsDirty(Row))
+                {
+                    Mark.bDirty = true;
+                    Mark.Text = GetText(GetUi(Row).Editor);
+                    SendMessageW(GetUi(Row).Editor, EM_GETSEL, reinterpret_cast<WPARAM>(&Mark.Start), reinterpret_cast<LPARAM>(&Mark.End));
+                }
+            }
+            return Mark;
+        }
+
+        int32 FDetailsPanel::FindRow(const FFocusMark& Mark) const
+        {
+            // Al cambiar de actor puede no estar la misma categoría: entonces vale la primera con ese nombre.
+            int32 SameName = INDEX_NONE;
+            for (int32 Index = 0; !Mark.Name.IsEmpty() && Index < static_cast<int32>(RowUis.size()); ++Index)
+            {
+                if (GetRow(Index).Name != Mark.Name)
+                {
+                    continue;
+                }
+                const FDetailsCategory& Category = Model.GetCategories()[static_cast<size_t>(GetRow(Index).Category)];
+                if (Category.Key == Mark.CategoryKey && Category.Title == Mark.CategoryTitle)
+                {
+                    return Index;
+                }
+                SameName = SameName == INDEX_NONE ? Index : SameName;
+            }
+            return SameName;
+        }
+
+        HWND FDetailsPanel::FindFocusTarget(const FFocusMark& Mark)
+        {
+            if (const int32 Row = FindRow(Mark); Row != INDEX_NONE)
+            {
+                const FRowUi& Ui = GetUi(Row);
+                const HWND Parts[IdsPerRow] = {Ui.Editor, Ui.Editor, Ui.Button, Ui.SecondButton};
+                if (Parts[Mark.Part] != nullptr && IsWindowVisible(Parts[Mark.Part]))
+                {
+                    return Parts[Mark.Part];
+                }
+            }
+            // La cabecera, si el foco estaba en ella o si la propiedad ya no existe.
+            const TArray<FDetailsCategory>& Categories = Model.GetCategories();
+            for (size_t Index = 0; Index < Headers.size(); ++Index)
+            {
+                if (Categories[Index].Key == Mark.CategoryKey && Categories[Index].Title == Mark.CategoryTitle && Headers[Index].bShown)
+                {
+                    return static_cast<HWND>(Headers[Index].Expander->GetHandle());
+                }
+            }
+            return Search;
+        }
+
+        void FDetailsPanel::RestoreUnsaved(const FFocusMark& Mark)
+        {
+            const int32 Row = Mark.bDirty ? FindRow(Mark) : INDEX_NONE;
+            if (Row != INDEX_NONE && UsesTextBox(GetRow(Row)) && !GetRow(Row).bReadOnly)
+            {
+                SetWindowTextW(GetUi(Row).Editor, Mark.Text.c_str());
+                SendMessageW(GetUi(Row).Editor, EM_SETSEL, Mark.Start, static_cast<LPARAM>(Mark.End));
+            }
+        }
+
         void FDetailsPanel::Bind(const TArray<AActor*>& Actors)
         {
-            // Lo que estuviera a medio escribir era para el actor anterior.
-            const int32 FocusedRow = RowOf(GetFocus());
+            // Lo que estuviera a medio escribir era para el actor anterior. Al recargar el código (11A) el
+            // actor es el mismo: no se aplica a medias, se devuelve al campo para seguir escribiendo.
+            const int32 FocusedRow = bReleased ? INDEX_NONE : RowOf(GetFocus());
             if (FocusedRow != INDEX_NONE && IsDirty(FocusedRow))
             {
                 Commit(FocusedRow, false);
             }
             // Para devolver el foco si hay que rehacer los controles (al añadir a una lista, p. ej.).
-            HWND OldFocus = GetFocus();
+            HWND OldFocus = Context.GetPanelFocus();
             const bool bFocusInRows = IsChild(Scroll, OldFocus) != FALSE;
             const bool bFocusInPanel = IsChild(Hwnd, OldFocus) != FALSE;
-            FString FocusedName;
-            int FocusedPart = PartEditor;
-            if (FocusedRow != INDEX_NONE)
-            {
-                FocusedName = GetRow(FocusedRow).Name;
-                FocusedPart = (GetDlgCtrlID(GetFocus()) - IdRowBase) % IdsPerRow;
-            }
+            const bool bReloading = std::exchange(bReleased, false);
+            const FFocusMark Mark = bReloading ? std::exchange(ReleasedFocus, {}) : CaptureFocus();
 
             Model.SetActors(Actors);
             const bool bAny = Model.GetActor() != nullptr;
@@ -614,6 +727,10 @@ namespace Faro::Editor
             if (Model.GetSignature() == BuiltSignature && bAny)
             {
                 RefreshAll(true);
+                if (bReloading)
+                {
+                    RestoreUnsaved(Mark);
+                }
                 return;
             }
             CurrentRow = INDEX_NONE;
@@ -624,22 +741,15 @@ namespace Faro::Editor
                 // Buscar y el aviso de "sin selección" se turnan: el foco pasa del que se oculta al otro.
                 if (bFocusInPanel && !IsWindowVisible(OldFocus))
                 {
-                    SetFocus(bAny ? Search : Hint);
+                    Context.SetPanelFocus(bAny ? Search : Hint);
                 }
                 return;
             }
-            HWND Target = bAny ? Search : Hint;
-            for (int32 Index = 0; !FocusedName.IsEmpty() && Index < static_cast<int32>(RowUis.size()); ++Index)
+            Context.SetPanelFocus(bAny ? FindFocusTarget(Mark) : Hint);
+            if (bReloading)
             {
-                if (GetRow(Index).Name == FocusedName)
-                {
-                    const FRowUi& Ui = GetUi(Index);
-                    const HWND Parts[IdsPerRow] = {Ui.Editor, Ui.Editor, Ui.Button, Ui.SecondButton};
-                    Target = Parts[FocusedPart] != nullptr && IsWindowVisible(Parts[FocusedPart]) ? Parts[FocusedPart] : Target;
-                    break;
-                }
+                RestoreUnsaved(Mark); // después del foco, que al entrar elige todo el texto
             }
-            SetFocus(Target);
         }
 
         void FDetailsPanel::CreateRows()

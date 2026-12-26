@@ -25,6 +25,7 @@ namespace Faro
 {
     class AActor;
     class FAssetRegistry;
+    class UClass;
     struct FSoundPlayback;
 }
 
@@ -268,6 +269,21 @@ namespace Faro::Editor
         std::function<FString(const FString& Key, const FString& What, FSoundPlayback Playback, const Audio::FPlayParams& Params)> TogglePreview;
         std::function<FString(const FGuid& Asset)> DescribeSound;
         std::function<void(const FGuid& Asset)> EditSoundCue;
+        // --- Código del juego (11A) ---------------------------------------------------------------
+        // Se va a descargar la DLL: hay que soltar YA todo objeto, clase o propiedad del juego que no sea
+        // del nivel. Después, con las clases nuevas y los actores rehechos, llega OnGameCodeReloaded
+        // (también si ha fallado y sigue la versión anterior).
+        TMulticastDelegate<> OnGameCodeUnloading;
+        TMulticastDelegate<> OnGameCodeReloaded;
+        // Crea un actor de esa clase delante de la cámara y lo anuncia. Lo instala el viewport.
+        std::function<void(const UClass& Class)> PlaceActorOfClass;
+        // Elige en el Output Log la última línea con ese mensaje y la deja lista para recibir el foco.
+        // Falso si ya no está. Si el filtro la ocultaba, lo quita y lo indica para poder decirlo.
+        std::function<bool(const FString& Category, const FString& Message, bool& bOutFilterCleared)> ShowLogMessage;
+        // El foco de la ventana principal, también con otro programa delante: entonces Windows no da
+        // ninguno y lo que cuenta es el control que lo recibirá al volver.
+        std::function<HWND()> GetPanelFocus;
+        std::function<void(HWND Control)> SetPanelFocus;
         // Muestra el texto en la barra de estado y, si bAnnounce, lo anuncia por UIA con
         // importancia normal (se dice salvo con verbosidad mínima; siempre queda en el historial).
         std::function<void(const FString& Text, bool bAnnounce)> SetStatus;

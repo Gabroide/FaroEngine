@@ -13,6 +13,13 @@ FARO_DEFINE_LOG_CATEGORY(LogInput, Log);
 
 namespace Faro
 {
+    FARO_IMPLEMENT_ENUM(EInputValueType);
+    FARO_IMPLEMENT_ENUM(EInputTrigger);
+    FARO_IMPLEMENT_STRUCT(FInputModifiers);
+    FARO_IMPLEMENT_STRUCT(FInputAccessibilityOptions);
+    FARO_IMPLEMENT_STRUCT(FInputRemap);
+    FARO_IMPLEMENT_STRUCT(FInputUserSettings);
+
     // ---------------------------------------------------------------- FInputModifiers
 
     float FInputModifiers::Apply(float Value) const noexcept

@@ -19,6 +19,7 @@
 namespace Faro
 {
     class AActor;
+    class UClass;
     class UWorld;
 }
 
@@ -87,6 +88,8 @@ namespace Faro::Editor
 
         // Actor con una malla (de serie, la de muestra), llamado "Prefijo_N" con el primer N libre. Nulo si falla.
         AActor* SpawnMeshActor(const FVector3& Location, const FString& MeshPath = SampleMeshPath, const FString& NamePrefix = "Faro");
+        // Actor de una clase del juego (11A), llamado como ella: AFaroGiratorio → "FaroGiratorio_1". Nulo si falla.
+        AActor* SpawnClassActor(const UClass& Class, const FVector3& Location);
         // Ruta de la malla del actor; vacía si no tiene.
         [[nodiscard]] static FString GetMeshPath(const AActor& Actor);
         // Los saca de la selección, los destruye y recoge la basura. Devuelve cuántos destruyó.

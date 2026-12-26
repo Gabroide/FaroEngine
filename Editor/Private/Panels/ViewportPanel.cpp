@@ -226,6 +226,8 @@ namespace Faro::Editor
                 Context.World = nullptr;
                 Context.History = nullptr;
                 Context.GoToHistory = nullptr;
+                Context.PlaceActorOfClass = nullptr;
+                Context.OnGameCodeReloaded.Remove(GameReloadedHandle);
                 // La raíz UIA deja de preguntar a este panel antes de que desaparezcan los actores.
                 if (Surface != nullptr && IsWindow(Surface))
                 {
@@ -461,6 +463,18 @@ namespace Faro::Editor
                 };
                 Context.GoToHistory = [this](int32 Position) { GoToHistory(Position); };
                 Context.PlaceAsset = [this](const FGuid& Asset, std::optional<POINT> Screen) { PlaceAsset(Asset, Screen); };
+                Context.PlaceActorOfClass = [this](const UClass& Class) { PlaceActorOfClass(Class); };
+                // Los actores del juego son otros objetos con los mismos nombres (11A).
+                GameReloadedHandle = Context.OnGameCodeReloaded.Add([this] {
+                    if (HasWorld())
+                    {
+                        TraversalActor = EditorWorld.GetSelection().GetPrimary();
+                        HoverAxis = EGizmoAxis::None;
+                        SyncScene();
+                        bNeedsFrame = true;
+                        UpdateDescription();
+                    }
+                });
                 Context.IsOverViewport = [this](POINT Screen) {
                     const HWND Window = WindowFromPoint(Screen);
                     return HasWorld() && (Window == Surface || Window == RenderWindow);
@@ -788,6 +802,46 @@ namespace Faro::Editor
                                              .ActivityId = "Faro.Assets"});
                 }
                 return nullptr;
+            }
+
+            // Un actor de una clase del juego (11A), en el centro de la vista.
+            void PlaceActorOfClass(const UClass& Class)
+            {
+                AActor* Actor = nullptr;
+                if (HasWorld() && MouseOp == EMouseOp::None)
+                {
+                    const FScopedTransaction Transaction(&History, FString(), {});
+                    Actor = EditorWorld.SpawnClassActor(Class, GetSpawnLocation());
+                    if (Actor != nullptr)
+                    {
+                        EditorWorld.GetSelection().Set({Actor});
+                        TraversalActor = Actor;
+                        History.SetLabel(MakeChangeLabel(FARO_TEXT("Editor", "HistCrear", "Crear {}"), {Actor}));
+                    }
+                }
+                if (Actor == nullptr)
+                {
+                    Context.NotifyWhenReady(
+                        {.Text = FARO_TEXT("Editor", "ActorNoCreado", "No se pudo crear el actor; el motivo está en el registro.").ToString(),
+                         .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                         .Cue = AccessibilityKit::EAnnounceCue::Error,
+                         .ActivityId = "Faro.Edicion"});
+                    return;
+                }
+                SyncScene();
+                HoverAxis = EGizmoAxis::None;
+                UpdateDescription();
+                FString Text = FormatText(FARO_TEXT("Editor", "ActorCreado", "Creado {}, seleccionado. {}"), Actor->GetActorLabel(), DescribeLocation(*Actor));
+                if (FEditorWorld::GetMeshPath(*Actor).IsEmpty())
+                {
+                    Text = FString::Printf("{} {}", Text,
+                                           FARO_TEXT("Editor", "ActorSinMalla", "No tiene malla: no se ve en la vista 3D, pero está en el World Outliner.").ToString());
+                }
+                // Viene de un diálogo: se dice cuando el foco haya vuelto.
+                Context.NotifyWhenReady({.Text = Text,
+                                         .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                         .Cue = AccessibilityKit::EAnnounceCue::Success,
+                                         .ActivityId = "Faro.Edicion"});
             }
 
             // Screen: donde se ha soltado el asset; sin él, delante de la cámara.
@@ -2442,6 +2496,7 @@ namespace Faro::Editor
             // se usa sin buscarlo antes entre los actores vivos. Se olvida al recibir el foco: entrar
             // en la vista con Tab empieza por el primero.
             const AActor* TraversalActor = nullptr;
+            FDelegateHandle GameReloadedHandle;
             // Solapes del principal al empezar un arrastre del gizmo (para decir solo los nuevos).
             TArray<FString> DragOverlapsBefore;
 

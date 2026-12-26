@@ -1012,6 +1012,14 @@ namespace Faro::Editor
                         .Context = ViewportEditContext,
                         .Execute = Edit(EViewportEditAction::CreateActor),
                         .CanExecute = CanEdit(EViewportEditAction::CreateActor)});
+        Add("Actores", {.Id = "Actores.AnadirJuego",
+                        .Label = FARO_TEXT("Editor", "MenuActorJuego", "Añadir actor de &juego..."),
+                        .Description = FARO_TEXT("Editor", "DescActorJuego",
+                                                 "Elige una clase de actor del código del juego y crea un actor en el centro de la vista."),
+                        .Execute = [this] { PlaceGameActor(); },
+                        .CanExecute = [this] { return !GetGameActorClasses().empty(); },
+                        .DisabledText = FARO_TEXT("Editor", "SinActoresJuego",
+                                                  "No hay clases de actor del juego cargadas. Usa Código, Crear módulo de juego, o Compilar y recargar.")});
         Add("Actores", {.Id = "Actores.Encuadrar",
                         .Label = FARO_TEXT("Editor", "MenuEncuadrar", "E&ncuadrar la selección"),
                         .Description = FARO_TEXT("Editor", "DescEncuadrar",
@@ -1160,6 +1168,59 @@ namespace Faro::Editor
                           .Label = FARO_TEXT("Editor", "MenuReproducir", "&Reproducir en el editor"),
                           .Description = FARO_TEXT("Editor", "TbReproducirAyuda", "Prueba el nivel dentro del editor."),
                           .Execute = NotYet("Construir.Reproducir")});
+
+        // Código C++ del juego (11A).
+        AddMenu(Root, "Codigo", FARO_TEXT("Editor", "MenuCodigo", "Có&digo"));
+        const FText NoGame = FARO_TEXT("Editor", "SinModulo", "Todavía no hay código del juego. Usa Código, Crear módulo de juego.");
+        const FText NoErrors = FARO_TEXT("Editor", "SinErrores", "No hay errores de compilación.");
+        Add("Codigo", {.Id = "Codigo.Recargar",
+                       .Label = FARO_TEXT("Editor", "MenuRecargar", "&Compilar y recargar"),
+                       .Description = FARO_TEXT("Editor", "DescRecargar",
+                                                "Compila el código del juego y sustituye el que está en uso sin cerrar el editor. Los actores "
+                                                "del nivel conservan sus valores."),
+                       .DefaultChord = Chord(VK_F11, Ctrl | Alt),
+                       .Execute = [this] { BuildGameCode(); },
+                       .CanExecute = [this] { return !GameProject.empty() && !GameBuilder.IsRunning(); },
+                       .DisabledText = FARO_TEXT("Editor", "RecargarNo",
+                                                 "No se puede compilar: o no hay código del juego, que se crea en Código, Crear módulo de juego, o ya "
+                                                 "se está compilando.")});
+        Add("Codigo", {.Id = "Codigo.Cancelar",
+                       .Label = FARO_TEXT("Editor", "MenuCancelarCompilacion", "Ca&ncelar la compilación"),
+                       .Description = FARO_TEXT("Editor", "DescCancelarCompilacion", "Detiene la compilación en marcha y deja el código que ya estaba cargado."),
+                       .Execute = [this] { GameBuilder.Cancel(); },
+                       .CanExecute = [this] { return GameBuilder.IsRunning(); },
+                       .DisabledText = FARO_TEXT("Editor", "SinCompilacion", "No se está compilando nada.")});
+        Commands.AddMenuSeparator("Codigo");
+        Add("Codigo", {.Id = "Codigo.ErrorSiguiente",
+                       .Label = FARO_TEXT("Editor", "MenuErrorSiguiente", "Error &siguiente"),
+                       .Description = FARO_TEXT("Editor", "DescErrorSiguiente",
+                                                "Va en el Output Log al siguiente error de compilación y lo lee: archivo, línea y mensaje."),
+                       .DefaultChord = Chord(VK_F8),
+                       .Execute = [this] { GoToBuildError(1); },
+                       .CanExecute = [this] { return !BuildErrors.empty(); },
+                       .DisabledText = NoErrors});
+        Add("Codigo", {.Id = "Codigo.ErrorAnterior",
+                       .Label = FARO_TEXT("Editor", "MenuErrorAnterior", "Error &anterior"),
+                       .Description = FARO_TEXT("Editor", "DescErrorAnterior",
+                                                "Va en el Output Log al error de compilación anterior y lo lee: archivo, línea y mensaje."),
+                       .DefaultChord = Chord(VK_F8, Shift),
+                       .Execute = [this] { GoToBuildError(-1); },
+                       .CanExecute = [this] { return !BuildErrors.empty(); },
+                       .DisabledText = NoErrors});
+        Commands.AddMenuSeparator("Codigo");
+        Add("Codigo", {.Id = "Codigo.CrearModulo",
+                       .Label = FARO_TEXT("Editor", "MenuCrearModulo", "Crear &módulo de juego..."),
+                       .Description = FARO_TEXT("Editor", "DescCrearModulo",
+                                                "Crea en la carpeta Game un proyecto de C++ para el juego, con un actor de ejemplo."),
+                       .Execute = [this] { CreateGameCode(); },
+                       .CanExecute = [this] { return GameProject.empty(); },
+                       .DisabledText = FARO_TEXT("Editor", "YaHayModulo", "Ya hay un módulo de juego en la carpeta Game.")});
+        Add("Codigo", {.Id = "Codigo.Abrir",
+                       .Label = FARO_TEXT("Editor", "MenuAbrirCodigo", "Abrir en &Visual Studio"),
+                       .Description = FARO_TEXT("Editor", "DescAbrirCodigo", "Abre el código del juego para editarlo."),
+                       .Execute = [this] { OpenGameCode(); },
+                       .CanExecute = [this] { return !GameProject.empty(); },
+                       .DisabledText = NoGame});
 
         AddMenu(Root, "Herramientas", FARO_TEXT("Editor", "MenuHerramientas", "&Herramientas"));
         Add("Herramientas", {.Id = "Herramientas.Paleta",

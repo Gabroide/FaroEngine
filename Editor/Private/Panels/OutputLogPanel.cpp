@@ -44,6 +44,7 @@ namespace Faro::Editor
 
             ~FOutputLogPanel() override
             {
+                Context.ShowLogMessage = nullptr;
                 if (Hwnd != nullptr)
                 {
                     KillTimer(Hwnd, RefreshTimerId);
@@ -101,6 +102,9 @@ namespace Faro::Editor
 
                 Rebuild();
                 SetTimer(Hwnd, RefreshTimerId, RefreshIntervalMs, nullptr);
+                Context.ShowLogMessage = [this](const FString& Category, const FString& Message, bool& bOutFilterCleared) {
+                    return ShowMessage(Category, Message, bOutFilterCleared);
+                };
             }
 
             void OnLayout(const RECT& Inner) override
@@ -206,6 +210,43 @@ namespace Faro::Editor
                 MinimumVerbosity = LevelOptions[(Option >= 0 && Option < 4) ? Option : DefaultLevelOption];
             }
 
+            // Elige la línea entera, para que el lector la lea y Ctrl+C la copie. F8 y Mayús+F8 (11A).
+            bool ShowMessage(const FString& Category, const FString& Message, bool& bOutFilterCleared)
+            {
+                bOutFilterCleared = false;
+                if (Context.LogSink == nullptr)
+                {
+                    return false;
+                }
+                const std::vector<FLogRecord> Records = Context.LogSink->GetRecords();
+                const auto Found = std::find_if(Records.rbegin(), Records.rend(), [&](const FLogRecord& Record) {
+                    return Category == FString(Record.CategoryName) && Message == FString(Record.Message);
+                });
+                if (Found == Records.rend())
+                {
+                    return false;
+                }
+                Refresh(); // lo registrado desde el último repaso del temporizador
+                if (!PassesFilter(*Found))
+                {
+                    SetWindowTextW(FilterEdit, L""); // EN_CHANGE rehace el texto
+                    bOutFilterCleared = true;
+                }
+                std::wstring Line = FormatRecord(*Found);
+                Line.resize(Line.size() - 2); // sin el salto de línea
+                std::wstring All(static_cast<size_t>(GetWindowTextLengthW(Text)) + 1, L'\0');
+                All.resize(static_cast<size_t>(GetWindowTextW(Text, All.data(), static_cast<int>(All.size()))));
+                const size_t Start = All.rfind(Line);
+                if (Start == std::wstring::npos)
+                {
+                    return false;
+                }
+                SendMessageW(Text, EM_SETSEL, Start, static_cast<LPARAM>(Start + Line.size()));
+                SendMessageW(Text, EM_SCROLLCARET, 0, 0);
+                RememberFocus(Text); // el foco del panel irá al texto, no al último control usado
+                return true;
+            }
+
             static std::wstring FormatRecord(const FLogRecord& Record)
             {
                 return FString(FLog::FormatForReading(Record)).ToWide() + L"\r\n";
@@ -257,7 +298,8 @@ namespace Faro::Editor
                     {
                         Added += FormatRecord(Record);
                         // Solo cuentan los errores que el usuario verá con su filtro actual.
-                        if (Record.Verbosity <= ELogVerbosity::Error)
+                        // Los de compilar los anuncia, con más detalle, quien compila (11A).
+                        if (Record.Verbosity <= ELogVerbosity::Error && Record.CategoryName != "LogCompilador")
                         {
                             ++NewErrors;
                         }

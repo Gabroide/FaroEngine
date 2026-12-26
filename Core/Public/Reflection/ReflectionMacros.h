@@ -375,6 +375,22 @@ namespace Faro::Reflection
 #define FARO_REFLECTION_CONCAT_INNER(A, B) A##B
 #define FARO_REFLECTION_CONCAT(A, B) FARO_REFLECTION_CONCAT_INNER(A, B)
 
+// La DLL de un juego compila las cabeceras del motor, y con ellas StaticClass(): sin esto tendría
+// su propia copia de AActor::StaticClass() y ninguna clase del juego sería "hija" del AActor del
+// editor. Así que, antes de crear un tipo, busca si el programa que la carga ya lo tiene. Solo se
+// hace en los módulos de juego (FARO_GAME_MODULE lo define su .vcxproj); en el motor no cuesta nada.
+#if defined(FARO_GAME_MODULE)
+#include "Reflection/Registry.h"
+#define FARO_REFLECTION_RETURN_SHARED(FindFunction)                                                      \
+        static const auto* const FaroShared = ::Faro::FReflectionRegistry::FindFunction(__FUNCDNAME__);  \
+        if (FaroShared != nullptr)                                                                       \
+        {                                                                                                \
+            return *FaroShared;                                                                          \
+        }
+#else
+#define FARO_REFLECTION_RETURN_SHARED(FindFunction)
+#endif
+
 // Parte común de FARO_CLASS y FARO_STRUCT. Los nombres llevan el prefijo Faro para no chocar
 // con los miembros del usuario.
 #define FARO_REFLECTION_COMMON_BODY(Type, ...)                                                   \
@@ -394,11 +410,13 @@ private:                                                                        
 public:                                                                                                 \
     static const ::Faro::UClass& StaticClass()                                                          \
     {                                                                                                   \
+        FARO_REFLECTION_RETURN_SHARED(FindSharedClass)                                                  \
         using FaroBuilder = ::Faro::Reflection::TStructBuilder<Type>;                                   \
         static const ::Faro::UClass FaroStaticClassInstance(#Type, FaroBuilder::GetSuperClass(),        \
                                                             &FaroBuilder::CastToSuper, sizeof(Type),    \
                                                             &FaroBuilder::RegisterMembers,              \
-                                                            FaroBuilder::GetConstructFunction());       \
+                                                            FaroBuilder::GetConstructFunction(),        \
+                                                            __FUNCDNAME__);                             \
         return FaroStaticClassInstance;                                                                 \
     }                                                                                                   \
     static const ::Faro::UStruct& StaticStruct() { return StaticClass(); }                              \
@@ -412,10 +430,11 @@ private:
 public:                                                                                                 \
     static const ::Faro::UStruct& StaticStruct()                                                        \
     {                                                                                                   \
+        FARO_REFLECTION_RETURN_SHARED(FindSharedStruct)                                                 \
         using FaroBuilder = ::Faro::Reflection::TStructBuilder<Type>;                                   \
         static const ::Faro::UStruct FaroStaticStructInstance(#Type, FaroBuilder::GetSuperStruct(),     \
                                                               &FaroBuilder::CastToSuper, sizeof(Type),  \
-                                                              &FaroBuilder::RegisterMembers);           \
+                                                              &FaroBuilder::RegisterMembers, __FUNCDNAME__); \
         return FaroStaticStructInstance;                                                                \
     }
 
@@ -460,8 +479,9 @@ private:                                                                        
     };                                                                                                    \
     inline const ::Faro::UEnum& FaroStaticEnum(Type)                                                      \
     {                                                                                                     \
+        FARO_REFLECTION_RETURN_SHARED(FindSharedEnum)                                                     \
         static const ::Faro::UEnum FaroStaticEnumInstance(#Type, #__VA_ARGS__, std::is_signed_v<Underlying>, \
-                                                          static_cast<::uint8>(sizeof(Underlying)));      \
+                                                          static_cast<::uint8>(sizeof(Underlying)), __FUNCDNAME__); \
         return FaroStaticEnumInstance;                                                                    \
     }
 

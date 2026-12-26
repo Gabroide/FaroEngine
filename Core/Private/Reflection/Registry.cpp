@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <mutex>
+#include <string_view>
 
 #include "Assert.h"
 #include "Reflection/Enum.h"
@@ -58,6 +59,56 @@ namespace Faro
         FRegistryState& State = GetState();
         std::scoped_lock Lock(State.Mutex);
         State.Enums.push_back(&Enum);
+    }
+
+    // El catálogo se construyó antes que cualquier tipo (el constructor del tipo lo usa), así que
+    // también se destruye después: al cerrar el programa sigue siendo válido aquí.
+    void FReflectionRegistry::Unregister(const UStruct& Struct)
+    {
+        FRegistryState& State = GetState();
+        std::scoped_lock Lock(State.Mutex);
+        std::erase(State.Structs, &Struct);
+    }
+
+    void FReflectionRegistry::Unregister(const UEnum& Enum)
+    {
+        FRegistryState& State = GetState();
+        std::scoped_lock Lock(State.Mutex);
+        std::erase(State.Enums, &Enum);
+    }
+
+    const UStruct* FReflectionRegistry::FindSharedStruct(const char* Identity)
+    {
+        FRegistryState& State = GetState();
+        std::scoped_lock Lock(State.Mutex);
+        for (const UStruct* Struct : State.Structs)
+        {
+            if (std::string_view(Struct->GetIdentity()) == Identity)
+            {
+                return Struct;
+            }
+        }
+        return nullptr;
+    }
+
+    const UClass* FReflectionRegistry::FindSharedClass(const char* Identity)
+    {
+        const UStruct* Struct = FindSharedStruct(Identity);
+        return Struct != nullptr && Struct->IsClass() ? static_cast<const UClass*>(Struct) : nullptr;
+    }
+
+    const UEnum* FReflectionRegistry::FindSharedEnum(const char* Identity)
+    {
+        FRegistryState& State = GetState();
+        std::scoped_lock Lock(State.Mutex);
+        for (const UEnum* Enum : State.Enums)
+        {
+            if (std::string_view(Enum->GetIdentity()) == Identity)
+            {
+                return Enum;
+            }
+        }
+        return nullptr;
     }
 
     std::vector<const UClass*> FReflectionRegistry::GetAllClasses()

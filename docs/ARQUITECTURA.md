@@ -596,3 +596,17 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Editor**: `SoundCueModel` y `SoundEdit` puros (también en Tests); `EditorAudio.cpp` tiene la preescucha y los diálogos. `PumpAudio` mantiene vivo el
   audio dentro de los diálogos modales. `FModalDialog` es la base común de los diálogos nuevos.
 - **`FPropertyMeta::AssetTypes`** limita el selector de assets a los tipos que admite la propiedad.
+
+### Etapa 11A — Módulos de juego en C++
+- **El ejecutable exporta el motor**: el motor son bibliotecas estáticas y, si la DLL del juego las enlazara, tendría otro registro de clases, otros nombres
+  y otro recolector. `tools/exportar_simbolos.ps1` genera antes de enlazar un `.def` con las funciones del espacio `Faro`, y el juego enlaza contra
+  `Editor.lib`. Lo activa `tools/FaroExports.targets` en Editor y Tests; `FaroHost` en el `.vcxproj` del juego dice contra cuál.
+- **Tipos únicos**: `StaticClass()` va en cabeceras y la DLL lo compila otra vez. Con `FARO_GAME_MODULE` busca antes el tipo en el registro por su nombre
+  decorado (`UStruct::GetIdentity`). Todo tipo reflejado del motor necesita su `FARO_IMPLEMENT_*`. `~UStruct` y `~UEnum` lo quitan del registro.
+- **Variables**: una DLL solo ve las del exe con `dllimport`. Son las categorías de registro: las del motor usan `FARO_DECLARE_ENGINE_LOG_CATEGORY`.
+- **Scripting**: `GameModuleTemplate` (archivos del proyecto), `GameModuleBuilder` (MSBuild en un hilo, registro en UTF-8), `BuildOutput` (errores, puro) y
+  `FGameModule` (carga una copia numerada, porque Windows bloquea la DLL cargada; no descarga si queda un objeto cuya tabla virtual esté en ella).
+- **Recarga** (`Editor/Private/Scripting/GameReload`, pura): `FTransactionHistory::RecreateAround` fotografía los actores, los destruye, cambia la DLL y los
+  rehace; las instantáneas del historial pasan a las clases nuevas. Lo que seguía en su valor de serie toma el nuevo. Si falta una clase en uso, se vuelve
+  a la DLL anterior. Quien guarde clases o propiedades fuera del nivel las suelta en `OnGameCodeUnloading`.
+- **Al arrancar se compila antes de cargar**: evita usar una DLL hecha para otra versión del motor. El módulo vive en `Game/`, con su propia solución.

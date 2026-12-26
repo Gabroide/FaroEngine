@@ -7,6 +7,8 @@
 
 namespace Faro::Audio
 {
+    FARO_IMPLEMENT_STRUCT(FAudioMixSettings);
+
     FText GetAudioGroupDisplayName(EAudioGroup Group)
     {
         switch (Group)

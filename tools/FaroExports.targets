@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FaroExports.targets — hace que un ejecutable exporte la API del motor a los módulos de juego (11A).
+  Lo importan Editor.vcxproj y Tests.vcxproj, después de Microsoft.Cpp.targets. El porqué está en
+  exportar_simbolos.ps1.
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <FaroDefFile>$(IntDir)$(ProjectName).def</FaroDefFile>
+    <FaroExportScript>$(MSBuildThisFileDirectory)exportar_simbolos.ps1</FaroExportScript>
+  </PropertyGroup>
+  <ItemGroup>
+    <FaroExportLib Include="$(OutDir)Core.lib;$(OutDir)Platform.lib;$(OutDir)Audio.lib;$(OutDir)Physics.lib;$(OutDir)Renderer.lib;$(OutDir)Engine.lib;$(OutDir)Scripting.lib" />
+  </ItemGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <ModuleDefinitionFile>$(FaroDefFile)</ModuleDefinitionFile>
+      <ImportLibrary>$(OutDir)$(ProjectName).lib</ImportLibrary>
+    </Link>
+  </ItemDefinitionGroup>
+  <!-- Solo se repite si cambió alguna biblioteca. -->
+  <Target Name="FaroExportSymbols" BeforeTargets="Link" DependsOnTargets="SetBuildDefaultEnvironmentVariables" Inputs="@(FaroExportLib);$(FaroExportScript)" Outputs="$(FaroDefFile)">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(FaroExportScript)&quot; -Def &quot;$(FaroDefFile)&quot; -Libs &quot;@(FaroExportLib)&quot;" />
+  </Target>
+</Project>

@@ -24,7 +24,7 @@
 #include "Log.h"
 #include "String/FaroString.h"
 
-FARO_DECLARE_LOG_CATEGORY(LogAssets);
+FARO_DECLARE_ENGINE_LOG_CATEGORY(LogAssets);
 
 namespace Faro
 {
