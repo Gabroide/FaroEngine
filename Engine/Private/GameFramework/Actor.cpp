@@ -418,6 +418,33 @@ namespace Faro
 
     // --- Vida ------------------------------------------------------------------------------------
 
+    EDynamicEventMatch AActor::MatchDynamicEvent(FName EventName, std::span<const EPropertyType> ParameterTypes) const
+    {
+        for (const UActorComponent* Component : OwnedComponents)
+        {
+            const EDynamicEventMatch Match =
+                Component != nullptr ? Component->MatchDynamicEvent(EventName, ParameterTypes) : EDynamicEventMatch::NotFound;
+            if (Match != EDynamicEventMatch::NotFound)
+            {
+                return Match;
+            }
+        }
+        return EDynamicEventMatch::NotFound;
+    }
+
+    bool AActor::InvokeDynamicEvent(FName EventName, std::span<const FValue> Arguments)
+    {
+        const TArray<UActorComponent*> Components = OwnedComponents; // El evento puede añadir o quitar componentes.
+        for (UActorComponent* Component : Components)
+        {
+            if (Component != nullptr && Component->InvokeDynamicEvent(EventName, Arguments))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool AActor::Destroy()
     {
         if (UWorld* World = GetWorld())

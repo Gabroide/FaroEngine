@@ -31,6 +31,7 @@
 #pragma once
 
 #include <concepts>
+#include <span>
 
 #include "CoreTypes.h"
 #include "Log.h"
@@ -69,6 +70,14 @@ namespace Faro
     {
         return static_cast<EObjectFlags>(~static_cast<uint32>(A));
     }
+
+    // Si un objeto atiende un evento que no es una función de C++ (UObject::MatchDynamicEvent).
+    enum class EDynamicEventMatch : uint8
+    {
+        NotFound,
+        WrongParameters,
+        Ok,
+    };
 
     class UObject
     {
@@ -130,6 +139,22 @@ namespace Faro
         // aunque se cambiara un campo interior). La reflexión escribe la variable a secas, sin pasar
         // por ningún Set...: quien tenga estado derivado de ella lo rehace aquí.
         virtual void PostEditChangeProperty(FName PropertyName) { static_cast<void>(PropertyName); }
+
+        // Eventos con nombre que no están en la reflexión porque no son de C++: los de un grafo (11B).
+        // Los delegados dinámicos preguntan aquí cuando la clase no tiene una función con ese nombre.
+        [[nodiscard]] virtual EDynamicEventMatch MatchDynamicEvent(FName EventName, std::span<const EPropertyType> ParameterTypes) const
+        {
+            static_cast<void>(EventName);
+            static_cast<void>(ParameterTypes);
+            return EDynamicEventMatch::NotFound;
+        }
+        // Falso si nadie lo atendió.
+        virtual bool InvokeDynamicEvent(FName EventName, std::span<const FValue> Arguments)
+        {
+            static_cast<void>(EventName);
+            static_cast<void>(Arguments);
+            return false;
+        }
 
     protected:
         // Tras NewObject, con Name y Outer ya asignados (en el constructor aún no lo están).

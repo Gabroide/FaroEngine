@@ -48,6 +48,13 @@
     <ClInclude Include="Public\GameModuleBuilder.h" />
     <ClInclude Include="Public\GameModuleLoader.h" />
     <ClInclude Include="Public\GameModuleTemplate.h" />
+    <ClInclude Include="Public\Graph\GraphTypes.h" />
+    <ClInclude Include="Public\Graph\Graph.h" />
+    <ClInclude Include="Public\Graph\GraphProgram.h" />
+    <ClInclude Include="Public\Graph\GraphCompiler.h" />
+    <ClInclude Include="Public\Graph\GraphVM.h" />
+    <ClInclude Include="Public\Graph\GraphDebugger.h" />
+    <ClInclude Include="Public\Graph\GraphClass.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\ScriptingModule.cpp" />
@@ -55,6 +62,12 @@
     <ClCompile Include="Private\GameModuleBuilder.cpp" />
     <ClCompile Include="Private\GameModuleLoader.cpp" />
     <ClCompile Include="Private\GameModuleTemplate.cpp" />
+    <ClCompile Include="Private\Graph\GraphTypes.cpp" />
+    <ClCompile Include="Private\Graph\Graph.cpp" />
+    <ClCompile Include="Private\Graph\GraphCompiler.cpp" />
+    <ClCompile Include="Private\Graph\GraphVM.cpp" />
+    <ClCompile Include="Private\Graph\GraphDebugger.cpp" />
+    <ClCompile Include="Private\Graph\GraphClass.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.vcxproj">

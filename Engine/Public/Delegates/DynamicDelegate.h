@@ -26,6 +26,8 @@
 //   OnPalancaAccionada.AddUFunction(Puerta, "Abrir");
 //   OnPalancaAccionada.Broadcast(2.0f);
 //
+// Si la clase no tiene esa función, se busca un evento de grafo con ese nombre (UObject::MatchDynamicEvent).
+//
 // Los tipos de los argumentos deben ser reflejables (Value.h) y no structs.
 #pragma once
 

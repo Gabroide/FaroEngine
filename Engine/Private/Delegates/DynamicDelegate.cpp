@@ -15,6 +15,17 @@ namespace Faro::DynamicDelegate
         const FFunction* Function = Object->GetClass().FindFunction(FunctionName);
         if (Function == nullptr)
         {
+            const EDynamicEventMatch Match = Object->MatchDynamicEvent(FunctionName, ParameterTypes);
+            if (Match == EDynamicEventMatch::Ok)
+            {
+                return true;
+            }
+            if (Match == EDynamicEventMatch::WrongParameters)
+            {
+                FARO_LOG(LogObject, Warning, "No se puede enlazar {}.{}: los parámetros del evento no son los que envía el delegado.",
+                         Object->GetName(), FunctionName);
+                return false;
+            }
             FARO_LOG(LogObject, Warning, "No se puede enlazar {}.{}: la clase {} no tiene esa función reflejada.", Object->GetName(),
                      FunctionName, Object->GetClass().GetName());
             return false;
@@ -48,7 +59,11 @@ namespace Faro::DynamicDelegate
         }
         const UClass& Class = Object->GetClass();
         const FFunction* Function = Class.FindFunction(Binding.FunctionName);
-        if (Function == nullptr || Function->GetOwner() == nullptr)
+        if (Function == nullptr)
+        {
+            return Object->InvokeDynamicEvent(Binding.FunctionName, Arguments);
+        }
+        if (Function->GetOwner() == nullptr)
         {
             return false;
         }

@@ -92,11 +92,16 @@ namespace Faro
 
         // --- Transformación (la de la raíz si la hay; ver la cabecera) -------------------------
         [[nodiscard]] FTransform GetActorTransform() const;
+        // Las FARO_FUNCTION son las que puede llamar un grafo (11B).
+        FARO_FUNCTION("Transformación", GetActorLocation)
         [[nodiscard]] FVector3 GetActorLocation() const;
+        FARO_FUNCTION("Transformación", GetActorRotation)
         [[nodiscard]] FRotator GetActorRotation() const;
         [[nodiscard]] FVector3 GetActorScale3D() const;
         [[nodiscard]] FVector3 GetActorForwardVector() const;
+        FARO_FUNCTION("Transformación", SetActorLocation, .Params({"NewLocation"}))
         void SetActorLocation(const FVector3& NewLocation);
+        FARO_FUNCTION("Transformación", SetActorRotation, .Params({"NewRotation"}))
         void SetActorRotation(const FRotator& NewRotation);
         void SetActorScale3D(const FVector3& NewScale);
         void SetActorLocationAndRotation(const FVector3& NewLocation, const FRotator& NewRotation);
@@ -158,6 +163,10 @@ namespace Faro
         void AddReferencedObjects(FReferenceCollector& Collector) override;
         // Location, Rotation y Scale se aplican a la raíz (si no, la siguiente sincronización los pisaría).
         void PostEditChangeProperty(FName PropertyName) override;
+        // Los atiende el primer componente que los tenga: así se enlaza un delegado al actor sin saber
+        // que su comportamiento es un grafo.
+        [[nodiscard]] EDynamicEventMatch MatchDynamicEvent(FName EventName, std::span<const EPropertyType> ParameterTypes) const override;
+        bool InvokeDynamicEvent(FName EventName, std::span<const FValue> Arguments) override;
 
         // Activa o pausa el tick sin destruir (además de bCanEverTick).
         void SetActorTickEnabled(bool bEnabled) noexcept { bTickEnabled = bEnabled; }
@@ -174,6 +183,7 @@ namespace Faro
         [[nodiscard]] bool IsBeingDestroyed() const noexcept { return bBeingDestroyed; }
 
         // Ver la cabecera. Devuelve falso si ya estaba destruyéndose.
+        FARO_FUNCTION("General", Destroy)
         bool Destroy();
 
     protected:

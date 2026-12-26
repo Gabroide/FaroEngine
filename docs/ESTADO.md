@@ -3,7 +3,7 @@
 > Fuente de verdad entre sesiones; se actualiza al cerrar cada etapa. Máx. 150 líneas (resumir las antiguas).
 
 ## Etapa actual
-Ninguna en curso. Siguiente: **11B** (ver `docs/etapas/`).
+Ninguna en curso. Siguiente: **11C** (ver `docs/etapas/`).
 
 ## Etapas completadas
 - **00–03C** — Solución, Core, Plataforma y editor Win32 (paneles, Comandos/atajos/paleta, anuncios, Preferencias). Revisión a11y.
@@ -12,7 +12,8 @@ Ninguna en curso. Siguiente: **11B** (ver `docs/etapas/`).
 - **08A–08B** — Assets con GUID y dependencias, importar/reimportar (Ctrl+Mayús+O/U/J), Content Browser, colocar en el nivel y cocinado. Revisión a11y.
 - **09A–09C** — Physics: formas, consultas, cuerpos rígidos, canales y eventos. **09C** — Personaje con cápsula (paredes, rampas, escalones, techos, empuje), sonar accesible (F8 en el Runtime) y colisiones visibles, descritas y editables en el editor (Ctrl+Mayús+X, Actores > Colisión). Revisión a11y.
 - **10** — Audio: XAudio2 con voces virtuales, sonido 3D para auriculares, mezclador por grupos, streaming OGG, Sound Cues, componentes de sonido y baliza, preescucha y volúmenes en editor y Runtime. Revisión a11y.
-- **11A** — Scripting C++: módulo de juego (DLL) generado por el editor en `Game/`, compilación con MSBuild en segundo plano, recarga en caliente que conserva actores e historial (Ctrl+Alt+F11) y errores recorribles en el Output Log (F8). Revisión a11y. 340 pruebas.
+- **11A** — Scripting C++: módulo de juego (DLL) generado por el editor en `Game/`, compilación con MSBuild en segundo plano, recarga en caliente que conserva actores e historial (Ctrl+Alt+F11) y errores recorribles en el Output Log (F8). Revisión a11y.
+- **11B** — Grafos visuales sin interfaz: modelo de nodos y pines, compilador a bytecode, VM con esperas, depurador (API) y clases de grafo que heredan de actores C++. 355 pruebas.
 
 ## Archivos clave por módulo
 - Raíz: `FaroEngine.sln`, `Faro.props` (reglas comunes), `.editorconfig`. ThirdParty: `cgltf/`, `stb/`, `ThirdPartyImpl_*.c`.
@@ -35,6 +36,7 @@ Ninguna en curso. Siguiente: **11B** (ver `docs/etapas/`).
 - Audio (10): Public `{AudioEngine,AudioMixer,AudioSpatial,SoundCue,SoundData,SoundReader}.h`, Private `BinauralEffect`; Engine `Components/AudioComponent.h`, `Assets/SoundLibrary.h`; Editor `EditorAudio.cpp`,
   `Sound/{SoundCueModel,SoundEdit}` (puros, también en Tests), `Dialogs/{ModalDialog,VolumeDialog,SoundCueDialog}`; Runtime `VolumeControl`; Tests `{Audio,AudioComponent,SoundEdit}Tests.cpp`.
 - Scripting (11A): Public `{GameModule,GameModuleTemplate,GameModuleBuilder,GameModuleLoader,BuildOutput}.h`; Editor `EditorScripting.cpp`, `Scripting/GameReload` (puro, también en Tests); `tools/{exportar_simbolos.ps1,FaroExports.targets}`; Tests `ScriptingTests.cpp`.
+- Grafos (11B): Scripting/Public/Graph `{GraphTypes,Graph,GraphProgram,GraphCompiler,GraphVM,GraphDebugger,GraphClass}.h`; textos en el espacio `Grafo`; Tests `GraphTests.cpp`.
 - Editor/Private: `EditorMain.cpp` (bucle `PeekMessage` + `Tick` + `MsgWaitForMultipleObjectsEx`), `EditorContext.h`, `EditorMainWindow.h/.cpp` (`Tick`), `Layout/EditorLayout`, `Panels/EditorPanel` (virtual `Tick(dt)` → espera en ms),
   `Panels/{Viewport,Outliner,Details,ContentBrowser,OutputLog,History}Panel.cpp` (Viewport tiene su FRenderDevice), `EditorCommandSetup.cpp`, `Commands/{EditorCommands,CommandPalette}`, `Dialogs/{TextViewer,Preferences,FindActor,Transform,Color,AssetPicker}Dialog`, `Preferences/{EditorPreferences,EditorTheme}`.
   Config en `Saved/Config/{EditorLayout,EditorAccessibility}.json`. `Editor.exe --exportar-atajos <archivo.md>`.
@@ -83,6 +85,8 @@ Ninguna en curso. Siguiente: **11B** (ver `docs/etapas/`).
   editor `FModalDialog`, `Add/Remove/Copy/DescribeAudio`, `PumpAudio`. `Runtime.exe --musica </Game/X>` (con `--contenido`).
 - 11A (`Faro::Scripting`): `FARO_IMPLEMENT_GAME_MODULE`, `CreateGameModule`, `FindGameProject`, `FGameModuleBuilder`, `ParseBuildErrors`, `FGameModule`; Core `FARO_GAME_MODULE`, `FARO_DECLARE_ENGINE_LOG_CATEGORY`, `UStruct::GetIdentity`; editor `ReloadGameModule`,
   `FTransactionHistory::RecreateAround`; contexto `OnGameCodeUnloading/Reloaded`, `PlaceActorOfClass`, `ShowLogMessage`, `Get/SetPanelFocus`.
+- 11B (`Faro::Scripting`): `FGraph` (`Add…`, `CanConnect`, `Connect`, `SetPinDefault`, `DescribeNode`), `CompileGraph` (mensajes con nodo y pin), `FGraphInstance` (`RunEvent`, `Get/SetVariable`, `OnRuntimeError`), `FGraphDebugger::Get()`,
+  `UGraphClass::Compile`, `UGraphComponent`, `SpawnGraphActor[Deferred]`, `FindGraphClass`; Engine `UObject::{Match,Invoke}DynamicEvent`; `AActor` refleja `Get/SetActorLocation`, `Get/SetActorRotation` y `Destroy`.
 - Editor (privado): `FEditorLayout`, `FEditorPanel` (`Tick`), `FEditorContext` (`Announce`, `bViewportAnimationPaused`,
   `ViewportCamera(EViewportCameraAction)`, `HasViewportCamera`, `IsViewportOrthographic`, `IsViewportViewActive`, `Preferences`, `SavePreferences`, `RedrawViewport`, `DescribeViewportPerformance`),
   `FKeyChord`, `FCommandInfo`, `FCommandRegistry`, `RunCommandPalette`, `ShowTextViewer`,
@@ -121,6 +125,7 @@ Ninguna en curso. Siguiente: **11B** (ver `docs/etapas/`).
   eventos salen al final; `OnHit` una vez por contacto; el cuerpo solo existe al jugar; los componentes de un mismo actor no chocan. Personaje (09C): cápsula cinemática que barre, no cuerpo dinámico; posición = pies; suelo plano activo de serie. Ver ARQUITECTURA.md.
 - Audio (10): sonido pedido ≠ voz real (gana la prioridad); X3DAudio + retardo y filtros propios, sin HRTF; estéreo a mono si es 3D; Accesibilidad es un grupo aparte; volúmenes en su propio diálogo. Ver ARQUITECTURA.md.
 - Scripting (11A): el ejecutable exporta el motor con un `.def` generado y la DLL enlaza contra él; tipos únicos por nombre decorado; recargar = fotografiar, destruir, cambiar la DLL y rehacer, con vuelta atrás. Todo tipo reflejado del motor necesita su `FARO_IMPLEMENT_*`; quien guarde clases o propiedades fuera del nivel las suelta en `OnGameCodeUnloading`.
+- Grafos (11B): una clase de grafo no es un `UClass`: actor de la clase C++ padre + `UGraphComponent`; todo lo externo se guarda por nombre (sobrevive a la recarga); `Delay` no detiene lo que sigue; la pausa del depurador no bloquea el hilo y pone en cola los demás eventos. Ver ARQUITECTURA.md.
 
 ## Deuda técnica / pendientes
 - El registro usa `std::string` internamente. `FARO_IMPLEMENT_*` en una `.lib` no se ejecuta si nadie usa ese `.obj`. Reflexión sin GC; structs/listas no son parámetro de funciones reflejadas. Serialización sin polimorfismo. `TArray` fuera de `FMemory`; ningún exe escribe registro; `FTransform` no uniforme inexacto; nada seguro entre hilos.
@@ -136,5 +141,7 @@ Ninguna en curso. Siguiente: **11B** (ver `docs/etapas/`).
 - Personaje (09C): una plataforma móvil no lo arrastra en horizontal; con fosos hay que quitar `bUseGroundPlane`; la colisión añadida en el editor no se recrea al cargar el JSON del nivel; `test.cmd Development Transaction` aislado falla (en la suite completa pasa). Bajas a11y: medidas sin nombre de eje; `OnStandUpBlocked` no se repite.
 - Audio (10): hueco de hasta un fotograma entre pasos de un cue; delante y detrás se parecen; un sonido no se coloca solo en el nivel, se añade a un actor. Bajas a11y: ver ACCESIBILIDAD.md.
 - Scripting (11A): `Runtime.exe` no carga el módulo de juego; un solo módulo; compilar exige Visual Studio con C++; sin progreso; F8 no abre el archivo. Bajas a11y: ver ACCESIBILIDAD.md.
+- Grafos (11B): no se guardan como asset ni con el nivel; sin nodos de operaciones, de conversión de objeto ni de propiedades de otro objeto; sin structs ni listas; una clase de grafo no hereda de otra; en pausa, quien muestre el depurador debe
+  dejar de llamar a `UWorld::Tick`; sin probar la recarga en caliente con actores de grafo en el nivel; ni el Editor ni el Runtime los usan aún.
 - Pendiente (03A–11A): prueba manual con NVDA/JAWS/Narrador, FastPass, alto contraste, solo ratón y DPI mixto;
   ver el giro con animaciones activadas (en el equipo de desarrollo están reducidas); 60 FPS con Ctrl+Mayús+R en GPU real.

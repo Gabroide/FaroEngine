@@ -940,6 +940,13 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   durante una compilación F8 dice que no hay errores; con más de 100, F8 recorre los 100 primeros sin decirlo; el motivo de no poder compilar junta dos
   causas; tras recargar puede sonar el aviso de selección del viewport; si una recarga pierde actores, el World Outliner puede seguir mostrándolos.
 
+### Etapa 11B — Grafos: modelo, compilador y VM (sin interfaz)
+- Sin atajos, paneles ni anuncios nuevos: el grafo todavía no se ve ni se edita desde el editor.
+- El modelo ya está preparado para leerse sin ver el grafo: `FGraph::DescribeNode` da una frase por nodo («Llamar a Cambiar ubicación») y
+  cada pin tiene nombre legible y tipo en palabras.
+- Una conexión rechazada explica el motivo en una frase, y los errores de compilación indican el nodo y el pin, para llevar el foco hasta allí.
+- La pausa del depurador no bloquea la ventana: el lector de pantalla seguirá respondiendo durante ella.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -1040,3 +1047,4 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   los puntos parecen rayas cortas. El sonar no distingue una baliza de una pared, no mide huecos más estrechos que medio metro y no usa sonidos (etapa 10). Los contornos
   se dibujan encima de todo, también los de actores tapados por otros. Las medidas de la caja no dicen cuál es el fondo, el ancho y el alto, y
   `OnStandUpBlocked` no se repite si se vuelve a intentar. Las colisiones añadidas no se recuperan al cargar el nivel desde su JSON. No se ha probado con lectores.
+- Etapa 11B: sin interfaz. Los errores de un grafo en ejecución solo van al registro y a `OnRuntimeError`, con el número del nodo y no su nombre; nadie los anuncia aún.

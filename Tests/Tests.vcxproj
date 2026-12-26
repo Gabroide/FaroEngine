@@ -50,6 +50,7 @@
   <ItemGroup>
     <ClCompile Include="Private\EditorLayoutTests.cpp" />
     <ClCompile Include="Private\ScriptingTests.cpp" />
+    <ClCompile Include="Private\GraphTests.cpp" />
     <ClCompile Include="..\Editor\Private\Scripting\GameReload.cpp" />
     <ClCompile Include="Private\EditorCommandsTests.cpp" />
     <!-- Lógica pura del editor: se compila aquí porque el Editor es un .exe y no se puede enlazar. -->

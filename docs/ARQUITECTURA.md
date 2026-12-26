@@ -610,3 +610,19 @@ Core ← Tests (y el resto según lo que se pruebe)
   rehace; las instantáneas del historial pasan a las clases nuevas. Lo que seguía en su valor de serie toma el nuevo. Si falta una clase en uso, se vuelve
   a la DLL anterior. Quien guarde clases o propiedades fuera del nivel las suelta en `OnGameCodeUnloading`.
 - **Al arrancar se compila antes de cargar**: evita usar una DLL hecha para otra versión del motor. El módulo vive en `Game/`, con su propia solución.
+
+### Etapa 11B — Grafos: modelo, compilador y VM
+- **Tres piezas**: `FGraph` (descripción, valida al conectar) → `CompileGraph` → `FGraphProgram` (inmutable y compartido) → `FGraphInstance` (una por objeto:
+  variables y esperas). Recompilar no afecta a los actores ya creados.
+- **Valores**: `FGraphValue` añade a `FValue` una referencia débil a objeto, sin tocar la reflexión. Solo hay dos tipos numéricos, `int64` y `double`; el tipo exacto
+  y su rango los comprueba la reflexión al llamar.
+- **Nodos puros**: sin pines de ejecución (leer variable, función `const` con resultado). Se recalculan para cada nodo que los usa. Los ciclos de datos se rechazan al
+  conectar; los de ejecución son bucles legítimos y los corta un límite de instrucciones.
+- **Bytecode de registros**: un registro por pin de datos. `PushFlow`/`PopFlow` devuelven el control a Sequence y ForLoop cuando termina una cadena.
+- **Delay**: copia los valores del evento y programa un temporizador del mundo; la cadena acaba ahí y lo que sigue continúa en el acto.
+- **Nombres, no punteros**: clases, funciones y propiedades se buscan al ejecutar, porque la recarga en caliente (11A) destruye sus descripciones.
+- **Clase de grafo ≠ `UClass`**: se crea un actor de la clase C++ padre con un `UGraphComponent`. Crear tipos reflejados en ejecución complicaría guardado y recarga.
+  `GetClass()` da la clase C++ y `FindGraphClass`, la de grafo.
+- **Delegados dinámicos**: si la clase no tiene la función, preguntan a `UObject::MatchDynamicEvent`; `AActor` lo reenvía a sus componentes.
+- **Depurador**: se detiene en cada nodo de ejecución con las entradas ya calculadas. Guarda la ejecución y devuelve el control; los demás eventos esperan en cola, también
+  el grafo cuya llamada a C++ provocó la pausa.
