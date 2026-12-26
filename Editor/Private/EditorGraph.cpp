@@ -35,6 +35,7 @@ namespace Faro::Editor
         const char* const Walk = "Grafo.Recorrer";
         const char* const Move = "Grafo.Mover";
         const char* const Size = "Grafo.Tamano";
+        const char* const Debug = "Grafo.Prueba";
         const FEntry Entries[] = {
             {"Grafo.Nuevo", FARO_TEXT("Editor", "MenuGrafoNuevo", "&Nuevo grafo..."),
              FARO_TEXT("Editor", "DescGrafoNuevo", "Empieza un grafo vacío para la clase de actor que elijas."), {}, EGraphAction::New},
@@ -47,12 +48,19 @@ namespace Faro::Editor
             {"Grafo.AnadirNodo", FARO_TEXT("Editor", "MenuGrafoNodo", "&Añadir nodo..."),
              FARO_TEXT("Editor", "DescGrafoNodo", "Busca un nodo y lo añade al grafo. Desde el menú contextual, donde se ha hecho clic."), {'E', Ctrl}, // Insertar no: es la tecla de los lectores
              EGraphAction::AddNode},
+            {"Grafo.AnadirDespues", FARO_TEXT("Editor", "MenuGrafoDespues", "Añadir nodo desp&ués..."),
+             FARO_TEXT("Editor", "DescGrafoDespues",
+                       "Busca un nodo y lo pone a continuación del elegido, ya conectado. Lo que venía después sigue detrás del nuevo."),
+             {VK_RETURN, Ctrl}, EGraphAction::AddNodeAfter},
             {"Grafo.AnadirParaPin", FARO_TEXT("Editor", "MenuGrafoParaPin", "Añadir un nodo para el p&in..."),
              FARO_TEXT("Editor", "DescGrafoParaPin", "Busca solo entre los nodos que encajan con el pin elegido y lo deja conectado. Es lo mismo que soltar un cable en vacío."),
              {'J', Ctrl}, EGraphAction::AddNodeForPin},
-            {"Grafo.Conectar", FARO_TEXT("Editor", "MenuGrafoConectar", "C&onectar el pin"),
+            {"Grafo.ConectarCon", FARO_TEXT("Editor", "MenuGrafoConectarCon", "C&onectar el pin con otro..."),
+             FARO_TEXT("Editor", "DescGrafoConectarCon", "Enseña en una lista los pines del grafo que encajan con el elegido y lo conecta con el que elijas."),
+             {VK_RETURN, Ctrl | Shift}, EGraphAction::ConnectTo},
+            {"Grafo.Conectar", FARO_TEXT("Editor", "MenuGrafoConectar", "Empezar un cable en el pin"),
              FARO_TEXT("Editor", "DescGrafoConectar", "Empieza un cable desde el pin elegido. Se termina en otro pin con un clic o con Intro, y Esc lo cancela."),
-             {VK_RETURN, Ctrl}, EGraphAction::Connect},
+             {}, EGraphAction::Connect},
             {"Grafo.Desconectar", FARO_TEXT("Editor", "MenuGrafoDesconectar", "&Desconectar"),
              FARO_TEXT("Editor", "DescGrafoDesconectar", "Quita el cable elegido o todos los del pin elegido."), {VK_DELETE, Shift}, EGraphAction::Disconnect},
             {"Grafo.EditarValor", FARO_TEXT("Editor", "MenuGrafoValor", "Cambiar el &valor o el texto..."),
@@ -96,6 +104,30 @@ namespace Faro::Editor
             {"Grafo.Activar", FARO_TEXT("Editor", "MenuGrafoActivar", "A&ctuar sobre el pin"),
              FARO_TEXT("Editor", "DescGrafoActivar", "Cambia su valor o, si no tiene, empieza un cable. Con un cable a medias, lo termina en ese pin."), {VK_RETURN, 0},
              EGraphAction::Activate, true, Walk},
+
+            {"Grafo.IrAlConectado", FARO_TEXT("Editor", "MenuGrafoIr", "Ir al otro e&xtremo del cable"),
+             FARO_TEXT("Editor", "DescGrafoIr", "Va al pin conectado con el elegido. Si hay varios, deja elegir."), {'G', Ctrl}, EGraphAction::GoToConnected, false, Walk},
+            {"Grafo.CambiarVista", FARO_TEXT("Editor", "MenuGrafoCambiarVista", "Ca&mbiar entre el árbol y el lienzo"),
+             FARO_TEXT("Editor", "DescGrafoCambiarVista", "Lleva el foco del árbol del grafo al lienzo, o al revés. Lo elegido es lo mismo en los dos."), {'T', Ctrl},
+             EGraphAction::SwitchView, false, Walk},
+
+            {"Grafo.Probar", FARO_TEXT("Editor", "MenuGrafoProbar", "&Probar o continuar"),
+             FARO_TEXT("Editor", "DescGrafoProbar", "Empieza a probar el grafo con un actor aparte, sin tocar el nivel. En pausa, continúa."), {VK_F5, 0}, EGraphAction::TestRun,
+             false, Debug},
+            {"Grafo.LanzarEvento", FARO_TEXT("Editor", "MenuGrafoLanzar", "&Lanzar un evento..."),
+             FARO_TEXT("Editor", "DescGrafoLanzar", "Elige un evento del grafo y lo ejecuta en la prueba. Si no estaba en marcha, la empieza."), {VK_F5, Ctrl},
+             EGraphAction::TestLaunch, false, Debug},
+            {"Grafo.Paso", FARO_TEXT("Editor", "MenuGrafoPaso", "&Dar un paso"),
+             FARO_TEXT("Editor", "DescGrafoPaso", "En pausa, ejecuta el nodo actual y se detiene en el siguiente. Fuera de una pausa, F10 abre la barra de menús, como en "
+                                                  "todo Windows."),
+             {VK_F10, 0}, EGraphAction::TestStep, false, Debug},
+            {"Grafo.Detener", FARO_TEXT("Editor", "MenuGrafoDetener", "D&etener la prueba"),
+             FARO_TEXT("Editor", "DescGrafoDetener", "Termina la prueba. Los puntos de ruptura se conservan."), {VK_F5, Shift}, EGraphAction::TestStop, false, Debug},
+            {"Grafo.PuntoDeRuptura", FARO_TEXT("Editor", "MenuGrafoRuptura", "Poner o quitar un punto de &ruptura"),
+             FARO_TEXT("Editor", "DescGrafoRuptura", "La prueba se detendrá justo antes de ejecutar el nodo elegido. Si ya lo tenía, lo quita."), {VK_F9, 0},
+             EGraphAction::ToggleBreakpoint, false, Debug},
+            {"Grafo.QuitarRupturas", FARO_TEXT("Editor", "MenuGrafoQuitarRupturas", "&Quitar todos los puntos de ruptura"),
+             FARO_TEXT("Editor", "DescGrafoQuitarRupturas", "Quita los de todo el grafo."), {}, EGraphAction::ClearBreakpoints, false, Debug},
 
             {"Grafo.MoverIzquierda", FARO_TEXT("Editor", "MenuGrafoMovIzq", "A la &izquierda"),
              FARO_TEXT("Editor", "DescGrafoMover", "Mueve lo elegido un paso de la rejilla."), {VK_LEFT, Ctrl}, EGraphAction::MoveLeft, false, Move},
@@ -141,8 +173,9 @@ namespace Faro::Editor
         Commands.AddMenu("Grafo", FARO_TEXT("Editor", "MenuGrafo", "Gra&fo"));
         Commands.AddSubmenu(FName(FCommandRegistry::RootMenu), "Grafo");
         const std::pair<const char*, FText> Submenus[] = {{Walk, FARO_TEXT("Editor", "MenuGrafoRecorrer", "&Recorrer")},
+                                                          {Debug, FARO_TEXT("Editor", "MenuGrafoPrueba", "Probar &y depurar")},
                                                           {Move, FARO_TEXT("Editor", "MenuGrafoMover", "&Mover lo elegido")},
-                                                          {Size, FARO_TEXT("Editor", "MenuGrafoTamano", "Aj&ustar el tamaño del comentario")},
+                                                          {Size, FARO_TEXT("Editor", "MenuGrafoTamano", "A&justar el tamaño del comentario")},
                                                           {View, FARO_TEXT("Editor", "MenuGrafoVista", "Vis&ta")}};
         for (const auto& [Id, Label] : Submenus)
         {
@@ -178,8 +211,12 @@ namespace Faro::Editor
                                    }
                                },
                                .CanExecute = [this, Action] { return Context.CanGraphAction && Context.CanGraphAction(Action); },
-                               .DisabledText = FARO_TEXT("Editor", "GrafoOrdenNo",
-                                                         "Ahora no se puede: abre antes un grafo o elige en él un nodo, un pin o un cable que lo permita.")});
+                               .DisabledText = Entry.Menu == Debug
+                                                   ? FARO_TEXT("Editor", "GrafoPruebaNo",
+                                                               "Ahora no se puede. Hace falta un grafo abierto; para dar un paso, que la prueba esté en pausa, y para un punto "
+                                                               "de ruptura, un nodo elegido.")
+                                                   : FARO_TEXT("Editor", "GrafoOrdenNo",
+                                                               "Ahora no se puede: abre antes un grafo o elige en él un nodo, un pin o un cable que lo permita.")});
             Commands.AddMenuCommand(Entry.Menu, Entry.Id);
         }
         Commands.AddMenuSeparator("Grafo");
@@ -194,13 +231,13 @@ namespace Faro::Editor
     {
         // Menú contextual del panel: lo mismo, con lo que más se usa sobre un nodo o un pin delante.
         Commands.AddMenu("Graph", FText());
-        for (const char* Id : {"Grafo.AnadirNodo", "Grafo.AnadirParaPin", "Grafo.Conectar", "Grafo.Desconectar", "Grafo.EditarValor", "Grafo.Eliminar", "",
+        for (const char* Id : {"Grafo.AnadirNodo", "Grafo.AnadirDespues", "Grafo.AnadirParaPin", "Grafo.ConectarCon", "Grafo.Conectar", "Grafo.IrAlConectado", "Grafo.Desconectar", "Grafo.EditarValor", "Grafo.Eliminar", "",
                                "Grafo.Comentario", "Grafo.VariableNueva", "Grafo.QuitarVariable", "", "Editar.Deshacer", "Editar.Rehacer",
                                "Grafo.SeleccionarTodo", "Grafo.Describir", "", "Grafo.Comprobar", "Grafo.Guardar", "Grafo.Nuevo", ""})
         {
             *Id == '\0' ? Commands.AddMenuSeparator("Graph") : Commands.AddMenuCommand("Graph", Id);
         }
-        for (const char* Id : {"Grafo.Recorrer", "Grafo.Mover", "Grafo.Tamano", "Grafo.Vista"})
+        for (const char* Id : {"Grafo.Prueba", "Grafo.Recorrer", "Grafo.Mover", "Grafo.Tamano", "Grafo.Vista"})
         {
             Commands.AddSubmenu("Graph", Id);
         }

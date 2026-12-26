@@ -195,6 +195,17 @@ namespace Faro::Editor
         Save,
         Compile,
         AddNode,
+        AddNodeAfter, // a continuación del elegido, en el camino de la ejecución
+        ConnectTo,    // elegir en una lista el pin con el que conectar el actual
+        GoToConnected,
+        SwitchView, // del árbol al lienzo y al revés
+        // Prueba con depurador (11D). TestRun empieza o, en pausa, continúa.
+        ToggleBreakpoint,
+        ClearBreakpoints,
+        TestRun,
+        TestLaunch,
+        TestStep,
+        TestStop,
         AddNodeForPin, // solo los que se pueden conectar al pin elegido; queda conectado
         Connect,
         Disconnect,

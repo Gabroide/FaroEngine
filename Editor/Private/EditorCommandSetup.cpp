@@ -1442,8 +1442,13 @@ namespace Faro::Editor
             const bool bMigrate = Settings.Version < FShortcutSettings().Version;
             if (bMigrate)
             {
-                std::erase_if(Settings.Bindings, [](const FShortcutBinding& Binding)
-                              { return Binding.Command == FString("Ayuda.Atajos") && Binding.Chord == FString("F1"); });
+                // Igual en la versión 2 con "Grafo.Conectar = Ctrl+Enter" (etapa 11D).
+                std::erase_if(Settings.Bindings,
+                              [&Settings](const FShortcutBinding& Binding)
+                              {
+                                  return (Settings.Version < 2 && Binding.Command == FString("Ayuda.Atajos") && Binding.Chord == FString("F1")) ||
+                                         (Binding.Command == FString("Grafo.Conectar") && Binding.Chord == FString("Ctrl+Enter"));
+                              });
             }
             const FShortcutReport Report = Commands.ApplySettings(Settings);
             // Si el archivo traía conflictos o entradas inválidas no se reescribe: se perderían

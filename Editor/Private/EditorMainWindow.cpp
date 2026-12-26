@@ -1156,6 +1156,14 @@ namespace Faro::Editor
                 Chord.Modifiers = static_cast<uint8>((bControl ? FKeyChord::Control : 0) | (bShift ? FKeyChord::Shift : 0) |
                                                      (GetKeyState(VK_MENU) < 0 ? FKeyChord::Alt : 0));
                 const int32 Index = Commands.FindByChord(Chord, GetActiveContext(), OwnsTextUndo(Message.hwnd));
+                // Una tecla de Windows prestada (F10 da un paso en la prueba de un grafo, 11D) solo se toma si la
+                // orden se puede usar: si no, sigue abriendo la barra de menús. Mantenida no hace ninguna de las
+                // dos cosas, o el último paso acabaría en el menú.
+                const bool bBorrowed = Index != INDEX_NONE && IsReservedChord(Chord) && !Commands.Get(Index).bNativeChord && Chord.Key == VK_F10;
+                if (bBorrowed && !Commands.IsEnabled(Index))
+                {
+                    return bRepeat;
+                }
                 if (Index != INDEX_NONE && !ShouldLeaveKeyToControl(Chord, Message.hwnd))
                 {
                     // Mantener la tecla solo repite las órdenes que lo admiten (F6, tamaño);

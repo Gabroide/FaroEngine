@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Graph/GraphTree.h"
 #include "Reflection/Registry.h"
 #include "Reflection/Struct.h"
 
@@ -25,7 +26,7 @@ namespace Faro::Editor
         constexpr float HitRadius = 12.0f;
         constexpr float WireHitDistance = 7.0f;
         constexpr float DragThreshold = 4.0f;
-        constexpr float RevealMargin = 24.0f;
+        constexpr float RevealMargin = 48.0f; // con sitio para la flecha que señala el nodo en pausa
 
         float Snap(float Value) { return std::round(Value / FGraphCanvas::GridStep) * FGraphCanvas::GridStep; }
 
@@ -56,16 +57,16 @@ namespace Faro::Editor
         {
             return {std::min(A.X, B.X), std::min(A.Y, B.Y), std::abs(A.X - B.X), std::abs(A.Y - B.Y)};
         }
+    }
 
-        FString DescribeValue(const FGraphValue& Value)
+    FString DescribeGraphValue(const FGraphValue& Value)
+    {
+        if (Value.GetType() == EGraphType::Bool)
         {
-            if (Value.GetType() == EGraphType::Bool)
-            {
-                return (Value.AsBool() ? FARO_TEXT("Grafo", "Valor.Si", "Sí") : FARO_TEXT("Grafo", "Valor.No", "No")).ToString();
-            }
-            const FString Text = Value.ToString();
-            return Text.IsEmpty() ? FARO_TEXT("Grafo", "Valor.Vacio", "vacío").ToString() : Text;
+            return (Value.AsBool() ? FARO_TEXT("Grafo", "Valor.Si", "Sí") : FARO_TEXT("Grafo", "Valor.No", "No")).ToString();
         }
+        const FString Text = Value.ToString();
+        return Text.IsEmpty() ? FARO_TEXT("Grafo", "Valor.Vacio", "vacío").ToString() : Text;
     }
 
     FGraphCanvas::FGraphCanvas()
@@ -165,6 +166,37 @@ namespace Faro::Editor
                                          }
                                      }
                                      return true;
+                                 });
+        if (!bAdded)
+        {
+            return 0;
+        }
+        SelectNode(NewNode);
+        return NewNode;
+    }
+
+    int32 FGraphCanvas::InsertNode(const FGraphCatalogEntry& Entry, const FVector2& Position, const FGraphPinEnd& From, FString* OutError)
+    {
+        const FGraphPinRef Start = From.Pin; // copia: puede ser el pin actual
+        int32 NewNode = 0;
+        const bool bAdded = Edit(FormatText(FARO_TEXT("Grafo", "Paso.Anadir", "Añadir {}"), Entry.Name),
+                                 [&]
+                                 {
+                                     NewNode = CreateGraphNode(Document.Graph, Entry, OutError);
+                                     FName Input;
+                                     if (NewNode == 0 || !FindCompatiblePin(Document.Graph, {Start, true}, NewNode, Input))
+                                     {
+                                         return false;
+                                     }
+                                     Document.Positions[NewNode] = {Snap(Position.X), Snap(Position.Y)};
+                                     const FGraphConnection* const Old = Document.Graph.FindConnectionFrom(Start);
+                                     const std::optional<FGraphPinRef> Next = Old != nullptr ? std::optional(Old->To) : std::nullopt;
+                                     if (!Document.Graph.Connect(Start, {NewNode, Input}, OutError)) // sustituye al cable que había
+                                     {
+                                         return false;
+                                     }
+                                     const std::optional<FGraphPinEnd> Output = FindContinuationPin(Document.Graph, NewNode, std::nullopt);
+                                     return !Next || !Output || Document.Graph.Connect(Output->Pin, *Next, OutError);
                                  });
         if (!bAdded)
         {
@@ -662,7 +694,7 @@ namespace Faro::Editor
     void FGraphCanvas::Reveal(const FGraphRect& Rect)
     {
         const FVector2 Visible = ViewSize / GetScale();
-        const float Margin = RevealMargin / GetScale();
+        const float Margin = RevealMargin; // en unidades del lienzo: crece con la letra, como la flecha
         const auto Adjust = [Margin](float& Start, float Size, float Low, float High)
         {
             if (High + Margin > Start + Size)
@@ -754,7 +786,7 @@ namespace Faro::Editor
                     Item.bEditable = Pin.Type.Kind != EGraphType::Object;
                     if (Item.bEditable)
                     {
-                        Item.Value = DescribeValue(Pin.Default);
+                        Item.Value = DescribeGraphValue(Pin.Default);
                     }
                     else if (Node.Kind == EGraphNodeKind::CallFunction && Pin.Name == FName("Target") &&
                              CanAssign(FGraphType::Object(Graph.GetParentClassName()), Pin.Type))

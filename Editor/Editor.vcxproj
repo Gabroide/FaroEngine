@@ -98,6 +98,8 @@
     <ClCompile Include="Private\Panels\GraphPanel.cpp" />
     <ClCompile Include="Private\Graph\GraphCanvas.cpp" />
     <ClCompile Include="Private\Graph\GraphCatalog.cpp" />
+    <ClCompile Include="Private\Graph\GraphTree.cpp" />
+    <ClCompile Include="Private\Graph\GraphSession.cpp" />
     <ClCompile Include="Private\Dialogs\GraphDialogs.cpp" />
     <ClCompile Include="Private\EditorGraph.cpp" />
     <ClCompile Include="Private\Panels\HistoryPanel.cpp" />
@@ -128,6 +130,8 @@
     <ClInclude Include="Private\Scripting\GameReload.h" />
     <ClInclude Include="Private\Graph\GraphCanvas.h" />
     <ClInclude Include="Private\Graph\GraphCatalog.h" />
+    <ClInclude Include="Private\Graph\GraphTree.h" />
+    <ClInclude Include="Private\Graph\GraphSession.h" />
     <ClInclude Include="Private\Dialogs\GraphDialogs.h" />
     <ClInclude Include="Private\EditorContext.h" />
     <ClInclude Include="Private\EditorMainWindow.h" />

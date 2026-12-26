@@ -46,6 +46,9 @@ namespace Faro::Editor
         }
     };
 
+    // «Sí», «90», «vacío»: como se enseña y se lee.
+    [[nodiscard]] FString DescribeGraphValue(const Scripting::FGraphValue& Value);
+
     struct FGraphPinLayout
     {
         FGraphPinEnd End;
@@ -148,6 +151,9 @@ namespace Faro::Editor
         // --- Cambios (cada uno, un paso para deshacer) ----------------------------------------------
         // Con From, además lo conecta. Devuelve el Id, o 0.
         int32 AddNode(const FGraphCatalogEntry& Entry, const FVector2& Position, const FGraphPinEnd* From = nullptr, FString* OutError = nullptr);
+        // Lo pone en el camino, a continuación de una salida de ejecución: lo que venía después sigue ahora al
+        // nodo nuevo. Devuelve su Id, o 0.
+        int32 InsertNode(const FGraphCatalogEntry& Entry, const FVector2& Position, const FGraphPinEnd& From, FString* OutError = nullptr);
         bool Connect(const FGraphPinEnd& A, const FGraphPinEnd& B, FString* OutError = nullptr);
         // Quita el cable elegido o, si no hay, todos los del pin actual. Devuelve cuántos.
         int32 Disconnect();

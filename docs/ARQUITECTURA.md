@@ -198,7 +198,7 @@ Core ← Tests (y el resto según lo que se pruebe)
   como descripción UIA (no se lee en cada foco); `SetAccessibleHelpText` también lo registra. F1 sube por los
   padres del foco y añade panel y atajos vigentes.
 - **Lista de atajos generada**: `FCommandRegistry::DescribeShortcuts(PlainText | Markdown)`; el editor la
-  exporta con `--exportar-atajos <archivo>` para `docs/ACCESIBILIDAD.md`. `FShortcutSettings::Version` = 2 con
+  exporta con `--exportar-atajos <archivo>` para `docs/ACCESIBILIDAD.md`. `FShortcutSettings::Version` = 3 con
   migración en `LoadShortcuts`.
 
 ### Etapa 04A — Renderer I: dispositivo, swap chain y shaders
@@ -639,3 +639,11 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Escala**: el lienzo mide en unidades con letra de 12; texto, DPI y zoom son un solo factor. Direct2D dibuja a 96 PPP, una unidad por píxel.
 - **Asset** (`EAssetType::Graph`, `Scripting/Graph/GraphAsset`): grafo, posiciones y comentarios. Los nodos se guardan con sus pines: si falta una función de C++, el nodo sigue
   ahí y Comprobar lo señala. Los datos dañados se rechazan enteros.
+
+### Etapa 11D — Grafos: árbol y depurador
+- **Árbol puro**: `BuildGraphTree` (`Editor/Private/Graph/GraphTree`, también en Tests) convierte el `FGraphCanvas` en filas con nivel, texto y a qué se refieren
+  (`FGraphTreeRef`). El panel solo las pasa a un TreeView: si la forma no cambia, retoca los textos; si cambia, lo rehace conservando lo desplegado y la fila actual.
+- **Una selección**: la del modelo. El árbol la sigue en `SyncTree` (desde `Refresh`) y la cambia con `ApplyTreeRow`; por eso las órdenes no saben desde dónde se piden.
+- **Prueba** (`FGraphSession`): un mundo temporal propio con el actor del grafo y un visitante, que avanza en `Tick` del panel. En pausa deja de avanzar; editar el grafo o
+  recargar el código la termina. No toca el nivel ni su historial. El Play In Editor (14B) no la usa.
+- **F10**: es de Windows (barra de menús). `PreTranslateMessage` solo la toma cuando la orden se puede usar, es decir, en pausa.

@@ -28,7 +28,11 @@ lector de pantalla y limitaciones conocidas.
 | Flechas izquierda y derecha / arriba y abajo / Intro | Nodo o comentario anterior y siguiente / pin anterior y siguiente / cambiar el valor, empezar o terminar un cable (Grafo > Recorrer) | Editor, lienzo del grafo |
 | Mayús+izquierda y derecha / Ctrl+Espacio | Ir al anterior o siguiente sin elegirlo / añadirlo a la selección o quitarlo (Grafo > Recorrer) | Editor, lienzo del grafo |
 | Alt+flechas | Ensanchar, estrechar, alargar o acortar el comentario elegido (Grafo > Ajustar el tamaño del comentario) | Editor, panel Grafo |
-| Ctrl+Intro / Mayús+Supr / Supr / F2 | Conectar el pin / desconectar / eliminar / cambiar el valor o el texto (Grafo) | Editor, panel Grafo |
+| Ctrl+Intro / Ctrl+Mayús+Intro | Añadir un nodo después del elegido / conectar el pin eligiendo otro en una lista (Grafo) | Editor, panel Grafo |
+| Mayús+Supr / Supr / F2 | Desconectar / eliminar / cambiar el valor o el texto (Grafo) | Editor, panel Grafo |
+| Ctrl+T / Ctrl+G | Cambiar entre el árbol y el lienzo / ir al otro extremo del cable (Grafo > Recorrer) | Editor, panel Grafo |
+| F5 / Ctrl+F5 / Mayús+F5 | Probar el grafo o continuar / lanzar un evento / detener la prueba (Grafo > Probar y depurar) | Editor, panel Grafo |
+| F9 / F10 | Poner o quitar un punto de ruptura / dar un paso (Grafo > Probar y depurar). Sin una pausa, F10 abre la barra de menús | Editor, panel Grafo |
 | Ctrl+flechas / Ctrl+Mayús+flechas / Ctrl+Inicio, Más, Menos y 0 | Mover lo elegido / desplazar la vista / encuadrar, acercar, alejar y tamaño normal (Grafo) | Editor, panel Grafo |
 | F7 / Ctrl+K / Ctrl+Mayús+V / Ctrl+I | Comprobar el grafo / comentario / variable nueva / describir lo elegido (Grafo) | Editor, panel Grafo |
 | Mayús+F10 / tecla Aplicación / clic derecho | Menú contextual del panel o pestaña (mover, ocultar, tamaño, paleta) | Editor, sobre una pestaña o un panel |
@@ -521,8 +525,10 @@ lector de pantalla y limitaciones conocidas.
 | Guardar el grafo | sin atajo | Guarda el grafo abierto como recurso. En su panel, también con Ctrl+S. |
 | Comprobar | F7 | Comprueba que el grafo se puede ejecutar y enseña los problemas en una lista. |
 | Añadir nodo | Ctrl+E | Busca un nodo y lo añade al grafo. Desde el menú contextual, donde se ha hecho clic. |
+| Añadir nodo después | Ctrl+Intro | Busca un nodo y lo pone a continuación del elegido, ya conectado. Lo que venía después sigue detrás del nuevo. |
 | Añadir un nodo para el pin | Ctrl+J | Busca solo entre los nodos que encajan con el pin elegido y lo deja conectado. Es lo mismo que soltar un cable en vacío. |
-| Conectar el pin | Ctrl+Intro | Empieza un cable desde el pin elegido. Se termina en otro pin con un clic o con Intro, y Esc lo cancela. |
+| Conectar el pin con otro | Ctrl+Mayús+Intro | Enseña en una lista los pines del grafo que encajan con el elegido y lo conecta con el que elijas. |
+| Empezar un cable en el pin | sin atajo | Empieza un cable desde el pin elegido. Se termina en otro pin con un clic o con Intro, y Esc lo cancela. |
 | Desconectar | Mayús+Supr | Quita el cable elegido o todos los del pin elegido. |
 | Cambiar el valor o el texto | F2 | Cambia el valor del pin elegido o el texto del comentario elegido. |
 | Eliminar | Supr | Elimina los nodos, los comentarios o el cable elegidos. |
@@ -539,6 +545,14 @@ lector de pantalla y limitaciones conocidas.
 | Recorrer: Pin siguiente | Flecha abajo (lo resuelve Windows) | Elige el pin siguiente del nodo: primero las entradas y luego las salidas. |
 | Recorrer: Pin anterior | Flecha arriba (lo resuelve Windows) | Elige el pin anterior del nodo. |
 | Recorrer: Actuar sobre el pin | Intro (lo resuelve Windows) | Cambia su valor o, si no tiene, empieza un cable. Con un cable a medias, lo termina en ese pin. |
+| Recorrer: Ir al otro extremo del cable | Ctrl+G | Va al pin conectado con el elegido. Si hay varios, deja elegir. |
+| Recorrer: Cambiar entre el árbol y el lienzo | Ctrl+T | Lleva el foco del árbol del grafo al lienzo, o al revés. Lo elegido es lo mismo en los dos. |
+| Probar y depurar: Probar o continuar | F5 | Empieza a probar el grafo con un actor aparte, sin tocar el nivel. En pausa, continúa. |
+| Probar y depurar: Lanzar un evento | Ctrl+F5 | Elige un evento del grafo y lo ejecuta en la prueba. Si no estaba en marcha, la empieza. |
+| Probar y depurar: Dar un paso | F10 | En pausa, ejecuta el nodo actual y se detiene en el siguiente. Fuera de una pausa, F10 abre la barra de menús, como en todo Windows. |
+| Probar y depurar: Detener la prueba | Mayús+F5 | Termina la prueba. Los puntos de ruptura se conservan. |
+| Probar y depurar: Poner o quitar un punto de ruptura | F9 | La prueba se detendrá justo antes de ejecutar el nodo elegido. Si ya lo tenía, lo quita. |
+| Probar y depurar: Quitar todos los puntos de ruptura | sin atajo | Quita los de todo el grafo. |
 | Mover lo elegido: A la izquierda | Ctrl+Flecha izquierda | Mueve lo elegido un paso de la rejilla. |
 | Mover lo elegido: A la derecha | Ctrl+Flecha derecha | Mueve lo elegido un paso de la rejilla. |
 | Mover lo elegido: Hacia arriba | Ctrl+Flecha arriba | Mueve lo elegido un paso de la rejilla. |
@@ -1017,6 +1031,18 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - Colores del tema (alto contraste incluido), letra y tamaño del editor (el lienzo entero crece con ellos), foco de al menos 3 píxeles y sin animaciones.
 - Cambios sin guardar: el estado lo dice con palabras, y se pregunta antes de abrir otro grafo o cerrar el editor.
 
+### Etapa 11D — Grafos: árbol y depurador
+- **Árbol del grafo**: junto al lienzo, un TreeView nativo con el mismo grafo contado en orden. Cada evento es una raíz y debajo van los nodos que ejecuta, uno tras otro;
+  los pines son hijos del nodo y, donde el camino se divide, cada salida lleva debajo lo suyo. Un nodo al que se llega por dos caminos está una vez, y la otra fila
+  «va a» él. Lo que no cuelga de ningún evento y los comentarios tienen su grupo al final. Ctrl+T cambia entre árbol y lienzo.
+- **Una sola selección**: elegir en el árbol elige y enseña en el lienzo, y al revés. Todas las órdenes valen en los dos, y tras un diálogo el foco vuelve al que se usaba.
+- **Sin ver la pantalla**: Ctrl+Intro añade el nodo siguiente ya conectado; Ctrl+Mayús+Intro enseña solo los pines que encajan y dice qué conexión se sustituiría; Ctrl+G
+  va al otro extremo. Tras leer la fila se dice de dónde llega la ejecución y qué pines están sin conectar, con su valor; al recorrer deprisa solo suena la última. Ctrl+I lo dice todo.
+- **Solo con ratón**: clic elige, doble clic hace lo que Intro y el botón derecho abre el menú sobre la fila pulsada. La prueba tiene sus botones.
+- **Prueba y depurador**: F5 prueba el grafo con un actor aparte, sin tocar el nivel. Al detenerse se anuncia el nodo y los valores que va a usar, y queda elegido; al terminar un
+  evento se dice qué ha cambiado. La lista «Variables de la prueba» lo enseña todo. Cambiar el grafo detiene la prueba y lo dice.
+- **Nunca solo color**: un punto de ruptura es un disco en la esquina del nodo; la pausa, una flecha que lo señala. En el árbol y en UIA van con palabras.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -1118,10 +1144,13 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   se dibujan encima de todo, también los de actores tapados por otros. Las medidas de la caja no dicen cuál es el fondo, el ancho y el alto, y
   `OnStandUpBlocked` no se repite si se vuelve a intentar. Las colisiones añadidas no se recuperan al cargar el nivel desde su JSON. No se ha probado con lectores.
 - Etapa 11B: sin interfaz. Los errores de un grafo en ejecución solo van al registro y a `OnRuntimeError`, con el número del nodo y no su nombre; nadie los anuncia aún.
-- Etapa 11C: los pines no son elementos UIA propios: se leen en la ayuda del nodo o con arriba y abajo; la vista de árbol llega en la 11D. Lo que hay bajo el ratón solo
+- Etapa 11C: los pines no son elementos UIA propios: se leen en la ayuda del nodo o con arriba y abajo; en el árbol (11D) sí tienen fila propia. Lo que hay bajo el ratón solo
   se escribe en la barra de estado. Con zoom por debajo del 100 % la letra es menor que la elegida (Ctrl+0 la devuelve). No se puede
   copiar ni duplicar nodos, cambiar el nombre de una variable ni darle valor inicial. Si Windows se apaga, no se pregunta por los cambios
   sin guardar. Varias letras de acceso del menú contextual se repiten. Los botones de subir y bajar de un vector se
   llaman los tres igual y son bajos (unos 13 píxeles). Al 25 % de zoom, los cables de ejecución y de datos casi no se distinguen por el grosor. El marco del pin no sigue el grosor de
   foco de Preferencias. Un lector que guarde la ayuda de un nodo no recibe aviso si cambia sin moverse el foco. Clic derecho cancela un cable sin decirlo. Con un cable a medias,
   el atajo de una orden no disponible da un motivo genérico. Supr en la lista de problemas elimina el nodo elegido (se puede deshacer). No se ha probado con lectores.
+- Etapa 11D: los puntos de ruptura no se guardan con el grafo. Al lanzar un evento no se eligen sus datos: el otro actor es un visitante de prueba. Las variables solo se
+  actualizan al detenerse o al terminar un evento, y no se pueden cambiar. En un panel estrecho, las filas largas del árbol se cortan; la barra de estado enseña entera la elegida.
+  En el menú contextual se repiten dos letras: D (Desconectar, Deshacer) y R (Rehacer, Recorrer). No se ha probado con lectores.

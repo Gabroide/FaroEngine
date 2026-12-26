@@ -8,6 +8,9 @@
 //    de exclamación. Los colores son los del tema, así que el alto contraste vale sin hacer nada más.
 //  - Cada nodo y cada comentario es un hijo UIA (FAccessibleScene) con sus pines en la ayuda. Con el teclado:
 //    izquierda y derecha recorren nodos, arriba y abajo sus pines, Intro actúa sobre el pin.
+//  - Al lado del lienzo está el mismo grafo como árbol (11D, FGraphTree): un TreeView nativo con la misma
+//    selección. Las órdenes valen igual desde los dos, y el foco vuelve al que se estuviera usando.
+//  - La prueba con depurador (11D, FGraphSession) avanza en Tick y cuenta lo ocurrido con ReportTest.
 //  - Un clic en un pin engancha el cable al ratón: conectar nunca exige arrastrar.
 #include <windows.h>
 
@@ -33,6 +36,8 @@
 #include "GameFramework/Actor.h"
 #include "Graph/GraphCanvas.h"
 #include "Graph/GraphCompiler.h"
+#include "Graph/GraphSession.h"
+#include "Graph/GraphTree.h"
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorTheme.h"
 #include "Reflection/Registry.h"
@@ -50,9 +55,12 @@ namespace Faro::Editor
         constexpr wchar_t CanvasClassName[] = L"FaroEditorGraphCanvas";
         constexpr int IdCanvas = 600;
         constexpr int IdMessages = 601;
+        constexpr int IdTree = 602;
+        constexpr int IdWatch = 603;
         constexpr int FirstButtonId = 610;
         constexpr float ZoomFactor = 1.2f;
         constexpr float PanStepDip = 60.0f;
+        constexpr double FlowDelaySeconds = 0.35; // el lector dice antes la fila, y al recorrer deprisa no se acumula nada
 
         LRESULT CALLBACK CanvasWindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam);
 
@@ -171,7 +179,7 @@ namespace Faro::Editor
             }
 
             // Falso si Direct2D no está disponible.
-            bool Draw(HWND Window, const FGraphCanvas& Canvas, const std::set<int32>& Faulty, const FString& EmptyText)
+            bool Draw(HWND Window, const FGraphCanvas& Canvas, const FGraphMarks& Marks, const FString& EmptyText)
             {
                 RECT Client = {};
                 GetClientRect(Window, &Client);
@@ -187,7 +195,7 @@ namespace Faro::Editor
                 {
                     const FVector2 Offset = Canvas.ToScreen({0, 0});
                     Target->SetTransform(D2D1::Matrix3x2F::Scale(Canvas.GetScale(), Canvas.GetScale()) * D2D1::Matrix3x2F::Translation(Offset.X, Offset.Y));
-                    DrawContent(Canvas, Faulty, GetFocus() == Window);
+                    DrawContent(Canvas, Marks, GetFocus() == Window);
                 }
                 else
                 {
@@ -339,7 +347,7 @@ namespace Faro::Editor
                 }
             }
 
-            void DrawContent(const FGraphCanvas& Canvas, const std::set<int32>& Faulty, bool bFocused)
+            void DrawContent(const FGraphCanvas& Canvas, const FGraphMarks& Marks, bool bFocused)
             {
                 const float Thin = Thickness(Canvas, 1.5f);
                 const float Selected = std::max(4.0f, 3.0f / Canvas.GetScale());
@@ -373,7 +381,8 @@ namespace Faro::Editor
                 const FGraphPinEnd* const Pending = Canvas.GetPendingWire();
                 for (const FGraphNodeLayout& Node : Canvas.GetLayout())
                 {
-                    DrawNode(Canvas, Node, Faulty.contains(Node.Id), Pending, Thin, Selected);
+                    DrawNode(Canvas, Node, Marks.Faulty.contains(Node.Id), Pending, Thin, Selected);
+                    DrawDebugMarks(Node.Rect, Marks.Breakpoints.contains(Node.Id), Marks.Paused == Node.Id, Thin);
                 }
                 // El cursor del teclado sobre algo sin elegir: marco discontinuo, separado del borde.
                 if (const std::optional<FGraphItem>& Cursor = Canvas.GetCursor(); bFocused && Cursor && !Canvas.IsSelected(*Cursor))
@@ -394,6 +403,27 @@ namespace Faro::Editor
                 if (const std::optional<FGraphRect> Marquee = Canvas.GetMarquee())
                 {
                     Stroke(*Marquee, EThemeColor::Highlight, Thickness(Canvas, 2.0f), true);
+                }
+            }
+
+            // Fuera del nodo, para no tapar nada: un disco en la esquina es un punto de ruptura; una flecha gruesa que
+            // lo señala, dónde está detenida la prueba.
+            void DrawDebugMarks(const FGraphRect& Rect, bool bBreakpoint, bool bPaused, float Thin)
+            {
+                if (bBreakpoint)
+                {
+                    const D2D1_POINT_2F Corner{Rect.X, Rect.Y};
+                    Target->FillEllipse({Corner, 9.0f, 9.0f}, Use(EThemeColor::Window));
+                    Target->DrawEllipse({Corner, 9.0f, 9.0f}, Use(EThemeColor::WindowText), Thin);
+                    Target->FillEllipse({Corner, 6.0f, 6.0f}, Use(EThemeColor::WindowText));
+                }
+                if (bPaused)
+                {
+                    const float Tip = Rect.X - 12.0f;
+                    const float Y = Rect.Y + FGraphCanvas::HeaderHeight * 0.5f;
+                    DrawPolygon({{Tip, Y}, {Tip - 14.0f, Y - 12.0f}, {Tip - 14.0f, Y - 5.0f}, {Tip - 32.0f, Y - 5.0f}, {Tip - 32.0f, Y + 5.0f}, {Tip - 14.0f, Y + 5.0f},
+                                 {Tip - 14.0f, Y + 12.0f}},
+                                true, Thin);
                 }
             }
 
@@ -468,6 +498,8 @@ namespace Faro::Editor
                 Context.ConfirmCloseGraph = nullptr;
                 Context.OnAssetsChanged.Remove(AssetsHandle);
                 Context.OnGameCodeReloaded.Remove(CodeHandle);
+                Context.OnGameCodeUnloading.Remove(UnloadHandle);
+                Test.Stop();
                 // La ventana sobrevive a esta parte del objeto (la destruye la clase base).
                 if (CanvasWindow != nullptr && IsWindow(CanvasWindow))
                 {
@@ -504,7 +536,50 @@ namespace Faro::Editor
                 Canvas.SetTextMeasure([this](const FString& Text) { return Renderer.Measure(Text); });
                 FEditorPanel::ApplyFont();
                 SendMessageW(Messages, LB_SETITEMHEIGHT, 0, GetLineHeight());
+                SendMessageW(Watch, LB_SETITEMHEIGHT, 0, GetLineHeight());
                 InvalidateRect(CanvasWindow, nullptr, FALSE);
+            }
+
+            void RememberFocus(HWND Focused) override
+            {
+                if (Focused == Tree || Focused == CanvasWindow)
+                {
+                    bTreeView = Focused == Tree;
+                }
+                FEditorPanel::RememberFocus(Focused);
+            }
+
+            // El tiempo de la prueba, y lo que se dice después de que el lector lea la fila del árbol.
+            DWORD Tick(double DeltaSeconds) override
+            {
+                DWORD Wait = INFINITE;
+                if (!PendingFlow.IsEmpty())
+                {
+                    FlowIn -= DeltaSeconds;
+                    if (FlowIn <= 0.0)
+                    {
+                        AccessibilityKit::FAnnounceRequest Request = MakeRequest(std::exchange(PendingFlow, FString()), AccessibilityKit::EAnnounceCue::None);
+                        Request.Importance = AccessibilityKit::EAnnounceImportance::Normal;
+                        if (GetFocus() == Tree)
+                        {
+                            Context.Announce(Request);
+                        }
+                    }
+                    else
+                    {
+                        Wait = static_cast<DWORD>(FlowIn * 1000.0) + 1;
+                    }
+                }
+                if (Test.IsRunning() && !Test.IsPaused())
+                {
+                    Test.Tick(static_cast<float>(DeltaSeconds));
+                    if (Test.HasReport())
+                    {
+                        ReportTest(FString(), false);
+                    }
+                    Wait = std::min<DWORD>(Wait, 15);
+                }
+                return Wait;
             }
 
             // --- AccessibilityKit::ISceneItemSource -------------------------------------------------
@@ -563,6 +638,10 @@ namespace Faro::Editor
                     {
                         OutInfo.HelpText = FString::Printf("{} {}", FormatText(FARO_TEXT("Editor", "GrafoPinActual", "Pin actual: {}"), Canvas.DescribePin(*Pin)),
                                                            OutInfo.HelpText);
+                    }
+                    if (const FString Marks = DescribeMarks(GetMarks(), ItemId); !Marks.IsEmpty())
+                    {
+                        OutInfo.HelpText = FString::Printf("{}. {}", Marks, OutInfo.HelpText);
                     }
                     OutInfo.bSelected = Canvas.GetSelectedNodes().contains(ItemId);
                     Rect = Node.Rect;
@@ -749,7 +828,9 @@ namespace Faro::Editor
                                  "Programa el comportamiento de un actor conectando nodos. Con el ratón: clic derecho en vacío para añadir un nodo; clic en un "
                                  "pin y otro clic en el pin de destino, o arrastrar de uno a otro, para conectarlos; soltar el cable en vacío enseña "
                                  "solo los nodos que encajan. Con el teclado: Ctrl+E añade un nodo, izquierda y derecha recorren los nodos y comentarios, arriba y abajo los "
-                                 "pines, e Intro cambia el valor del pin o empieza y termina un cable. Todas las órdenes están en el menú Grafo.");
+                                 "pines, e Intro cambia el valor del pin o empieza y termina un cable. Al lado está el mismo grafo como árbol, pensado para "
+                                 "usarlo sin ver la pantalla: Ctrl+T cambia de uno a otro. F5 prueba el grafo, F9 pone un punto de ruptura y F10 avanza "
+                                 "un paso. Todas las órdenes están en el menú Grafo.");
             }
 
             void OnCreate() override
@@ -774,6 +855,14 @@ namespace Faro::Editor
                      FARO_TEXT("Editor", "GrafoBtnCompilarAyuda", "Comprueba que el grafo se puede ejecutar y enseña los problemas.")},
                     {EGraphAction::Save, FARO_TEXT("Editor", "GrafoBtnGuardar", "Guardar"),
                      FARO_TEXT("Editor", "GrafoBtnGuardarAyuda", "Guarda el grafo como recurso del juego.")},
+                    {EGraphAction::TestRun, FARO_TEXT("Editor", "GrafoBtnProbar", "Probar o continuar"),
+                     FARO_TEXT("Editor", "GrafoBtnProbarAyuda", "Empieza a probar el grafo con un actor aparte, sin tocar el nivel. En pausa, continúa.")},
+                    {EGraphAction::TestLaunch, FARO_TEXT("Editor", "GrafoBtnLanzar", "Lanzar evento"),
+                     FARO_TEXT("Editor", "GrafoBtnLanzarAyuda", "Elige un evento del grafo y lo ejecuta en la prueba.")},
+                    {EGraphAction::TestStep, FARO_TEXT("Editor", "GrafoBtnPaso", "Dar un paso"),
+                     FARO_TEXT("Editor", "GrafoBtnPasoAyuda", "En pausa, ejecuta el nodo actual y se detiene en el siguiente.")},
+                    {EGraphAction::TestStop, FARO_TEXT("Editor", "GrafoBtnDetener", "Detener la prueba"),
+                     FARO_TEXT("Editor", "GrafoBtnDetenerAyuda", "Termina la prueba. Los puntos de ruptura se conservan.")},
                     {EGraphAction::Frame, FARO_TEXT("Editor", "GrafoBtnEncuadrar", "Encuadrar"),
                      FARO_TEXT("Editor", "GrafoBtnEncuadrarAyuda", "Ajusta la vista a los nodos elegidos o, si no hay, a todo el grafo.")},
                 };
@@ -785,6 +874,20 @@ namespace Faro::Editor
                     SetWindowSubclass(Button, FocusFrameProc, 1, 0);
                     Buttons.push_back({Button, Item.Action});
                 }
+
+                // El árbol va antes que el lienzo, también con Tab.
+                Tree = CreateChild(WC_TREEVIEWW, WS_TABSTOP | WS_BORDER | TVS_HASLINES | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS, 0, IdTree,
+                                   FARO_TEXT("Editor", "GrafoArbol", "Árbol del grafo").ToString());
+                AccessibilityKit::SetContextHelp(
+                    Tree, FARO_TEXT("Editor", "GrafoArbolAyuda",
+                                    "El mismo grafo que el lienzo, contado en orden: cada evento es una raíz y debajo van los nodos que ejecuta, uno tras otro. "
+                                    "Dentro de cada nodo están sus pines, y donde el camino se divide, cada salida lleva debajo lo suyo. Flechas arriba y abajo "
+                                    "recorren; derecha e izquierda despliegan y pliegan. Intro cambia el valor del pin o enseña con qué se puede conectar; en una "
+                                    "fila que lleva a otro nodo, va a él. Ctrl+Intro añade un nodo después, Ctrl+Mayús+Intro conecta el pin eligiendo en una lista, "
+                                    "Ctrl+G va al otro extremo del cable, Mayús+Supr desconecta, F2 cambia el valor y Ctrl+I lo describe todo. Con el ratón, un "
+                                    "clic elige, doble clic hace lo mismo que Intro y el botón derecho abre el menú.")
+                              .ToString());
+                SetWindowSubclass(Tree, TreeProc, 1, reinterpret_cast<DWORD_PTR>(this));
 
                 const FString Name = FARO_TEXT("Editor", "GrafoLienzo", "Lienzo del grafo").ToString();
                 if (RegisterCanvasClass())
@@ -819,6 +922,15 @@ namespace Faro::Editor
                                                                .ToString());
                 SetWindowSubclass(Messages, FocusFrameProc, 1, 0);
                 SetWindowSubclass(Messages, MessagesProc, 2, 0);
+
+                const FString WatchName = FARO_TEXT("Editor", "GrafoVariables", "Variables de la prueba").ToString();
+                WatchLabel = CreateLabel(WatchName);
+                Watch = CreateChild(L"LISTBOX", WS_TABSTOP | WS_BORDER | WS_VSCROLL | WS_HSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, 0, IdWatch, WatchName);
+                AccessibilityKit::SetContextHelp(Watch, FARO_TEXT("Editor", "GrafoVariablesAyuda",
+                                                                  "En pausa, primero lo que va a usar el nodo actual y los eventos en curso; después, las variables del "
+                                                                  "grafo y las propiedades del actor, con su valor. Se actualiza en cada pausa y al terminar cada evento.")
+                                                            .ToString());
+                SetWindowSubclass(Watch, FocusFrameProc, 1, 0);
                 RememberFocus(CanvasWindow); // al entrar en el panel, al lienzo y no al primer botón
 
                 Context.GraphAction = [this](EGraphAction Action) { Act(Action); };
@@ -832,19 +944,33 @@ namespace Faro::Editor
                     [this]
                     {
                         Canvas.InvalidateLayout();
+                        bTreeDirty = true;
                         Refresh();
                     });
+                // La prueba tiene objetos de las clases que se van a descargar.
+                UnloadHandle = Context.OnGameCodeUnloading.Add(
+                    [this]
+                    {
+                        if (Test.IsRunning())
+                        {
+                            Test.Stop();
+                            UpdateWatch();
+                            ReportLater(FARO_TEXT("Editor", "GrafoPruebaRecarga", "La prueba se ha detenido porque se recarga el código del juego.").ToString());
+                        }
+                    });
                 UpdateMessages();
+                UpdateWatch();
                 UpdateStatus();
                 Scene->SetDescription(GetEmptyText());
+                SyncTree();
             }
 
             void OnPaint(HDC Dc) override
             {
                 const HWND Focus = GetFocus();
-                if (Focus == nullptr || Focus == CanvasWindow || GetParent(Focus) != Hwnd)
+                if (Focus == nullptr || Focus == CanvasWindow || Focus == Tree || GetParent(Focus) != Hwnd)
                 {
-                    return; // el lienzo dibuja el suyo
+                    return; // el lienzo y el árbol dibujan el suyo
                 }
                 RECT Rect = {};
                 GetWindowRect(Focus, &Rect);
@@ -868,6 +994,12 @@ namespace Faro::Editor
                 const int ButtonHeight = std::max(Line + Px(4.0f), Px(24.0f));
                 for (const auto& [Button, Action] : Buttons)
                 {
+                    const bool bTestOnly = Action == EGraphAction::TestLaunch || Action == EGraphAction::TestStep || Action == EGraphAction::TestStop;
+                    ShowWindow(Button, bTestOnly && !Test.IsRunning() ? SW_HIDE : SW_SHOW);
+                    if (bTestOnly && !Test.IsRunning())
+                    {
+                        continue;
+                    }
                     const int ButtonWidth = std::min(TextWidth(Button) + Px(20.0f), std::max(0, Width - 2 * Frame));
                     if (X > Frame && X + ButtonWidth > Width - Frame)
                     {
@@ -879,20 +1011,49 @@ namespace Faro::Editor
                 }
                 Y += ButtonHeight + Gap;
                 int Bottom = static_cast<int>(Inner.bottom);
+                const auto PlaceList = [&](HWND Label, HWND List, int Rows)
+                {
+                    const int ListHeight = std::clamp(Line * std::min(Rows, 4) + Px(6.0f), 0, std::max(0, (Bottom - Y) / 3));
+                    Bottom -= Frame;
+                    MoveWindow(List, Left + Frame, Bottom - ListHeight, std::max(0, Width - 2 * Frame), ListHeight, TRUE);
+                    MoveWindow(Label, Left, Bottom - ListHeight - Frame - Line, Width, Line, TRUE);
+                    Bottom -= ListHeight + Frame + Line;
+                };
+                if (Test.IsRunning())
+                {
+                    PlaceList(WatchLabel, Watch, 4);
+                }
                 if (!CompileMessages.empty())
                 {
-                    const int ListHeight = std::clamp(Line * std::min(static_cast<int>(CompileMessages.size()), 4) + Px(6.0f), 0, std::max(0, (Bottom - Y) / 2));
-                    Bottom -= Frame;
-                    MoveWindow(Messages, Left + Frame, Bottom - ListHeight, std::max(0, Width - 2 * Frame), ListHeight, TRUE);
-                    MoveWindow(MessagesLabel, Left, Bottom - ListHeight - Frame - Line, Width, Line, TRUE);
-                    Bottom -= ListHeight + Frame + Line;
+                    PlaceList(MessagesLabel, Messages, static_cast<int>(CompileMessages.size()));
                 }
-                MoveWindow(CanvasWindow, Left, Y, Width, std::max(0, Bottom - Y), TRUE);
+                // El árbol y el lienzo, uno al lado del otro; en un panel estrecho, uno encima del otro.
+                const int Height = std::max(0, Bottom - Y);
+                if (Width >= Px(520.0f))
+                {
+                    const int TreeWidth = Width * 2 / 5;
+                    MoveWindow(Tree, Left, Y, TreeWidth, Height, TRUE);
+                    MoveWindow(CanvasWindow, Left + TreeWidth + Px(4.0f), Y, std::max(0, Width - TreeWidth - Px(4.0f)), Height, TRUE);
+                }
+                else
+                {
+                    const int TreeHeight = Height / 2;
+                    MoveWindow(Tree, Left, Y, Width, TreeHeight, TRUE);
+                    MoveWindow(CanvasWindow, Left, Y + TreeHeight + Px(4.0f), Width, std::max(0, Height - TreeHeight - Px(4.0f)), TRUE);
+                }
+                // Filas más altas que el texto: el marco de foco cabe sin tapar letras.
+                SendMessageW(Tree, TVM_SETITEMHEIGHT, static_cast<WPARAM>(-1), 0);
+                const auto RowHeight = static_cast<int>(SendMessageW(Tree, TVM_GETITEMHEIGHT, 0, 0));
+                SendMessageW(Tree, TVM_SETITEMHEIGHT, static_cast<WPARAM>(RowHeight + 2 * Frame), 0);
             }
 
-            LRESULT OnMessage(UINT Message, WPARAM WParam, LPARAM /*LParam*/, bool& bHandled) override
+            LRESULT OnMessage(UINT Message, WPARAM WParam, LPARAM LParam, bool& bHandled) override
             {
                 bHandled = false;
+                if (Message == WM_NOTIFY && reinterpret_cast<const NMHDR*>(LParam)->hwndFrom == Tree)
+                {
+                    return OnTreeNotify(LParam, bHandled);
+                }
                 if (Message != WM_COMMAND)
                 {
                     return 0;
@@ -911,7 +1072,7 @@ namespace Faro::Editor
                     ShowMessage(static_cast<int>(SendMessageW(Messages, LB_GETCURSEL, 0, 0)));
                     if (Code == LBN_DBLCLK)
                     {
-                        SetFocus(CanvasWindow);
+                        SetFocus(GetView());
                         ReportLater(Canvas.DescribeSelection());
                     }
                 }
@@ -951,6 +1112,7 @@ namespace Faro::Editor
             }
             void Report(const FString& Message, AccessibilityKit::EAnnounceCue Cue = AccessibilityKit::EAnnounceCue::None) const
             {
+                PendingFlow = FString(); // lo de la fila anterior ya no viene a cuento, y taparía esto
                 const FString Text = TakeProblemNote(Message);
                 Context.SetStatus(Text, false);
                 Context.Announce(MakeRequest(Text, Cue));
@@ -958,14 +1120,20 @@ namespace Faro::Editor
             // Tras un diálogo: el lector va a decir antes adónde vuelve el foco.
             void ReportLater(const FString& Message, AccessibilityKit::EAnnounceCue Cue = AccessibilityKit::EAnnounceCue::None) const
             {
+                PendingFlow = FString();
                 const FString Text = TakeProblemNote(Message);
                 Context.SetStatus(Text, false);
                 Context.NotifyWhenReady(MakeRequest(Text, Cue));
             }
 
             // Lo elegido. Si el foco del lector acaba de llegar ahí, ya lo está leyendo: solo se escribe.
-            void ReportSelection() const
+            void ReportSelection()
             {
+                if (GetFocus() == Tree && ProblemNote.IsEmpty())
+                {
+                    AnnounceRow(); // la fila ya la lee el lector
+                    return;
+                }
                 if (bFocusSpoken && ProblemNote.IsEmpty() && !Canvas.GetCurrentPin())
                 {
                     Context.SetStatus(DescribeCursor(), false);
@@ -1023,6 +1191,17 @@ namespace Faro::Editor
                         ProblemNote = FormatText(FARO_TEXT("Editor", "GrafoQuedanProblemas", "Problemas ahora: {}."), CompileMessages.size());
                     }
                 }
+                if (Test.IsRunning() && TestState != Canvas.GetState())
+                {
+                    TestState = Canvas.GetState();
+                    if (!Test.IsCurrent(Canvas.GetGraph())) // mover nodos no cambia nada; lo demás haría mentir al depurador
+                    {
+                        Test.Stop();
+                        UpdateWatch();
+                        AddNote(FARO_TEXT("Editor", "GrafoPruebaCambio", "La prueba se ha detenido porque el grafo ha cambiado.").ToString());
+                    }
+                }
+                SyncTree();
                 Scene->SetDescription(GetEmptyText());
                 TArray<uint64> Items;
                 TArray<uint64> Selected;
@@ -1059,8 +1238,655 @@ namespace Faro::Editor
                 if (const uint64 Focused = GetFocusedSceneItem(); Focused != KnownFocus)
                 {
                     KnownFocus = Focused;
-                    bFocusSpoken = Scene->NotifyFocusChanged(); // lo último: el lector ya sabe si está elegido
+                    bFocusSpoken = GetFocus() == CanvasWindow && Scene->NotifyFocusChanged(); // lo último: el lector ya sabe si está elegido
                 }
+            }
+
+            // Algo que ha pasado sin pedirlo: va detrás del siguiente mensaje.
+            void AddNote(const FString& Text) { ProblemNote = ProblemNote.IsEmpty() ? Text : FString::Printf("{} {}", ProblemNote, Text); }
+
+            // --- Árbol --------------------------------------------------------------------------------
+            // El último usado de los dos: ahí vuelve el foco tras un diálogo.
+            [[nodiscard]] HWND GetView() const { return bTreeView ? Tree : CanvasWindow; }
+
+            [[nodiscard]] FGraphMarks GetMarks() const
+            {
+                FGraphMarks Marks;
+                for (const FGraphCompileMessage& Message : CompileMessages)
+                {
+                    Marks.Faulty.insert(Message.Node);
+                }
+                Marks.Breakpoints = Test.GetBreakpoints();
+                Marks.Paused = Test.GetPausedNode();
+                return Marks;
+            }
+
+            [[nodiscard]] HTREEITEM GetTreeNext(UINT Relation, HTREEITEM From = nullptr) const
+            {
+                return reinterpret_cast<HTREEITEM>(SendMessageW(Tree, TVM_GETNEXTITEM, Relation, reinterpret_cast<LPARAM>(From)));
+            }
+            [[nodiscard]] int32 FindTreeItem(HTREEITEM Item) const
+            {
+                const auto Found = std::ranges::find(TreeItems, Item);
+                return Item != nullptr && Found != TreeItems.end() ? static_cast<int32>(Found - TreeItems.begin()) : INDEX_NONE;
+            }
+            [[nodiscard]] int32 GetTreeCaret() const { return FindTreeItem(GetTreeNext(TVGN_CARET)); }
+            [[nodiscard]] const FGraphTreeRow* GetCurrentRow() const
+            {
+                const int32 Row = GetTreeCaret();
+                return Row != INDEX_NONE ? &TreeRows[static_cast<size_t>(Row)] : nullptr;
+            }
+            void MoveTreeCaret(int32 Row)
+            {
+                if (Row < 0 || static_cast<size_t>(Row) >= TreeItems.size())
+                {
+                    return;
+                }
+                const auto Item = reinterpret_cast<LPARAM>(TreeItems[static_cast<size_t>(Row)]);
+                const bool bOld = std::exchange(bSyncingTree, true);
+                SendMessageW(Tree, TVM_SELECTITEM, TVGN_CARET, Item); // despliega lo que haga falta
+                SendMessageW(Tree, TVM_ENSUREVISIBLE, 0, Item);
+                bSyncingTree = bOld;
+                InvalidateRect(Tree, nullptr, FALSE);
+            }
+
+            // Lleva al árbol el contenido y la selección del lienzo.
+            void SyncTree()
+            {
+                FGraphMarks Marks = GetMarks();
+                const bool bSameMarks = Marks.Faulty == TreeMarks.Faulty && Marks.Breakpoints == TreeMarks.Breakpoints && Marks.Paused == TreeMarks.Paused;
+                if (bTreeDirty || TreeState != Canvas.GetState() || TreeSession != Session || !bSameMarks)
+                {
+                    bTreeDirty = false;
+                    TreeState = Canvas.GetState();
+                    TreeMarks = std::move(Marks);
+                    TArray<FGraphTreeRow> Rows = bOpen ? BuildGraphTree(Canvas, TreeMarks) : TArray<FGraphTreeRow>();
+                    if (Rows.empty())
+                    {
+                        Rows.push_back({{}, 0, GetEmptyText()}); // un árbol vacío no diría nada
+                    }
+                    FillTree(std::move(Rows));
+                    TreeSession = Session;
+                }
+                const FGraphTreeRow* const Current = GetCurrentRow();
+                if (Current == nullptr || !IsTreeRowSelected(*Current, Canvas))
+                {
+                    MoveTreeCaret(FindTreeRow(TreeRows, Canvas));
+                }
+            }
+
+            void FillTree(TArray<FGraphTreeRow> Rows)
+            {
+                const bool bOld = std::exchange(bSyncingTree, true);
+                if (std::ranges::equal(TreeRows, Rows, [](const FGraphTreeRow& A, const FGraphTreeRow& B) { return A.Ref == B.Ref && A.Depth == B.Depth; }))
+                {
+                    // Solo los textos que cambian: rehacer el árbol haría que el lector perdiera el sitio.
+                    for (size_t Row = 0; Row < Rows.size(); ++Row)
+                    {
+                        if (TreeRows[Row].Text != Rows[Row].Text)
+                        {
+                            std::wstring Text = Rows[Row].Text.ToWide();
+                            TVITEMW Item = {};
+                            Item.mask = TVIF_TEXT;
+                            Item.hItem = TreeItems[Row];
+                            Item.pszText = Text.data();
+                            SendMessageW(Tree, TVM_SETITEMW, 0, reinterpret_cast<LPARAM>(&Item));
+                        }
+                    }
+                    TreeRows = std::move(Rows);
+                    bSyncingTree = bOld;
+                    return;
+                }
+                // Lo desplegado y lo plegado siguen igual, y el foco, en la misma fila o en su sitio.
+                TArray<std::pair<FGraphTreeRef, bool>> Expanded;
+                for (size_t Row = 0; TreeSession == Session && Row < TreeItems.size(); ++Row)
+                {
+                    if (GetTreeNext(TVGN_CHILD, TreeItems[Row]) != nullptr)
+                    {
+                        const auto State = SendMessageW(Tree, TVM_GETITEMSTATE, reinterpret_cast<WPARAM>(TreeItems[Row]), TVIS_EXPANDED);
+                        Expanded.push_back({TreeRows[Row].Ref, (State & TVIS_EXPANDED) != 0});
+                    }
+                }
+                const int32 OldCaret = std::max(GetTreeCaret(), 0);
+                const FGraphTreeRef OldRef = GetCurrentRow() != nullptr ? GetCurrentRow()->Ref : FGraphTreeRef{};
+
+                SendMessageW(Tree, WM_SETREDRAW, FALSE, 0);
+                SendMessageW(Tree, TVM_DELETEITEM, 0, reinterpret_cast<LPARAM>(TVI_ROOT));
+                TreeRows = std::move(Rows);
+                TreeItems.clear();
+                TArray<HTREEITEM> Parents; // el último de cada nivel
+                for (const FGraphTreeRow& Row : TreeRows)
+                {
+                    const auto Depth = static_cast<size_t>(Row.Depth);
+                    std::wstring Text = Row.Text.ToWide();
+                    TVINSERTSTRUCTW Insert = {};
+                    Insert.hParent = Depth == 0 ? TVI_ROOT : Parents[Depth - 1];
+                    Insert.hInsertAfter = TVI_LAST;
+                    Insert.item.mask = TVIF_TEXT;
+                    Insert.item.pszText = Text.data();
+                    TreeItems.push_back(reinterpret_cast<HTREEITEM>(SendMessageW(Tree, TVM_INSERTITEMW, 0, reinterpret_cast<LPARAM>(&Insert))));
+                    Parents.resize(Depth);
+                    Parents.push_back(TreeItems.back());
+                }
+                int32 Caret = std::min(OldCaret, static_cast<int32>(TreeRows.size()) - 1);
+                for (size_t Row = 0; Row < TreeRows.size(); ++Row)
+                {
+                    const auto Known = std::ranges::find(Expanded, TreeRows[Row].Ref, &std::pair<FGraphTreeRef, bool>::first);
+                    if (Known != Expanded.end() ? Known->second : TreeRows[Row].bExpanded)
+                    {
+                        SendMessageW(Tree, TVM_EXPAND, TVE_EXPAND, reinterpret_cast<LPARAM>(TreeItems[Row]));
+                    }
+                    if (TreeRows[Row].Ref == OldRef)
+                    {
+                        Caret = static_cast<int32>(Row);
+                    }
+                }
+                // Directamente a lo elegido, si lo hay: pasar antes por otra fila haría que el lector dijera las dos.
+                const int32 Chosen = FindTreeRow(TreeRows, Canvas);
+                const bool bKeep = IsTreeRowSelected(TreeRows[static_cast<size_t>(Caret)], Canvas);
+                MoveTreeCaret(Chosen != INDEX_NONE && !bKeep ? Chosen : Caret);
+                SendMessageW(Tree, WM_SETREDRAW, TRUE, 0);
+                InvalidateRect(Tree, nullptr, TRUE);
+                bSyncingTree = bOld;
+            }
+
+            // Al borrar o deshacer no queda nada elegido, pero en el árbol se sigue estando en una fila: esa.
+            void AdoptRow()
+            {
+                const FGraphTreeRow* const Row = GetFocus() == Tree && !Canvas.HasSelection() && !Canvas.IsGesturing() && TreeState == Canvas.GetState() && TreeSession == Session
+                                                     ? GetCurrentRow() : nullptr;
+                if (Row != nullptr)
+                {
+                    ApplyTreeRow(FGraphTreeRow(*Row), Canvas);
+                    Refresh();
+                }
+            }
+
+            LRESULT OnTreeNotify(LPARAM LParam, bool& bHandled)
+            {
+                bHandled = true;
+                switch (reinterpret_cast<const NMHDR*>(LParam)->code)
+                {
+                case NM_CUSTOMDRAW: return OnTreeDraw(*reinterpret_cast<NMTVCUSTOMDRAW*>(LParam));
+                case NM_SETFOCUS:
+                case NM_KILLFOCUS:
+                case NM_CLICK:
+                    InvalidateRect(Tree, nullptr, FALSE); // el marco ocupa toda la fila
+                    AdoptRow(); // si en el lienzo se soltó la selección, la fila actual vuelve a estar elegida
+                    bHandled = false;
+                    return 0;
+                case TVN_SELCHANGEDW:
+                    InvalidateRect(Tree, nullptr, FALSE);
+                    if (!bSyncingTree && !Canvas.IsDragging() && GetCurrentRow() != nullptr)
+                    {
+                        ApplyTreeRow(FGraphTreeRow(*GetCurrentRow()), Canvas); // copia: Refresh puede rehacer las filas
+                        Canvas.RevealSelection();
+                        Refresh();
+                        AnnounceRow();
+                    }
+                    return 0;
+                case NM_DBLCLK:
+                {
+                    const FGraphTreeRow* const Row = GetCurrentRow();
+                    if (Row == nullptr || Row->Ref.Kind == EGraphRowKind::Node || Row->Ref.Kind == EGraphRowKind::Group)
+                    {
+                        return 0; // despliega o pliega, como en cualquier árbol
+                    }
+                    ActivateRow();
+                    return 1;
+                }
+                default: bHandled = false; return 0;
+                }
+            }
+
+            // Como en el World Outliner: la fila elegida, con los colores de selección también sin foco, y un marco
+            // de foco del grosor de las preferencias.
+            LRESULT OnTreeDraw(NMTVCUSTOMDRAW& Draw) const
+            {
+                const auto Item = reinterpret_cast<HTREEITEM>(Draw.nmcd.dwItemSpec);
+                switch (Draw.nmcd.dwDrawStage)
+                {
+                case CDDS_PREPAINT: return CDRF_NOTIFYITEMDRAW;
+                case CDDS_ITEMPREPAINT:
+                    if (Item == GetTreeNext(TVGN_CARET))
+                    {
+                        Draw.clrText = Theme::GetColor(EThemeColor::HighlightText);
+                        Draw.clrTextBk = Theme::GetColor(EThemeColor::Highlight);
+                    }
+                    return CDRF_NOTIFYPOSTPAINT;
+                case CDDS_ITEMPOSTPAINT:
+                    if (GetFocus() == Tree && Item == GetTreeNext(TVGN_CARET))
+                    {
+                        RECT Text = {};
+                        *reinterpret_cast<HTREEITEM*>(&Text) = Item;
+                        SendMessageW(Tree, TVM_GETITEMRECT, TRUE, reinterpret_cast<LPARAM>(&Text));
+                        RECT Row = Draw.nmcd.rc;
+                        const int Frame = Theme::GetFocusThickness(Tree);
+                        Row.left = std::max(Row.left, Text.left - Frame - 2);
+                        Theme::DrawFocusFrame(Draw.nmcd.hdc, Row, Frame, EThemeColor::WindowText);
+                    }
+                    return CDRF_DODEFAULT;
+                default: return CDRF_DODEFAULT;
+                }
+            }
+
+            static LRESULT CALLBACK TreeProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam, UINT_PTR SubclassId, DWORD_PTR Data)
+            {
+                auto* const Panel = reinterpret_cast<FGraphPanel*>(Data);
+                switch (Message)
+                {
+                case WM_GETDLGCODE:
+                {
+                    const auto* const Pressed = reinterpret_cast<const MSG*>(LParam);
+                    const bool bReturn = Pressed != nullptr && Pressed->message == WM_KEYDOWN && Pressed->wParam == VK_RETURN;
+                    return DefSubclassProc(Window, Message, WParam, LParam) | (bReturn ? DLGC_WANTMESSAGE : 0);
+                }
+                case WM_KEYDOWN:
+                    if (WParam == VK_RETURN)
+                    {
+                        if ((LParam & (1 << 30)) == 0) // mantenida no repite: abriría un diálogo detrás de otro
+                        {
+                            Panel->ActivateRow();
+                        }
+                        return 0;
+                    }
+                    break;
+                case WM_CHAR:
+                    if (WParam == VK_RETURN)
+                    {
+                        return 0; // ya atendida; el árbol pitaría
+                    }
+                    break;
+                case WM_RBUTTONDOWN:
+                {
+                    // El menú contextual actúa sobre lo pulsado.
+                    SetFocus(Window);
+                    Panel->MenuPosition.reset();
+                    TVHITTESTINFO Hit = {};
+                    Hit.pt = {GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
+                    SendMessageW(Window, TVM_HITTEST, 0, reinterpret_cast<LPARAM>(&Hit));
+                    if ((Hit.flags & TVHT_ONITEM) != 0)
+                    {
+                        SendMessageW(Window, TVM_SELECTITEM, TVGN_CARET, reinterpret_cast<LPARAM>(Hit.hItem));
+                    }
+                    return 0;
+                }
+                case WM_CONTEXTMENU:
+                    if (LParam == -1)
+                    {
+                        // Con el teclado, junto a la fila y no en la esquina del árbol.
+                        Panel->MenuPosition.reset();
+                        RECT Rect = {};
+                        *reinterpret_cast<HTREEITEM*>(&Rect) = Panel->GetTreeNext(TVGN_CARET);
+                        if (Panel->GetTreeCaret() != INDEX_NONE && SendMessageW(Window, TVM_GETITEMRECT, TRUE, reinterpret_cast<LPARAM>(&Rect)) != 0)
+                        {
+                            POINT Corner{Rect.left, Rect.bottom};
+                            ClientToScreen(Window, &Corner);
+                            LParam = MAKELPARAM(Corner.x, Corner.y);
+                        }
+                    }
+                    break;
+                case WM_NCDESTROY: RemoveWindowSubclass(Window, TreeProc, SubclassId); break;
+                default: break;
+                }
+                return DefSubclassProc(Window, Message, WParam, LParam);
+            }
+
+            // Lo que la fila no dice: de dónde llega la ejecución y qué valen los pines. El lector lee antes la fila.
+            void AnnounceRow()
+            {
+                const FGraphTreeRow* const Row = GetCurrentRow();
+                PendingFlow = FString();
+                if (Row == nullptr)
+                {
+                    return;
+                }
+                if (const FGraphPinEnd* const Wire = Canvas.GetPendingWire(); Wire != nullptr && Row->Ref.Kind == EGraphRowKind::Pin)
+                {
+                    PendingFlow = (CanConnectPins(Canvas.GetGraph(), *Wire, Row->Ref.Pin) ? FARO_TEXT("Editor", "GrafoEncaja", "Encaja.")
+                                                                                         : FARO_TEXT("Editor", "GrafoNoEncaja", "No encaja."))
+                                      .ToString();
+                }
+                else if (Row->Ref.Kind == EGraphRowKind::Node)
+                {
+                    PendingFlow = DescribeNodeFlow(Canvas, Row->Ref.Id, false);
+                }
+                FlowIn = FlowDelaySeconds;
+                Context.SetStatus(PendingFlow.IsEmpty() ? Row->Text : FString::Printf("{}. {}", Row->Text, PendingFlow), false);
+            }
+
+            [[nodiscard]] FString DescribeWholeNode(int32 Node) const
+            {
+                const FString Marks = DescribeMarks(GetMarks(), Node);
+                const FString Text = FString::Printf("{} {}", DescribeNodeFlow(Canvas, Node, true), Canvas.DescribePins(Node));
+                return Marks.IsEmpty() ? Text : FString::Printf("{} {}.", Text, Marks);
+            }
+
+            // Intro o doble clic en una fila.
+            void ActivateRow()
+            {
+                const FGraphTreeRow* const Row = GetCurrentRow();
+                if (Row == nullptr || !bOpen)
+                {
+                    return;
+                }
+                if (Row->Ref.Kind == EGraphRowKind::Reference)
+                {
+                    MoveTreeCaret(FindTreeRow(TreeRows, Canvas)); // el nodo ya está elegido: falta ir a su fila
+                    AnnounceRow();
+                }
+                else if (Row->Ref.Kind == EGraphRowKind::Pin && Canvas.GetPendingWire() == nullptr && !CanAct(EGraphAction::EditValue))
+                {
+                    Act(EGraphAction::ConnectTo);
+                }
+                else
+                {
+                    Activate();
+                }
+            }
+
+            // --- Conectar sin cable --------------------------------------------------------------------
+            // Elegir un pin en una lista. Category cuenta cómo está ahora: conectar puede quitar lo que tenía.
+            [[nodiscard]] int32 ChoosePin(const FString& Title, const TArray<FGraphPinEnd>& Pins, const FText& Accept)
+            {
+                TArray<FGraphCatalogEntry> Entries;
+                for (const FGraphPinEnd& Pin : Pins)
+                {
+                    const TArray<FGraphPinEnd> Others = FindConnectedPins(Canvas.GetGraph(), Pin);
+                    FGraphCatalogEntry Entry;
+                    Entry.Name = Canvas.DescribeEnd(Pin);
+                    Entry.Category = Others.empty() ? FARO_TEXT("Grafo", "Desc.Libre", "sin conectar").ToString()
+                                                    : FormatText(FARO_TEXT("Grafo", "Desc.Conectado", "conectado con {}"), Canvas.DescribeEnd(Others.front()));
+                    Entries.push_back(std::move(Entry));
+                }
+                const int32 Chosen = RunPinSearchDialog(GetOwner(), Title, Entries, Accept, Context.Font);
+                SetFocus(GetView());
+                return Chosen;
+            }
+
+            // Por valor: elegir otro pin cambia el actual.
+            void ConnectTo(const FGraphPinEnd From)
+            {
+                const TArray<FGraphPinEnd> Pins = FindConnectablePins(Canvas, From);
+                if (Pins.empty())
+                {
+                    Report(FARO_TEXT("Editor", "GrafoSinPinCompatible", "Ningún pin del grafo encaja con este. Ctrl+J busca un nodo nuevo que encaje.").ToString(),
+                           AccessibilityKit::EAnnounceCue::Warning);
+                    return;
+                }
+                const int32 Chosen = ChoosePin(FormatText(FARO_TEXT("Editor", "GrafoBuscarPara", "Conectar con {}"), Canvas.DescribeEnd(From)), Pins,
+                                               FARO_TEXT("Editor", "GrafoConectarBoton", "Conectar"));
+                if (Chosen == INDEX_NONE)
+                {
+                    return;
+                }
+                const FGraphPinEnd Target = Pins[static_cast<size_t>(Chosen)];
+                FString Error;
+                const bool bConnected = Canvas.Connect(From, Target, &Error);
+                Refresh();
+                ReportLater(bConnected ? FormatText(FARO_TEXT("Grafo", "ConectadoCon", "Conectado: {} con {}."), Canvas.DescribeEnd(From), Canvas.DescribeEnd(Target)) : Error,
+                            bConnected ? AccessibilityKit::EAnnounceCue::Success : AccessibilityKit::EAnnounceCue::Error);
+            }
+
+            void GoToConnected(const FGraphPinEnd From)
+            {
+                const TArray<FGraphPinEnd> Pins = FindConnectedPins(Canvas.GetGraph(), From);
+                const int32 Chosen = Pins.size() == 1 ? 0
+                                                      : ChoosePin(FormatText(FARO_TEXT("Editor", "GrafoIrDesde", "Ir a un pin conectado con {}"), Canvas.DescribeEnd(From)), Pins,
+                                                                  FARO_TEXT("Editor", "GrafoIrBoton", "Ir"));
+                if (Chosen != INDEX_NONE)
+                {
+                    Canvas.SelectPin(Pins[static_cast<size_t>(Chosen)]);
+                    Canvas.RevealSelection();
+                    Refresh();
+                    ReportSelection();
+                }
+            }
+
+            // --- Prueba y depurador ---------------------------------------------------------------------
+            void ToggleBreakpoint(int32 Node)
+            {
+                const FString Name = Canvas.GetGraph().DescribeNode(Node);
+                if (!Test.ToggleBreakpoint(Canvas.GetGraph(), Node))
+                {
+                    Report(FormatText(FARO_TEXT("Editor", "GrafoRupturaNo", "{} solo calcula un valor: ahí no se puede detener. Pon el punto de ruptura en el nodo que lo usa."), Name),
+                           AccessibilityKit::EAnnounceCue::Warning);
+                    return;
+                }
+                Refresh();
+                Report(FormatText(Test.GetBreakpoints().contains(Node) ? FARO_TEXT("Editor", "GrafoRupturaPuesta", "Punto de ruptura puesto en {}.")
+                                                                       : FARO_TEXT("Editor", "GrafoRupturaQuitada", "Punto de ruptura quitado de {}."),
+                                  Name));
+            }
+
+            void RunTest()
+            {
+                if (Test.IsPaused())
+                {
+                    Test.Continue();
+                    ReportTest(FARO_TEXT("Editor", "GrafoContinua", "Continúa.").ToString(), false);
+                }
+                else if (Test.IsRunning())
+                {
+                    Report(FARO_TEXT("Editor", "GrafoYaEnMarcha", "La prueba ya está en marcha. Ctrl+F5 lanza un evento y Mayús+F5 la termina.").ToString());
+                }
+                else if (StartTest())
+                {
+                    ReportTest(FARO_TEXT("Editor", "GrafoEnMarcha", "Prueba en marcha. Ctrl+F5 lanza un evento y Mayús+F5 la termina.").ToString(), false);
+                }
+            }
+
+            // Falso, y ya dicho, si el grafo tiene errores.
+            bool StartTest()
+            {
+                Check();
+                if (std::ranges::any_of(CompileMessages, &FGraphCompileMessage::bIsError))
+                {
+                    Refresh();
+                    Compile();
+                    return false;
+                }
+                FString Error;
+                LastTestError = FString();
+                TestState = Canvas.GetState();
+                if (!Test.Start(Canvas.GetGraph(), Error))
+                {
+                    Report(Error, AccessibilityKit::EAnnounceCue::Error);
+                    return false;
+                }
+                return true;
+            }
+
+            void LaunchEvent()
+            {
+                if (!Test.IsRunning() && !StartTest())
+                {
+                    return;
+                }
+                const TArray<FName> Events = Test.GetEvents();
+                if (Test.IsPaused() || Events.empty()) // se ha detenido ya al empezar, o no hay nada más que lanzar
+                {
+                    ReportTest(Events.empty() ? FARO_TEXT("Editor", "GrafoSinEventos", "El grafo no tiene eventos que lanzar a mano.").ToString() : FString(), false);
+                    return;
+                }
+                FName Chosen = Events.front();
+                const bool bAsk = Events.size() > 1;
+                if (bAsk)
+                {
+                    FNameDialogDesc Desc;
+                    Desc.Title = FARO_TEXT("Editor", "GrafoLanzarTitulo", "Lanzar un evento").ToString();
+                    Desc.Label = FARO_TEXT("Editor", "GrafoLanzarCampo", "Evento").ToString();
+                    Desc.Accept = FARO_TEXT("Editor", "GrafoLanzarAceptar", "Lanzar").ToString();
+                    Desc.Help = FARO_TEXT("Editor", "GrafoLanzarAyuda",
+                                          "Ejecuta el evento en la prueba. En las zonas y los choques, el otro actor es un visitante de prueba; los demás valores son los de serie.")
+                                    .ToString();
+                    for (const FName Event : Events)
+                    {
+                        Desc.Items.push_back(DescribeEvent(Event));
+                    }
+                    Desc.Value = Desc.Items.front();
+                    Desc.Apply = [&](const FString& Value) -> FString
+                    {
+                        const auto Found = std::ranges::find(Desc.Items, Value);
+                        if (Found == Desc.Items.end())
+                        {
+                            return FARO_TEXT("Editor", "GrafoLanzarNo", "El grafo no tiene ese evento: elige uno de la lista.").ToString();
+                        }
+                        Chosen = Events[static_cast<size_t>(Found - Desc.Items.begin())];
+                        return {};
+                    };
+                    const bool bAccepted = RunNameDialog(GetOwner(), Desc, Context.Font);
+                    SetFocus(GetView());
+                    if (!bAccepted)
+                    {
+                        ReportTest(FString(), true); // por si acaba de empezar
+                        return;
+                    }
+                }
+                Test.Launch(Chosen);
+                ReportTest(FString(), bAsk);
+            }
+
+            [[nodiscard]] FString DescribeEvent(FName Event) const
+            {
+                const FGraphNode* const Node = Canvas.GetGraph().FindEvent(Event);
+                return Node != nullptr ? Canvas.GetGraph().DescribeNode(Node->Id) : Event.ToString();
+            }
+
+            [[nodiscard]] static FString JoinRows(const TArray<FGraphWatchRow>& Rows)
+            {
+                TArray<FString> Parts;
+                for (const FGraphWatchRow& Row : Rows)
+                {
+                    Parts.push_back(FString::Printf("{}: {}", Row.Name, Row.Value));
+                }
+                return FString::Join(Parts, ", ");
+            }
+
+            // Cuenta lo que ha pasado en la prueba desde la última vez y lo enseña. bAfterDialog: el lector va a
+            // decir antes adónde vuelve el foco.
+            void ReportTest(const FString& Intro, bool bAfterDialog)
+            {
+                const FGraphSession::FReport News = Test.TakeReport();
+                const int32 OldRow = GetTreeCaret();
+                TArray<FString> Parts;
+                if (!Intro.IsEmpty())
+                {
+                    Parts.push_back(Intro);
+                }
+                auto Cue = AccessibilityKit::EAnnounceCue::None;
+                for (const FGraphRuntimeError& Error : News.Errors)
+                {
+                    // Un fallo en cada fotograma se dice una vez; todos quedan en el Output Log.
+                    const FString Text = FormatText(FARO_TEXT("Editor", "GrafoFallo", "Error en {}: {}"), Canvas.GetGraph().DescribeNode(Error.Node), Error.Text);
+                    if (News.bFinished || Text != LastTestError)
+                    {
+                        Parts.push_back(Text);
+                        Cue = AccessibilityKit::EAnnounceCue::Error;
+                    }
+                    LastTestError = Text;
+                }
+                if (News.bFinished)
+                {
+                    Parts.push_back(News.Event.IsNone() ? FARO_TEXT("Editor", "GrafoEsperaFin", "Ha terminado lo que seguía a una espera.").ToString()
+                                                        : FormatText(FARO_TEXT("Editor", "GrafoEventoFin", "Ha terminado: {}."), DescribeEvent(News.Event)));
+                    Parts.push_back(News.Changes.empty() ? FARO_TEXT("Editor", "GrafoSinCambios", "No ha cambiado ningún valor.").ToString()
+                                                         : FormatText(FARO_TEXT("Editor", "GrafoCambios", "Cambios: {}."), JoinRows(News.Changes)));
+                    if (News.NumDelays > 0)
+                    {
+                        Parts.push_back(FormatText(FARO_TEXT("Editor", "GrafoEsperas", "Esperas pendientes: {}."), News.NumDelays));
+                    }
+                }
+                UpdateWatch(); // antes de encuadrar: al aparecer la lista, el lienzo encoge
+                if (const int32 Node = News.bPaused ? Test.GetPausedNode() : 0; Node != 0)
+                {
+                    const TArray<FGraphWatchRow> Values = Test.GetPausedValues(Canvas.GetGraph());
+                    Parts.push_back(FormatText(FARO_TEXT("Editor", "GrafoEnPausa", "En pausa en {}."), Canvas.GetGraph().DescribeNode(Node)));
+                    if (!Values.empty())
+                    {
+                        Parts.push_back(FString::Printf("{}.", JoinRows(Values)));
+                    }
+                    if (!Canvas.IsGesturing()) // con un cable a medias no se le cambia a nadie el sitio
+                    {
+                        Canvas.ClearSelection();
+                        Canvas.SelectNode(Node);
+                        Canvas.RevealSelection();
+                    }
+                }
+                Refresh();
+                PendingFlow = FString();
+                if (!Parts.empty())
+                {
+                    // En el árbol, si la pausa ha cambiado de fila, el lector va a leerla: el mensaje espera a que acabe.
+                    const bool bWait = bAfterDialog || (GetFocus() == Tree && GetTreeCaret() != OldRow);
+                    bWait ? ReportLater(FString::Join(Parts, " "), Cue) : Report(FString::Join(Parts, " "), Cue);
+                }
+            }
+
+            void UpdateWatch()
+            {
+                const bool bShow = Test.IsRunning();
+                TArray<FString> Rows;
+                if (Test.IsPaused())
+                {
+                    for (const FGraphWatchRow& Row : Test.GetPausedValues(Canvas.GetGraph()))
+                    {
+                        Rows.push_back(FormatText(FARO_TEXT("Editor", "GrafoValorNodo", "En este nodo, {}: {}"), Row.Name, Row.Value));
+                    }
+                    for (const FGraphStackEntry& Entry : FGraphDebugger::Get().GetCallStack())
+                    {
+                        Rows.push_back(FormatText(FARO_TEXT("Editor", "GrafoPila", "En curso: {}, por {}"), DescribeEvent(Entry.Event), Canvas.GetGraph().DescribeNode(Entry.Node)));
+                    }
+                }
+                for (const FGraphWatchRow& Row : Test.GetVariables())
+                {
+                    Rows.push_back(FString::Printf("{}: {}", Row.Name, Row.Value));
+                }
+                if (Rows != WatchRows)
+                {
+                    WatchRows = Rows;
+                    const LRESULT Current = SendMessageW(Watch, LB_GETCURSEL, 0, 0);
+                    SendMessageW(Watch, WM_SETREDRAW, FALSE, 0);
+                    SendMessageW(Watch, LB_RESETCONTENT, 0, 0);
+                    HDC Dc = GetDC(Watch);
+                    HGDIOBJ Old = SelectObject(Dc, Context.Font);
+                    LONG Widest = 0;
+                    for (const FString& Row : Rows)
+                    {
+                        const std::wstring Text = Row.ToWide();
+                        SendMessageW(Watch, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(Text.c_str()));
+                        SIZE Size = {};
+                        GetTextExtentPoint32W(Dc, Text.c_str(), static_cast<int>(Text.size()), &Size);
+                        Widest = std::max(Widest, Size.cx);
+                    }
+                    SelectObject(Dc, Old);
+                    ReleaseDC(Watch, Dc);
+                    SendMessageW(Watch, LB_SETHORIZONTALEXTENT, static_cast<WPARAM>(Widest + Px(8.0f)), 0);
+                    if (!Rows.empty()) // quien la estuviera recorriendo sigue donde estaba
+                    {
+                        SendMessageW(Watch, LB_SETCURSEL, static_cast<WPARAM>(std::clamp<LRESULT>(Current, 0, static_cast<LRESULT>(Rows.size()) - 1)), 0);
+                    }
+                    SendMessageW(Watch, WM_SETREDRAW, TRUE, 0);
+                    InvalidateRect(Watch, nullptr, TRUE);
+                }
+                const FString Label = Test.IsPaused() ? FormatText(FARO_TEXT("Editor", "GrafoVariablesPausa", "Variables de la prueba, en pausa en {}"),
+                                                                   Canvas.GetGraph().DescribeNode(Test.GetPausedNode()))
+                                                      : FARO_TEXT("Editor", "GrafoVariables", "Variables de la prueba").ToString();
+                SetWindowTextW(WatchLabel, Label.ToWide().c_str());
+                if (((GetWindowLongPtrW(Watch, GWL_STYLE) & WS_VISIBLE) != 0) == bShow)
+                {
+                    return;
+                }
+                // Lo que se va a ocultar no puede quedarse con el foco: ni la lista ni los botones de la prueba.
+                const HWND Focus = GetFocus();
+                const auto Owner = std::ranges::find(Buttons, Focus, &std::pair<HWND, EGraphAction>::first);
+                if (!bShow && (Focus == Watch || (Owner != Buttons.end() && Owner->second != EGraphAction::TestRun)))
+                {
+                    SetFocus(GetView());
+                }
+                ShowWindow(Watch, bShow ? SW_SHOW : SW_HIDE);
+                ShowWindow(WatchLabel, bShow ? SW_SHOW : SW_HIDE);
+                Relayout();
             }
 
             // Qué hacer cuando no hay nada que enseñar: se dibuja y es la descripción del lienzo para el lector.
@@ -1108,12 +1934,7 @@ namespace Faro::Editor
             {
                 PAINTSTRUCT Paint = {};
                 HDC Dc = BeginPaint(CanvasWindow, &Paint);
-                std::set<int32> Faulty;
-                for (const FGraphCompileMessage& Message : CompileMessages)
-                {
-                    Faulty.insert(Message.Node);
-                }
-                if (!Renderer.Draw(CanvasWindow, Canvas, Faulty, GetEmptyText()))
+                if (!Renderer.Draw(CanvasWindow, Canvas, GetMarks(), GetEmptyText()))
                 {
                     RECT Client = {};
                     GetClientRect(CanvasWindow, &Client);
@@ -1286,6 +2107,14 @@ namespace Faro::Editor
                 case EGraphAction::Redo: return Canvas.CanRedo();
                 case EGraphAction::AddNodeForPin:
                 case EGraphAction::Connect: return !bWire && Canvas.GetCurrentPin().has_value();
+                case EGraphAction::ConnectTo: return !bWire && Canvas.GetCurrentPin().has_value();
+                case EGraphAction::GoToConnected:
+                    return !bWire && Canvas.GetCurrentPin() && !FindConnectedPins(Canvas.GetGraph(), *Canvas.GetCurrentPin()).empty();
+                case EGraphAction::ToggleBreakpoint: return !bWire && Canvas.GetMainNode() != 0;
+                case EGraphAction::ClearBreakpoints: return !Test.GetBreakpoints().empty();
+                case EGraphAction::TestLaunch: return !bWire && !Test.IsPaused();
+                case EGraphAction::TestStep: return Test.IsPaused();
+                case EGraphAction::TestStop: return Test.IsRunning();
                 case EGraphAction::Disconnect:
                 {
                     if (bWire)
@@ -1307,6 +2136,8 @@ namespace Faro::Editor
                 case EGraphAction::MoveUp:
                 case EGraphAction::MoveDown: return !bWire && bMovable;
                 case EGraphAction::AddNode:
+                case EGraphAction::AddNodeAfter:
+                case EGraphAction::TestRun:
                 case EGraphAction::AddVariable:
                 case EGraphAction::AddComment:
                 case EGraphAction::Save:
@@ -1323,6 +2154,10 @@ namespace Faro::Editor
                     // Los botones no se desactivan: así dicen por qué no se puede, en vez de callar.
                     Report((bOpen ? Canvas.GetPendingWire() != nullptr
                                         ? FARO_TEXT("Editor", "GrafoTerminaCable", "Termina antes el cable, o cancélalo con Esc.")
+                                    : Action == EGraphAction::TestLaunch
+                                        ? FARO_TEXT("Editor", "GrafoEnPausaNo", "En pausa no se pueden lanzar eventos. Antes continúa con F5.")
+                                    : Action == EGraphAction::TestStep || Action == EGraphAction::TestStop
+                                        ? FARO_TEXT("Editor", "GrafoSinPausa", "La prueba no está en pausa. Pon un punto de ruptura con F9 y lanza un evento.")
                                         : FARO_TEXT("Editor", "GrafoNoAhora", "Eso no se puede hacer con lo que hay elegido.")
                                   : FARO_TEXT("Editor", "GrafoAbreAntes", "Antes abre un grafo o crea uno con Grafo nuevo."))
                                .ToString(),
@@ -1337,6 +2172,38 @@ namespace Faro::Editor
                 case EGraphAction::Save: Save(); break;
                 case EGraphAction::Compile: Compile(); break;
                 case EGraphAction::AddNode: SearchNode(Clicked.value_or(Canvas.FindFreePosition()), nullptr); break;
+                case EGraphAction::AddNodeAfter:
+                {
+                    // Sin nodo elegido, o con uno que solo calcula, no hay un «después»: se añade suelto.
+                    const std::optional<FGraphPinEnd> From = FindContinuationPin(Canvas.GetGraph(), Canvas.GetMainNode(), Canvas.GetCurrentPin());
+                    SearchNode(Canvas.FindFreePosition(), From ? &*From : nullptr, From.has_value());
+                    break;
+                }
+                case EGraphAction::ConnectTo: ConnectTo(*Canvas.GetCurrentPin()); break;
+                case EGraphAction::GoToConnected: GoToConnected(*Canvas.GetCurrentPin()); break;
+                case EGraphAction::SwitchView:
+                    SetFocus(GetFocus() == Tree ? CanvasWindow : Tree);
+                    Context.SetStatus((GetFocus() == Tree ? FARO_TEXT("Editor", "GrafoEnArbol", "Árbol del grafo.") : FARO_TEXT("Editor", "GrafoEnLienzo", "Lienzo del grafo.")).ToString(),
+                                      false);
+                    break;
+                case EGraphAction::ToggleBreakpoint: ToggleBreakpoint(Canvas.GetMainNode()); break;
+                case EGraphAction::ClearBreakpoints:
+                    Test.ClearBreakpoints();
+                    Refresh();
+                    Report(FARO_TEXT("Editor", "GrafoRupturasFuera", "Quitados todos los puntos de ruptura.").ToString());
+                    break;
+                case EGraphAction::TestRun: RunTest(); break;
+                case EGraphAction::TestLaunch: LaunchEvent(); break;
+                case EGraphAction::TestStep:
+                    Test.StepOver();
+                    ReportTest(FString(), false);
+                    break;
+                case EGraphAction::TestStop:
+                    Test.Stop();
+                    UpdateWatch();
+                    Refresh();
+                    Report(FARO_TEXT("Editor", "GrafoPruebaFin", "Prueba terminada.").ToString());
+                    break;
                 case EGraphAction::AddNodeForPin:
                 {
                     const FGraphPinEnd Pin = *Canvas.GetCurrentPin();
@@ -1367,6 +2234,7 @@ namespace Faro::Editor
                     const FString What = Canvas.DescribeSelection();
                     Canvas.DeleteSelection();
                     Refresh();
+                    AdoptRow();
                     Report(FormatText(FARO_TEXT("Editor", "GrafoEliminado", "Eliminado. {}"), What));
                     break;
                 }
@@ -1391,6 +2259,7 @@ namespace Faro::Editor
                     const FString Label = bUndo ? Canvas.GetUndoLabel() : Canvas.GetRedoLabel();
                     bUndo ? Canvas.Undo() : Canvas.Redo();
                     Refresh();
+                    AdoptRow();
                     Report(FormatText(bUndo ? FARO_TEXT("Editor", "GrafoDeshecho", "Deshecho: {}.") : FARO_TEXT("Editor", "GrafoRehecho", "Rehecho: {}."), Label));
                     break;
                 }
@@ -1478,7 +2347,7 @@ namespace Faro::Editor
                 case EGraphAction::Describe:
                 {
                     const int32 Node = Canvas.GetMainNode();
-                    Report(Node != 0 ? FString::Printf("{}. {}", Canvas.GetGraph().DescribeNode(Node), Canvas.DescribePins(Node))
+                    Report(Node != 0 ? DescribeWholeNode(Node)
                            : Canvas.HasSelection() ? Canvas.DescribeSelection()
                                                    : FString::Printf("{} {}", ShownStatus, Canvas.DescribeGraph()));
                     break;
@@ -1509,7 +2378,9 @@ namespace Faro::Editor
                 {
                     if (!Canvas.GetCurrentPin())
                     {
-                        Report(FARO_TEXT("Editor", "GrafoFaltaPin", "Elige antes un pin de este nodo con arriba y abajo.").ToString());
+                        Report((GetFocus() == Tree ? FARO_TEXT("Editor", "GrafoFaltaPinArbol", "Esta fila no es un pin. Despliega el nodo y baja hasta uno.")
+                                                   : FARO_TEXT("Editor", "GrafoFaltaPin", "Elige antes un pin de este nodo con arriba y abajo."))
+                                   .ToString());
                         return;
                     }
                     OnGesture(Canvas.FinishWire(FGraphPinEnd(*Canvas.GetCurrentPin())));
@@ -1565,9 +2436,9 @@ namespace Faro::Editor
             // El lienzo o, si su panel está detrás de otra pestaña, donde se estaba: el foco nunca se queda en una ventana que no se ve.
             void ReturnFocus(HWND Previous) const
             {
-                if (IsWindowVisible(CanvasWindow))
+                if (IsWindowVisible(GetView()))
                 {
-                    SetFocus(CanvasWindow);
+                    SetFocus(GetView());
                 }
                 else if (Previous != nullptr && IsWindow(Previous))
                 {
@@ -1576,7 +2447,8 @@ namespace Faro::Editor
             }
 
             // From se copia: al añadir el nodo cambia la selección, y podría apuntar a ella.
-            void SearchNode(const FVector2& Position, const FGraphPinEnd* From)
+            // bInsert: From es una salida de ejecución, y el nodo se mete entre ella y lo que venía después.
+            void SearchNode(const FVector2& Position, const FGraphPinEnd* From, bool bInsert = false)
             {
                 const std::optional<FGraphPinEnd> Start = From != nullptr ? std::optional(*From) : std::nullopt;
                 const TArray<FGraphCatalogEntry> Entries = MakeGraphCatalog(Canvas.GetGraph(), Start ? &*Start : nullptr);
@@ -1585,10 +2457,11 @@ namespace Faro::Editor
                     Report(FARO_TEXT("Editor", "GrafoNadaCompatible", "Ningún nodo encaja con ese pin.").ToString(), AccessibilityKit::EAnnounceCue::Warning);
                     return;
                 }
-                const FString Title = Start ? FormatText(FARO_TEXT("Editor", "GrafoBuscarPara", "Conectar con {}"), Canvas.DescribeEnd(*Start))
+                const FString Title = bInsert ? FormatText(FARO_TEXT("Editor", "GrafoBuscarTras", "Añadir el nodo siguiente. Sale de: {}"), Canvas.DescribeEnd(*Start))
+                                      : Start ? FormatText(FARO_TEXT("Editor", "GrafoBuscarPara", "Conectar con {}"), Canvas.DescribeEnd(*Start))
                                             : FARO_TEXT("Editor", "GrafoBuscarTitulo", "Añadir un nodo").ToString();
                 const int32 Chosen = RunNodeSearchDialog(GetOwner(), Title, Entries, Context.Font);
-                SetFocus(CanvasWindow);
+                SetFocus(GetView());
                 if (Chosen == INDEX_NONE)
                 {
                     Refresh();
@@ -1600,7 +2473,7 @@ namespace Faro::Editor
                     return;
                 }
                 FString Error;
-                const int32 Node = Canvas.AddNode(Entry, Position, Start ? &*Start : nullptr, &Error);
+                const int32 Node = bInsert ? Canvas.InsertNode(Entry, Position, *Start, &Error) : Canvas.AddNode(Entry, Position, Start ? &*Start : nullptr, &Error);
                 Canvas.RevealSelection();
                 Refresh();
                 if (Node == 0)
@@ -1639,7 +2512,7 @@ namespace Faro::Editor
                                : FormatText(FARO_TEXT("Grafo", "NombreEnUso", "Ya existe algo llamado {}, o el nombre está vacío."), Name);
                 };
                 const bool bAccepted = RunNameDialog(GetOwner(), Desc, Context.Font);
-                SetFocus(CanvasWindow);
+                SetFocus(GetView());
                 return bAccepted;
             }
 
@@ -1669,7 +2542,7 @@ namespace Faro::Editor
                 {
                     bAccepted = RunPinValueDialog(GetOwner(), Title, Type, Value, Context.Font);
                 }
-                SetFocus(CanvasWindow);
+                SetFocus(GetView());
                 if (!bAccepted)
                 {
                     return;
@@ -1705,7 +2578,7 @@ namespace Faro::Editor
                     return {};
                 };
                 const bool bAccepted = RunNameDialog(GetOwner(), Desc, Context.Font);
-                SetFocus(CanvasWindow);
+                SetFocus(GetView());
                 Refresh();
                 if (bAccepted || bNew) // al cancelar, el nuevo se queda con su texto de serie
                 {
@@ -1724,7 +2597,7 @@ namespace Faro::Editor
                                                              return Canvas.AddVariable(Name, Type, &Error) ? FString() : Error;
                                                          },
                                                          Context.Font);
-                SetFocus(CanvasWindow);
+                SetFocus(GetView());
                 Refresh();
                 if (bAccepted)
                 {
@@ -1750,7 +2623,7 @@ namespace Faro::Editor
                     return Canvas.RemoveVariable(FName(Value)) ? FString() : FormatText(FARO_TEXT("Grafo", "SinVariable", "No existe una variable llamada {}."), Value);
                 };
                 const bool bAccepted = RunNameDialog(GetOwner(), Desc, Context.Font);
-                SetFocus(CanvasWindow);
+                SetFocus(GetView());
                 Refresh();
                 if (bAccepted)
                 {
@@ -1773,7 +2646,7 @@ namespace Faro::Editor
                 const int Command = CompileMessages.empty() ? SW_HIDE : SW_SHOW;
                 if (Command == SW_HIDE && GetFocus() == Messages)
                 {
-                    SetFocus(CanvasWindow);
+                    SetFocus(GetView());
                 }
                 const auto Row = static_cast<int>(SendMessageW(Messages, LB_GETCURSEL, 0, 0));
                 SendMessageW(Messages, LB_RESETCONTENT, 0, 0);
@@ -1864,6 +2737,9 @@ namespace Faro::Editor
                 ++Session;
                 CompileMessages.clear();
                 ProblemNote = FString();
+                Test.Stop();
+                Test.ClearBreakpoints(); // eran de los nodos del otro grafo
+                UpdateWatch();
                 Canvas.SetDocument(std::move(Document));
                 // Con el panel aún oculto no se sabe su tamaño: se encuadra al conocerlo.
                 RECT Client = {};
@@ -2048,6 +2924,24 @@ namespace Faro::Editor
             HWND Status = nullptr;
             TArray<std::pair<HWND, EGraphAction>> Buttons;
             HWND CanvasWindow = nullptr;
+            HWND Tree = nullptr;
+            TArray<FGraphTreeRow> TreeRows;
+            TArray<HTREEITEM> TreeItems; // uno por fila
+            uint64 TreeState = 0;
+            uint64 TreeSession = 0;
+            FGraphMarks TreeMarks;
+            bool bTreeDirty = true;
+            bool bSyncingTree = false;
+            bool bTreeView = false; // de los dos, el último usado: ahí vuelve el foco
+            mutable FString PendingFlow; // lo anula cualquier otro mensaje
+            double FlowIn = 0.0;
+            FGraphSession Test;
+            uint64 TestState = 0;
+            FString LastTestError;
+            HWND WatchLabel = nullptr;
+            HWND Watch = nullptr;
+            TArray<FString> WatchRows;
+            FDelegateHandle UnloadHandle;
             HWND MessagesLabel = nullptr;
             HWND Messages = nullptr;
             FGraphRenderer Renderer;

@@ -34,15 +34,19 @@ namespace Faro::Editor
         class FNodeSearchDialog final : public FModalDialog
         {
         public:
-            int32 Open(HWND Owner, const FString& Title, const TArray<FGraphCatalogEntry>& InEntries, HFONT InFont)
+            int32 Open(HWND Owner, const FString& Title, const TArray<FGraphCatalogEntry>& InEntries, HFONT InFont, const FText* InPinAccept = nullptr)
             {
                 Entries = &InEntries;
-                const bool bOk = Run(Owner, InFont, Title,
-                                           FARO_TEXT("Editor", "GrafoBuscarAyuda",
-                                                     "Escribe parte del nombre para acortar la lista. Las flechas eligen sin salir del cuadro de búsqueda e "
-                                                     "Intro añade el nodo. Con el ratón, doble clic en la lista, o un clic y el botón Añadir. Si has "
-                                                     "partido de un pin, solo aparecen los nodos que se pueden conectar a él.")
-                                               .ToString());
+                PinAccept = InPinAccept;
+                const FText Help = PinAccept != nullptr
+                                       ? FARO_TEXT("Editor", "GrafoBuscarPinAyuda",
+                                                   "Escribe parte del nombre del pin o de su nodo para acortar la lista. Las flechas eligen sin salir del cuadro de "
+                                                   "búsqueda e Intro acepta. Con el ratón, doble clic en la lista, o un clic y el botón.")
+                                       : FARO_TEXT("Editor", "GrafoBuscarAyuda",
+                                                   "Escribe parte del nombre para acortar la lista. Las flechas eligen sin salir del cuadro de búsqueda e "
+                                                   "Intro añade el nodo. Con el ratón, doble clic en la lista, o un clic y el botón Añadir. Si has "
+                                                   "partido de un pin, solo aparecen los nodos que se pueden conectar a él.");
+                const bool bOk = Run(Owner, InFont, Title, Help.ToString());
                 return bOk ? Chosen : INDEX_NONE;
             }
 
@@ -51,11 +55,11 @@ namespace Faro::Editor
             {
                 SearchLabel = CreateLabel(FARO_TEXT("Editor", "GrafoBuscar", "&Buscar:"));
                 Search = CreateControl(L"Edit", WS_TABSTOP | ES_AUTOHSCROLL, WS_EX_CLIENTEDGE, SearchId, FString());
-                AccessibilityKit::SetAccessibleName(Search, FARO_TEXT("Editor", "GrafoBuscarNombre", "Buscar nodos").ToString());
+                AccessibilityKit::SetAccessibleName(Search, (PinAccept != nullptr ? FARO_TEXT("Editor", "GrafoBuscarPines", "Buscar pines") : FARO_TEXT("Editor", "GrafoBuscarNombre", "Buscar nodos")).ToString());
                 Count = CreateLabel(FText());
-                List = CreateControl(L"ListBox", WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, WS_EX_CLIENTEDGE, ListId, FString());
-                AccessibilityKit::SetAccessibleName(List, FARO_TEXT("Editor", "GrafoNodos", "Nodos").ToString());
-                AddButton = CreateButton(IDOK, FARO_TEXT("Editor", "GrafoAnadir", "Añadir"), true);
+                List = CreateControl(L"ListBox", WS_TABSTOP | WS_VSCROLL | WS_HSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, WS_EX_CLIENTEDGE, ListId, FString());
+                AccessibilityKit::SetAccessibleName(List, (PinAccept != nullptr ? FARO_TEXT("Editor", "GrafoPines", "Pines") : FARO_TEXT("Editor", "GrafoNodos", "Nodos")).ToString());
+                AddButton = CreateButton(IDOK, PinAccept != nullptr ? *PinAccept : FARO_TEXT("Editor", "GrafoAnadir", "Añadir"), true);
                 CancelButton = CreateButton(IDCANCEL, FARO_TEXT("Editor", "TransformacionCancelar", "Cancelar"));
                 Refresh();
             }
@@ -88,15 +92,25 @@ namespace Faro::Editor
                 Shown = SearchGraphCatalog(*Entries, GetText(Search).TrimStartAndEnd().View());
                 SendMessageW(List, WM_SETREDRAW, FALSE, 0);
                 SendMessageW(List, LB_RESETCONTENT, 0, 0);
+                HDC Dc = GetDC(List);
+                HGDIOBJ Old = SelectObject(Dc, reinterpret_cast<HFONT>(SendMessageW(List, WM_GETFONT, 0, 0)));
+                LONG Widest = 0;
                 for (const int32 Index : Shown)
                 {
-                    SendMessageW(List, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(Describe(Index).ToWide().c_str()));
+                    const std::wstring Line = Describe(Index).ToWide();
+                    SendMessageW(List, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(Line.c_str()));
+                    SIZE Size = {};
+                    GetTextExtentPoint32W(Dc, Line.c_str(), static_cast<int>(Line.size()), &Size);
+                    Widest = std::max(Widest, Size.cx);
                 }
+                SelectObject(Dc, Old);
+                ReleaseDC(List, Dc);
+                SendMessageW(List, LB_SETHORIZONTALEXTENT, static_cast<WPARAM>(Widest + Px(8.0f)), 0); // los nombres largos se pueden desplazar
                 SendMessageW(List, LB_SETCURSEL, 0, 0);
                 SendMessageW(List, WM_SETREDRAW, TRUE, 0);
                 InvalidateRect(List, nullptr, TRUE);
-                const FString Text = Shown.empty() ? FARO_TEXT("Editor", "GrafoSinNodos", "Ningún nodo coincide.").ToString()
-                                                   : FormatText(FARO_TEXT("Editor", "GrafoNumNodos", "Nodos que coinciden: {}."), Shown.size());
+                const FString Text = Shown.empty() ? FARO_TEXT("Editor", "GrafoSinCoincidencias", "Nada coincide.").ToString()
+                                                   : FormatText(FARO_TEXT("Editor", "GrafoNumCoincidencias", "Coincidencias: {}."), Shown.size());
                 SetWindowTextW(Count, Text.ToWide().c_str());
                 SetEnabled(AddButton, !Shown.empty(), Search);
                 // Con un retraso, para no tapar el eco de lo que se escribe.
@@ -144,6 +158,7 @@ namespace Faro::Editor
             }
 
             const TArray<FGraphCatalogEntry>* Entries = nullptr;
+            const FText* PinAccept = nullptr; // con valor, se eligen pines y no nodos
             TArray<int32> Shown;
             int32 Chosen = INDEX_NONE;
             HWND SearchLabel = nullptr;
@@ -428,6 +443,12 @@ namespace Faro::Editor
             const TArray<FGraphType> Types{EGraphType::Bool,   EGraphType::Integer, EGraphType::Number, EGraphType::String,          EGraphType::Name,
                                            EGraphType::Text,   EGraphType::Vector,  EGraphType::Rotator, EGraphType::Color, FGraphType::Object("AActor")};
         };
+    }
+
+    int32 RunPinSearchDialog(HWND Owner, const FString& Title, const TArray<FGraphCatalogEntry>& Pins, const FText& Accept, HFONT Font)
+    {
+        FNodeSearchDialog Dialog;
+        return Dialog.Open(Owner, Title, Pins, Font, &Accept);
     }
 
     int32 RunNodeSearchDialog(HWND Owner, const FString& Title, const TArray<FGraphCatalogEntry>& Entries, HFONT Font)

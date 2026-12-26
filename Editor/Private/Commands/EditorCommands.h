@@ -119,7 +119,8 @@ namespace Faro::Editor
     {
         FARO_STRUCT(FShortcutSettings)
         // 2 (etapa 03C): F1 pasa a ser la ayuda contextual y la lista de atajos va a Ctrl+F1.
-        FARO_PROPERTY("Atajos", int32, Version) = 2;
+        // 3 (etapa 11D): Ctrl+Intro pasa de empezar un cable a añadir un nodo después.
+        FARO_PROPERTY("Atajos", int32, Version) = 3;
         FARO_PROPERTY("Atajos", TArray<FShortcutBinding>, Bindings);
     };
 
