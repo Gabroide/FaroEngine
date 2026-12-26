@@ -302,6 +302,16 @@ namespace Faro::Editor
             Fill(Image, Unit * 11, Unit * 4, Unit * 12, Unit * 9, Fore);
             return Image;
         }
+        case EAssetType::Widget:
+        {
+            // Una ventana con su barra de título y dos botones.
+            const int32 Unit = std::max(1, Size / 16);
+            Frame(Image, Unit, Unit * 2, Unit * 15, Unit * 14, Unit, Fore);
+            Fill(Image, Unit, Unit * 2, Unit * 15, Unit * 5, Fore);
+            Fill(Image, Unit * 4, Unit * 7, Unit * 12, Unit * 9, Fore);
+            Fill(Image, Unit * 4, Unit * 10, Unit * 12, Unit * 12, Fore);
+            return Image;
+        }
         case EAssetType::Unknown: break;
         }
         Frame(Image, 0, 0, Size, Size, 2, Fore);

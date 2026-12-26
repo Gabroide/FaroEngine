@@ -295,6 +295,25 @@ namespace Faro::Editor
                                     [&] { return Document.Graph.SetPinDefault(Pin.Pin, Value, OutError); });
     }
 
+    int32 FGraphCanvas::AddCustomEvent(FName Name, const TArray<FGraphParameter>& Parameters, FString* OutError)
+    {
+        const FVector2 Position = FindFreePosition();
+        int32 NewNode = 0;
+        const bool bAdded = Edit(FormatText(FARO_TEXT("Grafo", "Paso.Anadir", "Añadir {}"), Name),
+                                 [&]
+                                 {
+                                     NewNode = Document.Graph.AddCustomEvent(Name, Parameters, OutError);
+                                     Document.Positions[NewNode] = {Snap(Position.X), Snap(Position.Y)};
+                                     return NewNode != 0;
+                                 });
+        if (!bAdded)
+        {
+            return 0;
+        }
+        SelectNode(NewNode);
+        return NewNode;
+    }
+
     bool FGraphCanvas::AddVariable(FName Name, const FGraphType& Type, FString* OutError)
     {
         return Edit(FormatText(FARO_TEXT("Grafo", "Paso.Variable", "Crear la variable {}"), Name),

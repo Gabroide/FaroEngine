@@ -803,7 +803,7 @@ namespace Faro::AccessibilityKit
         }
     }
 
-    void FAccessibleScene::NotifyItemChanged(uint64 Id, bool bSelectionChanged, bool bMoved)
+    void FAccessibleScene::NotifyItemChanged(uint64 Id, bool bSelectionChanged, bool bMoved, bool bNameChanged)
     {
         ISceneItemSource* Items = Provider->GetSource();
         FSceneItemInfo Info;
@@ -823,6 +823,13 @@ namespace Faro::AccessibilityKit
             UiaRaiseAutomationPropertyChangedEvent(Simple, UIA_SelectionItemIsSelectedPropertyId, OldValue, NewValue);
             UiaRaiseAutomationEvent(Simple, Info.bSelected ? UIA_SelectionItem_ElementAddedToSelectionEventId
                                                            : UIA_SelectionItem_ElementRemovedFromSelectionEventId);
+        }
+        if (bNameChanged)
+        {
+            VariantInit(&NewValue);
+            SetBstr(&NewValue, Info.Name);
+            UiaRaiseAutomationPropertyChangedEvent(Simple, UIA_NamePropertyId, OldValue, NewValue);
+            VariantClear(&NewValue);
         }
         if (bMoved)
         {

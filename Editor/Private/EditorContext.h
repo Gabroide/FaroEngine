@@ -26,12 +26,19 @@ namespace Faro
     class AActor;
     class FAssetRegistry;
     class UClass;
+    class UWidget;
     struct FSoundPlayback;
 }
 
 namespace Faro::Audio
 {
     struct FPlayParams;
+}
+
+namespace Faro::Scripting
+{
+    class FGraph;
+    struct FGraphParameter;
 }
 
 namespace Faro::Editor
@@ -185,6 +192,9 @@ namespace Faro::Editor
         // Grafos (11C).
         NewGraph,
         EditGraph,
+        // Interfaces (12C).
+        NewWidget,
+        EditWidget,
     };
 
     // Órdenes del editor de grafos (11C). Actúan sobre lo elegido en el grafo abierto, lo haya elegido el
@@ -250,6 +260,65 @@ namespace Faro::Editor
         PanRight,
         PanUp,
         PanDown,
+    };
+
+    // Órdenes del diseñador de interfaces (12C). Actúan sobre el widget elegido, lo haya elegido el lienzo, el árbol
+    // o la lista de problemas.
+    enum class EDesignAction : uint8
+    {
+        New,
+        Save,
+        Check,
+        Add,
+        Delete,
+        Duplicate,
+        Rename,
+        MoveInto, // elegir en una lista el panel que lo contendrá
+        MoveOut,
+        MoveEarlier, // entre sus hermanos: el orden de lectura y del tabulador
+        MoveLater,
+        Describe,
+        EditDetails,
+        // Eventos.
+        BindEvent,
+        GoToEvent,
+        ChooseGraph,
+        // Recorrerlo sin ratón.
+        Next,
+        Previous,
+        SelectParent,
+        SwitchView,
+        Undo,
+        Redo,
+        // Colocar.
+        NudgeLeft,
+        NudgeRight,
+        NudgeUp,
+        NudgeDown,
+        FineLeft,
+        FineRight,
+        FineUp,
+        FineDown,
+        Narrow,
+        Widen,
+        Shorten,
+        Lengthen,
+        Anchor, // los nueve sitios, seguidos y en el orden de FWidgetDesigner::AnchorTo
+        AnchorLast = Anchor + 8,
+        // Vista.
+        ZoomIn,
+        ZoomOut,
+        ZoomReset,
+        PanLeft,
+        PanRight,
+        PanUp,
+        PanDown,
+        Screen1280,
+        Screen1920,
+        Screen1024,
+        // Prueba.
+        Test,
+        TestStop,
     };
 
     struct FEditorContext
@@ -348,6 +417,29 @@ namespace Faro::Editor
         std::function<void(const FString& Folder)> NewGraph;
         // Pregunta qué hacer con los cambios sin guardar. Falso si hay que seguir como se estaba.
         std::function<bool()> ConfirmCloseGraph;
+        // Para enlazar los eventos de una interfaz (12C). El grafo que se lee es el abierto, con lo que aún no se ha
+        // guardado. AddGraphEvent añade un evento personalizado: si el grafo está abierto queda sin guardar, como
+        // cualquier otro cambio (bOutUnsaved); si no, se guarda.
+        std::function<bool(const FGuid& Asset, Scripting::FGraph& OutGraph, FString& OutError)> ReadGraph;
+        std::function<bool(const FGuid& Asset, FName Event, const TArray<Scripting::FGraphParameter>& Parameters, bool& bOutUnsaved, FString& OutError)>
+            AddGraphEvent;
+        std::function<void(const FGuid& Asset, FName Event)> ShowGraphEvent;
+        // --- Interfaces (12C) -----------------------------------------------------------------------
+        // Las instala el panel Interfaz.
+        std::function<void(EDesignAction Action)> DesignAction;
+        std::function<bool(EDesignAction Action)> CanDesignAction;
+        std::function<bool(EDesignAction Action)> IsDesignChecked;
+        std::function<FString(EDesignAction Action)> DescribeDesignProblem; // por qué no se puede ahora
+        std::function<FString(bool bRedo)> GetDesignStepLabel;
+        std::function<void(const FGuid& Asset)> EditWidget;
+        std::function<void(const FString& Folder)> NewWidget;
+        std::function<bool()> ConfirmCloseWidget;
+        // Detalles enseña el widget elegido desde que se entra en el panel Interfaz hasta que se vuelve al nivel. Sus
+        // cambios van entre BeginWidgetEdit y EndWidgetEdit, al historial del diseñador.
+        bool bDetailsShowWidget = false;
+        std::function<UWidget*()> GetDetailsWidget;
+        std::function<void(const FString& Label, bool bMerge)> BeginWidgetEdit;
+        std::function<void()> EndWidgetEdit;
         // Muestra un panel, aunque estuviera oculto o detrás de otra pestaña, y le da el foco.
         std::function<void(EEditorPanelId Panel)> ShowPanel;
         // --- Código del juego (11A) ---------------------------------------------------------------

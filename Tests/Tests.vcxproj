@@ -58,6 +58,9 @@
     <ClCompile Include="..\Editor\Private\Graph\GraphSession.cpp" />
     <ClCompile Include="Private\GraphTreeTests.cpp" />
     <ClCompile Include="Private\GraphTextTests.cpp" />
+    <ClCompile Include="Private\WidgetDesignerTests.cpp" />
+    <ClCompile Include="Private\WidgetGraphTests.cpp" />
+    <ClCompile Include="..\Editor\Private\Widgets\WidgetDesigner.cpp" />
     <ClCompile Include="..\Editor\Private\Scripting\GameReload.cpp" />
     <ClCompile Include="Private\EditorCommandsTests.cpp" />
     <!-- Lógica pura del editor: se compila aquí porque el Editor es un .exe y no se puede enlazar. -->

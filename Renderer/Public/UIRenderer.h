@@ -20,6 +20,7 @@
 #include "GpuResources.h"
 #include "Math/Color.h"
 #include "Math/Vector2.h"
+#include "Reflection/Reflection.h"
 #include "String/FaroString.h"
 #include "TextureData.h"
 
@@ -48,12 +49,7 @@ namespace Faro::Renderer
         [[nodiscard]] FUIRect Intersect(const FUIRect& Other) const noexcept;
     };
 
-    enum class EUITextAlign : uint8
-    {
-        Left,
-        Center,
-        Right,
-    };
+    FARO_ENUM(EUITextAlign, uint8, Left, Center, Right);
 
     struct FUITextStyle
     {
@@ -112,6 +108,9 @@ namespace Faro::Renderer
         void Image(const FUIRect& Rect, std::shared_ptr<const FTextureData> Image);
         void PushClip(const FUIRect& Rect);
         void PopClip();
+        // Las órdenes de otra lista, ampliadas o reducidas y después desplazadas: ver algo a otro tamaño sin
+        // volver a colocarlo (DirectWrite escala la letra en proporción, así que las líneas se parten igual).
+        void Append(const FUIDrawList& Other, FVector2 Offset, float Scale);
 
     private:
         TArray<FUIDrawCommand> Commands;
@@ -130,6 +129,9 @@ namespace Faro::Renderer
 
         // Dibuja encima de lo que haya en Target. Crea lo que necesite la primera vez. Falso si no se pudo.
         bool Render(const FRenderTarget& Target, const FUIDrawList& List);
+        // Lo mismo en una ventana sin Direct3D (el diseñador de interfaces del editor), sobre un fondo liso. La
+        // ventana tiene que ser siempre la misma; el tamaño puede cambiar.
+        bool RenderToWindow(void* Window, const FUIDrawList& List, FColor Background);
         // Suelta todo lo ligado a la GPU. Obligatorio antes de redimensionar la swap chain o de perder el
         // dispositivo; el siguiente Render lo rehace.
         void ReleaseTarget() noexcept;

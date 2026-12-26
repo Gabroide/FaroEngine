@@ -1288,6 +1288,15 @@ namespace Faro::Editor
         }
         if (bHasActive && bFound)
         {
+            // Detalles enseña lo último en lo que se ha trabajado: el nivel o la interfaz.
+            if (Active == EEditorPanelId::Widget)
+            {
+                Context.bDetailsShowWidget = true;
+            }
+            else if (Active == EEditorPanelId::Viewport || Active == EEditorPanelId::Outliner)
+            {
+                Context.bDetailsShowWidget = false;
+            }
             const FString Text = FormatText(FARO_TEXT("Editor", "PanelActivo", "Panel activo: {}"), GetPanelDisplayName(Active));
             SendMessageW(StatusBar, SB_SETTEXTW, 1, reinterpret_cast<LPARAM>(Text.ToWide().c_str()));
         }
@@ -1446,6 +1455,7 @@ namespace Faro::Editor
                    : Owner->GetId() == EEditorPanelId::Outliner ? "Outliner"
                    : Owner->GetId() == EEditorPanelId::ContentBrowser ? "ContentBrowser"
                    : Owner->GetId() == EEditorPanelId::Graph ? "Graph"
+                   : Owner->GetId() == EEditorPanelId::Widget ? "Widget"
                                                                : "Panel";
             if (bKeyboard)
             {
@@ -1454,7 +1464,7 @@ namespace Faro::Editor
                 Screen = {Rect.left + Context.Px(8.0f), Rect.top + Context.Px(8.0f)};
             }
         }
-        // Viewport, Detalles, Historial, World Outliner, Content Browser y Grafo tienen su propio menú (sus órdenes y, al final, las del panel).
+        // Viewport, Detalles, Historial, World Outliner, Content Browser, Grafo e Interfaz tienen su propio menú (sus órdenes y, al final, las del panel).
         ShowPopupMenu(Menu, Screen);
     }
 
@@ -1555,7 +1565,7 @@ namespace Faro::Editor
             }
             return 0;
         case WM_CLOSE:
-            if (Context.ConfirmCloseGraph && !Context.ConfirmCloseGraph())
+            if ((Context.ConfirmCloseGraph && !Context.ConfirmCloseGraph()) || (Context.ConfirmCloseWidget && !Context.ConfirmCloseWidget()))
             {
                 return 0; // se ha elegido seguir editando
             }

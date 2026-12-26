@@ -17,6 +17,7 @@
 #include "Paths.h"
 #include "String/TextLocalization.h"
 #include "TestFramework.h"
+#include "UI/ControlWidgets.h"
 
 using namespace Faro;
 using namespace Faro::Editor;
@@ -146,7 +147,8 @@ FARO_TEST(Details, EngineNamesAreTranslated)
         FTextLocalization::SetCurrentCulture(Culture);
         for (const UClass* Class : FReflectionRegistry::GetAllClasses())
         {
-            const bool bRelevant = Class->IsChildOf(AActor::StaticClass()) || Class->IsChildOf(UActorComponent::StaticClass());
+            const bool bRelevant = Class->IsChildOf(AActor::StaticClass()) || Class->IsChildOf(UActorComponent::StaticClass()) ||
+                                   Class->IsChildOf(UWidget::StaticClass());
             if (!bRelevant || !Class->HasAccessibilityMetadata())
             {
                 continue; // clases de las pruebas
@@ -378,4 +380,27 @@ FARO_TEST(Details, NumbersAndColors)
     }
     FARO_EXPECT(DescribeColor(FColor(0, 0, 100).ToLinear()) == "azul oscuro");
     FARO_EXPECT(DescribeColor(FColor(180, 255, 180).ToLinear()) == "verde claro");
+}
+
+// 12C: Detalles también edita un widget del diseñador, y solo con las filas de colocación que mira su panel.
+FARO_TEST(Details, EditsAWidget)
+{
+    UTextBlock* const Widget = NewObject<UTextBlock>(nullptr, "Titulo");
+    Widget->AddToRoot();
+    FDetailsModel Model;
+    Model.SetObject(Widget, [](const TArray<FPropertyStep>& Path) { return Path.size() < 2 || Path[1].Property->GetName() != FName("Padding"); });
+    FARO_EXPECT(Model.GetTarget() == Widget && Model.GetActor() == nullptr && Model.IsCurrent());
+    FARO_EXPECT(FindRow(Model, "Margen") == nullptr);
+    FARO_EXPECT(FindRow(Model, "Posición, X") != nullptr || FindRow(Model, "Posición X") != nullptr); // sin «Colocación» delante
+    const FDetailsRow* const Size = FindRow(Model, "Tamaño de la letra");
+    FARO_EXPECT(Size != nullptr);
+    if (Size != nullptr)
+    {
+        FARO_EXPECT(Model.SetFromText(*Size, "40").bSuccess);
+        FARO_EXPECT(Widget->TextSize == 40.0f);
+    }
+    Model.SetActors({});
+    FARO_EXPECT(Model.GetTarget() == nullptr && Model.GetRows().empty());
+    Widget->RemoveFromRoot();
+    Widget->MarkPendingKill();
 }

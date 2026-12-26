@@ -5,6 +5,8 @@
 
 namespace Faro
 {
+    FARO_IMPLEMENT_STRUCT(FWidgetPoint);
+    FARO_IMPLEMENT_STRUCT(FWidgetSlot);
     FARO_IMPLEMENT_CLASS(UWidget);
     FARO_IMPLEMENT_ENUM(EWidgetRole);
     FARO_IMPLEMENT_ENUM(EWidgetVisibility);
@@ -106,7 +108,7 @@ namespace Faro
         return Info;
     }
 
-    void FindWidgetAccessibilityProblems(const UWidget& Root, TArray<FString>& OutProblems)
+    FString GetWidgetAccessibilityProblem(const UWidget& Root)
     {
         const EWidgetRole Role = Root.GetRole();
         // Un panel sin nombre es normal: solo coloca. Lo que se usa o se mira, no.
@@ -115,13 +117,22 @@ namespace Faro
                                                        Role != EWidgetRole::Text);
         if (bNeedsName && !Root.bDecorative && Root.GetAccessibleName().IsEmpty())
         {
-            OutProblems.push_back(FormatText(FARO_TEXT("Widgets", "SinNombre", "El widget {} ({}) no tiene nombre accesible: un lector no sabría decir qué es."),
-                                             Root.GetName().ToString(), GetWidgetRoleName(Role)));
+            return FormatText(FARO_TEXT("Widgets", "SinNombre", "El widget {} ({}) no tiene nombre accesible: un lector no sabría decir qué es."),
+                                             Root.GetName().ToString(), GetWidgetRoleName(Role));
         }
         if (Root.bDecorative && Root.IsFocusable())
         {
-            OutProblems.push_back(FormatText(FARO_TEXT("Widgets", "AdornoEnfocable", "El widget {} está marcado como adorno, pero recibe el foco."),
-                                             Root.GetName().ToString()));
+            return FormatText(FARO_TEXT("Widgets", "AdornoEnfocable", "El widget {} está marcado como adorno, pero recibe el foco."),
+                              Root.GetName().ToString());
+        }
+        return FString();
+    }
+
+    void FindWidgetAccessibilityProblems(const UWidget& Root, TArray<FString>& OutProblems)
+    {
+        if (FString Problem = GetWidgetAccessibilityProblem(Root); !Problem.IsEmpty())
+        {
+            OutProblems.push_back(std::move(Problem));
         }
         for (int32 Index = 0; Index < Root.GetChildCount(); ++Index)
         {

@@ -18,6 +18,7 @@
 // eso se puede comprobar con pruebas que ningún campo se queda sin nombre accesible.
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <unordered_map>
 
@@ -114,6 +115,11 @@ namespace Faro::Editor
         void SetActor(AActor* NewActor) { SetActors({NewActor}); }
         // Como la selección del editor: el último es el principal.
         void SetActors(const TArray<AActor*>& NewActors);
+        // Un objeto que no es un actor (un widget del diseñador, 12C). Accepts decide qué filas tienen sentido para él;
+        // sin ella, todas.
+        using FRowFilter = std::function<bool(const TArray<FPropertyStep>& Path)>;
+        void SetObject(UObject* NewObject, const FRowFilter& Accepts = {});
+        [[nodiscard]] UObject* GetTarget() const { return Single.Get(); }
         // Suelta también los objetos de serie: ningún puntero a clases ni propiedades queda aquí (11A).
         void Release()
         {
@@ -179,6 +185,8 @@ namespace Faro::Editor
         [[nodiscard]] static TArray<FDetailsRow> Split(const FDetailsRow& Row);
         template <typename TWrite>
         FDetailsEditResult WriteAll(const FDetailsRow& Row, const TWrite& Write) const;
+        void Clear();
+        void FinishRows(bool bSeveral);
         // Para IsCurrent: componentes de todos los actores y tamaño de cada lista.
         [[nodiscard]] TArray<const void*> GatherComponents() const;
         [[nodiscard]] TArray<int32> GatherListCounts() const;
@@ -194,6 +202,9 @@ namespace Faro::Editor
         FDetailsEditResult ResizeList(const FDetailsRow& Row, int32 Delta);
 
         TArray<TWeakObjectPtr<AActor>> Actors;
+        TWeakObjectPtr<UObject> Single; // o esto, o los actores
+        bool bSingle = false;
+        FRowFilter Filtering; // solo mientras se construyen las filas
         bool bLocked = false;
         TArray<const void*> KnownComponents; // solo para comparar direcciones, nunca se leen
         TArray<FDetailsRow> Rows;

@@ -109,7 +109,7 @@ namespace Faro::AccessibilityKit
         void NotifySelectionChanged();
         // Un objeto cambió: su estado de selección (bSelectionChanged) o su posición, dirección o
         // rectángulo (bMoved). Avisa a los clientes que guardan el elemento en caché.
-        void NotifyItemChanged(uint64 Id, bool bSelectionChanged, bool bMoved);
+        void NotifyItemChanged(uint64 Id, bool bSelectionChanged, bool bMoved, bool bNameChanged = false);
 
         // Ha cambiado el objeto actual, o la ventana acaba de recibir el foco. Falso si no se avisa a nadie:
         // la ventana no tiene el foco, no hay objeto actual o no escucha ningún lector.

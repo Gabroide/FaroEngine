@@ -58,7 +58,7 @@ namespace Faro
 
     // --- UPanelWidget -------------------------------------------------------------------------
 
-    void UPanelWidget::AddChild(UWidget* Child)
+    void UPanelWidget::InsertChild(UWidget* Child, int32 Index)
     {
         if (Child == nullptr)
         {
@@ -72,12 +72,26 @@ namespace Faro
                 return;
             }
         }
+        if (Index < 0 || Index > GetChildCount())
+        {
+            Index = GetChildCount();
+        }
         if (UPanelWidget* const Old = Child->GetParent())
         {
+            if (Old == this && GetChildIndex(Child) < Index)
+            {
+                --Index; // al quitarlo, los de detrás se adelantan uno
+            }
             Old->RemoveChild(Child);
         }
         Child->Parent = this;
-        Children.push_back(Child);
+        Children.insert(Children.begin() + Index, Child);
+    }
+
+    int32 UPanelWidget::GetChildIndex(const UWidget* Child) const
+    {
+        const auto Found = std::ranges::find(Children, Child);
+        return Found != Children.end() ? static_cast<int32>(Found - Children.begin()) : -1;
     }
 
     void UPanelWidget::RemoveChild(UWidget* Child)

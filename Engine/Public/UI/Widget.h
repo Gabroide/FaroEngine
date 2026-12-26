@@ -109,20 +109,36 @@ namespace Faro
         const class UWidget* Pressed = nullptr;
     };
 
+    // Un FVector2 que la reflexión conoce: se guarda con el widget y se edita en Detalles.
+    struct FWidgetPoint
+    {
+        FARO_STRUCT(FWidgetPoint)
+
+        FARO_PROPERTY("Colocación", float, X) = 0.0f;
+        FARO_PROPERTY("Colocación", float, Y) = 0.0f;
+
+        FWidgetPoint() = default;
+        FWidgetPoint(float InX, float InY) : X(InX), Y(InY) {}
+        FWidgetPoint(FVector2 Point) : X(Point.X), Y(Point.Y) {}
+        operator FVector2() const { return {X, Y}; }
+    };
+
     // Cómo coloca el panel a este hijo. Cada panel usa lo suyo y no mira lo demás.
     struct FWidgetSlot
     {
+        FARO_STRUCT(FWidgetSlot)
+
         // Cajas y ScrollBox.
-        float Padding = 0.0f; // unidades, por los cuatro lados
-        EWidgetAlign HorizontalAlign = EWidgetAlign::Fill;
-        EWidgetAlign VerticalAlign = EWidgetAlign::Fill;
-        float Fill = 0.0f; // 0 = lo que mida; > 0 = parte del espacio sobrante
+        FARO_PROPERTY("Colocación", float, Padding, .Min(0)) = 0.0f; // unidades, por los cuatro lados
+        FARO_PROPERTY("Colocación", EWidgetAlign, HorizontalAlign) = EWidgetAlign::Fill;
+        FARO_PROPERTY("Colocación", EWidgetAlign, VerticalAlign) = EWidgetAlign::Fill;
+        FARO_PROPERTY("Colocación", float, Fill, .Min(0)) = 0.0f; // 0 = lo que mida; > 0 = parte del espacio sobrante
 
         // Canvas.
-        FVector2 Anchor;    // punto del Canvas, de 0 a 1
-        FVector2 Alignment; // punto del widget que cae en el ancla, de 0 a 1
-        FVector2 Position;  // desplazamiento en unidades
-        FVector2 Size;      // unidades; 0 en un eje = lo que mida
+        FARO_PROPERTY("Colocación", FWidgetPoint, Anchor);    // punto del Canvas, de 0 a 1
+        FARO_PROPERTY("Colocación", FWidgetPoint, Alignment); // punto del widget que cae en el ancla, de 0 a 1
+        FARO_PROPERTY("Colocación", FWidgetPoint, Position);  // desplazamiento en unidades
+        FARO_PROPERTY("Colocación", FWidgetPoint, Size);      // unidades; 0 en un eje = lo que mida
     };
 
     struct FWidgetAccessibleInfo
@@ -151,7 +167,7 @@ namespace Faro
         FARO_PROPERTY("Accesibilidad", bool, bDecorative) = false;
         FARO_PROPERTY("Comportamiento", bool, bEnabled) = true;
         FARO_PROPERTY("Comportamiento", EWidgetVisibility, Visibility) = EWidgetVisibility::Visible;
-        FWidgetSlot Slot;
+        FARO_PROPERTY("Colocación", FWidgetSlot, Slot, .Inline());
 
         // --- Accesibilidad ---------------------------------------------------------------------
         [[nodiscard]] virtual EWidgetRole GetRole() const { return EWidgetRole::None; }
@@ -206,6 +222,8 @@ namespace Faro
         FVector2 DesiredSize;
     };
 
+    // Qué le falta a este widget (sin mirar a sus hijos) para que un lector lo pueda decir. Vacío si nada.
+    [[nodiscard]] FString GetWidgetAccessibilityProblem(const UWidget& Widget);
     // Recorre el árbol y añade una frase por cada widget que un lector no podría nombrar.
     void FindWidgetAccessibilityProblems(const UWidget& Root, TArray<FString>& OutProblems);
 }

@@ -7,6 +7,7 @@
 //  - Lo que pide el lector pasa por el navegador, igual que un clic: mismo foco, mismos avisos.
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "AccessibleElements.h"
@@ -22,6 +23,13 @@ namespace Faro
 
         // Punto de la pantalla donde está la esquina superior izquierda de la vista.
         void SetViewOrigin(FVector2 InOrigin) noexcept { Origin = InOrigin; }
+        // Una vista ampliada o reducida (la prueba del editor, 12C): píxeles por unidad y lo que se ve de ella en la pantalla.
+        void SetView(FVector2 InOrigin, float InScale, const FWidgetRect& InClip)
+        {
+            Origin = InOrigin;
+            Scale = InScale;
+            Clip = InClip;
+        }
 
         [[nodiscard]] TArray<uint64> GetElementChildren(uint64 Parent) override;
         [[nodiscard]] uint64 GetElementParent(uint64 Id) override;
@@ -54,6 +62,8 @@ namespace Faro
 
         FWidgetNavigator& Navigator;
         FVector2 Origin;
+        float Scale = 1.0f;
+        std::optional<FWidgetRect> Clip;
         std::vector<TWeakObjectPtr<UWidget>> Known; // el widget número N es Known[N - 1]; nunca se reutilizan
     };
 }

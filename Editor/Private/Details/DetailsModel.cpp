@@ -359,15 +359,37 @@ namespace Faro::Editor
         return Last.ArrayIndex == INDEX_NONE ? *Last.Property : *Last.Property->GetInner();
     }
 
-    void FDetailsModel::SetActors(const TArray<AActor*>& NewActors)
+    void FDetailsModel::Clear()
     {
         Actors.clear();
+        Single = nullptr;
+        bSingle = false;
         Rows.clear();
         Categories.clear();
         KnownComponents.clear();
         ListCounts.clear();
         Signature = FString();
         bLocked = false;
+    }
+
+    void FDetailsModel::SetObject(UObject* NewObject, const FRowFilter& Accepts)
+    {
+        Clear();
+        if (!IsValid(NewObject))
+        {
+            return;
+        }
+        Single = NewObject;
+        bSingle = true;
+        Filtering = Accepts;
+        AddObject(*NewObject, {}, FString(), NewObject->GetClass().GetName().ToString());
+        Filtering = {};
+        FinishRows(false);
+    }
+
+    void FDetailsModel::SetActors(const TArray<AActor*>& NewActors)
+    {
+        Clear();
         for (AActor* NewActor : NewActors)
         {
             if (IsValid(NewActor))
@@ -406,10 +428,15 @@ namespace Faro::Editor
                       FString::Printf("{}.{}", Component->GetClass().GetName().ToString(), Component->GetName().ToString()));
         }
         KnownComponents = GatherComponents();
+        FinishRows(!OtherActors.empty());
+    }
+
+    void FDetailsModel::FinishRows(bool bSeveral)
+    {
         ListCounts = GatherListCounts();
         // Con varios actores las casillas tienen un tercer estado, y las filas de solo lectura no llevan
         // botones: son otros controles, así que forman parte de la firma.
-        std::string NewSignature(OtherActors.empty() ? "" : "+");
+        std::string NewSignature(bSeveral ? "+" : "");
         for (const FDetailsCategory& Category : Categories)
         {
             NewSignature += std::format("[{}|{}]", Category.Key.View(), Category.Title.View());
@@ -518,6 +545,10 @@ namespace Faro::Editor
         Row.Step = Meta.StepValue.value_or(1.0);
 
         const auto Push = [this](FDetailsRow NewRow, EDetailsEditor Editor) {
+            if (Filtering && !Filtering(NewRow.Path))
+            {
+                return;
+            }
             NewRow.Editor = Editor;
             // También se encuentra por su categoría y por su nombre en el código.
             NewRow.SearchText = FoldForSearch(FString::Printf("{} {} {}", NewRow.Name, Categories[static_cast<size_t>(NewRow.Category)].Title,
@@ -563,7 +594,9 @@ namespace Faro::Editor
             {
                 TArray<FPropertyStep> FieldPath = Row.Path;
                 FieldPath.push_back({Field, INDEX_NONE});
-                AddProperty(Object, Others, std::move(FieldPath), FString::Printf("{}, {}", Name, Field->GetDisplayName().ToString()), Category,
+                AddProperty(Object, Others, std::move(FieldPath), Meta.bInlineInDetails ? Field->GetDisplayName().ToString()
+                                                   : FString::Printf("{}, {}", Name, Field->GetDisplayName().ToString()),
+                            Category,
                             bReadOnly || Field->IsReadOnly());
             }
             break;
@@ -593,6 +626,10 @@ namespace Faro::Editor
 
     bool FDetailsModel::IsCurrent() const
     {
+        if (bSingle)
+        {
+            return Single.Get() != nullptr && GatherListCounts() == ListCounts;
+        }
         if (GetActor() == nullptr)
         {
             return Rows.empty();

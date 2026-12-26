@@ -76,6 +76,8 @@ namespace Faro::Editor
         std::function<FString()> Subject;
         // Opcional: qué decir si se pide cuando no está disponible, en vez del aviso general.
         FText DisabledText;
+        // Opcional: lo mismo cuando el motivo depende de lo elegido. Vacío = DisabledText.
+        std::function<FString()> DisabledReason;
     };
 
     struct FCommand : FCommandInfo

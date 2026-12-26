@@ -970,6 +970,8 @@ namespace Faro::AccessibilityKit
         CanvasHwnd = nullptr;
     }
 
+    bool FAccessibleElements::IsReaderListening() { return UiaClientsAreListening() != FALSE; }
+
     void FAccessibleElements::Sync()
     {
         if (Hwnd == nullptr)

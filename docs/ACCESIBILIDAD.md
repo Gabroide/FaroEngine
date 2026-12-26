@@ -319,7 +319,7 @@ lector de pantalla y limitaciones conocidas.
 |---|---|---|
 | Nuevo nivel | Ctrl+N | Crea un nivel vacío. |
 | Abrir nivel | Ctrl+O | Abre un nivel guardado. |
-| Guardar | Ctrl+S | Guarda el grafo si estás en su panel; si no, el nivel actual. |
+| Guardar | Ctrl+S | Guarda el grafo o la interfaz si estás en su panel; si no, el nivel actual. |
 | Importar | Ctrl+Mayús+O | Crea assets a partir de mallas glTF y OBJ, imágenes PNG, JPG, TGA y DDS, y sonidos WAV y OGG. |
 | Reimportar | Ctrl+Mayús+U | Elige un asset y vuelve a leer su archivo de origen con las mismas opciones. |
 | Reimportar modificados | Ctrl+Mayús+J | Vuelve a importar todos los assets cuyo archivo de origen ha cambiado. |
@@ -390,6 +390,8 @@ lector de pantalla y limitaciones conocidas.
 | Content Browser: Modificar el Sound Cue | sin atajo | Abre el árbol de piezas del Sound Cue elegido. Es lo mismo que Intro. |
 | Content Browser: Grafo nuevo | sin atajo | Empieza un grafo que se guardará en la carpeta que se está viendo. Pide la clase de actor. |
 | Content Browser: Abrir el grafo | sin atajo | Abre el grafo elegido en el panel Grafo. Es lo mismo que Intro. |
+| Content Browser: Interfaz nueva | sin atajo | Empieza una interfaz de juego que se guardará en la carpeta que se está viendo. |
+| Content Browser: Abrir la interfaz | sin atajo | Abre la interfaz elegida en el panel Interfaz. Es lo mismo que Intro. |
 | Content Browser: Quitar de la colección | sin atajo | Saca lo elegido de la colección que se está viendo, sin borrarlo. |
 | Content Browser: Eliminar la colección | sin atajo | Elimina la colección que se está viendo. Sus recursos siguen en su sitio. |
 | Content Browser: Buscar recursos | Ctrl+F | Lleva el foco al cuadro de búsqueda del Content Browser. |
@@ -411,6 +413,7 @@ lector de pantalla y limitaciones conocidas.
 | Output Log | sin atajo | Muestra u oculta el panel Output Log. |
 | Historial | sin atajo | Muestra u oculta el panel Historial. |
 | Grafo | sin atajo | Muestra u oculta el panel Grafo. |
+| Interfaz | sin atajo | Muestra u oculta el panel Interfaz. |
 | Ir a panel: Viewport | Ctrl+1 | Lleva el foco al panel Viewport; si estaba oculto, lo muestra. |
 | Ir a panel: World Outliner | Ctrl+2 | Lleva el foco al panel World Outliner; si estaba oculto, lo muestra. |
 | Ir a panel: Detalles | Ctrl+3 | Lleva el foco al panel Detalles; si estaba oculto, lo muestra. |
@@ -418,6 +421,7 @@ lector de pantalla y limitaciones conocidas.
 | Ir a panel: Output Log | Ctrl+5 | Lleva el foco al panel Output Log; si estaba oculto, lo muestra. |
 | Ir a panel: Historial | Ctrl+6 | Lleva el foco al panel Historial; si estaba oculto, lo muestra. |
 | Ir a panel: Grafo | Ctrl+7 | Lleva el foco al panel Grafo; si estaba oculto, lo muestra. |
+| Ir a panel: Interfaz | Ctrl+8 | Lleva el foco al panel Interfaz; si estaba oculto, lo muestra. |
 | Ir a panel: Volver al viewport | Esc | Devuelve el foco al viewport desde cualquier panel. |
 | Mover panel activo a: Izquierda | sin atajo | Mueve el panel activo a la zona Izquierda. |
 | Mover panel activo a: Centro | sin atajo | Mueve el panel activo a la zona Centro. |
@@ -582,6 +586,64 @@ lector de pantalla y limitaciones conocidas.
 | Vista: Desplazar a la derecha | Ctrl+Mayús+Flecha derecha | Desplaza la vista sin mover los nodos. |
 | Vista: Desplazar hacia arriba | Ctrl+Mayús+Flecha arriba | Desplaza la vista sin mover los nodos. |
 | Vista: Desplazar hacia abajo | Ctrl+Mayús+Flecha abajo | Desplaza la vista sin mover los nodos. |
+
+##### Interfaz
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Nueva interfaz | sin atajo | Empieza una interfaz de juego vacía. |
+| Guardar la interfaz | sin atajo | Guarda la interfaz abierta como recurso. En su panel, también con Ctrl+S. |
+| Comprobar | F7 | Busca widgets sin nombre para los lectores de pantalla y eventos mal enlazados, y los enseña en una lista. |
+| Añadir widget | Ctrl+E | Elige un tipo de widget y lo añade dentro del panel elegido o, si lo elegido no es un panel, detrás de él. Es lo mismo que arrastrarlo desde la paleta. |
+| Duplicar | Ctrl+D | Hace una copia del widget elegido, con lo que contenga y sus eventos. |
+| Eliminar | Supr (lo resuelve Windows) | Quita el widget elegido con todo lo que contenga. |
+| Cambiar el nombre | F2 (lo resuelve Windows) | Cambia el nombre del widget elegido en el árbol. El texto que ve el jugador se cambia en Detalles. |
+| Editar en Detalles | Intro (lo resuelve Windows) | Lleva el foco al panel Detalles, con las propiedades del widget elegido. |
+| Describir lo elegido | Ctrl+I | Dice el widget elegido, dónde está, cuánto mide y qué lanza. |
+| Probar | F5 | Usa la interfaz en el mismo lienzo como lo haría el jugador, con el teclado o el ratón, y ejecuta su grafo sin tocar el nivel. |
+| Detener la prueba | Mayús+F5 | Termina la prueba y vuelve al diseño. También con Esc en el lienzo. |
+| Eventos: Enlazar el evento | Ctrl+Intro | Elige qué evento del grafo se lanza al usar el widget elegido, o crea uno nuevo. |
+| Eventos: Ir al evento en el grafo | Ctrl+G | Abre el grafo de la interfaz en el nodo del evento que lanza el widget elegido. |
+| Eventos: Elegir el grafo | sin atajo | Elige el grafo que atiende los eventos de la interfaz, o crea uno. |
+| Recorrer: Widget siguiente | Flecha abajo (lo resuelve Windows) | Elige el widget siguiente en el orden de lectura. |
+| Recorrer: Widget anterior | Flecha arriba (lo resuelve Windows) | Elige el widget anterior en el orden de lectura. |
+| Recorrer: Panel que lo contiene | Retroceso (lo resuelve Windows) | Elige el panel que contiene al widget elegido. |
+| Recorrer: Cambiar entre árbol y lienzo | Ctrl+T | Pasa del árbol de la interfaz al lienzo y al revés. Lo elegido es lo mismo en los dos. |
+| Orden y panel: Poner antes | Ctrl+Re Pág | Lo adelanta un puesto dentro de su panel. Es también el orden de lectura y el del tabulador. |
+| Orden y panel: Poner después | Ctrl+Av Pág | Lo atrasa un puesto dentro de su panel. Es también el orden de lectura y el del tabulador. |
+| Orden y panel: Meter en otro panel | Ctrl+M | Elige en una lista el panel que lo contendrá. Es lo mismo que arrastrarlo dentro. |
+| Orden y panel: Sacar de su panel | Ctrl+Mayús+M | Lo pone detrás del panel que lo contiene. |
+| Mover: A la izquierda | Ctrl+Flecha izquierda | En un Canvas, mueve el widget elegido 10 unidades. En una caja, cambia su orden. Es lo mismo que arrastrarlo. |
+| Mover: A la derecha | Ctrl+Flecha derecha | En un Canvas, mueve el widget elegido 10 unidades. En una caja, cambia su orden. Es lo mismo que arrastrarlo. |
+| Mover: Hacia arriba | Ctrl+Flecha arriba | En un Canvas, mueve el widget elegido 10 unidades. En una caja, cambia su orden. Es lo mismo que arrastrarlo. |
+| Mover: Hacia abajo | Ctrl+Flecha abajo | En un Canvas, mueve el widget elegido 10 unidades. En una caja, cambia su orden. Es lo mismo que arrastrarlo. |
+| Mover: Un poco a la izquierda | Mayús+Flecha izquierda (lo resuelve Windows) | Mueve el widget elegido una unidad. |
+| Mover: Un poco a la derecha | Mayús+Flecha derecha (lo resuelve Windows) | Mueve el widget elegido una unidad. |
+| Mover: Un poco hacia arriba | Mayús+Flecha arriba (lo resuelve Windows) | Mueve el widget elegido una unidad. |
+| Mover: Un poco hacia abajo | Mayús+Flecha abajo (lo resuelve Windows) | Mueve el widget elegido una unidad. |
+| Cambiar el tamaño: Ensanchar | Alt+Flecha derecha | Cambia 10 unidades el tamaño del widget elegido. Es lo mismo que arrastrar uno de sus tiradores. |
+| Cambiar el tamaño: Estrechar | Alt+Flecha izquierda | Cambia 10 unidades el tamaño del widget elegido. Es lo mismo que arrastrar uno de sus tiradores. |
+| Cambiar el tamaño: Alargar | Alt+Flecha abajo | Cambia 10 unidades el tamaño del widget elegido. Es lo mismo que arrastrar uno de sus tiradores. |
+| Cambiar el tamaño: Acortar | Alt+Flecha arriba | Cambia 10 unidades el tamaño del widget elegido. Es lo mismo que arrastrar uno de sus tiradores. |
+| Pegar a un sitio: Arriba a la izquierda | sin atajo | Pega el widget elegido a ese sitio de su Canvas. Se queda ahí aunque cambie el tamaño de la pantalla. |
+| Pegar a un sitio: Arriba en el centro | sin atajo | Pega el widget elegido a ese sitio de su Canvas. Se queda ahí aunque cambie el tamaño de la pantalla. |
+| Pegar a un sitio: Arriba a la derecha | sin atajo | Pega el widget elegido a ese sitio de su Canvas. Se queda ahí aunque cambie el tamaño de la pantalla. |
+| Pegar a un sitio: A la izquierda, a media altura | sin atajo | Pega el widget elegido a ese sitio de su Canvas. Se queda ahí aunque cambie el tamaño de la pantalla. |
+| Pegar a un sitio: En el centro | sin atajo | Pega el widget elegido a ese sitio de su Canvas. Se queda ahí aunque cambie el tamaño de la pantalla. |
+| Pegar a un sitio: A la derecha, a media altura | sin atajo | Pega el widget elegido a ese sitio de su Canvas. Se queda ahí aunque cambie el tamaño de la pantalla. |
+| Pegar a un sitio: Abajo a la izquierda | sin atajo | Pega el widget elegido a ese sitio de su Canvas. Se queda ahí aunque cambie el tamaño de la pantalla. |
+| Pegar a un sitio: Abajo en el centro | sin atajo | Pega el widget elegido a ese sitio de su Canvas. Se queda ahí aunque cambie el tamaño de la pantalla. |
+| Pegar a un sitio: Abajo a la derecha | sin atajo | Pega el widget elegido a ese sitio de su Canvas. Se queda ahí aunque cambie el tamaño de la pantalla. |
+| Vista: Acercar | Ctrl+Más | Agranda lo que se ve en el lienzo. |
+| Vista: Alejar | Ctrl+Menos | Hace más pequeño lo que se ve, para que quepa más. |
+| Vista: Ver la pantalla entera | Ctrl+0 | Vuelve a enseñar la pantalla de juego completa. |
+| Vista: Desplazar a la izquierda | Ctrl+Mayús+Flecha izquierda | Con la vista ampliada, la desplaza sin mover los widgets. |
+| Vista: Desplazar a la derecha | Ctrl+Mayús+Flecha derecha | Con la vista ampliada, la desplaza sin mover los widgets. |
+| Vista: Desplazar hacia arriba | Ctrl+Mayús+Flecha arriba | Con la vista ampliada, la desplaza sin mover los widgets. |
+| Vista: Desplazar hacia abajo | Ctrl+Mayús+Flecha abajo | Con la vista ampliada, la desplaza sin mover los widgets. |
+| Vista: Pantalla de 1280 × 720 | sin atajo | Elige la pantalla de juego que se imita, para ver cómo queda la interfaz en ella. |
+| Vista: Pantalla de 1920 × 1080 | sin atajo | Elige la pantalla de juego que se imita, para ver cómo queda la interfaz en ella. |
+| Vista: Pantalla de 1024 × 768 | sin atajo | Elige la pantalla de juego que se imita, para ver cómo queda la interfaz en ella. |
 
 ##### Herramientas
 
@@ -1094,9 +1156,25 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Para los juegos**: `AnnounceToPlayer(texto, {importancia, interrumpir})` en C++ y el nodo «Anunciar al jugador» en los grafos. Ejemplo: al visitar la última baliza.
   También se ve escrito, en la franja de estado o en el menú, aunque la voz esté apagada.
 
+### Etapa 12C — Interfaz de juego: diseñador
+- **Tres vistas, una selección**: en el panel Interfaz (Ctrl+8), el árbol nativo, el lienzo y Detalles enseñan siempre el mismo widget. Ctrl+T cambia entre árbol y lienzo, e Intro o doble clic van a Detalles.
+- **Solo con teclado**: Ctrl+E añade; Ctrl+flechas mueven 10 unidades (o cambian el orden en una caja), Mayús+flechas una; Alt+flechas cambian el tamaño; Ctrl+Re Pág y Ctrl+Av Pág, el orden; Ctrl+M mete en
+  otro panel y Ctrl+Mayús+M saca. Cada cambio dice dónde ha quedado. El orden del árbol es el de lectura y el del tabulador.
+- **Solo con ratón**: arrastrar desde la paleta, en el lienzo, por los tiradores o entre filas del árbol; el resto, con botones y el menú contextual. Una prueba automática diseña el mismo menú de las dos maneras y compara el resultado.
+- **Lienzo en UIA**: cada widget es un elemento con nombre, tipo, sitio, medidas y evento. Esc cancela un arrastre.
+- **Comprobar** (F7): lista los widgets sin nombre para el lector y los eventos mal enlazados; al recorrerla se elige cada uno. En el lienzo llevan un signo «!», no solo un color.
+- **Eventos** (Ctrl+Intro): se elige el evento del grafo o se crea uno, y también el grafo si no lo hay; Ctrl+G va a su nodo.
+- **Probar** (F5): la interfaz se usa en el lienzo como en el juego, con teclado o ratón, y se oye lo que oiría el jugador y lo que hace el grafo. Los controles tienen los mismos roles y patrones UIA que en el Runtime: el lector puede pulsar, marcar y cambiar valores. El tabulador es entonces del juego; Esc termina y F6 sale, así que no hay trampa de foco.
+- **Alto contraste**: el lienzo usa los colores de Windows, y el marco de foco no baja de su grosor mínimo aunque la vista esté reducida.
+
 ## Limitaciones conocidas
+- Etapa 12C: el Runtime aún no carga interfaces diseñadas, y un grafo recibe eventos de la interfaz pero no puede cambiar sus widgets. La paleta solo se ordena por tipos, sin buscador. Con la vista reducida, el texto del lienzo es pequeño (Ctrl++ la amplía).
+  Dónde caerá lo que se arrastra se ve, pero no se anuncia hasta soltar. Al añadir con el foco en el lienzo, el lector puede decir el widget dos veces. La prueba no simula el mando. Si Windows se apaga, no se pregunta por los cambios sin guardar. No se ha probado con lectores.
+  Bajas de la revisión: desplazar la vista no se anuncia; con la prueba en marcha, Esc fuera del lienzo va al viewport y no la termina; al renombrar, Aceptar sin cambios da un error, y el mensaje de nombre ya usado
+  dice que hay dos iguales; el árbol no marca los widgets con problemas; se repiten letras de acceso en el menú contextual; los atajos citados en los mensajes no siguen los cambios del usuario; con un panel muy bajo
+  la paleta puede quedarse sin altura; los nombres de partida (Boton, CajaVertical) están siempre en español. Supr y F2 solo valen en el árbol y el lienzo, y no se pueden reasignar.
 - Etapa 12B: el modo, la velocidad y el volumen del narrador no se guardan, ni se puede elegir la voz (12D); el narrador no baja el volumen del juego al hablar. La detección usa el aviso de Windows (y el proceso de Narrador, que no lo activa):
-  un lector que se cierre mal puede dejarlo puesto, y entonces hay que elegir «Siempre». El Runtime no tiene interfaz para la verbosidad. En el editor, `AnnounceToPlayer` solo va al registro.
+  un lector que se cierre mal puede dejarlo puesto, y entonces hay que elegir «Siempre». El Runtime no tiene interfaz para la verbosidad. En el editor, `AnnounceToPlayer` solo se oye al probar una interfaz (12C).
   Bajas de la revisión: en una lista desplegada el lector no puede llevar el foco ni desplazarse a una opción concreta; si la rueda saca el foco de la vista, el primer Intro solo lo enseña y el lector no lo dice;
   «Opciones restablecidas» puede perderse en el narrador si el botón se pulsa desde un lector; no se avisa del desplazamiento; el menú sale como grupo y no como diálogo; el nodo de grafo no elige importancia;
   F6 en el editor recorre paneles y aquí cambia el narrador. Falta confirmar de oído con NVDA, JAWS, Narrador y el narrador integrado.

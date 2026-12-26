@@ -156,6 +156,8 @@ namespace Faro::Editor
 
         // --- Cambios (cada uno, un paso para deshacer) ----------------------------------------------
         // Con From, además lo conecta. Devuelve el Id, o 0.
+        // Un evento personalizado con sus parámetros: lo pide el diseñador de interfaces (12C).
+        int32 AddCustomEvent(FName Name, const TArray<Scripting::FGraphParameter>& Parameters, FString* OutError = nullptr);
         int32 AddNode(const FGraphCatalogEntry& Entry, const FVector2& Position, const FGraphPinEnd* From = nullptr, FString* OutError = nullptr);
         // Lo pone en el camino, a continuación de una salida de ejecución: lo que venía después sigue ahora al
         // nodo nuevo. Devuelve su Id, o 0.

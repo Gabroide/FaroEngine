@@ -66,6 +66,10 @@ namespace Faro::Editor
         void RegisterGraphCommands();
         void BuildGraphContextMenu();
         [[nodiscard]] bool IsGraphActive() const;
+        void RegisterWidgetCommands();
+        void BuildWidgetContextMenu();
+        // El panel Interfaz, o Detalles mientras enseña un widget suyo.
+        [[nodiscard]] bool IsWidgetActive() const;
         void LoadShortcuts();
         // Nombre, sobre qué actúa (si la orden lo dice) y atajo, como se ven en el menú.
         [[nodiscard]] std::wstring MakeMenuText(int32 Index) const;

@@ -167,10 +167,13 @@ namespace Faro
 
     void FWidgetElementSource::SetRect(const FWidgetRect& Full, const FWidgetRect& Visible, FElementInfo& Out) const
     {
-        Out.bOnScreen = !Visible.IsEmpty();
-        const FWidgetRect& Rect = Out.bOnScreen ? Visible : Full;
-        Out.Left = static_cast<double>(Origin.X + Rect.X);
-        Out.Top = static_cast<double>(Origin.Y + Rect.Y);
+        const auto ToScreen = [this](const FWidgetRect& Rect)
+        { return FWidgetRect{Origin.X + Rect.X * Scale, Origin.Y + Rect.Y * Scale, Rect.Width * Scale, Rect.Height * Scale}; };
+        const FWidgetRect Seen = Clip ? ToScreen(Visible).Intersect(*Clip) : ToScreen(Visible);
+        Out.bOnScreen = !Visible.IsEmpty() && !Seen.IsEmpty();
+        const FWidgetRect Rect = Out.bOnScreen ? Seen : ToScreen(Full);
+        Out.Left = static_cast<double>(Rect.X);
+        Out.Top = static_cast<double>(Rect.Y);
         Out.Width = static_cast<double>(Rect.Width);
         Out.Height = static_cast<double>(Rect.Height);
     }
@@ -258,7 +261,7 @@ namespace Faro
 
     uint64 FWidgetElementSource::FindElementAt(double ScreenX, double ScreenY)
     {
-        const FVector2 Point(static_cast<float>(ScreenX) - Origin.X, static_cast<float>(ScreenY) - Origin.Y);
+        const FVector2 Point((static_cast<float>(ScreenX) - Origin.X) / Scale, (static_cast<float>(ScreenY) - Origin.Y) / Scale);
         // La lista desplegada está encima de todo.
         if (UComboBox* const Combo = Cast<UComboBox>(Navigator.GetFocus()); Combo != nullptr && Combo->GetPopupRect().Contains(Point))
         {

@@ -41,6 +41,8 @@ namespace Faro
         // Se guarda y se deshace como las demás, pero el panel Detalles no la enseña: se cambia en
         // otro sitio (el nombre y la carpeta de un actor, en el World Outliner).
         bool bHiddenInDetails = false;
+        // De una estructura: sus campos se enseñan sin el nombre de ella delante («Relleno» y no «Ranura, Relleno»).
+        bool bInlineInDetails = false;
 
         // Constructores encadenables (estilo "builder").
         FPropertyMeta& DisplayName(FText Text)
@@ -94,6 +96,11 @@ namespace Faro
         FPropertyMeta& ReadOnly()
         {
             bReadOnly = true;
+            return *this;
+        }
+        FPropertyMeta& Inline()
+        {
+            bInlineInDetails = true;
             return *this;
         }
         FPropertyMeta& HideInDetails()

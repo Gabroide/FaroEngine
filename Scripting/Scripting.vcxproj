@@ -56,6 +56,7 @@
     <ClInclude Include="Public\Graph\GraphDebugger.h" />
     <ClInclude Include="Public\Graph\GraphClass.h" />
     <ClInclude Include="Public\Graph\GraphAsset.h" />
+    <ClInclude Include="Public\Graph\WidgetGraphBinding.h" />
     <ClInclude Include="Public\Graph\GraphText.h" />
     <ClInclude Include="Private\Graph\GraphTextSyntax.h" />
   </ItemGroup>
@@ -72,6 +73,7 @@
     <ClCompile Include="Private\Graph\GraphDebugger.cpp" />
     <ClCompile Include="Private\Graph\GraphClass.cpp" />
     <ClCompile Include="Private\Graph\GraphAsset.cpp" />
+    <ClCompile Include="Private\Graph\WidgetGraphBinding.cpp" />
     <ClCompile Include="Private\Graph\GraphTextReader.cpp" />
     <ClCompile Include="Private\Graph\GraphTextWriter.cpp" />
   </ItemGroup>

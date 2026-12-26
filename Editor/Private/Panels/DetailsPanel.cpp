@@ -33,6 +33,7 @@
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorTheme.h"
 #include "Transactions/TransactionHistory.h"
+#include "UI/PanelWidgets.h"
 
 namespace Faro::Editor
 {
@@ -102,13 +103,18 @@ namespace Faro::Editor
             {
                 SinceRefresh += DeltaSeconds;
                 const TArray<AActor*> Selected = Context.GetSelectedActors ? Context.GetSelectedActors() : TArray<AActor*>{};
-                if (Selected != Model.GetActors() || !Model.IsCurrent())
+                UWidget* const Widget = GetWidget(Selected);
+                const UPanelWidget* const Container = Widget != nullptr ? Widget->GetParent() : nullptr;
+                const UClass* const ContainerClass = Container != nullptr ? &Container->GetClass() : nullptr;
+                const bool bSame = Widget != nullptr ? Widget == Model.GetTarget() && ContainerClass == WidgetContainer
+                                                     : Model.GetTarget() == nullptr && Selected == Model.GetActors();
+                if (!bSame || !Model.IsCurrent())
                 {
                     Bind(Selected);
                     SinceRefresh = 0.0;
                     return INFINITE;
                 }
-                if (Selected.empty() || !IsWindowVisible(Hwnd))
+                if ((Selected.empty() && Widget == nullptr) || !IsWindowVisible(Hwnd))
                 {
                     return INFINITE;
                 }
@@ -423,6 +429,15 @@ namespace Faro::Editor
             template <typename TChange>
             FDetailsEditResult Record(const FDetailsRow& Row, const TChange& Change, const FString& MergeKey = {})
             {
+                if (const UObject* const Object = Model.GetTarget())
+                {
+                    // Un widget: al historial del diseñador de interfaces, no al del nivel.
+                    Context.BeginWidgetEdit(FormatText(FARO_TEXT("Editor", "HistCambiar", "Cambiar {} de {}"), Row.Name, Object->GetName()),
+                                            !MergeKey.IsEmpty() && Context.bInputRepeat);
+                    const FDetailsEditResult Result = Change();
+                    Context.EndWidgetEdit();
+                    return Result;
+                }
                 const TArray<AActor*> Actors = Model.GetActors();
                 const FString Label = Actors.empty() ? FString()
                                                      : FormatText(FARO_TEXT("Editor", "HistCambiar", "Cambiar {} de {}"), Row.Name,
@@ -431,6 +446,17 @@ namespace Faro::Editor
                 return Change();
             }
             void ReportResult(const FDetailsEditResult& Result, bool bAnnounceSuccess);
+            // El widget que toca enseñar, o nulo si son los actores.
+            [[nodiscard]] UWidget* GetWidget(const TArray<AActor*>& Selected)
+            {
+                if (Selected != LastSelected)
+                {
+                    LastSelected = Selected; // solo se compara, nunca se lee
+                    Context.bDetailsShowWidget = false; // se ha elegido otra cosa en el nivel
+                }
+                return Context.bDetailsShowWidget && Context.GetDetailsWidget ? Context.GetDetailsWidget() : nullptr;
+            }
+            [[nodiscard]] bool HasTarget() const { return Model.GetActor() != nullptr || Model.GetTarget() != nullptr; }
 
             // --- Filtro, categorías y distribución ----------------------------------------------------
             void ApplyFilter();
@@ -462,6 +488,8 @@ namespace Faro::Editor
             HWND Scroll = nullptr;
 
             FDetailsModel Model;
+            const UClass* WidgetContainer = nullptr; // de qué clase es el panel del widget: decide sus filas de colocación
+            TArray<AActor*> LastSelected;
             // Al recargar el código del juego (11A): dónde estaba el foco cuando se soltó el modelo.
             bool bReleased = false;
             FFocusMark ReleasedFocus;
@@ -582,6 +610,10 @@ namespace Faro::Editor
 
         FString FDetailsPanel::MakeTitle() const
         {
+            if (const UObject* const Object = Model.GetTarget())
+            {
+                return FString::Printf("{} ({})", Object->GetName(), Object->GetClass().GetDisplayName());
+            }
             const TArray<AActor*> Actors = Model.GetActors();
             if (Actors.empty())
             {
@@ -703,8 +735,30 @@ namespace Faro::Editor
             const bool bReloading = std::exchange(bReleased, false);
             const FFocusMark Mark = bReloading ? std::exchange(ReleasedFocus, {}) : CaptureFocus();
 
-            Model.SetActors(Actors);
-            const bool bAny = Model.GetActor() != nullptr;
+            WidgetContainer = nullptr;
+            if (UWidget* const Widget = GetWidget(Actors))
+            {
+                const UPanelWidget* const Container = Widget->GetParent();
+                WidgetContainer = Container != nullptr ? &Container->GetClass() : nullptr;
+                const bool bCanvas = Container != nullptr && Container->IsA<UCanvasPanel>();
+                Model.SetObject(Widget,
+                                [Container, bCanvas](const TArray<FPropertyStep>& Path)
+                                {
+                                    // De la colocación, solo lo que mira el panel que lo contiene: el resto no haría nada.
+                                    if (Path.front().Property->GetName() != FName("Slot") || Path.size() < 2)
+                                    {
+                                        return true;
+                                    }
+                                    const FName Field = Path[1].Property->GetName();
+                                    const bool bForCanvas = Field == FName("Anchor") || Field == FName("Alignment") || Field == FName("Position") || Field == FName("Size");
+                                    return Container != nullptr && bForCanvas == bCanvas;
+                                });
+            }
+            else
+            {
+                Model.SetActors(Actors);
+            }
+            const bool bAny = HasTarget();
             ShowWindow(Hint, bAny ? SW_HIDE : SW_SHOWNA);
             for (HWND Control : {Title, SearchLabel, Search, OnlyModified, Count, Scroll})
             {
@@ -964,7 +1018,7 @@ namespace Faro::Editor
             }
             if (Result.bSuccess)
             {
-                if (Context.OnActorEdited)
+                if (Context.OnActorEdited && Model.GetTarget() == nullptr)
                 {
                     Context.OnActorEdited();
                 }
@@ -1646,7 +1700,7 @@ namespace Faro::Editor
 
         bool FDetailsPanel::CanAct(EDetailsAction Action) const
         {
-            if (Model.GetActor() == nullptr)
+            if (!HasTarget())
             {
                 return false;
             }

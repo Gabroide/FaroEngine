@@ -19,6 +19,8 @@
 
 namespace Faro::Renderer
 {
+    FARO_IMPLEMENT_ENUM(EUITextAlign);
+
     namespace
     {
         // Más ancho que cualquier pantalla: DirectWrite no admite infinito.
@@ -106,6 +108,22 @@ namespace Faro::Renderer
         Commands.emplace_back().Type = EUIDrawType::PopClip;
     }
 
+    void FUIDrawList::Append(const FUIDrawList& Other, FVector2 Offset, float Scale)
+    {
+        Commands.reserve(Commands.size() + Other.Commands.size());
+        for (const FUIDrawCommand& Command : Other.Commands)
+        {
+            FUIDrawCommand& Moved = Commands.emplace_back(Command);
+            Moved.Rect.X = Moved.Rect.X * Scale + Offset.X;
+            Moved.Rect.Y = Moved.Rect.Y * Scale + Offset.Y;
+            Moved.Rect.Width *= Scale;
+            Moved.Rect.Height *= Scale;
+            Moved.Radius *= Scale;
+            Moved.Thickness = std::max(Moved.Thickness * Scale, 1.0f);
+            Moved.TextStyle.Size *= Scale;
+        }
+    }
+
     // --- FUIRenderer --------------------------------------------------------------------------
 
     struct FUIRenderer::FImpl
@@ -121,6 +139,7 @@ namespace Faro::Renderer
 
         TComPtr<ID2D1Factory> Factory;
         TComPtr<ID2D1RenderTarget> Target;
+        TComPtr<ID2D1HwndRenderTarget> WindowTarget; // el mismo que Target si se dibuja en una ventana
         TComPtr<ID2D1SolidColorBrush> Brush;
         TComPtr<ID2D1StrokeStyle> Dashes;
         ID3D11Texture2D* TargetTexture = nullptr; // solo para comparar; Target ya mantiene viva la textura
@@ -213,8 +232,60 @@ namespace Faro::Renderer
             return true;
         }
 
+        bool PrepareWindow(HWND Window)
+        {
+            RECT Client = {};
+            GetClientRect(Window, &Client);
+            const D2D1_SIZE_U Size{static_cast<UINT32>(Client.right), static_cast<UINT32>(Client.bottom)};
+            if (WindowTarget != nullptr)
+            {
+                const D2D1_SIZE_U Current = WindowTarget->GetPixelSize();
+                return (Current.width == Size.width && Current.height == Size.height) || SUCCEEDED(WindowTarget->Resize(Size));
+            }
+            Release();
+            // 96 PPP fijos: aquí una unidad es un píxel, como en el juego.
+            const D2D1_RENDER_TARGET_PROPERTIES Properties =
+                D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(), 96.0f, 96.0f);
+            const D2D1_STROKE_STYLE_PROPERTIES Stroke = D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT,
+                                                                                    D2D1_LINE_JOIN_MITER, 10.0f, D2D1_DASH_STYLE_DASH);
+            if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, Factory.ReleaseAndGetAddressOf())) ||
+                FAILED(Factory->CreateHwndRenderTarget(Properties, D2D1::HwndRenderTargetProperties(Window, Size), &WindowTarget)) ||
+                FAILED(WindowTarget->CreateSolidColorBrush(D2D1::ColorF(0), &Brush)) || FAILED(Factory->CreateStrokeStyle(Stroke, nullptr, 0, &Dashes)))
+            {
+                Release();
+                return false;
+            }
+            Target = WindowTarget;
+            return true;
+        }
+
+        bool Draw(const FUIDrawList& List, const FColor* Background)
+        {
+            Target->BeginDraw();
+            if (Background != nullptr)
+            {
+                Target->Clear(ToD2D(*Background));
+            }
+            int32 ClipDepth = 0;
+            for (const FUIDrawCommand& Command : List.GetCommands())
+            {
+                Execute(Command, ClipDepth);
+            }
+            for (; ClipDepth > 0; --ClipDepth)
+            {
+                Target->PopAxisAlignedClip(); // un recorte sin cerrar haría fallar EndDraw
+            }
+            if (FAILED(Target->EndDraw()))
+            {
+                Release(); // casi siempre, dispositivo perdido: el siguiente fotograma lo rehace
+                return false;
+            }
+            return true;
+        }
+
         void Release() noexcept
         {
+            WindowTarget.Reset();
             Images.clear();
             Dashes.Reset();
             Brush.Reset();
@@ -338,22 +409,16 @@ namespace Faro::Renderer
         {
             return false;
         }
-        Impl->Target->BeginDraw();
-        int32 ClipDepth = 0;
-        for (const FUIDrawCommand& Command : List.GetCommands())
+        return Impl->Draw(List, nullptr);
+    }
+
+    bool FUIRenderer::RenderToWindow(void* Window, const FUIDrawList& List, FColor Background)
+    {
+        if (!Impl->PrepareWindow(static_cast<HWND>(Window)))
         {
-            Impl->Execute(Command, ClipDepth);
-        }
-        for (; ClipDepth > 0; --ClipDepth)
-        {
-            Impl->Target->PopAxisAlignedClip(); // un recorte sin cerrar haría fallar EndDraw
-        }
-        if (FAILED(Impl->Target->EndDraw()))
-        {
-            ReleaseTarget(); // casi siempre, dispositivo perdido: el siguiente fotograma lo rehace
             return false;
         }
-        return true;
+        return Impl->Draw(List, &Background);
     }
 
     void FUIRenderer::ReleaseTarget() noexcept

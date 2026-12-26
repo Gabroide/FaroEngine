@@ -677,3 +677,11 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Detección de lector**: `SPI_GETSCREENREADER` y, aparte, el proceso `Narrator.exe`, que no activa ese aviso.
 - **`AnnounceToPlayer`** vive en Engine y solo conoce un enganche; el Runtime lo conecta a `FGameSpeech`, que reparte a lector, narrador y texto en pantalla.
 - **COM**: el hilo principal del Runtime es STA desde el arranque; UIA y la voz lo necesitan.
+
+### Etapa 12C — Interfaz de juego: diseñador
+- **Asset** (`UI/WidgetAsset.h`): el árbol en JSON por reflexión, los enlaces (widget, evento, evento del grafo) y el GUID del grafo. Las texturas y el grafo van como dependencias.
+- **Modelo puro** (`Widgets/WidgetDesigner`, también en Tests): selección, órdenes, gestos del ratón, vista e historial propio. El panel solo dibuja, abre diálogos y anuncia. El ratón y el teclado acaban en las mismas funciones.
+- **Detalles** edita un `UObject` cualquiera (`FDetailsModel::SetObject`), con un filtro de filas; sus cambios van al historial del diseñador (`BeginWidgetEdit/EndWidgetEdit`), no al del nivel.
+- **Eventos** (`Graph/WidgetGraphBinding.h`, en Scripting): Engine no conoce los grafos; los enlaces se guardan por nombre y se conectan al ejecutar.
+- **Prueba**: una copia del árbol con el `FWidgetNavigator` del juego y el grafo en un mundo temporal. Mientras dura, el lienzo cambia `FAccessibleScene` (lista plana) por `FAccessibleElements` con el puente del Runtime: los mismos roles y patrones UIA que en el juego. El depurador es único, así que probar aquí detiene la prueba del panel Grafo, y al revés.
+- **Recarga en caliente**: el diseñador se guarda como datos antes de descargar el módulo y se rehace después; si falta un tipo, conserva los datos.

@@ -153,6 +153,9 @@ namespace Faro::AccessibilityKit
         // lo que ha cambiado. Así ningún widget tiene que acordarse de avisar. Sin lectores no hace nada.
         void Sync();
 
+        // Hay algún programa atendiendo a los avisos UIA. No asegura que hable.
+        [[nodiscard]] static bool IsReaderListening();
+
         // WM_GETOBJECT, WM_SETFOCUS (no lo consume) y WM_DESTROY. true si consumió el mensaje.
         bool HandleMessage(uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult);
 

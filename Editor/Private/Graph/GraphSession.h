@@ -54,6 +54,8 @@ namespace Faro::Editor
         [[nodiscard]] TArray<FName> GetEvents() const;
         // Con el visitante como el otro actor y valores de serie en lo demás. Falso en pausa.
         bool Launch(FName Event);
+        // Con los datos que se le den, como si lo lanzara el juego: de Arguments toma los que pida el evento.
+        bool RunEvent(FName Event, std::span<const Scripting::FGraphValue> Arguments);
         bool Continue();
         bool StepOver();
         void Tick(float DeltaSeconds);

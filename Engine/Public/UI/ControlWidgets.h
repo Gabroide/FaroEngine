@@ -57,7 +57,7 @@ namespace Faro
         FARO_PROPERTY("Contenido", FText, Text);
         FARO_PROPERTY("Aspecto", float, TextSize, .Min(0)) = 0.0f; // unidades; 0 = el del tema
         FARO_PROPERTY("Aspecto", bool, bBold) = false;
-        Renderer::EUITextAlign Align = Renderer::EUITextAlign::Left;
+        FARO_PROPERTY("Aspecto", Renderer::EUITextAlign, Align) = Renderer::EUITextAlign::Left;
 
         [[nodiscard]] EWidgetRole GetRole() const override { return EWidgetRole::Text; }
         [[nodiscard]] FString GetAccessibleName() const override;
@@ -74,7 +74,10 @@ namespace Faro
                            FARO_TEXT("Tipos", "UImage.Description", "Imagen. Necesita nombre accesible, salvo que sea un adorno."))
     public:
         std::shared_ptr<const Renderer::FTextureData> Texture;
-        FVector2 Size{64.0f, 64.0f}; // unidades; la imagen se ajusta dentro sin deformarse
+        // De qué asset sale Texture en una interfaz guardada (WidgetAsset.h). El código puede poner Texture sin más.
+        FARO_PROPERTY("Contenido", FString, TexturePath,
+                      .AssetExtensions("fasset").AssetTypes("Texture"));
+        FARO_PROPERTY("Aspecto", FWidgetPoint, Size){64.0f, 64.0f}; // unidades; la imagen se ajusta dentro sin deformarse
 
         [[nodiscard]] EWidgetRole GetRole() const override { return EWidgetRole::Image; }
 
@@ -153,7 +156,7 @@ namespace Faro
         FARO_ACCESSIBILITY(FARO_TEXT("Tipos", "UComboBox", "lista desplegable"),
                            FARO_TEXT("Tipos", "UComboBox.Description", "Elige una opción de una lista que se abre al pulsarla."))
     public:
-        TArray<FText> Options;
+        FARO_PROPERTY("Contenido", TArray<FText>, Options);
         TMulticastDelegate<int32> OnSelectionChanged;
 
         [[nodiscard]] int32 GetSelectedIndex() const noexcept { return SelectedIndex; } // -1 = ninguna
@@ -207,7 +210,7 @@ namespace Faro
                            FARO_TEXT("Tipos", "UProgressBar.Description", "Muestra cuánto se ha avanzado, con una barra y con texto."))
     public:
         FARO_PROPERTY("Valor", float, Percent, .Range(0, 1)) = 0.0f; // de 0 a 1
-        FText ValueText; // vacío = el porcentaje
+        FARO_PROPERTY("Contenido", FText, ValueText); // vacío = el porcentaje
 
         [[nodiscard]] EWidgetRole GetRole() const override { return EWidgetRole::ProgressBar; }
         [[nodiscard]] FString GetValueText() const override;

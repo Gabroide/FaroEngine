@@ -503,6 +503,9 @@ namespace Faro::Editor
                 Context.EditGraph = nullptr;
                 Context.NewGraph = nullptr;
                 Context.ConfirmCloseGraph = nullptr;
+                Context.ReadGraph = nullptr;
+                Context.AddGraphEvent = nullptr;
+                Context.ShowGraphEvent = nullptr;
                 Context.OnAssetsChanged.Remove(AssetsHandle);
                 Context.OnGameCodeReloaded.Remove(CodeHandle);
                 Context.OnGameCodeUnloading.Remove(UnloadHandle);
@@ -981,6 +984,19 @@ namespace Faro::Editor
                 Context.EditGraph = [this](const FGuid& ItemId) { OpenGraph(ItemId); };
                 Context.NewGraph = [this](const FString& Folder) { NewGraph(Folder); };
                 Context.ConfirmCloseGraph = [this] { return ConfirmDiscard(); };
+                Context.ReadGraph = [this](const FGuid& ItemId, FGraph& OutGraph, FString& OutError)
+                {
+                    FGraphDocument Document;
+                    if (!ReadDocument(ItemId, Document, OutError))
+                    {
+                        return false;
+                    }
+                    OutGraph = std::move(Document.Graph);
+                    return true;
+                };
+                Context.AddGraphEvent = [this](const FGuid& ItemId, FName Event, const TArray<FGraphParameter>& Parameters, bool& bOutUnsaved, FString& OutError)
+                { return AddEvent(ItemId, Event, Parameters, bOutUnsaved, OutError); };
+                Context.ShowGraphEvent = [this](const FGuid& ItemId, FName Event) { ShowEvent(ItemId, Event); };
                 AssetsHandle = Context.OnAssetsChanged.Add([this] { UpdateStatus(); });
                 CodeHandle = Context.OnGameCodeReloaded.Add(
                     [this]
@@ -2280,6 +2296,11 @@ namespace Faro::Editor
                 FString Error;
                 LastTestError = FString();
                 TestState = Canvas.GetState();
+                // Solo hay un depurador: la prueba de una interfaz, si la hay, termina.
+                if (Context.CanDesignAction && Context.CanDesignAction(EDesignAction::TestStop))
+                {
+                    Context.DesignAction(EDesignAction::TestStop);
+                }
                 if (!Test.Start(Canvas.GetGraph(), Error))
                 {
                     Report(Error, AccessibilityKit::EAnnounceCue::Error);
@@ -3571,6 +3592,74 @@ namespace Faro::Editor
                 Context.ShowPanel(GetId());
                 ReportLater(FARO_TEXT("Editor", "GrafoCreado", "Grafo nuevo, vacío. Ctrl+E, clic derecho o el botón Añadir nodo ponen el primero.").ToString(),
                             AccessibilityKit::EAnnounceCue::Success);
+            }
+
+            // El abierto, con lo que aún no se ha guardado; si es otro, el del disco. Lo pide el diseñador de interfaces.
+            bool ReadDocument(const FGuid& ItemId, FGraphDocument& Out, FString& OutError)
+            {
+                if (bOpen && AssetId == ItemId)
+                {
+                    bool bChanged = false;
+                    if (!ApplyText(bChanged))
+                    {
+                        OutError = DescribeTextErrors();
+                        return false;
+                    }
+                    Out = Canvas.GetDocument();
+                    return true;
+                }
+                FAsset Asset;
+                return Context.Assets->Load(ItemId, Asset, OutError) && ReadGraphPayload(Asset.Payload, Out, OutError);
+            }
+
+            bool AddEvent(const FGuid& ItemId, FName Event, const TArray<FGraphParameter>& Parameters, bool& bOutUnsaved, FString& OutError)
+            {
+                FGraphDocument Document;
+                if (!ReadDocument(ItemId, Document, OutError))
+                {
+                    return false;
+                }
+                bOutUnsaved = bOpen && AssetId == ItemId;
+                FGraphCanvas Closed;
+                FGraphCanvas& Target = bOutUnsaved ? Canvas : Closed;
+                if (!bOutUnsaved)
+                {
+                    Closed.SetDocument(std::move(Document));
+                }
+                if (Target.AddCustomEvent(Event, Parameters, &OutError) == 0)
+                {
+                    if (OutError.IsEmpty())
+                    {
+                        OutError = FARO_TEXT("Editor", "GrafoOcupado", "El grafo está abierto y ahora no se puede cambiar: termina antes lo que estuvieras haciendo en él.").ToString();
+                    }
+                    return false;
+                }
+                if (bOutUnsaved)
+                {
+                    Refresh();
+                    return true;
+                }
+                const FAssetInfo* const Info = Context.Assets->Find(ItemId);
+                FAsset Asset;
+                if (Info == nullptr || !Context.Assets->Load(ItemId, Asset, OutError))
+                {
+                    return false;
+                }
+                Asset.Payload = WriteGraphPayload(Closed.GetDocument());
+                return Context.Assets->Save(FString(Info->Path), Asset, OutError);
+            }
+
+            void ShowEvent(const FGuid& ItemId, FName Event)
+            {
+                OpenGraph(ItemId);
+                const FGraphNode* const Node = bOpen && AssetId == ItemId ? Canvas.GetGraph().FindEvent(Event) : nullptr;
+                if (Node != nullptr && !Canvas.IsGesturing())
+                {
+                    Canvas.SelectNode(Node->Id);
+                    Canvas.RevealSelection();
+                    Refresh();
+                    ReportLater(DescribeWholeNode(Node->Id));
+                }
             }
 
             void OpenGraph(const FGuid& ItemId)

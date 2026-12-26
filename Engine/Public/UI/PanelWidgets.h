@@ -28,7 +28,10 @@ namespace Faro
             return Child;
         }
         // Lo quita de su panel anterior, si tenía. No hace nada si crearía un ciclo.
-        void AddChild(UWidget* Child);
+        void AddChild(UWidget* Child) { InsertChild(Child, GetChildCount()); }
+        // Index cuenta los hijos como están antes de moverlo; fuera de rango = al final.
+        void InsertChild(UWidget* Child, int32 Index);
+        [[nodiscard]] int32 GetChildIndex(const UWidget* Child) const; // -1 si no es suyo
         void RemoveChild(UWidget* Child);
         void ClearChildren();
 

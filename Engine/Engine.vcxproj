@@ -85,6 +85,7 @@
     <ClInclude Include="Public\UI\PanelWidgets.h" />
     <ClInclude Include="Public\UI\ControlWidgets.h" />
     <ClInclude Include="Public\UI\WidgetNavigation.h" />
+    <ClInclude Include="Public\UI\WidgetAsset.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\EngineModule.cpp" />
@@ -120,6 +121,7 @@
     <ClCompile Include="Private\UI\PanelWidgets.cpp" />
     <ClCompile Include="Private\UI\ControlWidgets.cpp" />
     <ClCompile Include="Private\UI\WidgetNavigation.cpp" />
+    <ClCompile Include="Private\UI\WidgetAsset.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Renderer\Renderer.vcxproj">

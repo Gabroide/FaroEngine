@@ -38,7 +38,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <!-- API pública de los módulos de los que depende (directos y transitivos). -->
-      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)Scripting\Public;$(FaroRoot)AccessibilityKit\Public;$(ProjectDir)Private;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)Scripting\Public;$(FaroRoot)AccessibilityKit\Public;$(ProjectDir)Private;$(FaroRoot)Runtime\Private;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -96,12 +96,16 @@
     <ClCompile Include="Private\Panels\ContentBrowserPanel.cpp" />
     <ClCompile Include="Private\Panels\OutputLogPanel.cpp" />
     <ClCompile Include="Private\Panels\GraphPanel.cpp" />
+    <ClCompile Include="Private\Panels\WidgetPanel.cpp" />
     <ClCompile Include="Private\Graph\GraphCanvas.cpp" />
     <ClCompile Include="Private\Graph\GraphCatalog.cpp" />
     <ClCompile Include="Private\Graph\GraphTree.cpp" />
     <ClCompile Include="Private\Graph\GraphSession.cpp" />
+    <ClCompile Include="Private\Widgets\WidgetDesigner.cpp" />
     <ClCompile Include="Private\Dialogs\GraphDialogs.cpp" />
     <ClCompile Include="Private\EditorGraph.cpp" />
+    <ClCompile Include="Private\EditorWidgets.cpp" />
+    <ClCompile Include="..\Runtime\Private\WidgetAccessibility.cpp" />
     <ClCompile Include="Private\Panels\HistoryPanel.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -132,6 +136,7 @@
     <ClInclude Include="Private\Graph\GraphCatalog.h" />
     <ClInclude Include="Private\Graph\GraphTree.h" />
     <ClInclude Include="Private\Graph\GraphSession.h" />
+    <ClInclude Include="Private\Widgets\WidgetDesigner.h" />
     <ClInclude Include="Private\Dialogs\GraphDialogs.h" />
     <ClInclude Include="Private\EditorContext.h" />
     <ClInclude Include="Private\EditorMainWindow.h" />

@@ -199,6 +199,25 @@ namespace Faro::Editor
         return true;
     }
 
+    bool FGraphSession::RunEvent(FName Event, std::span<const FGraphValue> Arguments)
+    {
+        const int32 Index = IsRunning() && !IsPaused() ? Instance->GetProgram().FindEvent(Event) : -1;
+        if (Index < 0)
+        {
+            return false;
+        }
+        const size_t Wanted = Instance->GetProgram().Events[static_cast<size_t>(Index)].ParameterTypes.size();
+        Current = Event;
+        bBusy = true;
+        if (Wanted > Arguments.size() || !Instance->RunEvent(Event, Arguments.first(Wanted)))
+        {
+            bBusy = false;
+            return false;
+        }
+        FinishIfDone();
+        return true;
+    }
+
     bool FGraphSession::Continue()
     {
         const bool bResumed = IsPaused() && FGraphDebugger::Get().Continue();

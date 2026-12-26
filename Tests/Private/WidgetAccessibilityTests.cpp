@@ -466,3 +466,20 @@ FARO_TEST(WidgetAccessibility, ClienteUiaRecorreYManejaElMenu)
     DestroyWindow(Window);
     UnregisterClassW(Class.lpszClassName, Class.hInstance);
 }
+
+// 12C: al probar en el editor la vista está reducida y puede salirse del lienzo.
+FARO_TEST(WidgetAccessibility, ScaledView)
+{
+    FMenu Menu;
+    const uint64 Play = Menu.Find("Jugar");
+    FElementInfo Full;
+    FElementInfo Half;
+    FARO_EXPECT(Menu.Source.GetElementInfo(Play, Full));
+    Menu.Source.SetView(FVector2(1000.0f, 500.0f), 0.5f, {1000.0f, 500.0f, 640.0f, 360.0f});
+    FARO_EXPECT(Menu.Source.GetElementInfo(Play, Half));
+    FARO_EXPECT(std::abs((Half.Left - 1000.0) - (Full.Left - 1000.0) * 0.5) < 0.01);
+    FARO_EXPECT(std::abs(Half.Width - Full.Width * 0.5) < 0.01);
+    FARO_EXPECT(Half.bOnScreen && Menu.Source.FindElementAt(Half.Left + Half.Width * 0.5, Half.Top + Half.Height * 0.5) == Play);
+    Menu.Source.SetView(FVector2(1000.0f, 500.0f), 0.5f, {3000.0f, 500.0f, 10.0f, 10.0f});
+    FARO_EXPECT(Menu.Source.GetElementInfo(Play, Half) && !Half.bOnScreen);
+}

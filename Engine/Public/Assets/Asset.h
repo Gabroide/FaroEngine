@@ -38,9 +38,10 @@ namespace Faro
         Sound,
         SoundCue,
         Graph,
+        Widget, // una interfaz de juego (UI/WidgetAsset.h)
     };
     // El último: al añadir un tipo hay que ponerlo aquí.
-    inline constexpr EAssetType LastAssetType = EAssetType::Graph;
+    inline constexpr EAssetType LastAssetType = EAssetType::Widget;
 
     // Nombre estable que se escribe en el JSON ("StaticMesh"). El nombre visible lo traduce el editor.
     [[nodiscard]] const char* GetAssetTypeName(EAssetType Type) noexcept;
