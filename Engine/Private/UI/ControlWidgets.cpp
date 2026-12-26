@@ -329,6 +329,22 @@ namespace Faro
         }
     }
 
+    void UComboBox::ChooseOption(int32 Index)
+    {
+        bOpen = false;
+        SetSelectedIndex(Index);
+    }
+
+    FWidgetRect UComboBox::GetOptionRect(int32 Index) const
+    {
+        const int32 Row = Index - FirstVisible;
+        if (!bOpen || Row < 0 || Row >= VisibleRows || Index >= static_cast<int32>(Options.size()))
+        {
+            return FWidgetRect();
+        }
+        return {PopupRect.X, PopupRect.Y + static_cast<float>(Row) * RowHeight, PopupRect.Width, RowHeight};
+    }
+
     FString UComboBox::GetValueText() const
     {
         const int32 Index = bOpen ? HighlightedIndex : SelectedIndex;

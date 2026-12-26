@@ -10,6 +10,8 @@
 #include <mutex>
 #include <string>
 
+#include "NotificationPriority.h"
+
 #pragma comment(lib, "uiautomationcore.lib")
 #pragma comment(lib, "oleaut32.lib")
 
@@ -179,9 +181,7 @@ namespace Faro::AccessibilityKit
         }
         BSTR Display = SysAllocString(Text.ToWide().c_str());
         BSTR Activity = SysAllocString(FString(ActivityId).ToWide().c_str());
-        const NotificationProcessing Processing = Priority == EAnnouncePriority::MostRecent
-                                                      ? NotificationProcessing_MostRecent
-                                                      : NotificationProcessing_All;
+        const NotificationProcessing Processing = ToNotificationProcessing(Priority);
         UiaRaiseNotificationEvent(Provider, NotificationKind_Other, Processing, Display, Activity);
         SysFreeString(Activity);
         SysFreeString(Display);

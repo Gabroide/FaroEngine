@@ -1,5 +1,6 @@
 {
   "Categorias": {
+    "Accesibilidad": "Accessibility",
     "Física": "Physics",
     "Colisión": "Collision",
     "Forma": "Shape",
@@ -1965,6 +1966,18 @@
     "ShaderFormatoVertice": "Shader {0} does not match its vertex format. The details are in the output log."
   },
   "Runtime": {
+    "NarradorAutomatico": "Automatic",
+    "NarradorSiempre": "Always",
+    "NarradorDesactivado": "Off",
+    "NarradorEstado": "Built-in narrator: {}. {}",
+    "NarradorSinVoz": "Windows has no voice available.",
+    "NarradorCallado": "It will not speak until you turn it on with F6 or in the pause menu.",
+    "NarradorHablaSiempre": "It speaks even if a screen reader is running.",
+    "NarradorCede": "It stays quiet because a screen reader is running.",
+    "NarradorHabla": "It speaks because no screen reader is running.",
+    "NarradorSaludo": "Faro Runtime. Built-in narrator on. Control or the left trigger silence it, and F6 changes when it speaks. Escape or Start: menu or pause. F7 or LB: where you are.",
+    "MenuCallarNarrador": "Silen&ce the narrator now\tCtrl",
+    "MenuNarrador": "Change when the &narrator speaks\tF6",
     "EscenaNombre": "3D scene",
     "EscenaNoDisponible": "3D scene: not available, Direct3D 11 did not start.",
     "EscenaEnPausa": "3D scene: a triangle and a checkered cube, paused.",
@@ -2218,6 +2231,7 @@
     "bUseGroundPlane.Tooltip": "Adds an infinite flat ground at height GroundZ. Turn it off if the level has pits."
   },
   "GameDemo": {
+    "TodasLasBalizas": "You have visited every beacon.",
     "Delante": "ahead",
     "Detras": "behind",
     "DelanteDerecha": "ahead to the right",
@@ -2259,6 +2273,9 @@
     "NombreMusica": "music"
   },
   "AActor": {
+    "AnnounceToPlayer": "Announce to player",
+    "AnnounceToPlayer.Message": "Message",
+    "AnnounceToPlayer.bInterrupt": "Interrupt",
     "GetActorLocation": "Get location",
     "GetActorRotation": "Get rotation",
     "SetActorLocation": "Set location",
@@ -2610,6 +2627,11 @@
     "OpcionDe": "{}, {} of {}"
   },
   "MenuDemo": {
+    "AbiertoLector": "Game paused. {}",
+    "Narrador": "Built-in narrator",
+    "NarradorAyuda": "Reads the game aloud. When automatic, only if no screen reader is running.",
+    "NarradorVelocidad": "Narrator speed",
+    "NarradorVolumen": "Narrator volume",
     "OrdenMenu": "Open or close the game &menu\tEsc",
     "Titulo": "Pause menu",
     "Imagen": "The lighthouse's red and white stripes",
@@ -2628,7 +2650,7 @@
     "Blanco": "White",
     "Cian": "Cyan",
     "Rosa": "Pink",
-    "Ayuda": "Keyboard: Tab or arrow keys to move, Enter or Space to choose, Escape to go back. Gamepad: D-pad or left stick, A to choose, B to go back and right stick to scroll. Mouse: click, drag and wheel. F7 or LB read the menu. Changes last until the game is closed.",
+    "Ayuda": "Keyboard: Tab or arrow keys to move, Enter or Space to choose, Escape to go back. Gamepad: D-pad or left stick, A to choose, B to go back and right stick to scroll. Mouse: click, drag and wheel. F7 or LB read the menu. F6 changes when the narrator speaks; Ctrl or LT silence it. Changes last until the game is closed.",
     "Restablecer": "Reset",
     "RestablecerAyuda": "Returns this menu's options to their initial values.",
     "Restablecido": "Menu options reset.",

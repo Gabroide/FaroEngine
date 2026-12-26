@@ -13,6 +13,8 @@
 // para la cruceta y la palanca.
 #pragma once
 
+#include <functional>
+
 #include "Delegate.h"
 #include "Input/InputMapping.h"
 #include "InputState.h"
@@ -60,6 +62,12 @@ namespace Faro
         void PointerDown(FVector2 Position);
         void PointerUp(FVector2 Position);
         void Wheel(FVector2 Position, float Notches);
+        // Un cambio que pide la tecnología de apoyo: lleva el foco al widget, como haría un clic, hace Change y avisa
+        // del valor nuevo. Falso si ahora no puede recibir el foco. Change puede cerrar la pantalla.
+        bool PerformOn(UWidget& Widget, const std::function<void()>& Change);
+
+        // Lo que se ve del widget: su rectángulo recortado por los ScrollBox que lo contienen.
+        [[nodiscard]] static FWidgetRect GetVisibleRect(const UWidget& Widget);
 
         void Layout(const FWidgetContext& Context);
         void Paint(const FWidgetContext& Context, Renderer::FUIDrawList& Out) const;

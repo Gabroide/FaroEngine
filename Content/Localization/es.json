@@ -1,5 +1,6 @@
 {
   "Categorias": {
+    "Accesibilidad": "Accesibilidad",
     "Física": "Física",
     "Colisión": "Colisión",
     "Forma": "Forma",
@@ -1965,6 +1966,18 @@
     "ShaderFormatoVertice": "El shader {0} no coincide con su formato de vértice. Los detalles están en el registro de salida."
   },
   "Runtime": {
+    "NarradorAutomatico": "Automático",
+    "NarradorSiempre": "Siempre",
+    "NarradorDesactivado": "Desactivado",
+    "NarradorEstado": "Narrador integrado: {}. {}",
+    "NarradorSinVoz": "Windows no tiene ninguna voz disponible.",
+    "NarradorCallado": "No hablará hasta que lo actives con F6 o en el menú de pausa.",
+    "NarradorHablaSiempre": "Habla aunque haya un lector de pantalla.",
+    "NarradorCede": "Calla porque hay un lector de pantalla.",
+    "NarradorHabla": "Habla porque no hay ningún lector de pantalla.",
+    "NarradorSaludo": "Faro Runtime. Narrador integrado activado. Control o el gatillo izquierdo lo callan, y F6 cambia cuándo habla. Escape o Start: menú o pausa. F7 o LB: dónde estás.",
+    "MenuCallarNarrador": "&Callar al narrador ahora\tCtrl",
+    "MenuNarrador": "Cambiar cuándo habla el &narrador\tF6",
     "EscenaNombre": "Escena 3D",
     "EscenaNoDisponible": "Escena 3D: no disponible, Direct3D 11 no arrancó.",
     "EscenaEnPausa": "Escena 3D: un triángulo y un cubo con cuadros, en pausa.",
@@ -2218,6 +2231,7 @@
     "bUseGroundPlane.Tooltip": "Añade un suelo plano infinito a la altura GroundZ. Desactívalo si el nivel tiene fosos."
   },
   "GameDemo": {
+    "TodasLasBalizas": "Has visitado todas las balizas.",
     "Delante": "delante",
     "Detras": "detrás",
     "DelanteDerecha": "delante a la derecha",
@@ -2259,6 +2273,9 @@
     "NombreMusica": "música"
   },
   "AActor": {
+    "AnnounceToPlayer": "Anunciar al jugador",
+    "AnnounceToPlayer.Message": "Mensaje",
+    "AnnounceToPlayer.bInterrupt": "Interrumpir",
     "GetActorLocation": "Obtener ubicación",
     "GetActorRotation": "Obtener rotación",
     "SetActorLocation": "Cambiar ubicación",
@@ -2610,6 +2627,11 @@
     "OpcionDe": "{}, {} de {}"
   },
   "MenuDemo": {
+    "AbiertoLector": "Juego en pausa. {}",
+    "Narrador": "Narrador integrado",
+    "NarradorAyuda": "Lee el juego en voz alta. En automático, solo si no hay un lector de pantalla.",
+    "NarradorVelocidad": "Velocidad del narrador",
+    "NarradorVolumen": "Volumen del narrador",
     "OrdenMenu": "Abrir o cerrar el &menú del juego\tEsc",
     "Titulo": "Menú de pausa",
     "Imagen": "Franjas rojas y blancas del faro",
@@ -2628,7 +2650,7 @@
     "Blanco": "Blanco",
     "Cian": "Cian",
     "Rosa": "Rosa",
-    "Ayuda": "Teclado: tabulador o flechas para moverse, Intro o Espacio para elegir, Escape para volver. Mando: cruceta o palanca izquierda, A para elegir, B para volver y palanca derecha para desplazar. Ratón: clic, arrastrar y rueda. F7 o LB leen el menú. Los cambios duran hasta cerrar el juego.",
+    "Ayuda": "Teclado: tabulador o flechas para moverse, Intro o Espacio para elegir, Escape para volver. Mando: cruceta o palanca izquierda, A para elegir, B para volver y palanca derecha para desplazar. Ratón: clic, arrastrar y rueda. F7 o LB leen el menú. F6 cambia cuándo habla el narrador; Ctrl o LT lo callan. Los cambios duran hasta cerrar el juego.",
     "Restablecer": "Restablecer",
     "RestablecerAyuda": "Devuelve las opciones de este menú a su valor inicial.",
     "Restablecido": "Opciones del menú restablecidas.",

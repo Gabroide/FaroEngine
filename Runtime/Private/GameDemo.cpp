@@ -4,6 +4,7 @@
 #include <cmath>
 #include <format>
 
+#include "Accessibility/GameAnnouncer.h"
 #include "Assets/SoundLibrary.h"
 #include "Components/AudioComponent.h"
 #include "Components/CameraComponent.h"
@@ -446,12 +447,19 @@ namespace Faro
             if (FVector3::Distance(FVector3(Location.X, Location.Y, 0.0f), Beacons[Index].Location) <= NearBeaconRadius)
             {
                 NearBeacon = static_cast<int32>(Index);
+                const bool bLast = !Beacons[Index].bVisited && GetVisitedBeaconCount() + 1 == GetBeaconCount();
                 Beacons[Index].bVisited = true;
                 // La descripción se actualiza siempre; la frase y la señal, espaciadas.
                 if (GameTime - LastProximityWarning >= ProximityWarningInterval)
                 {
                     LastProximityWarning = GameTime;
                     Announce(FormatText(FARO_TEXT("GameDemo", "JuntoABaliza", "Junto a la baliza {}."), Beacons[Index].Name.View()), ECue::Success);
+                }
+                if (bLast)
+                {
+                    // Como lo haría un juego: sin saber si lo leerá un lector o el narrador. Espera su turno.
+                    AnnounceToPlayer(FARO_TEXT("GameDemo", "TodasLasBalizas", "Has visitado todas las balizas.").ToString(),
+                                     {.Importance = EGameAnnounceImportance::Essential});
                 }
                 OnStatusChanged.Broadcast();
                 return;

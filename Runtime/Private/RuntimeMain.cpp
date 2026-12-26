@@ -24,8 +24,11 @@
 // --musica </Game/Ruta> pone de fondo un sonido o un Sound Cue cocinado.
 // Etapa 12A: Escape o Start abren un menú hecho con los widgets del motor (MenuDemo.h), que pausa el juego.
 // Mientras está abierto, la escena ocupa toda la ventana y la franja de estado no se dibuja.
+// Etapa 12B: el menú está en el árbol UI Automation de la ventana, y un narrador integrado (GameSpeech.h) lee en voz
+// alta cuando no hay lector de pantalla. F6 cambia cuándo habla y Ctrl lo calla.
 #include <windows.h>
 
+#include <objbase.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -40,6 +43,7 @@
 #include "EngineLoop.h"
 #include "GameDemo.h"
 #include "InputDemo.h"
+#include "GameSpeech.h"
 #include "MenuDemo.h"
 #include "FaroBuild.h"
 #include "Log.h"
@@ -48,7 +52,7 @@
 #include "SystemSettings.h"
 #include "AccessibleControls.h"
 #include "Announcer.h"
-#include "AccessibleWindowRoot.h"
+#include "AccessibleElements.h"
 #include "SceneViewport.h"
 #include "VolumeControl.h"
 #include "Window.h"
@@ -112,6 +116,8 @@ namespace
         void SetMenuOpen(bool bInMenuOpen) noexcept { bMenuOpen = bInMenuOpen; }
         // Lo último dicho de los volúmenes: también tiene que verse.
         void SetVolumeText(const FString& Text) { VolumeText = Text; }
+        // Anuncio del juego o del narrador, a la vista hasta que pase otra cosa. Sin límite de tiempo: cada cual lee a su ritmo.
+        void SetNotice(const FString& Text) { NoticeText = Text; }
 
         void SetSceneWindow(HWND InSceneWindow, bool bInSceneAvailable, bool bInShowingMesh)
         {
@@ -268,7 +274,8 @@ namespace
             const FString Volume = bIncludeFps && !VolumeText.IsEmpty() ? VolumeText + "\n" : FString();
             const FString Menu =
                 bMenuOpen ? FARO_TEXT("Runtime", "MenuAbierto", "Menú de pausa abierto. F7: leer el menú. Escape: cerrarlo.").ToString() + "\n" : FString();
-            return Menu + Volume + Last + FString::Printf(
+            const FString Notice = bIncludeFps && !NoticeText.IsEmpty() ? NoticeText + "\n" : FString();
+            return Notice + Menu + Volume + Last + FString::Printf(
                 "Faro Runtime ({})\n"
                 "Sistema: {}\n"
                 "{}\n"
@@ -276,7 +283,7 @@ namespace
                 "Ventana: {} por {} píxeles, {} PPP ({} %){}.\n"
                 "{}\n"
                 "{}\n\n"
-                "Escape: menú del juego. F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar el juego y la animación. F7: leer el estado del personaje. F8: sonar. "
+                "Escape: menú del juego. F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar el juego y la animación. F6: cuándo habla el narrador integrado; Ctrl o LT lo callan. F7: leer el estado del personaje. F8: sonar. "
                 "F9: elegir un volumen; más y menos lo cambian; Ctrl+F9 lo silencia. "
                 "Alt+Espacio: menú de la ventana.",
                 FARO_CONFIG_NAME, FSystemSettings::Describe(Settings),
@@ -292,6 +299,7 @@ namespace
         const FInputDemo& Input;
         const FGameDemo* Game = nullptr;
         FString VolumeText;
+        FString NoticeText;
         HFONT Font = nullptr;
         HWND SceneWindow = nullptr;
         bool bSceneAvailable = false;
@@ -365,7 +373,7 @@ namespace
     // El título resume el estado: los lectores de pantalla lo leen al enfocar la ventana (NVDA+T).
     // Sin raya larga: algunos lectores la leen en voz alta ("guion largo").
     // La acción activa va primero: es lo que cambia y lo que interesa oír.
-    void UpdateTitle(FWindow& Window, AccessibilityKit::FAccessibleWindowRoot& Accessible, const FInputDemo& Input)
+    void UpdateTitle(FWindow& Window, AccessibilityKit::FAccessibleElements& Accessible, const FInputDemo& Input)
     {
         const FSystemAccessibilitySettings& Settings = FSystemSettings::Get().GetAccessibility();
         const FString Title = FString::Printf("Faro Runtime: acción {}; escala {} %, texto {} %{}{}{}", Input.DescribeActiveActions(),
@@ -462,6 +470,18 @@ namespace
 
 int main()
 {
+    // UI Automation y la voz del narrador llaman por COM a este hilo. Lo primero, para que se cierre lo último.
+    struct FComScope
+    {
+        const HRESULT Result = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        ~FComScope()
+        {
+            if (SUCCEEDED(Result))
+            {
+                CoUninitialize();
+            }
+        }
+    } ComScope;
     // La consola usa UTF-8 para que las tildes se muestren (y se lean) correctamente.
     SetConsoleOutputCP(CP_UTF8);
     FConsoleLogSink ConsoleSink;
@@ -489,7 +509,8 @@ int main()
     FVolumeControl Volumes;
     FMenuDemo Menu;
     FStatusPanel Panel(Window, Loop, Input);
-    AccessibilityKit::FAccessibleWindowRoot Accessible(Window.GetNativeHandle());
+    AccessibilityKit::FAccessibleElements Accessible(Window.GetNativeHandle(), Menu.GetElements());
+    FGameSpeech Speech(Accessible);
     // F5 (o el menú de sistema): pausar o reanudar todo lo que se mueve. Se anuncia el estado.
     auto SetPaused = [&](bool bPaused) {
         Panel.SetPaused(bPaused);
@@ -509,18 +530,39 @@ int main()
             return;
         }
         SetPaused(!Panel.IsPaused());
-        Accessible.Announce(Panel.IsPaused() ? FARO_TEXT("Runtime", "JuegoEnPausa", "Juego y animación en pausa.").ToString()
+        Speech.Announce(Panel.IsPaused() ? FARO_TEXT("Runtime", "JuegoEnPausa", "Juego y animación en pausa.").ToString()
                                              : FARO_TEXT("Runtime", "JuegoReanudado", "Juego y animación reanudados.").ToString(),
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Animacion");
         Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility(), false));
     };
-    Window.SetMessageHook([&Accessible, &TogglePause, &Game, &Volumes, &Input, &Menu](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
+    Window.SetMessageHook([&Accessible, &Speech, &TogglePause, &Game, &Volumes, &Input, &Menu](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
         // Bit 30 de LParam: la tecla ya estaba pulsada (autorrepetición); solo cuenta la primera.
         if (Message == WM_KEYDOWN && WParam == VK_F5 && (LParam & (1 << 30)) == 0)
         {
             TogglePause();
             OutResult = 0;
             return true;
+        }
+        // F6: cuándo habla el narrador integrado.
+        if (Message == WM_KEYDOWN && WParam == VK_F6 && !Input.IsCapturing() && (LParam & (1 << 30)) == 0)
+        {
+            Speech.CycleNarratorMode();
+            OutResult = 0;
+            return true;
+        }
+        // Ctrl calla al narrador, como en los lectores de pantalla. No se consume: también es una tecla del juego.
+        if (Message == WM_KEYDOWN && WParam == VK_CONTROL && (LParam & (1 << 30)) == 0)
+        {
+            Speech.GetNarrator().Silence();
+        }
+        // En otra ventana no pinta nada que siga hablando; al volver, hay que saber dónde se estaba.
+        if (Message == WM_KILLFOCUS)
+        {
+            Speech.GetNarrator().SetPaused(true);
+        }
+        else if (Message == WM_SETFOCUS && Speech.GetNarrator().SetPaused(false))
+        {
+            Menu.NarratePlace();
         }
         // F7: leer el estado del personaje (posición, estado y baliza más cercana).
         if (Message == WM_KEYDOWN && WParam == VK_F7 && (LParam & (1 << 30)) == 0)
@@ -546,13 +588,22 @@ int main()
     });
     Window.AddSystemMenuCommand(FARO_TEXT("Runtime", "MenuPausarJuego", "&Pausar o reanudar el juego\tF5").ToString(),
                                 [&TogglePause] { TogglePause(); });
+    Window.AddSystemMenuCommand(FARO_TEXT("Runtime", "MenuNarrador", "Cambiar cuándo habla el &narrador\tF6").ToString(),
+                                [&Speech] { Speech.CycleNarratorMode(); });
+    Window.AddSystemMenuCommand(FARO_TEXT("Runtime", "MenuCallarNarrador", "&Callar al narrador ahora\tCtrl").ToString(),
+                                [&Speech] { Speech.GetNarrator().Silence(); });
+    Speech.OnShowText = [&Panel, &Menu](const FString& Text) {
+        Panel.SetNotice(Text);
+        Menu.ShowMessage(Text);
+    };
 
     // Escena 3D en una ventana hija encima de la franja de estado.
     HWND MainHwnd = static_cast<HWND>(Window.GetNativeHandle());
     // WS_CLIPCHILDREN: lo que GDI pinte en la ventana principal nunca tapa la escena.
     SetWindowLongPtrW(MainHwnd, GWL_STYLE, GetWindowLongPtrW(MainHwnd, GWL_STYLE) | WS_CLIPCHILDREN);
     HWND SceneWindow = CreateSceneWindow(MainHwnd);
-    AccessibilityKit::SetAccessibleName(SceneWindow, FARO_TEXT("Runtime", "EscenaNombre", "Escena 3D").ToString());
+    // El menú se dibuja en esta ventana, pero sus elementos cuelgan de la principal, que es la que tiene el foco.
+    Accessible.AttachCanvas(SceneWindow, FARO_TEXT("Runtime", "EscenaNombre", "Escena 3D").ToString());
     Renderer::FRenderDevice RenderDevice;
     Renderer::FShaderLibrary Shaders;
     Renderer::FSceneViewport SceneViewport;
@@ -566,12 +617,12 @@ int main()
     SetWindowLongPtrW(SceneWindow, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&SceneViewport));
     Panel.SetSceneWindow(SceneWindow, bSceneAvailable, SceneViewport.IsShowingMesh());
     // Un error de shader suena distinto del éxito (señal de error), no solo se dice.
-    Shaders.OnShaderReloaded.Add([&Accessible](const FString&, bool bSuccess, const FString& Message) {
+    Shaders.OnShaderReloaded.Add([&Speech](const FString&, bool bSuccess, const FString& Message) {
         AccessibilityKit::PlayCue(bSuccess ? AccessibilityKit::EAnnounceCue::Success : AccessibilityKit::EAnnounceCue::Error);
-        Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Shaders");
+        Speech.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Shaders");
     });
-    RenderDevice.OnDeviceRestored.Add([&Accessible] {
-        Accessible.Announce(FARO_TEXT("Runtime", "DispositivoRecuperado", "La tarjeta gráfica se reinició; la escena 3D se ha recuperado.")
+    RenderDevice.OnDeviceRestored.Add([&Speech] {
+        Speech.Announce(FARO_TEXT("Runtime", "DispositivoRecuperado", "La tarjeta gráfica se reinició; la escena 3D se ha recuperado.")
                                 .ToString(),
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Dispositivo");
     });
@@ -580,7 +631,7 @@ int main()
     // reciente": si llegan dos seguidos, el lector dice solo el último y no se acumulan.
     if (!Input.Initialize(Window, [&](const FString& Message) {
             RefreshDescription();
-            Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Entrada");
+            Speech.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Entrada");
             Menu.ShowMessage(Message);
         }))
     {
@@ -593,7 +644,7 @@ int main()
     });
     // Después de la entrada, que es quien monta /Saved.
     Volumes.Initialize(Window, [&](const FString& Message) {
-        Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Volumen");
+        Speech.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Volumen");
         Panel.SetVolumeText(Message);
         Menu.ShowMessage(Message);
     });
@@ -606,7 +657,8 @@ int main()
                                           : Cue == FGameDemo::ECue::Info  ? AccessibilityKit::EAnnounceCue::Info
                                                                           : AccessibilityKit::EAnnounceCue::Success);
             }
-            Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, Group);
+            Panel.SetNotice(FString()); // ya hay un aviso más nuevo en «Último aviso»
+            Speech.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, Group);
         }))
     {
         Panel.SetGame(&Game);
@@ -623,13 +675,10 @@ int main()
                 FARO_LOG(LogRuntime, Error, "{}", Text);
                 AccessibilityKit::PlayCue(AccessibilityKit::EAnnounceCue::Error);
             }
-            Accessible.Announce(Text, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Contenido");
+            Speech.Announce(Text, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Contenido");
         }
         Game.OnStatusChanged.Add([&] { RefreshDescription(); });
         FMenuDemo::FCallbacks MenuCallbacks;
-        MenuCallbacks.Announce = [&](const FString& Message) {
-            Accessible.Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Menu");
-        };
         MenuCallbacks.OnOpenChanged = [&](bool bOpen) {
             Panel.SetMenuOpen(bOpen);
             if (bOpen)
@@ -642,7 +691,7 @@ int main()
         MenuCallbacks.ResumeOnClose = [&bPausedBeforeMenu] { bPausedBeforeMenu = false; };
         MenuCallbacks.IsPaused = [&Panel] { return Panel.IsPaused(); };
         MenuCallbacks.Quit = [MainHwnd] { PostMessageW(MainHwnd, WM_CLOSE, 0, 0); };
-        Menu.Initialize(Window, Game, std::move(MenuCallbacks));
+        Menu.Initialize(Window, Game, Speech, std::move(MenuCallbacks));
         Input.SetUIInput([&Menu](const FInputState& State, double Now, const FInputAccessibilityOptions& Options) {
             return Menu.HandleInput(State, Now, Options);
         });
@@ -662,6 +711,11 @@ int main()
     Loop.OnPreTick.Add([&Input](double) { Input.Tick(); });
     UpdateTitle(Window, Accessible, Input);
     RefreshDescription();
+    // Quien oye una voz que no ha pedido tiene que saber qué es y cómo se apaga.
+    Speech.GetNarrator().Say({.Text = FARO_TEXT("Runtime", "NarradorSaludo",
+                                                "Faro Runtime. Narrador integrado activado. Control o el gatillo izquierdo lo callan, y F6 cambia cuándo habla. Escape o Start: menú o pausa. F7 o LB: dónde estás.")
+                                          .ToString(),
+                              .Activity = "Faro.Narrador"});
     FARO_LOG(LogRuntime, Log, "Preferencias del sistema al arrancar: {}",
              FSystemSettings::Describe(FSystemSettings::Get().GetAccessibility()));
 
@@ -669,6 +723,7 @@ int main()
     Loop.OnTick.Add([&](double Delta) {
         Game.Tick(Delta, Panel.IsPaused());
         Volumes.Tick(Delta);
+        Speech.Tick(Delta);
         Audio::FAudioEngine::Get().Update(static_cast<float>(Delta)); // tras el mundo, que ya ha movido al oyente
         Game.UpdateScene(SceneViewport.GetMeshScene());
         SceneViewport.Tick(Delta, !FSystemSettings::Get().ShouldReduceMotion() && !Panel.IsPaused());
@@ -681,6 +736,7 @@ int main()
         {
             // Aquí y no en el tick: Panel.Render acaba de fijar el tamaño de la vista.
             Menu.UpdateView(SceneViewport, FSystemSettings::Get().GetAccessibility());
+            Accessible.Sync(); // con los widgets ya colocados: el lector recibe los rectángulos buenos
             SceneViewport.RenderFrame(MakeSceneStyle(FSystemSettings::Get().GetAccessibility()), true);
         }
     };
@@ -697,13 +753,13 @@ int main()
         Panel.InvalidateFont();
         UpdateTitle(Window, Accessible, Input);
         RefreshDescription();
-        Accessible.Announce(FString::Printf("Escala de la ventana: {} % ({} PPP).", ToPercent(Window.GetDpiScale()), Dpi),
+        Speech.Announce(FString::Printf("Escala de la ventana: {} % ({} PPP).", ToPercent(Window.GetDpiScale()), Dpi),
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Escala");
     });
     Window.OnFullscreenChanged.Add([&](bool bFullscreen) {
         UpdateTitle(Window, Accessible, Input);
         RefreshDescription();
-        Accessible.Announce(bFullscreen ? "Pantalla completa activada." : "Pantalla completa desactivada.",
+        Speech.Announce(bFullscreen ? "Pantalla completa activada." : "Pantalla completa desactivada.",
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.PantallaCompleta");
     });
     const FDelegateHandle SettingsHandle = FSystemSettings::Get().OnChanged.Add(
@@ -711,7 +767,7 @@ int main()
             Panel.InvalidateFont();
             UpdateTitle(Window, Accessible, Input);
             RefreshDescription();
-            Accessible.Announce(FString::Printf("Preferencias del sistema: {}", FSystemSettings::Describe(New)),
+            Speech.Announce(FString::Printf("Preferencias del sistema: {}", FSystemSettings::Describe(New)),
                                 AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Sistema");
         });
 

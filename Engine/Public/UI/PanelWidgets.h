@@ -100,6 +100,8 @@ namespace Faro
         [[nodiscard]] bool CanScroll() const noexcept { return ContentHeight > ViewHeight + 0.5f; }
         [[nodiscard]] float GetOffset() const noexcept { return Offset; }
         [[nodiscard]] float GetMaxOffset() const noexcept { return FMath::Max(0.0f, ContentHeight - ViewHeight); }
+        // Parte del contenido que cabe a la vez, de 0 a 1.
+        [[nodiscard]] float GetViewFraction() const noexcept { return ContentHeight > 0.0f ? FMath::Min(ViewHeight / ContentHeight, 1.0f) : 1.0f; }
         // Píxeles. Falso si ya estaba en el tope.
         bool ScrollBy(float Pixels);
         void ScrollPage(int32 Direction) { ScrollBy(ViewHeight * 0.85f * static_cast<float>(Direction)); }

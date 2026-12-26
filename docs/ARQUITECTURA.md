@@ -665,3 +665,15 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Vida**: el dueño de la pantalla pone la raíz en el recolector; el navegador usa referencias débiles porque cualquier acción puede cerrar la pantalla.
 - **Entrada**: con la interfaz abierta el juego recibe un estado neutro y, al cerrarla, espera a que se suelten los botones. `FInputDevice` descarta Raw Input mientras hay un menú de Windows abierto.
 - **Ratón**: `FMenuDemo` se fía de los mensajes de la ventana y no de `WindowFromPoint`, que ve como obstáculo las capas transparentes.
+
+### Etapa 12B — Interfaz de juego: UI Automation y narrador
+- **Dos módulos que no se conocen**: AccessibilityKit define `IElementTreeSource` (árbol, datos y acciones) y Engine los widgets. Los une `FWidgetElementSource`, en el Runtime y puro (también en Tests).
+- **`FAccessibleElements`** sustituye a `FAccessibleWindowRoot` en una ventana con interfaz propia. Los proveedores solo guardan un identificador; una clase con todos los patrones entrega los del rol.
+- **Avisos por comparación**: `Sync` captura el árbol en cada fotograma, ya colocado, y lanza los eventos de lo que cambió: primero los valores y al final el foco. Sin clientes UIA no hace nada.
+- **Ventana hija de dibujo**: UIA busca por ventanas lo que hay bajo un punto y no respeta `HTTRANSPARENT`. `AttachCanvas` le da un proveedor que devuelve los elementos de la ventana principal.
+- **Acciones del lector** por `FWidgetNavigator::PerformOn`: mismo foco y mismos avisos que un clic.
+- **Valor y número**: una barra con texto propio («1 de 3») no ofrece RangeValue, porque los lectores preferirían el porcentaje.
+- **Narrador**: cola pura (`FNarrationQueue`), voz detrás de `ISpeechVoice` y `FNarrator` con el modo. SAPI y no WinRT: COM normal, sin C++/WinRT, y también lee las voces OneCore.
+- **Detección de lector**: `SPI_GETSCREENREADER` y, aparte, el proceso `Narrator.exe`, que no activa ese aviso.
+- **`AnnounceToPlayer`** vive en Engine y solo conoce un enganche; el Runtime lo conecta a `FGameSpeech`, que reparte a lector, narrador y texto en pantalla.
+- **COM**: el hilo principal del Runtime es STA desde el arranque; UIA y la voz lo necesitan.

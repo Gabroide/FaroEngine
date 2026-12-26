@@ -65,6 +65,7 @@ namespace Faro
         TMulticastDelegate<> OnMenuRequested; // Escape o Start
         TMulticastDelegate<> OnCaptureStarting; // va a pedir una tecla para Saltar
         TMulticastDelegate<> OnReadStatusRequested;
+        TMulticastDelegate<> OnSilenceRequested; // LT: callar al narrador; en el teclado, Ctrl
         TMulticastDelegate<> OnSonarRequested; // cruceta arriba; en el teclado, F8
 
         // Se emite cuando cambia el conjunto de acciones activas.

@@ -38,7 +38,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <!-- API pública de los módulos de los que depende (directos y transitivos). -->
-      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)Scripting\Public;$(FaroRoot)AccessibilityKit\Public;$(FaroRoot)Editor\Private\Layout;$(FaroRoot)Editor\Private;$(FaroRoot)Editor\Private\Commands;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(FaroRoot)Core\Public;$(FaroRoot)Platform\Public;$(FaroRoot)Renderer\Public;$(FaroRoot)Audio\Public;$(FaroRoot)Physics\Public;$(FaroRoot)Engine\Public;$(FaroRoot)Scripting\Public;$(FaroRoot)AccessibilityKit\Public;$(FaroRoot)Editor\Private\Layout;$(FaroRoot)Editor\Private;$(FaroRoot)Runtime\Private;$(FaroRoot)Editor\Private\Commands;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -120,6 +120,11 @@
     <ClCompile Include="Private\TimerTests.cpp" />
     <ClCompile Include="Private\GameplayTagTests.cpp" />
     <ClCompile Include="Private\WidgetTests.cpp" />
+    <ClCompile Include="Private\WidgetAccessibilityTests.cpp" />
+    <ClCompile Include="Private\NarratorTests.cpp" />
+    <ClCompile Include="..\Runtime\Private\WidgetAccessibility.cpp" />
+    <ClCompile Include="..\AccessibilityKit\Private\AccessibleElements.cpp" />
+    <ClCompile Include="..\AccessibilityKit\Private\Narrator.cpp" />
     <ClCompile Include="Private\TestFramework.cpp" />
     <ClCompile Include="Private\TestsMain.cpp" />
   </ItemGroup>

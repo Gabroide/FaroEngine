@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "Accessibility/GameAnnouncer.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/Level.h"
 #include "GameFramework/World.h"
@@ -443,6 +444,11 @@ namespace Faro
             }
         }
         return false;
+    }
+
+    void AActor::AnnounceToPlayer(const FString& Message, bool bInterrupt)
+    {
+        Faro::AnnounceToPlayer(Message, {.bInterrupt = bInterrupt});
     }
 
     bool AActor::Destroy()

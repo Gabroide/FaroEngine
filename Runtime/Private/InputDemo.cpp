@@ -49,6 +49,7 @@ namespace Faro
         Mapper.AddAction("RestablecerAsignaciones", "Restablecer asignaciones", EInputValueType::Digital);
         Mapper.AddAction("AbrirMenu", "Abrir el menú", EInputValueType::Digital);
         Mapper.AddAction("LeerEstado", "Leer estado", EInputValueType::Digital);
+        Mapper.AddAction("CallarNarrador", "Callar al narrador", EInputValueType::Digital);
         Mapper.AddAction("Sonar", "Sonar", EInputValueType::Digital);
         static_cast<void>(Move);
         static_cast<void>(Look);
@@ -118,6 +119,7 @@ namespace Faro
         SystemContext.Map("AbrirMenu", EKeys::GamepadStart);
         SystemContext.Map("LeerEstado", EKeys::GamepadLeftShoulder);
         SystemContext.Map("Sonar", EKeys::GamepadDPadUp);
+        SystemContext.Map("CallarNarrador", EKeys::GamepadLeftTrigger, Modifiers(0.5f));
     }
 
     bool FInputDemo::Initialize(FWindow& Window, FAnnounceFunction InAnnounce)
@@ -164,6 +166,7 @@ namespace Faro
         Mapper.FindAction("RestablecerAsignaciones")->OnStarted.Add([this](const FInputActionValue&) { ResetBindings(); });
         Mapper.FindAction("AbrirMenu")->OnStarted.Add([this](const FInputActionValue&) { OnMenuRequested.Broadcast(); });
         Mapper.FindAction("LeerEstado")->OnStarted.Add([this](const FInputActionValue&) { OnReadStatusRequested.Broadcast(); });
+        Mapper.FindAction("CallarNarrador")->OnStarted.Add([this](const FInputActionValue&) { OnSilenceRequested.Broadcast(); });
         Mapper.FindAction("Sonar")->OnStarted.Add([this](const FInputActionValue&) { OnSonarRequested.Broadcast(); });
 
         // Las mismas órdenes en el menú de la ventana: accesibles solo con el ratón.
@@ -450,7 +453,7 @@ namespace Faro
     {
         return "Mover: WASD o palanca izquierda; mantener el botón izquierdo del ratón avanza. "
                "Mirar: ratón (se puede desactivar en el menú de la ventana). Girar la cámara: flechas o palanca derecha. "
-               "Centrar la cámara: R, RB o el menú de la ventana. Menú del juego: Escape o Start. Pausar: F5. Leer el estado: F7 o LB. Sonar: F8 o cruceta arriba. "
+               "Centrar la cámara: R, RB o el menú de la ventana. Menú del juego: Escape o Start. Pausar: F5. Leer el estado: F7 o LB. Callar al narrador: Ctrl o LT. Sonar: F8 o cruceta arriba. "
                "Saltar: Espacio, botón derecho o A. Agacharse: C, botón central o B. Disparar: F o gatillo derecho. "
                "Interactuar: E, botón lateral trasero o X. "
                "Inspeccionar: doble toque de Q, doble clic del botón lateral delantero o doble toque de Y.";

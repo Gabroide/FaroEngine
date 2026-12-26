@@ -6,8 +6,8 @@
 //  - Mando: cruceta o palanca izquierda, A, B; palanca derecha para desplazar; LB lee el menú.
 //  - Ratón: clic, arrastrar y rueda.
 //
-// Lector de pantalla: hasta que los widgets tengan árbol UIA (12B), el foco y los cambios de valor se dicen con
-// los anuncios de la ventana. F7 o LB repiten dónde está el foco y leen los textos que no lo reciben.
+// Lector de pantalla: los widgets están en el árbol UIA (WidgetAccessibility.h), y el lector dice él solo el foco y los
+// valores. El narrador integrado los recibe de aquí. F7 o LB repiten dónde está el foco y leen los textos que no lo reciben.
 #pragma once
 
 #include <functional>
@@ -15,10 +15,12 @@
 #include "InputState.h"
 #include "SystemSettings.h"
 #include "UI/WidgetNavigation.h"
+#include "WidgetAccessibility.h"
 
 namespace Faro
 {
     class FGameDemo;
+    class FGameSpeech;
     class FWindow;
     class UCheckBox;
     class UComboBox;
@@ -35,7 +37,6 @@ namespace Faro
     public:
         struct FCallbacks
         {
-            std::function<void(const FString& Message)> Announce;
             // Al abrir y al cerrar, antes de anunciarlo: aquí se pausa el juego.
             std::function<void(bool bOpen)> OnOpenChanged;
             // Al elegir Continuar: el juego sigue aunque ya estuviera en pausa antes de abrir el menú.
@@ -49,7 +50,7 @@ namespace Faro
         FMenuDemo(const FMenuDemo&) = delete;
         FMenuDemo& operator=(const FMenuDemo&) = delete;
 
-        void Initialize(FWindow& InWindow, FGameDemo& InGame, FCallbacks InCallbacks);
+        void Initialize(FWindow& InWindow, FGameDemo& InGame, FGameSpeech& InSpeech, FCallbacks InCallbacks);
         void Shutdown();
 
         void Open();
@@ -59,10 +60,14 @@ namespace Faro
 
         // Verdadero si el menú estaba abierto: la entrada de este fotograma es suya y el juego no debe verla.
         bool HandleInput(const FInputState& State, double Now, const FInputAccessibilityOptions& Options);
+        // El menú para la ventana accesible; vacío mientras está cerrado.
+        [[nodiscard]] AccessibilityKit::IElementTreeSource& GetElements() noexcept { return Elements; }
         // Coloca los widgets y entrega su dibujo a la vista.
         void UpdateView(Renderer::FSceneViewport& View, const FSystemAccessibilitySettings& Settings);
         // Dónde está el foco y los textos que no lo reciben.
         void AnnounceContents();
+        // La ventana vuelve a tener el foco: el narrador recuerda dónde se quedó (el lector lo sabe por UIA).
+        void NarratePlace();
         // Enseña en el menú algo que se acaba de decir: la franja de estado no se ve mientras está abierto.
         void ShowMessage(const FString& Message);
 
@@ -76,10 +81,13 @@ namespace Faro
 
         FWindow* Window = nullptr;
         FGameDemo* Game = nullptr;
+        FGameSpeech* Speech = nullptr;
         FCallbacks Callbacks;
         FWidgetNavigator Navigator;
+        FWidgetElementSource Elements{Navigator};
         FWidgetTheme Theme;
         bool bOpen = false;
+        bool bSilenceHeld = false; // LT, que es analógico: calla una vez por pulsación
         bool bMouseOver = false; // Windows está mandando el ratón a esta ventana
 
         // Los posee el árbol, que está en la raíz del recolector.
@@ -88,6 +96,9 @@ namespace Faro
         UComboBox* FocusColor = nullptr;
         UComboBox* InterfaceSize = nullptr;
         UCheckBox* MouseLook = nullptr;
+        UComboBox* NarratorMode = nullptr;
+        USlider* NarratorRate = nullptr;
+        USlider* NarratorVolume = nullptr;
         UProgressBar* Beacons = nullptr;
         UTextBlock* MessageText = nullptr;
         UTextBlock* FocusColorNote = nullptr; // por qué no se puede cambiar el color en alto contraste

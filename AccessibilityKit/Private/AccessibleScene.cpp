@@ -18,6 +18,8 @@
 #include <string>
 #include <vector>
 
+#include "NotificationPriority.h"
+
 #pragma comment(lib, "uiautomationcore.lib")
 #pragma comment(lib, "oleaut32.lib")
 
@@ -777,7 +779,7 @@ namespace Faro::AccessibilityKit
         BSTR Display = ToBstr(Text);
         BSTR Activity = ToBstr(FString(ActivityId));
         const NotificationProcessing Processing =
-            Priority == EAnnouncePriority::MostRecent ? NotificationProcessing_MostRecent : NotificationProcessing_All;
+            ToNotificationProcessing(Priority);
         UiaRaiseNotificationEvent(static_cast<IRawElementProviderSimple*>(Provider), NotificationKind_Other, Processing, Display,
                                   Activity);
         SysFreeString(Activity);

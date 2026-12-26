@@ -57,12 +57,16 @@
     <ClCompile Include="Private\GameDemo.cpp" />
     <ClCompile Include="Private\VolumeControl.cpp" />
     <ClCompile Include="Private\MenuDemo.cpp" />
+    <ClCompile Include="Private\WidgetAccessibility.cpp" />
+    <ClCompile Include="Private\GameSpeech.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Private\InputDemo.h" />
     <ClInclude Include="Private\GameDemo.h" />
     <ClInclude Include="Private\VolumeControl.h" />
     <ClInclude Include="Private\MenuDemo.h" />
+    <ClInclude Include="Private\WidgetAccessibility.h" />
+    <ClInclude Include="Private\GameSpeech.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.vcxproj">

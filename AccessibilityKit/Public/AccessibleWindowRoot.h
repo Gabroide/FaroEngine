@@ -30,6 +30,8 @@ namespace Faro::AccessibilityKit
         Polite,
         // Interrumpe y sustituye anuncios anteriores del mismo tipo (estado que cambia rápido).
         MostRecent,
+        // Un peligro: se dice ya, por delante de lo que esté sonando.
+        Urgent,
     };
 
     class FAccessibleWindowRoot

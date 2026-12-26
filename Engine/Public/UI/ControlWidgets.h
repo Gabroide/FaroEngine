@@ -159,6 +159,11 @@ namespace Faro
         [[nodiscard]] int32 GetSelectedIndex() const noexcept { return SelectedIndex; } // -1 = ninguna
         void SetSelectedIndex(int32 Index);
         [[nodiscard]] bool IsOpen() const noexcept { return bOpen; }
+        // Elegir una opción y cerrar, sin recorrerlas (la tecnología de apoyo).
+        void ChooseOption(int32 Index);
+        [[nodiscard]] int32 GetHighlightedIndex() const noexcept { return bOpen ? HighlightedIndex : -1; }
+        // Fila de la opción en la lista abierta; vacía si no se ve.
+        [[nodiscard]] FWidgetRect GetOptionRect(int32 Index) const;
 
         [[nodiscard]] EWidgetRole GetRole() const override { return EWidgetRole::ComboBox; }
         [[nodiscard]] FString GetValueText() const override;

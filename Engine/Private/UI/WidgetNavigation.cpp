@@ -50,17 +50,6 @@ namespace Faro
             return false;
         }
 
-        // Lo que se ve del widget: su rectángulo recortado por los ScrollBox que lo contienen.
-        [[nodiscard]] FWidgetRect GetVisibleRect(const UWidget& Widget)
-        {
-            FWidgetRect Rect = Widget.GetGeometry();
-            for (const UScrollBox* Box = GetScrollParent(Widget); Box != nullptr; Box = GetScrollParent(*Box))
-            {
-                Rect = Rect.Intersect(Box->GetGeometry());
-            }
-            return Rect;
-        }
-
         // Recorre en el orden del árbol lo visible. Visit devuelve falso para no entrar en los hijos.
         template <typename TVisit>
         void Walk(UWidget& Widget, const TVisit& Visit)
@@ -83,6 +72,16 @@ namespace Faro
         {
             return FMath::Max(0.0f, FMath::Max(StartB - EndA, StartA - EndB));
         }
+    }
+
+    FWidgetRect FWidgetNavigator::GetVisibleRect(const UWidget& Widget)
+    {
+        FWidgetRect Rect = Widget.GetGeometry();
+        for (const UScrollBox* Box = GetScrollParent(Widget); Box != nullptr; Box = GetScrollParent(*Box))
+        {
+            Rect = Rect.Intersect(Box->GetGeometry());
+        }
+        return Rect;
     }
 
     FWidgetNavigator::FWidgetNavigator()
@@ -379,6 +378,18 @@ namespace Faro
         case EWidgetAction::None: break;
         }
         return false;
+    }
+
+    bool FWidgetNavigator::PerformOn(UWidget& Widget, const std::function<void()>& Change)
+    {
+        if (!SetFocus(&Widget))
+        {
+            return false;
+        }
+        RememberValue();
+        Change();
+        ReportValueChange(); // si se ha cerrado la pantalla no hay foco, y no dice nada
+        return true;
     }
 
     void FWidgetNavigator::RememberValue()

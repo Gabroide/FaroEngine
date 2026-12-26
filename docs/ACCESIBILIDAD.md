@@ -18,6 +18,8 @@ lector de pantalla y limitaciones conocidas.
 | C / botón central / B | Agacharse (admite mantener o conmutar) | Runtime (nivel 05C) |
 | R / RB | Centrar la cámara detrás del personaje (también en el menú de sistema) | Runtime (nivel 05C) |
 | F5 | Pausar o reanudar el juego y la animación (también en el menú de sistema) | Runtime |
+| F6 | Cuándo habla el narrador integrado: automático, siempre o desactivado (también en el menú de sistema y en el de pausa) | Runtime |
+| Ctrl / LT | Callar al narrador integrado (también en el menú de sistema) | Runtime |
 | Esc / Start | Abrir o cerrar el menú de pausa (también en el menú de sistema) | Runtime (nivel 05C) |
 | Tab, flechas / cruceta o palanca izquierda | Mover el foco por el menú; las flechas también cambian el deslizador | Runtime, menú de pausa |
 | Intro o Espacio / A, Esc / B | Elegir, y volver o cerrar la lista desplegada | Runtime, menú de pausa |
@@ -1081,9 +1083,24 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Nunca solo color**: marca en la casilla, punto en la opción elegida, valor escrito en deslizador y barra.
 - **Menú de sistema**: sus teclas y clics ya no llegan al juego (antes, el Intro que elegía una orden podía pulsar algo después).
 
+### Etapa 12B — Interfaz de juego: lector de pantalla y narrador integrado
+- **Árbol UIA**: cada widget es un elemento con nombre, rol, descripción, valor, estado, rectángulo y foco, y se maneja desde el lector: pulsar, marcar, cambiar el valor, desplegar,
+  elegir y desplazar. Los paneles sin nombre y los adornos no salen. Lo que pide el lector pasa por el mismo camino que un clic.
+- **Foco y cambios**: `FAccessibleElements::Sync` compara el árbol en cada fotograma y avisa solo de lo que cambia; un widget nuevo no tiene que acordarse de avisar. En una lista desplegada, el foco es la opción («Cian, 3 de 4»).
+- **Ratón y pantalla táctil**: lo que hay bajo el puntero se encuentra aunque el menú se dibuje en una ventana hija (`AttachCanvas`).
+- **Narrador integrado** (voces de Windows, en el idioma del juego si hay): en automático habla solo si no hay lector, y lo comprueba cada segundo. F6 cambia el modo; Ctrl, LT o el menú de la ventana lo callan; modo, velocidad y
+  volumen están en el menú de pausa. Al arrancar dice qué es y cómo se apaga. El foco interrumpe; lo esencial cortado se repite después. Al cambiar de ventana calla, y al volver dice dónde estaba.
+- **Sin repeticiones**: el foco del menú llega al lector por el árbol y al narrador por voz; los demás anuncios, a los dos, con la misma verbosidad e historial (`FGameSpeech`).
+- **Para los juegos**: `AnnounceToPlayer(texto, {importancia, interrumpir})` en C++ y el nodo «Anunciar al jugador» en los grafos. Ejemplo: al visitar la última baliza.
+  También se ve escrito, en la franja de estado o en el menú, aunque la voz esté apagada.
+
 ## Limitaciones conocidas
-- Etapa 12A: los widgets aún no están en el árbol UIA: el lector no los recorre ni los toca, solo oye los anuncios; llegarán en la 12B, con la voz propia. Las teclas de la interfaz no se cambian desde el
-  menú (12D). El menú no tiene sonidos propios.
+- Etapa 12B: el modo, la velocidad y el volumen del narrador no se guardan, ni se puede elegir la voz (12D); el narrador no baja el volumen del juego al hablar. La detección usa el aviso de Windows (y el proceso de Narrador, que no lo activa):
+  un lector que se cierre mal puede dejarlo puesto, y entonces hay que elegir «Siempre». El Runtime no tiene interfaz para la verbosidad. En el editor, `AnnounceToPlayer` solo va al registro.
+  Bajas de la revisión: en una lista desplegada el lector no puede llevar el foco ni desplazarse a una opción concreta; si la rueda saca el foco de la vista, el primer Intro solo lo enseña y el lector no lo dice;
+  «Opciones restablecidas» puede perderse en el narrador si el botón se pulsa desde un lector; no se avisa del desplazamiento; el menú sale como grupo y no como diálogo; el nodo de grafo no elige importancia;
+  F6 en el editor recorre paneles y aquí cambia el narrador. Falta confirmar de oído con NVDA, JAWS, Narrador y el narrador integrado.
+- Etapa 12A: las teclas de la interfaz no se cambian desde el menú (12D). El menú no tiene sonidos propios.
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
 - Etapa 01A: sin interfaz ni atajos nuevos. El registro solo llega a la consola y a archivos; el
