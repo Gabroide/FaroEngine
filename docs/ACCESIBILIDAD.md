@@ -30,7 +30,9 @@ lector de pantalla y limitaciones conocidas.
 | Alt+flechas | Ensanchar, estrechar, alargar o acortar el comentario elegido (Grafo > Ajustar el tamaño del comentario) | Editor, panel Grafo |
 | Ctrl+Intro / Ctrl+Mayús+Intro | Añadir un nodo después del elegido / conectar el pin eligiendo otro en una lista (Grafo) | Editor, panel Grafo |
 | Mayús+Supr / Supr / F2 | Desconectar / eliminar / cambiar el valor o el texto (Grafo) | Editor, panel Grafo |
-| Ctrl+T / Ctrl+G | Cambiar entre el árbol y el lienzo / ir al otro extremo del cable (Grafo > Recorrer) | Editor, panel Grafo |
+| Ctrl+T / Ctrl+G | Pasar del árbol al lienzo, de ahí al texto y vuelta al árbol / ir al otro extremo del cable (Grafo > Recorrer) | Editor, panel Grafo |
+| Ctrl+Mayús+T / Mayús+F7 | Ver el grafo como texto o volver / aplicar el texto (Grafo > Texto y problemas) | Editor, panel Grafo |
+| F8 / Mayús+F8 | Error del texto o problema del grafo siguiente / anterior (Grafo > Texto y problemas) | Editor, panel Grafo |
 | F5 / Ctrl+F5 / Mayús+F5 | Probar el grafo o continuar / lanzar un evento / detener la prueba (Grafo > Probar y depurar) | Editor, panel Grafo |
 | F9 / F10 | Poner o quitar un punto de ruptura / dar un paso (Grafo > Probar y depurar). Sin una pausa, F10 abre la barra de menús | Editor, panel Grafo |
 | Ctrl+flechas / Ctrl+Mayús+flechas / Ctrl+Inicio, Más, Menos y 0 | Mover lo elegido / desplazar la vista / encuadrar, acercar, alejar y tamaño normal (Grafo) | Editor, panel Grafo |
@@ -546,7 +548,12 @@ lector de pantalla y limitaciones conocidas.
 | Recorrer: Pin anterior | Flecha arriba (lo resuelve Windows) | Elige el pin anterior del nodo. |
 | Recorrer: Actuar sobre el pin | Intro (lo resuelve Windows) | Cambia su valor o, si no tiene, empieza un cable. Con un cable a medias, lo termina en ese pin. |
 | Recorrer: Ir al otro extremo del cable | Ctrl+G | Va al pin conectado con el elegido. Si hay varios, deja elegir. |
-| Recorrer: Cambiar entre el árbol y el lienzo | Ctrl+T | Lleva el foco del árbol del grafo al lienzo, o al revés. Lo elegido es lo mismo en los dos. |
+| Recorrer: Cambiar entre árbol, lienzo y texto | Ctrl+T | Pasa del árbol del grafo al lienzo, del lienzo al texto y del texto al árbol. Lo elegido es lo mismo en los tres. |
+| Texto y problemas: Ver como texto o volver | Ctrl+Mayús+T | Enseña el grafo como un texto que se puede editar. Si ya se ve, lo aplica y vuelve a la vista de antes. |
+| Texto y problemas: Aplicar el texto | Mayús+F7 | Lleva al grafo lo escrito, en un solo paso que se puede deshacer. También se aplica solo al cambiar de vista, al guardar, al comprobar y al probar. |
+| Texto y problemas: Descartar lo escrito | sin atajo | Vuelve a poner el texto del grafo tal como está ahora y olvida lo escrito sin aplicar. Con Ctrl+Z en el texto se recupera. |
+| Texto y problemas: Problema siguiente | F8 | Va al siguiente error del texto o, si no hay, al siguiente problema de la última comprobación, y lo lee. |
+| Texto y problemas: Problema anterior | Mayús+F8 | Va al error del texto anterior o, si no hay, al problema anterior de la última comprobación, y lo lee. |
 | Probar y depurar: Probar o continuar | F5 | Empieza a probar el grafo con un actor aparte, sin tocar el nivel. En pausa, continúa. |
 | Probar y depurar: Lanzar un evento | Ctrl+F5 | Elige un evento del grafo y lo ejecuta en la prueba. Si no estaba en marcha, la empieza. |
 | Probar y depurar: Dar un paso | F10 | En pausa, ejecuta el nodo actual y se detiene en el siguiente. Fuera de una pausa, F10 abre la barra de menús, como en todo Windows. |
@@ -1043,6 +1050,19 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   evento se dice qué ha cambiado. La lista «Variables de la prueba» lo enseña todo. Cambiar el grafo detiene la prueba y lo dice.
 - **Nunca solo color**: un punto de ruptura es un disco en la esquina del nodo; la pausa, una flecha que lo señala. En el árbol y en UIA van con palabras.
 
+### Etapa 11E — Grafos: texto
+- **Vista de texto** (Ctrl+T o Ctrl+Mayús+T, botón «Ver como texto»): ocupa el sitio del árbol y el lienzo. Es un RichEdit nativo sin formato: el lector lee por letra, palabra
+  y línea, y sigue el cursor en braille. Sintaxis en `GRAFOS-TEXTO.md`; F1 la resume.
+- **Encima, siempre a la vista**: línea y columna y, si la instrucción del cursor tiene un punto de ruptura o la prueba está en pausa en ella, también se dice con palabras y va delante, para que no se corte.
+- **Errores**: lista con línea, columna y qué hacer; F8 y Mayús+F8 van al sitio y lo leen («Problema 1 de 2…»), y doble clic o Intro en la lista también; con el texto a la vista basta un clic. Sirven igual para los problemas de
+  Comprobar en las otras vistas. En el resto del editor, F8 sigue siendo la de los errores de C++.
+- **Sin trampa de foco**: Tab sale del texto y Esc vuelve al viewport. Con errores también se puede salir: se anuncia, lo escrito se conserva y las otras vistas se pueden
+  recorrer pero no cambiar: lo dicen el nombre del árbol, la descripción del lienzo y la línea de estado («Solo lectura»), y si se intenta, también Ctrl+Z, dicen por qué. Al cerrar el editor o abrir otro grafo se pregunta antes de perderlo.
+- **Una sola selección**: el cursor elige el nodo de su línea y, al volver al árbol o al lienzo, es el elegido; y al revés. F9, Ctrl+I, F5 y F10 valen también desde el texto.
+- **Teclas de escribir**: en el texto, Ctrl+flechas, Supr, Ctrl+A y demás son las de cualquier cuadro de texto. Ctrl+Z deshace lo escrito y después, los cambios del grafo.
+- **Solo con ratón**: botón, menú Grafo > Texto y problemas, y menú contextual propio (deshacer, cortar, copiar, pegar, aplicar, descartar, punto de ruptura).
+- Colores del tema (alto contraste incluido), letra y tamaño del editor, y marco de foco de al menos 3 píxeles.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -1154,3 +1174,7 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - Etapa 11D: los puntos de ruptura no se guardan con el grafo. Al lanzar un evento no se eligen sus datos: el otro actor es un visitante de prueba. Las variables solo se
   actualizan al detenerse o al terminar un evento, y no se pueden cambiar. En un panel estrecho, las filas largas del árbol se cortan; la barra de estado enseña entera la elegida.
   En el menú contextual se repiten dos letras: D (Desconectar, Deshacer) y R (Rehacer, Recorrer). No se ha probado con lectores.
+- Etapa 11E: las palabras de la sintaxis están siempre en español, también con el editor en inglés. En el texto, las órdenes que no valen (Ctrl+G, Ctrl+J, F2, zoom) dan un motivo
+  genérico por atajo. «Texto aplicado al grafo» puede oírse tarde si se cancela un buscador, y las confirmaciones se dicen también con verbosidad mínima. Con el texto oculto, un clic en un error
+  de la lista no hace nada (doble clic o Intro sí); tras editar, la lista conserva las posiciones antiguas hasta F8, y su ayuda solo habla de los nodos del lienzo. Al menú contextual del texto le faltan
+  Rehacer y Problema anterior. «Descartar lo escrito» no tiene atajo. La ayuda del texto no cita Esc, F6 ni que al pasar a otro panel se aplica solo. No se ha probado con lectores.

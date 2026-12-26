@@ -198,7 +198,13 @@ namespace Faro::Editor
         AddNodeAfter, // a continuación del elegido, en el camino de la ejecución
         ConnectTo,    // elegir en una lista el pin con el que conectar el actual
         GoToConnected,
-        SwitchView, // del árbol al lienzo y al revés
+        SwitchView, // del árbol al lienzo, de ahí al texto y vuelta a empezar
+        // Vista de texto (11E).
+        ToggleText, // enseña el texto, o vuelve de él a la vista de antes
+        ApplyText,
+        DiscardText,
+        NextProblem, // de lo escrito en el texto o de la última comprobación
+        PreviousProblem,
         // Prueba con depurador (11D). TestRun empieza o, en pausa, continúa.
         ToggleBreakpoint,
         ClearBreakpoints,

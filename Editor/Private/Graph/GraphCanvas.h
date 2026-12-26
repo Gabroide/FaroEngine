@@ -147,6 +147,12 @@ namespace Faro::Editor
         void MarkUnsaved() noexcept { SavedState = 0; }
         // Cambia con cada edición, también al deshacer.
         [[nodiscard]] uint64 GetState() const noexcept { return State; }
+        // Con un motivo, nada cambia el grafo hasta que se quite: se puede recorrer y elegir, y quien intente
+        // editar con el ratón recibe el motivo. Para cuando hay un texto sin aplicar (11E).
+        void SetLock(FString Reason);
+        [[nodiscard]] bool IsLocked() const noexcept { return !LockReason.IsEmpty(); }
+        // Lo que sale de editar el texto, en un solo paso. Falso si es lo mismo que ya había.
+        bool ReplaceDocument(const FString& Label, Scripting::FGraphDocument NewDocument);
 
         // --- Cambios (cada uno, un paso para deshacer) ----------------------------------------------
         // Con From, además lo conecta. Devuelve el Id, o 0.
@@ -170,8 +176,8 @@ namespace Faro::Editor
         // Mueve lo elegido. bMerge: amplía el paso anterior (tecla mantenida).
         bool MoveSelection(const FVector2& Delta, bool bMerge);
 
-        [[nodiscard]] bool CanUndo() const noexcept { return !UndoSteps.empty() && !IsGesturing(); }
-        [[nodiscard]] bool CanRedo() const noexcept { return !RedoSteps.empty() && !IsGesturing(); }
+        [[nodiscard]] bool CanUndo() const noexcept { return !UndoSteps.empty() && !IsGesturing() && !IsLocked(); }
+        [[nodiscard]] bool CanRedo() const noexcept { return !RedoSteps.empty() && !IsGesturing() && !IsLocked(); }
         [[nodiscard]] FString GetUndoLabel() const { return UndoSteps.empty() ? FString() : UndoSteps.back().Label; }
         [[nodiscard]] FString GetRedoLabel() const { return RedoSteps.empty() ? FString() : RedoSteps.back().Label; }
         bool Undo() { return Step(UndoSteps, RedoSteps); }
@@ -310,6 +316,7 @@ namespace Faro::Editor
         uint64 State = 1;
         uint64 LastState = 1;
         uint64 SavedState = 1;
+        FString LockReason;
         TArray<FStep> UndoSteps;
         TArray<FStep> RedoSteps;
 

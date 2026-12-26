@@ -845,7 +845,7 @@ namespace Faro::Editor
                         // si no tiene menú propio, el mensaje sube hasta el panel.
                         HWND Focus = GetFocus();
                         HWND Target = (Focus != nullptr && IsChild(Hwnd, Focus)) ? Focus : Hwnd;
-                        PostMessageW(Target, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(Target), MAKELPARAM(0xFFFF, 0xFFFF));
+                        PostMessageW(Target, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(Target), static_cast<LPARAM>(-1)); // como lo envía Windows; MAKELPARAM no da -1 en 64 bits
                     }});
         Commands.AddMenuSeparator("Ver");
         Add("Ver", {.Id = "Ver.PausarAnimacion",

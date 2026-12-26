@@ -1511,11 +1511,11 @@ namespace Faro::Editor
             // Alto contraste encendido o apagado: el tema decide de nuevo (con alto contraste
             // mandan los colores de Windows) y "seguir a Windows" en animaciones se actualiza.
             Theme::Apply(Preferences, FSystemSettings::Get().IsHighContrast(), FSystemSettings::Get().ShouldReduceMotion());
-            Theme::ApplyToWindowTree(Hwnd);
             if (Message == WM_SETTINGCHANGE)
             {
                 UpdateFont();
             }
+            Theme::ApplyToWindowTree(Hwnd); // después de la fuente: al ponerla, un cuadro de texto enriquecido olvida su color
             RedrawWindow(Hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
             break;
         }

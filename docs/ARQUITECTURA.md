@@ -647,3 +647,11 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Prueba** (`FGraphSession`): un mundo temporal propio con el actor del grafo y un visitante, que avanza en `Tick` del panel. En pausa deja de avanzar; editar el grafo o
   recargar el código la termina. No toca el nivel ni su historial. El Play In Editor (14B) no la usa.
 - **F10**: es de Windows (barra de menús). `PreTranslateMessage` solo la toma cuando la orden se puede usar, es decir, en pausa.
+
+### Etapa 11E — Grafos: texto
+- **Conversor puro** (`Scripting/Graph/GraphText`): `WriteGraphText` y `ReadGraphText`. No conoce el editor, y ningún error deja un documento a medias: o sale uno válido o la lista de errores.
+- **Leer contra un grafo de partida**: el texto no lleva posiciones ni números de nodo. `ReadGraphText` recibe el documento actual y empareja cada instrucción con su nodo de antes
+  (misma función, mismo sitio en la secuencia); así conserva Id, posición y puntos de ruptura. Los nodos cuya función de C++ falta se copian tal cual.
+- **`FGraphTextSpan`**: de qué nodo es cada trozo del texto. Con eso el cursor y la selección se siguen entre vistas.
+- **La verdad es el documento**: el asset no guarda el texto. `FGraphCanvas::ReplaceDocument` lo aplica en un paso y `SetLock` impide cambiar el grafo mientras haya texto con errores.
+- **Órdenes**: `NeedsAppliedText` decide cuáles aplican antes el texto y `WorksInText` cuáles tienen sentido en él.

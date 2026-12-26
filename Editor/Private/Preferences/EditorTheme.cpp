@@ -2,6 +2,7 @@
 #include "Preferences/EditorTheme.h"
 
 #include <commctrl.h>
+#include <richedit.h>
 #include <dwmapi.h>
 #include <uxtheme.h>
 
@@ -71,6 +72,16 @@ namespace Faro::Editor::Theme
                 const LPARAM Text = bSystem ? static_cast<LPARAM>(-1) : static_cast<LPARAM>(GetColor(EThemeColor::WindowText));
                 SendMessageW(Control, TVM_SETBKCOLOR, 0, Back);
                 SendMessageW(Control, TVM_SETTEXTCOLOR, 0, Text);
+            }
+            else if (HasClass(Control, MSFTEDIT_CLASS))
+            {
+                // No pregunta con WM_CTLCOLOREDIT: hay que decírselos.
+                SendMessageW(Control, EM_SETBKGNDCOLOR, 0, static_cast<LPARAM>(GetColor(EThemeColor::Window)));
+                CHARFORMATW Format = {};
+                Format.cbSize = sizeof(Format);
+                Format.dwMask = CFM_COLOR;
+                Format.crTextColor = GetColor(EThemeColor::WindowText);
+                SendMessageW(Control, EM_SETCHARFORMAT, SCF_ALL, reinterpret_cast<LPARAM>(&Format));
             }
             else if (HasClass(Control, L"Button"))
             {

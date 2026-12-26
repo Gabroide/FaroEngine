@@ -80,6 +80,7 @@ namespace Faro::Editor
     void FGraphCanvas::SetDocument(FGraphDocument NewDocument)
     {
         Gesture = EGesture::None;
+        LockReason = FString();
         Document = std::move(NewDocument);
         State = SavedState = ++LastState;
         UndoSteps.clear();
@@ -88,6 +89,28 @@ namespace Faro::Editor
         Cursor.reset();
         Zoom = 1.0f;
         Frame();
+    }
+
+    void FGraphCanvas::SetLock(FString Reason)
+    {
+        CancelGesture(); // un cable a medias ya no se podría terminar
+        LockReason = std::move(Reason);
+    }
+
+    bool FGraphCanvas::ReplaceDocument(const FString& Label, FGraphDocument NewDocument)
+    {
+        // Lo que se guardaría en disco es todo lo que cuenta: si es igual, no hay cambio.
+        if (WriteGraphPayload(NewDocument) == WriteGraphPayload(Document))
+        {
+            return false;
+        }
+        return Edit(Label,
+                    [&]
+                    {
+                        Document = std::move(NewDocument);
+                        LayoutState = 0;
+                        return true;
+                    });
     }
 
     void FGraphCanvas::PushStep(FGraphDocument Before, uint64 BeforeState, const FString& Label)
@@ -104,7 +127,7 @@ namespace Faro::Editor
 
     bool FGraphCanvas::Edit(const FString& Label, const std::function<bool()>& Change, bool bMerge)
     {
-        if (IsGesturing())
+        if (IsGesturing() || IsLocked())
         {
             return false;
         }
@@ -126,7 +149,7 @@ namespace Faro::Editor
 
     bool FGraphCanvas::Step(TArray<FStep>& From, TArray<FStep>& To)
     {
-        if (From.empty() || IsGesturing())
+        if (From.empty() || IsGesturing() || IsLocked())
         {
             return false;
         }
@@ -1096,7 +1119,8 @@ namespace Faro::Editor
     bool FGraphCanvas::MouseMove(const FVector2& Screen)
     {
         MouseCanvas = ToCanvas(Screen);
-        if (Gesture == EGesture::Press && Distance(Screen, PressScreen) >= DragThreshold)
+        const bool bEdits = PressHit.Kind != EGraphHit::Wire && PressHit.Kind != EGraphHit::None; // lo demás es el recuadro de elegir
+        if (Gesture == EGesture::Press && Distance(Screen, PressScreen) >= DragThreshold && !(bEdits && IsLocked()))
         {
             switch (PressHit.Kind)
             {
@@ -1187,6 +1211,11 @@ namespace Faro::Editor
         {
             Gesture = EGesture::None;
             ClickSelect(PressHit, bPressToggle);
+            if (IsLocked())
+            {
+                const bool bWantsEdit = PressHit.Kind == EGraphHit::Pin || PressHit.Kind == EGraphHit::Value || Distance(Screen, PressScreen) >= DragThreshold;
+                return bWantsEdit ? FGraphGestureResult{.Kind = EKind::Rejected, .Message = LockReason} : FGraphGestureResult{.Kind = EKind::Selection};
+            }
             if (PressHit.Kind == EGraphHit::Pin)
             {
                 Gesture = EGesture::Wire;
@@ -1252,7 +1281,7 @@ namespace Faro::Editor
 
     bool FGraphCanvas::StartWire()
     {
-        if (!CurrentPin || IsGesturing())
+        if (!CurrentPin || IsGesturing() || IsLocked())
         {
             return false;
         }
@@ -1299,7 +1328,7 @@ namespace Faro::Editor
         if (Hit.Kind == EGraphHit::Comment)
         {
             SelectComment(Hit.Id);
-            return {.Kind = EKind::EditComment, .Id = Hit.Id};
+            return IsLocked() ? FGraphGestureResult{.Kind = EKind::Rejected, .Message = LockReason} : FGraphGestureResult{.Kind = EKind::EditComment, .Id = Hit.Id};
         }
         return MouseDown(Screen, false); // En lo demás, el segundo clic es uno normal.
     }

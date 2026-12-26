@@ -3,7 +3,9 @@
 
 #include "Components/ShapeComponents.h"
 #include "Graph/GraphCanvas.h"
+#include "Graph/GraphAsset.h"
 #include "Graph/GraphClass.h"
+#include "Graph/GraphText.h"
 #include "Object/GarbageCollector.h"
 #include "TestFramework.h"
 
@@ -391,4 +393,57 @@ FARO_TEST(GraphCanvas, KeyboardSelectsAndResizesLikeTheMouse)
 
     // Al borrar lo que hay en el cursor, el cursor no señala a algo que ya no existe.
     FARO_EXPECT(Canvas.DeleteSelection() == 1 && !Canvas.GetCursor().has_value());
+}
+
+FARO_TEST(GraphCanvas, TextIsAppliedInOneStep)
+{
+    FMouse Mouse;
+    FGraphCanvas& Canvas = Mouse.Canvas;
+    const int32 Event = Mouse.Pick({0, 0}, "BeginOverlap");
+    const int32 Open = Mouse.Pick({400, 0}, "OpenDoor");
+    Mouse.Drag(Mouse.PinAt(Event, "Then", true), Mouse.PinAt(Open, "Exec", false));
+    const TArray<uint8> Before = WriteGraphPayload(Canvas.GetDocument());
+    const std::string Text(WriteGraphText(Canvas.GetDocument()).Text.View());
+
+    // Volver sin cambiar nada no deja un paso que deshacer.
+    const FString Label = Canvas.GetUndoLabel();
+    FARO_EXPECT(!Canvas.ReplaceDocument("Editar el texto", ReadGraphText(Text, Canvas.GetDocument()).Document));
+    FARO_EXPECT(Canvas.GetUndoLabel() == Label);
+
+    // Dos cambios en el texto son un solo paso, y los nodos de antes siguen siendo los mismos y en su sitio.
+    const std::string Edited = Text.substr(0, Text.rfind("fin")) + "  esperar 2\n  CloseDoor()\nfin\n";
+    FGraphTextResult Result = ReadGraphText(Edited, Canvas.GetDocument());
+    FARO_EXPECT(Result.Succeeded());
+    FARO_EXPECT(Canvas.ReplaceDocument("Editar el texto", std::move(Result.Document)));
+    FARO_EXPECT(Canvas.GetGraph().GetNodes().size() == 4);
+    FARO_EXPECT(Canvas.GetGraph().FindNode(Open) != nullptr && Canvas.GetUndoLabel() == "Editar el texto");
+    const TArray<uint8> After = WriteGraphPayload(Canvas.GetDocument());
+    FARO_EXPECT(Canvas.Undo() && WriteGraphPayload(Canvas.GetDocument()) == Before);
+    FARO_EXPECT(Canvas.Redo() && WriteGraphPayload(Canvas.GetDocument()) == After);
+}
+
+FARO_TEST(GraphCanvas, LockedCanvasCanBeExploredButNotChanged)
+{
+    FMouse Mouse;
+    FGraphCanvas& Canvas = Mouse.Canvas;
+    const int32 Event = Mouse.Pick({0, 0}, "BeginOverlap");
+    const int32 Open = Mouse.Pick({400, 0}, "OpenDoor");
+    const TArray<uint8> Before = WriteGraphPayload(Canvas.GetDocument());
+    Canvas.SetLock("Hay un texto con errores.");
+
+    // Ni arrastrar, ni un cable, ni borrar, ni deshacer. Al ratón se le dice por qué.
+    const FGraphGestureResult Moved = Mouse.Drag(Mouse.HeaderOf(Open), Mouse.HeaderOf(Open) + FVector2(200, 100));
+    FARO_EXPECT(Moved.Kind == EKind::Rejected && Moved.Message == "Hay un texto con errores.");
+    FARO_EXPECT(Mouse.Click(Mouse.PinAt(Event, "Then", true)).Kind == EKind::Rejected && Canvas.GetPendingWire() == nullptr);
+    FARO_EXPECT(!Canvas.CanUndo() && !Canvas.Undo());
+    Canvas.SelectNode(Open);
+    (void)Canvas.DeleteSelection();
+    FARO_EXPECT(WriteGraphPayload(Canvas.GetDocument()) == Before);
+
+    // Elegir y recorrer sí.
+    FARO_EXPECT(Mouse.Click(Mouse.HeaderOf(Event)).Kind == EKind::Selection && Canvas.GetMainNode() == Event);
+    FARO_EXPECT(Canvas.StepNode(1) && Canvas.GetMainNode() == Open);
+
+    Canvas.SetLock({});
+    FARO_EXPECT(Canvas.CanUndo() && Mouse.Drag(Mouse.HeaderOf(Open), Mouse.HeaderOf(Open) + FVector2(200, 100)).Kind == EKind::Moved);
 }

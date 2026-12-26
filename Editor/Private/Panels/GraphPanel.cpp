@@ -11,12 +11,16 @@
 //  - Al lado del lienzo está el mismo grafo como árbol (11D, FGraphTree): un TreeView nativo con la misma
 //    selección. Las órdenes valen igual desde los dos, y el foco vuelve al que se estuviera usando.
 //  - La prueba con depurador (11D, FGraphSession) avanza en Tick y cuenta lo ocurrido con ReportTest.
+//  - La vista de texto (11E, GraphText.h) ocupa el sitio del árbol y el lienzo. Lo escrito se aplica al salir de
+//    ella o al dar una orden que necesite el grafo. Con errores no se aplica nada, no se pierde nada y no se retiene
+//    el foco: las otras vistas enseñan el último grafo válido, sin dejar cambiarlo hasta corregir o descartar el texto.
 //  - Un clic en un pin engancha el cable al ratón: conectar nunca exige arrastrar.
 #include <windows.h>
 
 #include <windowsx.h>
 
 #include <commctrl.h>
+#include <richedit.h>
 #include <d2d1.h>
 #include <d2d1helper.h>
 #include <dwrite.h>
@@ -37,6 +41,7 @@
 #include "Graph/GraphCanvas.h"
 #include "Graph/GraphCompiler.h"
 #include "Graph/GraphSession.h"
+#include "Graph/GraphText.h"
 #include "Graph/GraphTree.h"
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorTheme.h"
@@ -57,6 +62,8 @@ namespace Faro::Editor
         constexpr int IdMessages = 601;
         constexpr int IdTree = 602;
         constexpr int IdWatch = 603;
+        constexpr int IdText = 604;
+        constexpr UINT ApplyTextMessage = WM_APP + 60; // el foco ha salido del texto hacia otro panel
         constexpr int FirstButtonId = 610;
         constexpr float ZoomFactor = 1.2f;
         constexpr float PanStepDip = 60.0f;
@@ -537,6 +544,7 @@ namespace Faro::Editor
                 FEditorPanel::ApplyFont();
                 SendMessageW(Messages, LB_SETITEMHEIGHT, 0, GetLineHeight());
                 SendMessageW(Watch, LB_SETITEMHEIGHT, 0, GetLineHeight());
+                Theme::ApplyToWindowTree(Hwnd);
                 InvalidateRect(CanvasWindow, nullptr, FALSE);
             }
 
@@ -829,7 +837,7 @@ namespace Faro::Editor
                                  "pin y otro clic en el pin de destino, o arrastrar de uno a otro, para conectarlos; soltar el cable en vacío enseña "
                                  "solo los nodos que encajan. Con el teclado: Ctrl+E añade un nodo, izquierda y derecha recorren los nodos y comentarios, arriba y abajo los "
                                  "pines, e Intro cambia el valor del pin o empieza y termina un cable. Al lado está el mismo grafo como árbol, pensado para "
-                                 "usarlo sin ver la pantalla: Ctrl+T cambia de uno a otro. F5 prueba el grafo, F9 pone un punto de ruptura y F10 avanza "
+                                 "usarlo sin ver la pantalla, y también se puede ver y editar como texto: Ctrl+T pasa de uno a otro. F5 prueba el grafo, F9 pone un punto de ruptura y F10 avanza "
                                  "un paso. Todas las órdenes están en el menú Grafo.");
             }
 
@@ -863,6 +871,8 @@ namespace Faro::Editor
                      FARO_TEXT("Editor", "GrafoBtnPasoAyuda", "En pausa, ejecuta el nodo actual y se detiene en el siguiente.")},
                     {EGraphAction::TestStop, FARO_TEXT("Editor", "GrafoBtnDetener", "Detener la prueba"),
                      FARO_TEXT("Editor", "GrafoBtnDetenerAyuda", "Termina la prueba. Los puntos de ruptura se conservan.")},
+                    {EGraphAction::ToggleText, FARO_TEXT("Editor", "GrafoBtnTexto", "Ver como texto"),
+                     FARO_TEXT("Editor", "GrafoBtnTextoAyuda", "Cambia el árbol y el lienzo por un texto que se puede editar, o vuelve a ellos.")},
                     {EGraphAction::Frame, FARO_TEXT("Editor", "GrafoBtnEncuadrar", "Encuadrar"),
                      FARO_TEXT("Editor", "GrafoBtnEncuadrarAyuda", "Ajusta la vista a los nodos elegidos o, si no hay, a todo el grafo.")},
                 };
@@ -913,6 +923,31 @@ namespace Faro::Editor
                 Scene->SetName(Name);
                 Scene->SetLocalizedType(FARO_TEXT("Editor", "GrafoTipoUia", "grafo").ToString());
 
+                // Con RichEdit y no con EDIT: deshace más de un paso y cada línea es de verdad una línea para los lectores.
+                static const HMODULE RichEdit = LoadLibraryExW(L"Msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+                (void)RichEdit;
+                const FString TextName = FARO_TEXT("Editor", "GrafoTexto", "Texto del grafo").ToString();
+                TextLabel = CreateLabel(TextName);
+                TextView = CreateChild(MSFTEDIT_CLASS,
+                                       WS_TABSTOP | WS_BORDER | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN | ES_NOHIDESEL, 0,
+                                       IdText, TextName);
+                SendMessageW(TextView, EM_SETTEXTMODE, TM_PLAINTEXT | TM_MULTILEVELUNDO, 0); // al pegar no entran fuentes ni colores
+                SendMessageW(TextView, EM_EXLIMITTEXT, 0, 16 * 1024 * 1024);
+                SendMessageW(TextView, EM_SETEVENTMASK, 0, ENM_CHANGE | ENM_SELCHANGE);
+                AccessibilityKit::SetContextHelp(
+                    TextView, FARO_TEXT("Editor", "GrafoTextoAyuda",
+                                        "El mismo grafo escrito como instrucciones, una por línea. Un evento va de «evento» a «fin», y dentro van, en orden: llamadas como "
+                                        "OpenDoor(Angle: 90); variables como Veces = 3; «esperar 2»; «si» condición «entonces», «si no» y «fin»; «repetir desde 1 hasta 5» y "
+                                        "«fin»; «secuencia» con sus «paso» y «fin»; «lanzar» y un evento propio; e «ir a» una etiqueta, como @puerta. Mayús+F7 aplica lo "
+                                        "escrito, y también se aplica al cambiar de vista, guardar, comprobar o probar. F8 y Mayús+F8 van de un error a otro. F9 pone un punto de "
+                                        "ruptura en la instrucción del cursor y Ctrl+I la describe. Ctrl+E busca un nodo y Ctrl+Intro lo añade después. Tab sale del texto. La "
+                                        "sintaxis completa está en docs, GRAFOS-TEXTO.")
+                                  .ToString());
+                SetWindowSubclass(TextView, FocusFrameProc, 1, 0);
+                SetWindowSubclass(TextView, TextProc, 2, reinterpret_cast<DWORD_PTR>(this));
+                ShowWindow(TextView, SW_HIDE);
+                ShowWindow(TextLabel, SW_HIDE);
+
                 const FString ListName = FARO_TEXT("Editor", "GrafoProblemas", "Problemas del grafo").ToString();
                 MessagesLabel = CreateLabel(ListName);
                 Messages = CreateChild(L"LISTBOX", WS_TABSTOP | WS_BORDER | WS_VSCROLL | WS_HSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, 0, IdMessages, ListName);
@@ -935,7 +970,14 @@ namespace Faro::Editor
 
                 Context.GraphAction = [this](EGraphAction Action) { Act(Action); };
                 Context.CanGraphAction = [this](EGraphAction Action) { return CanAct(Action); };
-                Context.GetGraphStepLabel = [this](bool bRedo) { return bRedo ? Canvas.GetRedoLabel() : Canvas.GetUndoLabel(); };
+                Context.GetGraphStepLabel = [this](bool bRedo)
+                {
+                    if (bTextShown && SendMessageW(TextView, bRedo ? EM_CANREDO : EM_CANUNDO, 0, 0) != 0)
+                    {
+                        return FARO_TEXT("Editor", "GrafoTextoPaso", "Escribir en el texto").ToString();
+                    }
+                    return bRedo ? Canvas.GetRedoLabel() : Canvas.GetUndoLabel();
+                };
                 Context.EditGraph = [this](const FGuid& ItemId) { OpenGraph(ItemId); };
                 Context.NewGraph = [this](const FString& Folder) { NewGraph(Folder); };
                 Context.ConfirmCloseGraph = [this] { return ConfirmDiscard(); };
@@ -945,6 +987,7 @@ namespace Faro::Editor
                     {
                         Canvas.InvalidateLayout();
                         bTreeDirty = true;
+                        TextState = 0; // con otras funciones, algún nombre puede necesitar su clase o dejar de necesitarla
                         Refresh();
                     });
                 // La prueba tiene objetos de las clases que se van a descargar.
@@ -995,8 +1038,9 @@ namespace Faro::Editor
                 for (const auto& [Button, Action] : Buttons)
                 {
                     const bool bTestOnly = Action == EGraphAction::TestLaunch || Action == EGraphAction::TestStep || Action == EGraphAction::TestStop;
-                    ShowWindow(Button, bTestOnly && !Test.IsRunning() ? SW_HIDE : SW_SHOW);
-                    if (bTestOnly && !Test.IsRunning())
+                    const bool bHidden = (bTestOnly && !Test.IsRunning()) || (bTextShown && Action == EGraphAction::Frame);
+                    ShowWindow(Button, bHidden ? SW_HIDE : SW_SHOW);
+                    if (bHidden)
                     {
                         continue;
                     }
@@ -1023,9 +1067,15 @@ namespace Faro::Editor
                 {
                     PlaceList(WatchLabel, Watch, 4);
                 }
-                if (!CompileMessages.empty())
+                if (NumProblems() > 0)
                 {
-                    PlaceList(MessagesLabel, Messages, static_cast<int>(CompileMessages.size()));
+                    PlaceList(MessagesLabel, Messages, static_cast<int>(NumProblems()));
+                }
+                if (bTextShown)
+                {
+                    MoveWindow(TextLabel, Left, Y, Width, Line, TRUE);
+                    const int Top = Y + Line + Frame;
+                    MoveWindow(TextView, Left + Frame, Top, std::max(0, Width - 2 * Frame), std::max(0, Bottom - Frame - Top), TRUE);
                 }
                 // El árbol y el lienzo, uno al lado del otro; en un panel estrecho, uno encima del otro.
                 const int Height = std::max(0, Bottom - Y);
@@ -1054,6 +1104,24 @@ namespace Faro::Editor
                 {
                     return OnTreeNotify(LParam, bHandled);
                 }
+                if (Message == WM_NOTIFY && reinterpret_cast<const NMHDR*>(LParam)->hwndFrom == TextView)
+                {
+                    bHandled = true;
+                    if (reinterpret_cast<const NMHDR*>(LParam)->code == EN_SELCHANGE)
+                    {
+                        OnTextCaret();
+                    }
+                    return 0;
+                }
+                if (Message == ApplyTextMessage)
+                {
+                    bHandled = true;
+                    if (bTextShown && !Contains(GetFocus()))
+                    {
+                        LeaveText();
+                    }
+                    return 0;
+                }
                 if (Message != WM_COMMAND)
                 {
                     return 0;
@@ -1066,14 +1134,24 @@ namespace Faro::Editor
                     MenuPosition.reset();
                     Act(Buttons[static_cast<size_t>(ItemId - FirstButtonId)].second);
                 }
+                else if (ItemId == IdText && Code == EN_CHANGE)
+                {
+                    bHandled = true;
+                    OnTextChanged();
+                }
                 else if (ItemId == IdMessages && (Code == LBN_SELCHANGE || Code == LBN_DBLCLK))
                 {
                     bHandled = true;
-                    ShowMessage(static_cast<int>(SendMessageW(Messages, LB_GETCURSEL, 0, 0)));
+                    const auto Row = static_cast<int>(SendMessageW(Messages, LB_GETCURSEL, 0, 0));
+                    if (Code == LBN_DBLCLK && !TextErrors.empty() && !bTextShown)
+                    {
+                        ShowText(false);
+                    }
+                    ShowMessage(Row);
                     if (Code == LBN_DBLCLK)
                     {
                         SetFocus(GetView());
-                        ReportLater(Canvas.DescribeSelection());
+                        ReportLater(!TextErrors.empty() && Row >= 0 ? GetProblemText(static_cast<size_t>(Row)) : Canvas.DescribeSelection());
                     }
                 }
                 return 0;
@@ -1202,7 +1280,8 @@ namespace Faro::Editor
                     }
                 }
                 SyncTree();
-                Scene->SetDescription(GetEmptyText());
+                SyncText();
+                Scene->SetDescription(GetSceneDescription());
                 TArray<uint64> Items;
                 TArray<uint64> Selected;
                 for (int32 Index = 0; Index < GetSceneItemCount(); ++Index)
@@ -1246,8 +1325,8 @@ namespace Faro::Editor
             void AddNote(const FString& Text) { ProblemNote = ProblemNote.IsEmpty() ? Text : FString::Printf("{} {}", ProblemNote, Text); }
 
             // --- Árbol --------------------------------------------------------------------------------
-            // El último usado de los dos: ahí vuelve el foco tras un diálogo.
-            [[nodiscard]] HWND GetView() const { return bTreeView ? Tree : CanvasWindow; }
+            // El texto, si es lo que se ve; si no, el último usado de los otros dos. Ahí vuelve el foco tras un diálogo.
+            [[nodiscard]] HWND GetView() const { return bTextShown ? TextView : bTreeView ? Tree : CanvasWindow; }
 
             [[nodiscard]] FGraphMarks GetMarks() const
             {
@@ -1565,6 +1644,10 @@ namespace Faro::Editor
             // Intro o doble clic en una fila.
             void ActivateRow()
             {
+                if (!EnsureTextApplied())
+                {
+                    return;
+                }
                 const FGraphTreeRow* const Row = GetCurrentRow();
                 if (Row == nullptr || !bOpen)
                 {
@@ -1583,6 +1666,514 @@ namespace Faro::Editor
                 {
                     Activate();
                 }
+            }
+
+            // --- Texto --------------------------------------------------------------------------------
+            // RichEdit separa las líneas con \r. Aquí siempre \n, que ocupa lo mismo: las posiciones coinciden.
+            [[nodiscard]] std::wstring GetWideText() const
+            {
+                GETTEXTLENGTHEX Measure{GTL_NUMCHARS | GTL_PRECISE, 1200};
+                const LRESULT Length = SendMessageW(TextView, EM_GETTEXTLENGTHEX, reinterpret_cast<WPARAM>(&Measure), 0);
+                std::wstring Wide(static_cast<size_t>(std::max<LRESULT>(Length, 0)) + 1, L'\0');
+                GETTEXTEX Request = {};
+                Request.cb = static_cast<DWORD>(Wide.size() * sizeof(wchar_t));
+                Request.codepage = 1200;
+                Wide.resize(static_cast<size_t>(SendMessageW(TextView, EM_GETTEXTEX, reinterpret_cast<WPARAM>(&Request), reinterpret_cast<LPARAM>(Wide.data()))));
+                std::ranges::replace_if(Wide, [](wchar_t Character) { return Character == L'\r' || Character == L'\v'; }, L'\n');
+                return Wide;
+            }
+            [[nodiscard]] FString GetWrittenText() const { return FString::FromWide(GetWideText()); }
+
+            void SetWrittenText(const FString& Text, bool bCanUndo)
+            {
+                const bool bOld = std::exchange(bSettingText, true);
+                const std::wstring Wide = Text.ToWide();
+                if (bCanUndo)
+                {
+                    SendMessageW(TextView, EM_SETSEL, 0, -1);
+                    SendMessageW(TextView, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(Wide.c_str()));
+                }
+                else
+                {
+                    SETTEXTEX Request{ST_DEFAULT, 1200};
+                    SendMessageW(TextView, EM_SETTEXTEX, reinterpret_cast<WPARAM>(&Request), reinterpret_cast<LPARAM>(Wide.c_str()));
+                }
+                bSettingText = bOld;
+            }
+
+            [[nodiscard]] LONG GetTextCaret() const
+            {
+                CHARRANGE Range = {};
+                SendMessageW(TextView, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&Range));
+                return Range.cpMin;
+            }
+            void SetTextCaret(LONG Position)
+            {
+                const bool bOld = std::exchange(bSettingText, true);
+                CHARRANGE Range{Position, Position};
+                SendMessageW(TextView, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&Range));
+                SendMessageW(TextView, EM_SCROLLCARET, 0, 0);
+                bSettingText = bOld;
+            }
+            // Línea y columna, desde 0.
+            [[nodiscard]] std::pair<LONG, LONG> GetTextPlace() const
+            {
+                const LONG Caret = GetTextCaret();
+                const auto Line = static_cast<LONG>(SendMessageW(TextView, EM_EXLINEFROMCHAR, 0, Caret));
+                return {Line, Caret - static_cast<LONG>(SendMessageW(TextView, EM_LINEINDEX, static_cast<WPARAM>(Line), 0))};
+            }
+            void SetTextPlace(const std::pair<LONG, LONG>& Place)
+            {
+                const LONG Lines = static_cast<LONG>(SendMessageW(TextView, EM_GETLINECOUNT, 0, 0));
+                const auto Start = static_cast<LONG>(SendMessageW(TextView, EM_LINEINDEX, static_cast<WPARAM>(std::clamp(Place.first, 0L, std::max(0L, Lines - 1))), 0));
+                SetTextCaret(Start + std::min(Place.second, static_cast<LONG>(SendMessageW(TextView, EM_LINELENGTH, static_cast<WPARAM>(Start), 0))));
+            }
+
+            // Del texto en bytes (UTF-8) a las posiciones del cuadro (UTF-16), y al revés.
+            [[nodiscard]] static LONG ToTextPosition(const FString& Text, int64 Offset)
+            {
+                return static_cast<LONG>(FString(Text.View().substr(0, static_cast<size_t>(std::clamp<int64>(Offset, 0, Text.Len())))).ToWide().size());
+            }
+            [[nodiscard]] static int64 ToTextOffset(const FString& Text, LONG Position)
+            {
+                const std::wstring Wide = Text.ToWide();
+                return FString::FromWide(std::wstring_view(Wide).substr(0, std::min(Wide.size(), static_cast<size_t>(std::max(Position, 0L))))).Len();
+            }
+
+            // El nodo en el que está el cursor. 0 con algo escrito sin aplicar: aún no se sabe.
+            [[nodiscard]] int32 GetTextNode() const
+            {
+                return bTextDirty ? 0 : FindNodeInText(ShownText.View(), TextSpans, ToTextOffset(ShownText, GetTextCaret()));
+            }
+
+            // Lleva al texto el grafo y lo elegido, salvo que haya algo escrito sin aplicar.
+            void SyncText()
+            {
+                if (!bTextShown || bTextDirty)
+                {
+                    return;
+                }
+                if (TextState != Canvas.GetState() || TextSession != Session)
+                {
+                    FGraphText Fresh = bOpen ? WriteGraphText(Canvas.GetDocument()) : FGraphText();
+                    if (Fresh.Text != ShownText || TextSession != Session || Fresh.Text != GetWrittenText())
+                    {
+                        const std::pair<LONG, LONG> Place = TextSession == Session ? GetTextPlace() : std::pair{0L, 0L};
+                        SetWrittenText(Fresh.Text, false);
+                        SetTextPlace(Place);
+                    }
+                    ShownText = std::move(Fresh.Text);
+                    TextSpans = std::move(Fresh.Spans);
+                    TextState = Canvas.GetState();
+                    TextSession = Session;
+                    SendMessageW(TextView, EM_SETREADONLY, !bOpen, 0);
+                }
+                if (const int32 Node = Canvas.GetMainNode(); Node != 0 && Node != GetTextNode())
+                {
+                    if (const auto Span = std::ranges::find(TextSpans, Node, &FGraphTextSpan::Node); Span != TextSpans.end())
+                    {
+                        SetTextCaret(ToTextPosition(ShownText, Span->Offset));
+                    }
+                }
+                UpdateTextLabel();
+            }
+
+            void UpdateTextLabel()
+            {
+                const auto [Line, Column] = GetTextPlace();
+                FString Text = bOpen ? FormatText(FARO_TEXT("Editor", "GrafoTextoSitio", "Texto del grafo. Línea {}, columna {}"), Line + 1, Column + 1) : GetEmptyText();
+                if (const FString Marks = DescribeMarks(GetMarks(), GetTextNode()); !Marks.IsEmpty())
+                {
+                    // Delante: en un panel estrecho se corta el final, y esta es la única señal a la vista.
+                    Text = FString::Printf("({}) {}", Marks, Text);
+                }
+                if (Text != ShownTextLabel)
+                {
+                    ShownTextLabel = Text;
+                    SetWindowTextW(TextLabel, Text.ToWide().c_str());
+                }
+            }
+
+            // El cursor del texto elige el nodo, como en las otras vistas: F9 o Ctrl+I actúan sobre él.
+            void OnTextCaret()
+            {
+                if (bSettingText || !bTextShown)
+                {
+                    return;
+                }
+                if (const int32 Node = GetTextNode(); !bTextDirty && Node != Canvas.GetMainNode())
+                {
+                    Node != 0 ? Canvas.SelectNode(Node) : Canvas.ClearSelection();
+                }
+                UpdateTextLabel();
+            }
+
+            void OnTextChanged()
+            {
+                if (bSettingText)
+                {
+                    return;
+                }
+                const bool bDirty = GetWrittenText() != ShownText;
+                if (bDirty == bTextDirty)
+                {
+                    return;
+                }
+                bTextDirty = bDirty;
+                if (!bDirty) // se ha deshecho todo lo escrito
+                {
+                    TextErrors.clear();
+                    Canvas.SetLock({});
+                    UpdateMessages();
+                    SyncText(); // el grafo puede haber cambiado de estado entretanto
+                }
+                UpdateStatus();
+            }
+
+            // Lleva lo escrito al grafo. Falso si tiene errores: quedan en la lista, y ni el texto ni el grafo cambian.
+            bool ApplyText(bool& bOutChanged)
+            {
+                bOutChanged = false;
+                if (!bOpen || !bTextDirty)
+                {
+                    return true;
+                }
+                const FString Written = GetWrittenText();
+                FGraphTextResult Result = ReadGraphText(Written.View(), Canvas.GetDocument());
+                TextErrors = std::move(Result.Errors);
+                if (!TextErrors.empty())
+                {
+                    Canvas.SetLock(GetLockText());
+                    UpdateStatus();
+                    UpdateMessages();
+                    return false;
+                }
+                Canvas.SetLock({});
+                bTextDirty = false;
+                bOutChanged = Canvas.ReplaceDocument(FARO_TEXT("Grafo", "Paso.Texto", "Editar el texto").ToString(), std::move(Result.Document));
+                if (bTextShown)
+                {
+                    const int32 Node = FindNodeInText(Written.View(), Result.Spans, ToTextOffset(Written, GetTextCaret()));
+                    Node != 0 ? Canvas.SelectNode(Node) : Canvas.ClearSelection();
+                }
+                TextState = 0; // aunque el grafo sea el mismo, el texto se vuelve a escribir en su forma normal
+                UpdateMessages();
+                Refresh();
+                return true;
+            }
+
+            // Antes de algo que necesita el grafo al día. Falso, y ya dicho, si no se puede.
+            bool EnsureTextApplied()
+            {
+                bool bChanged = false;
+                if (!ApplyText(bChanged))
+                {
+                    Report(DescribeTextErrors(), AccessibilityKit::EAnnounceCue::Error);
+                    return false;
+                }
+                if (bChanged)
+                {
+                    AddNote(FARO_TEXT("Editor", "GrafoTextoAplicado", "Texto aplicado al grafo.").ToString());
+                }
+                return true;
+            }
+
+            // Al salir del texto hacia otra vista u otro panel. El foco ya se ha ido y no se le retiene.
+            void LeaveText()
+            {
+                bool bChanged = false;
+                if (!ApplyText(bChanged))
+                {
+                    ReportLater(FString::Printf("{} {}", FARO_TEXT("Editor", "GrafoTextoPendiente", "El texto se conserva, pero no se ha aplicado.").ToString(), DescribeTextErrors()),
+                                AccessibilityKit::EAnnounceCue::Warning);
+                }
+                else if (bChanged)
+                {
+                    ReportLater(FARO_TEXT("Editor", "GrafoTextoAplicado", "Texto aplicado al grafo.").ToString(), AccessibilityKit::EAnnounceCue::Success);
+                }
+            }
+
+            [[nodiscard]] FString DescribeTextErrors() const
+            {
+                return TextErrors.empty() ? FString()
+                                          : FormatText(FARO_TEXT("Editor", "GrafoTextoErrores", "Errores en el texto: {}. {} F8 va al siguiente."), TextErrors.size(), GetProblemText(0));
+            }
+            [[nodiscard]] static FString GetLockText()
+            {
+                return FARO_TEXT("Editor", "GrafoTextoBloquea",
+                                 "Hay un texto con errores sin aplicar, y hasta corregirlo o descartarlo el grafo no se puede cambiar aquí. Ctrl+Mayús+T vuelve al texto.")
+                    .ToString();
+            }
+
+            // Sin anunciar los errores cuando quien llama va a leer uno: se oiría dos veces.
+            void ShowText(bool bAnnounceErrors = true)
+            {
+                bTextShown = true;
+                SyncText();
+                UpdateStatus();
+                UpdateTextButton();
+                ShowWindow(TextLabel, SW_SHOW);
+                ShowWindow(TextView, SW_SHOW);
+                Relayout();
+                SetFocus(TextView); // antes de ocultar a quien lo tenía
+                ShowWindow(Tree, SW_HIDE);
+                ShowWindow(CanvasWindow, SW_HIDE);
+                SendMessageW(TextView, EM_SCROLLCARET, 0, 0);
+                if (bAnnounceErrors && !TextErrors.empty())
+                {
+                    ReportLater(DescribeTextErrors(), AccessibilityKit::EAnnounceCue::Warning);
+                }
+            }
+
+            void HideText(HWND Target)
+            {
+                bool bChanged = false;
+                (void)ApplyText(bChanged); // con el texto aún a la vista: el cursor dice qué nodo queda elegido
+                bTextShown = false;
+                UpdateTextButton();
+                ShowWindow(Tree, SW_SHOW);
+                ShowWindow(CanvasWindow, SW_SHOW);
+                Relayout();
+                Canvas.RevealSelection();
+                Refresh();
+                SetFocus(Target);
+                ShowWindow(TextView, SW_HIDE);
+                ShowWindow(TextLabel, SW_HIDE);
+                if (bChanged)
+                {
+                    ReportLater(FARO_TEXT("Editor", "GrafoTextoAplicado", "Texto aplicado al grafo.").ToString(), AccessibilityKit::EAnnounceCue::Success);
+                }
+                else
+                {
+                    LeaveText(); // si sigue sin aplicar, dice por qué
+                }
+            }
+
+            void UpdateTextButton()
+            {
+                const auto Found = std::ranges::find(Buttons, EGraphAction::ToggleText, &std::pair<HWND, EGraphAction>::second);
+                if (Found != Buttons.end())
+                {
+                    const FString Label = (bTextShown ? FARO_TEXT("Editor", "GrafoBtnTextoFuera", "Dejar el texto") : FARO_TEXT("Editor", "GrafoBtnTexto", "Ver como texto")).ToString();
+                    SetWindowTextW(Found->first, Label.ToWide().c_str());
+                    AccessibilityKit::SetAccessibleName(Found->first, Label);
+                }
+            }
+
+            void SwitchView()
+            {
+                if (bTextShown)
+                {
+                    HideText(Tree);
+                }
+                else if (GetView() == CanvasWindow && Canvas.GetPendingWire() == nullptr) // un cable a medias no se puede llevar al texto
+                {
+                    ShowText();
+                }
+                else
+                {
+                    SetFocus(GetView() == Tree ? CanvasWindow : Tree);
+                }
+                const HWND Now = GetFocus();
+                if (TextErrors.empty())
+                {
+                    Context.SetStatus((Now == TextView ? FARO_TEXT("Editor", "GrafoEnTexto", "Texto del grafo.")
+                                       : Now == Tree   ? FARO_TEXT("Editor", "GrafoEnArbol", "Árbol del grafo.")
+                                                       : FARO_TEXT("Editor", "GrafoEnLienzo", "Lienzo del grafo."))
+                                          .ToString(),
+                                      false);
+                }
+            }
+
+            void DiscardText()
+            {
+                FGraphText Fresh = WriteGraphText(Canvas.GetDocument());
+                const std::pair<LONG, LONG> Place = GetTextPlace();
+                SetWrittenText(Fresh.Text, true);
+                SetTextPlace(Place);
+                ShownText = std::move(Fresh.Text);
+                TextSpans = std::move(Fresh.Spans);
+                TextState = Canvas.GetState();
+                TextSession = Session;
+                bTextDirty = false;
+                TextErrors.clear();
+                Canvas.SetLock({});
+                UpdateMessages();
+                Refresh();
+                Report(FARO_TEXT("Editor", "GrafoTextoDescartado", "Descartado lo escrito. En el texto, Ctrl+Z lo recupera.").ToString());
+            }
+
+            // F8 y Mayús+F8.
+            void GoToProblem(int Direction)
+            {
+                if (bTextDirty) // lo escrito puede haber cambiado desde la última vez; el grafo no se toca
+                {
+                    TextErrors = ReadGraphText(GetWrittenText().View(), Canvas.GetDocument()).Errors;
+                    UpdateMessages();
+                    if (TextErrors.empty() && bTextShown) // ya corregido: nada bloquea las otras vistas
+                    {
+                        Canvas.SetLock({});
+                        UpdateStatus();
+                    }
+                }
+                const auto Count = static_cast<int>(NumProblems());
+                // Con el texto bien pero sin aplicar, los problemas de la última comprobación son de un grafo que va a cambiar.
+                if (Count == 0 || (bTextDirty && TextErrors.empty()))
+                {
+                    Report((bTextDirty ? FARO_TEXT("Editor", "GrafoTextoBien", "El texto no tiene errores. F7 lo aplica y comprueba el grafo.")
+                                       : FARO_TEXT("Editor", "GrafoNadaQueCorregir", "No hay problemas a los que ir. F7 comprueba el grafo."))
+                               .ToString(),
+                           AccessibilityKit::EAnnounceCue::Success);
+                    return;
+                }
+                // Si cambia la vista o el foco, el lector va a decir antes adónde llega.
+                const bool bMoves = GetFocus() != GetView() || (!TextErrors.empty() && !bTextShown);
+                auto Row = static_cast<int>(SendMessageW(Messages, LB_GETCURSEL, 0, 0));
+                if (!TextErrors.empty())
+                {
+                    if (!bTextShown)
+                    {
+                        ShowText(false);
+                    }
+                    // Desde el cursor, no desde el último visitado: es donde se está escribiendo.
+                    const int64 Caret = ToTextOffset(GetWrittenText(), GetTextCaret());
+                    const auto After = [&](const FGraphTextError& Error) { return Direction > 0 ? Error.Offset <= Caret : Error.Offset < Caret; };
+                    const auto Passed = static_cast<int>(std::ranges::count_if(TextErrors, After));
+                    Row = Direction > 0 ? Passed % Count : (Passed + Count - 1) % Count;
+                }
+                else
+                {
+                    Row = Row == LB_ERR ? (Direction > 0 ? 0 : Count - 1) : (Row + Direction + Count) % Count;
+                }
+                SendMessageW(Messages, LB_SETCURSEL, static_cast<WPARAM>(Row), 0);
+                ShowMessage(Row);
+                SetFocus(GetView());
+                const FString Text = FormatText(FARO_TEXT("Editor", "GrafoProblemaDe", "Problema {} de {}. {}"), Row + 1, Count, GetProblemText(static_cast<size_t>(Row)));
+                const auto Cue = AccessibilityKit::EAnnounceCue::None;
+                bMoves ? ReportLater(Text, Cue) : Report(Text, Cue);
+            }
+
+            // Las órdenes de cualquier cuadro de texto y las propias del texto del grafo. Las demás están en el menú Grafo.
+            void ShowTextMenu(POINT Screen)
+            {
+                enum : UINT
+                {
+                    Undo = 1,
+                    Cut,
+                    Copy,
+                    Paste,
+                    All,
+                    FirstAction,
+                };
+                CHARRANGE Range = {};
+                SendMessageW(TextView, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&Range));
+                const bool bSelected = Range.cpMin != Range.cpMax;
+                const std::pair<EGraphAction, FText> Actions[] = {
+                    {EGraphAction::ApplyText, FARO_TEXT("Editor", "GrafoTextoMenuAplicar", "&Aplicar el texto\tMayús+F7")},
+                    {EGraphAction::DiscardText, FARO_TEXT("Editor", "GrafoTextoMenuDescartar", "&Descartar lo escrito")},
+                    {EGraphAction::NextProblem, FARO_TEXT("Editor", "GrafoTextoMenuProblema", "Problema &siguiente\tF8")},
+                    {EGraphAction::ToggleBreakpoint, FARO_TEXT("Editor", "GrafoTextoMenuRuptura", "Punto de &ruptura\tF9")},
+                    {EGraphAction::Describe, FARO_TEXT("Editor", "GrafoTextoMenuDescribir", "Descri&bir\tCtrl+I")},
+                    {EGraphAction::ToggleText, FARO_TEXT("Editor", "GrafoTextoMenuSalir", "De&jar el texto\tCtrl+Mayús+T")},
+                };
+                HMENU Menu = CreatePopupMenu();
+                const auto Add = [Menu](UINT Command, const FText& Label, bool bEnabled)
+                { AppendMenuW(Menu, MF_STRING | (bEnabled ? MF_ENABLED : MF_GRAYED), Command, Label.ToString().ToWide().c_str()); };
+                Add(Undo, FARO_TEXT("Editor", "TextoMenuDeshacer", "Des&hacer\tCtrl+Z"), CanAct(EGraphAction::Undo));
+                AppendMenuW(Menu, MF_SEPARATOR, 0, nullptr);
+                Add(Cut, FARO_TEXT("Editor", "TextoMenuCortar", "Cor&tar\tCtrl+X"), bSelected && bOpen);
+                Add(Copy, FARO_TEXT("Editor", "TextoMenuCopiar", "&Copiar\tCtrl+C"), bSelected);
+                Add(Paste, FARO_TEXT("Editor", "TextoMenuPegar", "&Pegar\tCtrl+V"), bOpen && SendMessageW(TextView, EM_CANPASTE, 0, 0) != 0);
+                Add(All, FARO_TEXT("Editor", "TextoMenuTodo", "Seleccionar t&odo\tCtrl+A"), bOpen);
+                AppendMenuW(Menu, MF_SEPARATOR, 0, nullptr);
+                for (size_t Index = 0; Index < std::size(Actions); ++Index)
+                {
+                    Add(FirstAction + static_cast<UINT>(Index), Actions[Index].second, CanAct(Actions[Index].first));
+                }
+                const auto Chosen = static_cast<UINT>(TrackPopupMenu(Menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, Screen.x, Screen.y, 0, GetOwner(), nullptr));
+                DestroyMenu(Menu);
+                switch (Chosen)
+                {
+                case 0: break;
+                case Undo: Act(EGraphAction::Undo); break;
+                case Cut: SendMessageW(TextView, WM_CUT, 0, 0); break;
+                case Copy: SendMessageW(TextView, WM_COPY, 0, 0); break;
+                case Paste: SendMessageW(TextView, WM_PASTE, 0, 0); break;
+                case All: Act(EGraphAction::SelectAll); break;
+                default: Act(Actions[Chosen - FirstAction].first); break;
+                }
+            }
+
+            static LRESULT CALLBACK TextProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam, UINT_PTR SubclassId, DWORD_PTR Data)
+            {
+                auto* const Panel = reinterpret_cast<FGraphPanel*>(Data);
+                switch (Message)
+                {
+                case WM_GETDLGCODE:
+                {
+                    // Tab sale del texto, como en todo el editor: quedárselo sería una trampa de foco. La sangría no
+                    // significa nada y se pone sola. Tampoco se elige todo al entrar.
+                    const auto* const Pressed = reinterpret_cast<const MSG*>(LParam);
+                    const LRESULT Code = DefSubclassProc(Window, Message, WParam, LParam) & ~static_cast<LRESULT>(DLGC_HASSETSEL);
+                    const bool bLeaves = Pressed != nullptr && (Pressed->wParam == VK_TAB || Pressed->wParam == VK_ESCAPE);
+                    return bLeaves ? Code & ~static_cast<LRESULT>(DLGC_WANTTAB | DLGC_WANTALLKEYS) : Code;
+                }
+                case WM_KEYDOWN:
+                    // Sin nada escrito que deshacer, Ctrl+Z sigue con los cambios del grafo.
+                    if ((WParam == 'Z' || WParam == 'Y') && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_SHIFT) >= 0 && GetKeyState(VK_MENU) >= 0)
+                    {
+                        Panel->Act(WParam == 'Z' ? EGraphAction::Undo : EGraphAction::Redo);
+                        return 0;
+                    }
+                    break;
+                case WM_KILLFOCUS:
+                {
+                    // Ni un menú ni un diálogo cuentan como salir. Se aplica después: aquí el foco aún está cambiando.
+                    const auto Next = reinterpret_cast<HWND>(WParam);
+                    if (Panel->bTextShown && Panel->bTextDirty && Next != nullptr && !Panel->Contains(Next) && IsChild(Panel->GetOwner(), Next))
+                    {
+                        PostMessageW(Panel->Hwnd, ApplyTextMessage, 0, 0);
+                    }
+                    break;
+                }
+                case WM_RBUTTONDOWN:
+                {
+                    SetFocus(Window);
+                    CHARRANGE Range = {};
+                    SendMessageW(Window, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&Range));
+                    if (Range.cpMin == Range.cpMax) // el menú actúa sobre la línea pulsada; una selección se respeta
+                    {
+                        POINTL Point{GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
+                        const auto Position = static_cast<LONG>(SendMessageW(Window, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&Point)));
+                        Panel->SetTextCaret(Position);
+                        Panel->OnTextCaret();
+                    }
+                    return 0;
+                }
+                case WM_RBUTTONUP:
+                {
+                    POINT Point{GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
+                    ClientToScreen(Window, &Point);
+                    Panel->ShowTextMenu(Point);
+                    return 0;
+                }
+                case WM_CONTEXTMENU:
+                {
+                    POINT Point{GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
+                    if (Point.x == -1 && Point.y == -1) // con el teclado, junto al cursor
+                    {
+                        POINTL Caret = {};
+                        SendMessageW(Window, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&Caret), Panel->GetTextCaret());
+                        Point = {Caret.x, Caret.y + Panel->GetLineHeight()};
+                        ClientToScreen(Window, &Point);
+                    }
+                    Panel->ShowTextMenu(Point);
+                    return 0;
+                }
+                case WM_NCDESTROY: RemoveWindowSubclass(Window, TextProc, SubclassId); break;
+                default: break;
+                }
+                return DefSubclassProc(Window, Message, WParam, LParam);
             }
 
             // --- Conectar sin cable --------------------------------------------------------------------
@@ -1920,15 +2511,33 @@ namespace Faro::Editor
                 {
                     const UClass* const Class = FReflectionRegistry::FindClass(Canvas.GetGraph().GetParentClassName());
                     const FString Parent = Class != nullptr ? Class->GetDisplayName().ToString() : Canvas.GetGraph().GetParentClassName().ToString();
-                    Text = Canvas.IsModified() ? FormatText(FARO_TEXT("Editor", "GrafoEstadoCambios", "{}, con cambios sin guardar. Clase: {}."), GetGraphName(), Parent)
+                    Text = Canvas.IsModified() || bTextDirty ? FormatText(FARO_TEXT("Editor", "GrafoEstadoCambios", "{}, con cambios sin guardar. Clase: {}."), GetGraphName(), Parent)
                                                : FormatText(FARO_TEXT("Editor", "GrafoEstado", "{}. Clase: {}."), GetGraphName(), Parent);
+                }
+                const bool bLocked = Canvas.IsLocked();
+                if (bLocked && !bTextShown) // el texto sí se puede cambiar
+                {
+                    Text = FString::Printf("{} {}", GetReadOnlyText(), Text);
                 }
                 if (Text != ShownStatus)
                 {
                     ShownStatus = Text;
                     SetWindowTextW(Status, Text.ToWide().c_str());
                 }
+                if (bLocked != bShownLocked)
+                {
+                    bShownLocked = bLocked;
+                    // Un árbol nativo no tiene estado «solo lectura» en UIA: va en el nombre, que se lee al entrar.
+                    const FText TreeName = bLocked ? FARO_TEXT("Editor", "GrafoArbolLectura", "Árbol del grafo, solo lectura") : FARO_TEXT("Editor", "GrafoArbol", "Árbol del grafo");
+                    AccessibilityKit::SetAccessibleName(Tree, TreeName.ToString());
+                    Scene->SetDescription(GetSceneDescription());
+                }
             }
+            [[nodiscard]] static FString GetReadOnlyText()
+            {
+                return FARO_TEXT("Editor", "GrafoSoloLectura", "Solo lectura: hay un texto con errores sin aplicar.").ToString();
+            }
+            [[nodiscard]] FString GetSceneDescription() const { return Canvas.IsLocked() ? GetReadOnlyText() : GetEmptyText(); }
 
             void PaintCanvas()
             {
@@ -2076,6 +2685,70 @@ namespace Faro::Editor
                 }
             }
 
+            // Lo demás trata de pines, cables o sitios del lienzo, que en el texto no existen.
+            [[nodiscard]] static bool WorksInText(EGraphAction Action)
+            {
+                switch (Action)
+                {
+                case EGraphAction::New:
+                case EGraphAction::Save:
+                case EGraphAction::Compile:
+                case EGraphAction::AddNode:
+                case EGraphAction::AddNodeAfter:
+                case EGraphAction::SwitchView:
+                case EGraphAction::ClearBreakpoints:
+                case EGraphAction::TestRun:
+                case EGraphAction::TestLaunch:
+                case EGraphAction::TestStep:
+                case EGraphAction::TestStop:
+                case EGraphAction::AddComment:
+                case EGraphAction::AddVariable:
+                case EGraphAction::RemoveVariable:
+                case EGraphAction::SelectAll:
+                case EGraphAction::Describe: return true;
+                default: return false;
+                }
+            }
+
+            // ¿Usa o cambia el grafo? Entonces lo escrito en el texto se aplica antes.
+            [[nodiscard]] bool NeedsAppliedText(EGraphAction Action) const
+            {
+                switch (Action)
+                {
+                case EGraphAction::New: // pregunta por lo que se perdería
+                case EGraphAction::SwitchView:
+                case EGraphAction::ToggleText:
+                case EGraphAction::ApplyText:
+                case EGraphAction::DiscardText:
+                case EGraphAction::NextProblem:
+                case EGraphAction::PreviousProblem:
+                case EGraphAction::Undo:
+                case EGraphAction::Redo:
+                case EGraphAction::SelectAll:
+                case EGraphAction::ClearBreakpoints:
+                case EGraphAction::TestStep:
+                case EGraphAction::TestStop: return false;
+                case EGraphAction::Describe: return bTextShown;
+                case EGraphAction::NextNode:
+                case EGraphAction::PreviousNode:
+                case EGraphAction::CursorNext:
+                case EGraphAction::CursorPrevious:
+                case EGraphAction::ToggleSelection:
+                case EGraphAction::NextPin:
+                case EGraphAction::PreviousPin:
+                case EGraphAction::GoToConnected:
+                case EGraphAction::Frame:
+                case EGraphAction::ZoomIn:
+                case EGraphAction::ZoomOut:
+                case EGraphAction::ZoomReset:
+                case EGraphAction::PanLeft:
+                case EGraphAction::PanRight:
+                case EGraphAction::PanUp:
+                case EGraphAction::PanDown: return false; // recorrer el último grafo válido
+                default: return true;
+                }
+            }
+
             // --- Órdenes ------------------------------------------------------------------------------
             [[nodiscard]] bool CanAct(EGraphAction Action) const
             {
@@ -2086,6 +2759,33 @@ namespace Faro::Editor
                 if (!bOpen || Held != 0)
                 {
                     return false;
+                }
+                switch (Action)
+                {
+                case EGraphAction::ApplyText:
+                case EGraphAction::DiscardText: return bTextDirty;
+                case EGraphAction::NextProblem:
+                case EGraphAction::PreviousProblem: return Canvas.GetPendingWire() == nullptr;
+                case EGraphAction::ToggleText: return bTextShown || Canvas.GetPendingWire() == nullptr;
+                case EGraphAction::ToggleBreakpoint:
+                    if (bTextDirty) // al aplicarlo se sabrá qué nodo es
+                    {
+                        return true;
+                    }
+                    break;
+                case EGraphAction::Undo:
+                case EGraphAction::Redo:
+                    if (bTextShown && SendMessageW(TextView, Action == EGraphAction::Undo ? EM_CANUNDO : EM_CANREDO, 0, 0) != 0)
+                    {
+                        return true;
+                    }
+                    break;
+                default:
+                    if (bTextShown && !WorksInText(Action))
+                    {
+                        return false;
+                    }
+                    break;
                 }
                 const bool bWire = Canvas.GetPendingWire() != nullptr;
                 const bool bMovable = !Canvas.GetSelectedNodes().empty() || !Canvas.GetSelectedComments().empty();
@@ -2103,8 +2803,9 @@ namespace Faro::Editor
                 case EGraphAction::NextPin:
                 case EGraphAction::PreviousPin: return Canvas.GetMainNode() != 0;
                 case EGraphAction::Activate: return Canvas.HasSelection();
-                case EGraphAction::Undo: return Canvas.CanUndo();
-                case EGraphAction::Redo: return Canvas.CanRedo();
+                // Con el grafo bloqueado también se atienden, para decir el motivo: el historial sigue ahí.
+                case EGraphAction::Undo: return Canvas.CanUndo() || (Canvas.IsLocked() && !bTextShown);
+                case EGraphAction::Redo: return Canvas.CanRedo() || (Canvas.IsLocked() && !bTextShown);
                 case EGraphAction::AddNodeForPin:
                 case EGraphAction::Connect: return !bWire && Canvas.GetCurrentPin().has_value();
                 case EGraphAction::ConnectTo: return !bWire && Canvas.GetCurrentPin().has_value();
@@ -2149,11 +2850,21 @@ namespace Faro::Editor
             void Act(EGraphAction Action)
             {
                 const std::optional<FVector2> Clicked = std::exchange(MenuPosition, std::nullopt);
+                if (bTextDirty && Held == 0 && CanAct(Action) && NeedsAppliedText(Action) && !EnsureTextApplied())
+                {
+                    return;
+                }
                 if (!CanAct(Action))
                 {
                     // Los botones no se desactivan: así dicen por qué no se puede, en vez de callar.
                     Report((bOpen ? Canvas.GetPendingWire() != nullptr
                                         ? FARO_TEXT("Editor", "GrafoTerminaCable", "Termina antes el cable, o cancélalo con Esc.")
+                                    : Action == EGraphAction::Undo
+                                        ? FARO_TEXT("Editor", "NadaQueDeshacer", "No hay nada que deshacer.")
+                                    : Action == EGraphAction::Redo
+                                        ? FARO_TEXT("Editor", "NadaQueRehacer", "No hay nada que rehacer.")
+                                    : bTextShown && !WorksInText(Action) && Action != EGraphAction::ToggleBreakpoint
+                                        ? FARO_TEXT("Editor", "GrafoNoEnTexto", "Eso se hace en el árbol o en el lienzo. Ctrl+T cambia de vista.")
                                     : Action == EGraphAction::TestLaunch
                                         ? FARO_TEXT("Editor", "GrafoEnPausaNo", "En pausa no se pueden lanzar eventos. Antes continúa con F5.")
                                     : Action == EGraphAction::TestStep || Action == EGraphAction::TestStop
@@ -2162,6 +2873,11 @@ namespace Faro::Editor
                                   : FARO_TEXT("Editor", "GrafoAbreAntes", "Antes abre un grafo o crea uno con Grafo nuevo."))
                                .ToString(),
                            AccessibilityKit::EAnnounceCue::Warning);
+                    return;
+                }
+                if (Canvas.IsLocked() && !bTextShown && (Action == EGraphAction::Undo || Action == EGraphAction::Redo))
+                {
+                    Report(GetLockText(), AccessibilityKit::EAnnounceCue::Warning);
                     return;
                 }
                 const FVector2 Center = Canvas.GetViewSize() * 0.5f;
@@ -2181,11 +2897,25 @@ namespace Faro::Editor
                 }
                 case EGraphAction::ConnectTo: ConnectTo(*Canvas.GetCurrentPin()); break;
                 case EGraphAction::GoToConnected: GoToConnected(*Canvas.GetCurrentPin()); break;
-                case EGraphAction::SwitchView:
-                    SetFocus(GetFocus() == Tree ? CanvasWindow : Tree);
-                    Context.SetStatus((GetFocus() == Tree ? FARO_TEXT("Editor", "GrafoEnArbol", "Árbol del grafo.") : FARO_TEXT("Editor", "GrafoEnLienzo", "Lienzo del grafo.")).ToString(),
-                                      false);
+                case EGraphAction::SwitchView: SwitchView(); break;
+                case EGraphAction::ToggleText: bTextShown ? HideText(bTreeView ? Tree : CanvasWindow) : ShowText(); break;
+                case EGraphAction::ApplyText:
+                {
+                    bool bChanged = false;
+                    if (!ApplyText(bChanged))
+                    {
+                        Report(DescribeTextErrors(), AccessibilityKit::EAnnounceCue::Error);
+                        break;
+                    }
+                    Report((bChanged ? FARO_TEXT("Editor", "GrafoTextoAplicado", "Texto aplicado al grafo.")
+                                     : FARO_TEXT("Editor", "GrafoTextoIgual", "El texto dice lo mismo que el grafo: no hay nada que cambiar."))
+                               .ToString(),
+                           AccessibilityKit::EAnnounceCue::Success);
                     break;
+                }
+                case EGraphAction::DiscardText: DiscardText(); break;
+                case EGraphAction::NextProblem: GoToProblem(1); break;
+                case EGraphAction::PreviousProblem: GoToProblem(-1); break;
                 case EGraphAction::ToggleBreakpoint: ToggleBreakpoint(Canvas.GetMainNode()); break;
                 case EGraphAction::ClearBreakpoints:
                     Test.ClearBreakpoints();
@@ -2256,6 +2986,11 @@ namespace Faro::Editor
                 case EGraphAction::Redo:
                 {
                     const bool bUndo = Action == EGraphAction::Undo;
+                    if (bTextShown && SendMessageW(TextView, bUndo ? EM_CANUNDO : EM_CANREDO, 0, 0) != 0)
+                    {
+                        SendMessageW(TextView, bUndo ? EM_UNDO : EM_REDO, 0, 0); // primero lo escrito, y el lector lo dice solo
+                        break;
+                    }
                     const FString Label = bUndo ? Canvas.GetUndoLabel() : Canvas.GetRedoLabel();
                     bUndo ? Canvas.Undo() : Canvas.Redo();
                     Refresh();
@@ -2264,6 +2999,11 @@ namespace Faro::Editor
                     break;
                 }
                 case EGraphAction::SelectAll:
+                    if (bTextShown)
+                    {
+                        SendMessageW(TextView, EM_SETSEL, 0, -1);
+                        break;
+                    }
                     Canvas.SelectAll();
                     Refresh();
                     Report(Canvas.DescribeSelection());
@@ -2641,9 +3381,25 @@ namespace Faro::Editor
                                                                     : FString::Printf("{}: {}: {}", Kind, Node, Message.Text);
             }
 
+            // Los del texto van delante: hasta corregirlos no hay grafo nuevo que comprobar.
+            [[nodiscard]] size_t NumProblems() const { return TextErrors.empty() ? CompileMessages.size() : TextErrors.size(); }
+            [[nodiscard]] FString GetProblemText(size_t Row) const
+            {
+                if (TextErrors.empty())
+                {
+                    return Row < CompileMessages.size() ? DescribeMessage(CompileMessages[Row]) : FString();
+                }
+                if (Row >= TextErrors.size())
+                {
+                    return {};
+                }
+                const FGraphTextError& Error = TextErrors[Row];
+                return FormatText(FARO_TEXT("Editor", "GrafoTextoError", "Línea {}, columna {}: {}"), Error.Line, Error.Column, Error.Text);
+            }
+
             void UpdateMessages()
             {
-                const int Command = CompileMessages.empty() ? SW_HIDE : SW_SHOW;
+                const int Command = NumProblems() == 0 ? SW_HIDE : SW_SHOW;
                 if (Command == SW_HIDE && GetFocus() == Messages)
                 {
                     SetFocus(GetView());
@@ -2653,9 +3409,9 @@ namespace Faro::Editor
                 HDC Dc = GetDC(Messages);
                 HGDIOBJ Old = SelectObject(Dc, Context.Font);
                 LONG Widest = 0;
-                for (const FGraphCompileMessage& Message : CompileMessages)
+                for (size_t Problem = 0; Problem < NumProblems(); ++Problem)
                 {
-                    const std::wstring Text = DescribeMessage(Message).ToWide();
+                    const std::wstring Text = GetProblemText(Problem).ToWide();
                     SendMessageW(Messages, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(Text.c_str()));
                     SIZE Size = {};
                     GetTextExtentPoint32W(Dc, Text.c_str(), static_cast<int>(Text.size()), &Size);
@@ -2663,9 +3419,9 @@ namespace Faro::Editor
                 }
                 SelectObject(Dc, Old);
                 ReleaseDC(Messages, Dc);
-                if (Row != LB_ERR && !CompileMessages.empty()) // quien la estuviera recorriendo sigue donde estaba
+                if (Row != LB_ERR && NumProblems() > 0) // quien la estuviera recorriendo sigue donde estaba
                 {
-                    SendMessageW(Messages, LB_SETCURSEL, static_cast<WPARAM>(std::min(Row, static_cast<int>(CompileMessages.size()) - 1)), 0);
+                    SendMessageW(Messages, LB_SETCURSEL, static_cast<WPARAM>(std::min(Row, static_cast<int>(NumProblems()) - 1)), 0);
                 }
                 SendMessageW(Messages, LB_SETHORIZONTALEXTENT, static_cast<WPARAM>(Widest + Px(8.0f)), 0);
                 ShowWindow(Messages, Command);
@@ -2708,6 +3464,15 @@ namespace Faro::Editor
 
             void ShowMessage(int Row)
             {
+                if (!TextErrors.empty())
+                {
+                    if (bTextShown && Row >= 0 && static_cast<size_t>(Row) < TextErrors.size())
+                    {
+                        SetTextCaret(ToTextPosition(GetWrittenText(), TextErrors[static_cast<size_t>(Row)].Offset));
+                        UpdateTextLabel();
+                    }
+                    return;
+                }
                 if (Row < 0 || static_cast<size_t>(Row) >= CompileMessages.size() || Canvas.IsGesturing())
                 {
                     return;
@@ -2736,6 +3501,8 @@ namespace Faro::Editor
                 bOpen = true;
                 ++Session;
                 CompileMessages.clear();
+                bTextDirty = false;
+                TextErrors.clear();
                 ProblemNote = FString();
                 Test.Stop();
                 Test.ClearBreakpoints(); // eran de los nodos del otro grafo
@@ -2906,11 +3673,28 @@ namespace Faro::Editor
             // Verdadero si se puede cambiar de grafo o cerrar el editor sin perder nada que se quiera.
             bool ConfirmDiscard()
             {
+                bool bChanged = false;
+                const HWND Previous = GetFocus();
+                if (!ApplyText(bChanged))
+                {
+                    const std::wstring Warning = FARO_TEXT("Editor", "GrafoTextoPerder",
+                                                           "El texto del grafo tiene errores y no se puede aplicar. Aceptar sigue adelante y pierde lo que has escrito en él; Cancelar lo conserva.")
+                                                     .ToString()
+                                                     .ToWide();
+                    const std::wstring Caption = FARO_TEXT("Editor", "GrafoTexto", "Texto del grafo").ToString().ToWide();
+                    if (MessageBoxW(GetOwner(), Warning.c_str(), Caption.c_str(), MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK) // con Cancelar, Esc cierra
+                    {
+                        if (Previous != nullptr && IsWindow(Previous))
+                        {
+                            SetFocus(Previous);
+                        }
+                        return false;
+                    }
+                }
                 if (!bOpen || !Canvas.IsModified())
                 {
                     return true;
                 }
-                const HWND Previous = GetFocus();
                 const std::wstring Text = FormatText(FARO_TEXT("Editor", "GrafoPreguntaGuardar", "{} tiene cambios sin guardar. ¿Quieres guardarlos?"), GetGraphName()).ToWide();
                 const std::wstring Title = FARO_TEXT("Editor", "GrafoGuardarTitulo", "Guardar el grafo").ToString().ToWide();
                 const int Answer = MessageBoxW(GetOwner(), Text.c_str(), Title.c_str(), MB_YESNOCANCEL | MB_ICONWARNING);
@@ -2924,6 +3708,18 @@ namespace Faro::Editor
             HWND Status = nullptr;
             TArray<std::pair<HWND, EGraphAction>> Buttons;
             HWND CanvasWindow = nullptr;
+            HWND TextLabel = nullptr;
+            HWND TextView = nullptr;
+            bool bTextShown = false; // el texto ocupa el sitio del árbol y el lienzo
+            bool bTextDirty = false; // hay algo escrito sin aplicar
+            bool bShownLocked = false; // el árbol y el lienzo ya dicen que son de solo lectura
+            bool bSettingText = false;
+            FString ShownText; // el que salió del grafo, y sus nodos
+            FString ShownTextLabel;
+            TArray<FGraphTextSpan> TextSpans;
+            TArray<FGraphTextError> TextErrors;
+            uint64 TextState = 0;
+            uint64 TextSession = 0;
             HWND Tree = nullptr;
             TArray<FGraphTreeRow> TreeRows;
             TArray<HTREEITEM> TreeItems; // uno por fila
