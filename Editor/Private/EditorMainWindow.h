@@ -6,7 +6,7 @@
 // Los atajos se pueden cambiar en Saved/Config/EditorShortcuts.json; Ctrl+F1 los lista todos y
 // F1 explica el elemento con el foco. Ctrl+Mayús+H: historial de anuncios. Ctrl+Coma: preferencias.
 //  - F6 / Mayús+F6: siguiente / anterior panel (barra de herramientas incluida).
-//  - Ctrl+1..6: ir a un panel (lo muestra si estaba oculto). Esc: volver al viewport.
+//  - Ctrl+1..7: ir a un panel (lo muestra si estaba oculto). Esc: volver al viewport.
 //  - Ctrl+Tab / Ctrl+Mayús+Tab: siguiente / anterior pestaña de la zona activa.
 //  - Alt+Mayús+flechas: ensanchar/estrechar y alargar/acortar el panel activo.
 //  - Mayús+F10 o tecla Aplicación: menú contextual del control o, si no tiene, del panel.
@@ -63,6 +63,9 @@ namespace Faro::Editor
         void CreateMenuBar();
         // Comandos (EditorCommandSetup.cpp).
         void RegisterCommands();
+        void RegisterGraphCommands();
+        void BuildGraphContextMenu();
+        [[nodiscard]] bool IsGraphActive() const;
         void LoadShortcuts();
         // Nombre, sobre qué actúa (si la orden lo dice) y atajo, como se ven en el menú.
         [[nodiscard]] std::wstring MakeMenuText(int32 Index) const;

@@ -78,6 +78,11 @@ namespace Faro::AccessibilityKit
             return -1;
         }
         virtual void SelectSceneItem(uint64 Id, ESceneSelectOp Op) = 0;
+        // Si las teclas recorren los objetos, el lector (y su línea braille) debe seguir al actual y no
+        // quedarse en la ventana. Verdadero: los objetos pueden tener el foco UIA.
+        [[nodiscard]] virtual bool CanSceneItemsHaveFocus() { return false; }
+        // El objeto actual, o 0. Solo cuenta mientras la ventana tiene el foco del teclado.
+        [[nodiscard]] virtual uint64 GetFocusedSceneItem() { return 0; }
     };
 
     class FSceneProvider;
@@ -105,6 +110,10 @@ namespace Faro::AccessibilityKit
         // Un objeto cambió: su estado de selección (bSelectionChanged) o su posición, dirección o
         // rectángulo (bMoved). Avisa a los clientes que guardan el elemento en caché.
         void NotifyItemChanged(uint64 Id, bool bSelectionChanged, bool bMoved);
+
+        // Ha cambiado el objeto actual, o la ventana acaba de recibir el foco. Falso si no se avisa a nadie:
+        // la ventana no tiene el foco, no hay objeto actual o no escucha ningún lector.
+        bool NotifyFocusChanged();
 
         // WM_GETOBJECT y WM_DESTROY. true si consumió el mensaje.
         bool HandleMessage(uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult);

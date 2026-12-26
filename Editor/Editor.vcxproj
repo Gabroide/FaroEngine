@@ -95,6 +95,11 @@
     <ClCompile Include="Private\Panels\DetailsPanel.cpp" />
     <ClCompile Include="Private\Panels\ContentBrowserPanel.cpp" />
     <ClCompile Include="Private\Panels\OutputLogPanel.cpp" />
+    <ClCompile Include="Private\Panels\GraphPanel.cpp" />
+    <ClCompile Include="Private\Graph\GraphCanvas.cpp" />
+    <ClCompile Include="Private\Graph\GraphCatalog.cpp" />
+    <ClCompile Include="Private\Dialogs\GraphDialogs.cpp" />
+    <ClCompile Include="Private\EditorGraph.cpp" />
     <ClCompile Include="Private\Panels\HistoryPanel.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -121,6 +126,9 @@
     <ClInclude Include="Private\Outliner\OutlinerModel.h" />
     <ClInclude Include="Private\Transactions\TransactionHistory.h" />
     <ClInclude Include="Private\Scripting\GameReload.h" />
+    <ClInclude Include="Private\Graph\GraphCanvas.h" />
+    <ClInclude Include="Private\Graph\GraphCatalog.h" />
+    <ClInclude Include="Private\Dialogs\GraphDialogs.h" />
     <ClInclude Include="Private\EditorContext.h" />
     <ClInclude Include="Private\EditorMainWindow.h" />
     <ClInclude Include="Private\Commands\EditorCommands.h" />

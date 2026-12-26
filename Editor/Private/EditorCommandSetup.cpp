@@ -37,7 +37,7 @@ namespace Faro::Editor
         constexpr FKeyChord Chord(uint16 Key, uint8 Modifiers = 0) { return FKeyChord{Key, Modifiers}; }
 
         // Nombre de contexto de cada panel (para atajos que solo valen en un panel).
-        constexpr const char* PanelContextNames[EditorPanelCount] = {"Viewport", "Outliner", "Details", "ContentBrowser", "OutputLog", "History"};
+        constexpr const char* PanelContextNames[EditorPanelCount] = {"Viewport", "Outliner", "Details", "ContentBrowser", "OutputLog", "History", "Graph"};
         constexpr const char* ZoneIdNames[DockZoneCount] = {"Izquierda", "Centro", "Derecha", "Abajo", "AbajoDerecha"};
     }
 
@@ -97,9 +97,18 @@ namespace Faro::Editor
                         .Execute = NotYet("Archivo.AbrirNivel")});
         Add("Archivo", {.Id = "Archivo.Guardar",
                         .Label = FARO_TEXT("Editor", "MenuGuardar", "&Guardar"),
-                        .Description = FARO_TEXT("Editor", "TbGuardarAyuda", "Guarda el nivel actual."),
+                        .Description = FARO_TEXT("Editor", "TbGuardarAyuda", "Guarda el grafo si estás en su panel; si no, el nivel actual."),
                         .DefaultChord = Chord('S', Ctrl),
-                        .Execute = NotYet("Archivo.Guardar")});
+                        .Execute =
+                            [this]
+                        {
+                            if (IsGraphActive())
+                            {
+                                Context.GraphAction(EGraphAction::Save);
+                                return;
+                            }
+                            ReportNotAvailable(Commands.GetPlainName(Commands.FindIndex("Archivo.Guardar")));
+                        }});
         Commands.AddMenuSeparator("Archivo");
         Add("Archivo", {.Id = "Archivo.Importar",
                         .Label = FARO_TEXT("Editor", "MenuImportar", "&Importar..."),
@@ -163,18 +172,37 @@ namespace Faro::Editor
                        .Description = FARO_TEXT("Editor", "TbDeshacerAyuda", "Deshace el último cambio."),
                        .DefaultChord = Chord('Z', Ctrl),
                        .bTextInputPassThrough = true,
-                       .Execute = [this] { StepHistory(-1); },
-                       .CanExecute = [this] { return Context.History != nullptr && Context.History->CanUndo(); },
-                       .Subject = [this] { return Context.History != nullptr ? Context.History->GetUndoLabel() : FString(); },
+                       // El grafo tiene su propio historial: en su panel se deshace lo del grafo, no lo del nivel.
+                       .Execute = [this] { IsGraphActive() ? Context.GraphAction(EGraphAction::Undo) : StepHistory(-1); },
+                       .CanExecute =
+                           [this]
+                       {
+                           return IsGraphActive() ? Context.CanGraphAction(EGraphAction::Undo) : Context.History != nullptr && Context.History->CanUndo();
+                       },
+                       .Subject =
+                           [this]
+                       {
+                           return IsGraphActive() ? Context.GetGraphStepLabel(false)
+                                                  : Context.History != nullptr ? Context.History->GetUndoLabel() : FString();
+                       },
                        .DisabledText = FARO_TEXT("Editor", "NadaQueDeshacer", "No hay nada que deshacer.")});
         Add("Editar", {.Id = "Editar.Rehacer",
                        .Label = FARO_TEXT("Editor", "MenuRehacer", "&Rehacer"),
                        .Description = FARO_TEXT("Editor", "TbRehacerAyuda", "Rehace el último cambio deshecho."),
                        .DefaultChord = Chord('Y', Ctrl),
                        .bTextInputPassThrough = true,
-                       .Execute = [this] { StepHistory(1); },
-                       .CanExecute = [this] { return Context.History != nullptr && Context.History->CanRedo(); },
-                       .Subject = [this] { return Context.History != nullptr ? Context.History->GetRedoLabel() : FString(); },
+                       .Execute = [this] { IsGraphActive() ? Context.GraphAction(EGraphAction::Redo) : StepHistory(1); },
+                       .CanExecute =
+                           [this]
+                       {
+                           return IsGraphActive() ? Context.CanGraphAction(EGraphAction::Redo) : Context.History != nullptr && Context.History->CanRedo();
+                       },
+                       .Subject =
+                           [this]
+                       {
+                           return IsGraphActive() ? Context.GetGraphStepLabel(true)
+                                                  : Context.History != nullptr ? Context.History->GetRedoLabel() : FString();
+                       },
                        .DisabledText = FARO_TEXT("Editor", "NadaQueRehacer", "No hay nada que rehacer.")});
         Add("Editar", {.Id = "Editar.IrAPuntoHistorial",
                        .Label = FARO_TEXT("Editor", "MenuPuntoHistorial", "Ir al punto elegido del &historial"),
@@ -616,6 +644,15 @@ namespace Faro::Editor
                                                FARO_TEXT("Editor", "DescContEditarCue", "Abre el árbol de piezas del Sound Cue elegido. Es lo mismo que Intro."),
                                                {}, EContentAction::EditSoundCue,
                                                FARO_TEXT("Editor", "ContSoloCue", "Elige antes un Sound Cue en la lista del Content Browser.")));
+        Add("Editar.Contenido", ContentCommand("Contenido.GrafoNuevo", FARO_TEXT("Editor", "MenuContGrafoNuevo", "Grafo nue&vo..."),
+                                               FARO_TEXT("Editor", "DescContGrafoNuevo",
+                                                         "Empieza un grafo que se guardará en la carpeta que se está viendo. Pide la clase de actor."),
+                                               {}, EContentAction::NewGraph,
+                                               FARO_TEXT("Editor", "ContCueSinCarpeta", "En una colección no se crean recursos: ve antes a una carpeta.")));
+        Add("Editar.Contenido", ContentCommand("Contenido.EditarGrafo", FARO_TEXT("Editor", "MenuContEditarGrafo", "Abr&ir el grafo"),
+                                               FARO_TEXT("Editor", "DescContEditarGrafo", "Abre el grafo elegido en el panel Grafo. Es lo mismo que Intro."),
+                                               {}, EContentAction::EditGraph,
+                                               FARO_TEXT("Editor", "ContSoloGrafo", "Elige antes un grafo en la lista del Content Browser.")));
         const FText NoCollection = FARO_TEXT("Editor", "ContSinColeccion", "Ve antes a una colección en el árbol del Content Browser.");
         Add("Editar.Contenido", ContentCommand("Contenido.QuitarColeccion", FARO_TEXT("Editor", "MenuContQuitarCol", "&Quitar de la colección"),
                                                FARO_TEXT("Editor", "DescContQuitarCol", "Saca lo elegido de la colección que se está viendo, sin borrarlo."),
@@ -689,7 +726,7 @@ namespace Faro::Editor
         }
         Commands.AddMenuSeparator("Ver");
 
-        // Ir a un panel: Ctrl+1..6, y Esc para volver al viewport desde cualquier sitio.
+        // Ir a un panel: Ctrl+1..7, y Esc para volver al viewport desde cualquier sitio.
         AddMenu("Ver", "Ver.IrA", FARO_TEXT("Editor", "MenuIrAPanel", "&Ir a panel"));
         for (int Index = 0; Index < EditorPanelCount; ++Index)
         {
@@ -1222,6 +1259,8 @@ namespace Faro::Editor
                        .CanExecute = [this] { return !GameProject.empty(); },
                        .DisabledText = NoGame});
 
+        RegisterGraphCommands();
+
         AddMenu(Root, "Herramientas", FARO_TEXT("Editor", "MenuHerramientas", "&Herramientas"));
         Add("Herramientas", {.Id = "Herramientas.Paleta",
                              .Label = FARO_TEXT("Editor", "MenuPaleta", "&Paleta de comandos..."),
@@ -1319,7 +1358,7 @@ namespace Faro::Editor
         // Menú contextual del Content Browser (08B): actúa sobre lo elegido en la lista o en el árbol.
         Commands.AddMenu("ContentBrowser", FText());
         for (const char* Id : {"Contenido.Colocar", "Contenido.Referencias", "Contenido.Reimportar", "", "Contenido.Escuchar",
-                               "Contenido.DescribirSonido", "Contenido.EditarCue", "Contenido.CueNuevo", "", "Contenido.Renombrar", "Contenido.Mover",
+                               "Contenido.DescribirSonido", "Contenido.EditarCue", "Contenido.CueNuevo", "", "Contenido.EditarGrafo", "Contenido.GrafoNuevo", "", "Contenido.Renombrar", "Contenido.Mover",
                                "Contenido.Eliminar", "Contenido.CarpetaNueva", "", "Contenido.AnadirColeccion", "Contenido.QuitarColeccion",
                                "Contenido.EliminarColeccion", "", "Contenido.Buscar", "Contenido.Cuadricula", "Contenido.Subir", "Contenido.Actualizar",
                                "Archivo.Importar", ""})
@@ -1350,6 +1389,8 @@ namespace Faro::Editor
         Commands.AddSubmenu("History", "Ver.Tamano");
         Commands.AddMenuSeparator("History");
         Commands.AddMenuCommand("History", "Herramientas.Paleta");
+
+        BuildGraphContextMenu();
 
         // Menú contextual de Detalles (07A): actúa sobre la fila pulsada o con el foco.
         Commands.AddMenu("Details", FText());

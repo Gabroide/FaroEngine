@@ -37,6 +37,7 @@ namespace Faro::Audio
 namespace Faro::Editor
 {
     struct FEditorLayout;
+    enum class EEditorPanelId : uint8;
     struct FEditorPreferences;
     class FTransactionHistory;
     class FEditorWorld;
@@ -181,6 +182,57 @@ namespace Faro::Editor
         DescribeSound,
         NewSoundCue,
         EditSoundCue,
+        // Grafos (11C).
+        NewGraph,
+        EditGraph,
+    };
+
+    // Órdenes del editor de grafos (11C). Actúan sobre lo elegido en el grafo abierto, lo haya elegido el
+    // lienzo o cualquier otra vista del mismo grafo.
+    enum class EGraphAction : uint8
+    {
+        New,
+        Save,
+        Compile,
+        AddNode,
+        AddNodeForPin, // solo los que se pueden conectar al pin elegido; queda conectado
+        Connect,
+        Disconnect,
+        Delete,
+        EditValue,
+        AddComment,
+        AddVariable,
+        RemoveVariable,
+        Undo,
+        Redo,
+        SelectAll,
+        // Recorrerlo sin ratón. Activate es Intro: cambia el valor del pin, o empieza o termina un cable.
+        NextNode,
+        PreviousNode,
+        // Mueven el cursor sin tocar la selección, y ToggleSelection añade o quita lo que hay en él.
+        CursorNext,
+        CursorPrevious,
+        ToggleSelection,
+        NextPin,
+        PreviousPin,
+        Activate,
+        Describe,
+        MoveLeft,
+        MoveRight,
+        MoveUp,
+        MoveDown,
+        WidenComment,
+        NarrowComment,
+        LengthenComment,
+        ShortenComment,
+        Frame,
+        ZoomIn,
+        ZoomOut,
+        ZoomReset,
+        PanLeft,
+        PanRight,
+        PanUp,
+        PanDown,
     };
 
     struct FEditorContext
@@ -269,6 +321,18 @@ namespace Faro::Editor
         std::function<FString(const FString& Key, const FString& What, FSoundPlayback Playback, const Audio::FPlayParams& Params)> TogglePreview;
         std::function<FString(const FGuid& Asset)> DescribeSound;
         std::function<void(const FGuid& Asset)> EditSoundCue;
+        // --- Grafos (11C) -------------------------------------------------------------------------
+        // Las instala el panel Grafo.
+        std::function<void(EGraphAction Action)> GraphAction;
+        std::function<bool(EGraphAction Action)> CanGraphAction;
+        std::function<FString(bool bRedo)> GetGraphStepLabel;
+        std::function<void(const FGuid& Asset)> EditGraph;
+        // Folder: dónde se guardará cuando se le dé nombre.
+        std::function<void(const FString& Folder)> NewGraph;
+        // Pregunta qué hacer con los cambios sin guardar. Falso si hay que seguir como se estaba.
+        std::function<bool()> ConfirmCloseGraph;
+        // Muestra un panel, aunque estuviera oculto o detrás de otra pestaña, y le da el foco.
+        std::function<void(EEditorPanelId Panel)> ShowPanel;
         // --- Código del juego (11A) ---------------------------------------------------------------
         // Se va a descargar la DLL: hay que soltar YA todo objeto, clase o propiedad del juego que no sea
         // del nivel. Después, con las clases nuevas y los actores rehechos, llega OnGameCodeReloaded

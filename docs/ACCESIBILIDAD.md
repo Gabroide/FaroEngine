@@ -24,18 +24,25 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+Tab / Ctrl+Mayús+Tab | Pestaña siguiente / anterior de la zona activa (también en Ver) | Editor |
 | Alt+Mayús+Flechas | Ensanchar, estrechar, alargar o acortar el panel activo (Ver > Tamaño del panel activo) | Editor |
 | Flechas, Re Pág, Av Pág, Inicio, Fin | Mover el separador enfocado | Editor, sobre un separador |
+| Clic derecho en vacío o Ctrl+E / Ctrl+J | Añadir un nodo / uno que encaje con el pin elegido (Grafo) | Editor, panel Grafo |
+| Flechas izquierda y derecha / arriba y abajo / Intro | Nodo o comentario anterior y siguiente / pin anterior y siguiente / cambiar el valor, empezar o terminar un cable (Grafo > Recorrer) | Editor, lienzo del grafo |
+| Mayús+izquierda y derecha / Ctrl+Espacio | Ir al anterior o siguiente sin elegirlo / añadirlo a la selección o quitarlo (Grafo > Recorrer) | Editor, lienzo del grafo |
+| Alt+flechas | Ensanchar, estrechar, alargar o acortar el comentario elegido (Grafo > Ajustar el tamaño del comentario) | Editor, panel Grafo |
+| Ctrl+Intro / Mayús+Supr / Supr / F2 | Conectar el pin / desconectar / eliminar / cambiar el valor o el texto (Grafo) | Editor, panel Grafo |
+| Ctrl+flechas / Ctrl+Mayús+flechas / Ctrl+Inicio, Más, Menos y 0 | Mover lo elegido / desplazar la vista / encuadrar, acercar, alejar y tamaño normal (Grafo) | Editor, panel Grafo |
+| F7 / Ctrl+K / Ctrl+Mayús+V / Ctrl+I | Comprobar el grafo / comentario / variable nueva / describir lo elegido (Grafo) | Editor, panel Grafo |
 | Mayús+F10 / tecla Aplicación / clic derecho | Menú contextual del panel o pestaña (mover, ocultar, tamaño, paleta) | Editor, sobre una pestaña o un panel |
 | Ctrl+Mayús+P | Paleta de comandos (Herramientas > Paleta) | Editor |
 | Ctrl+Alt+F11 | Compilar el código C++ del juego y recargarlo sin cerrar el editor (Código) | Editor |
 | F8 / Mayús+F8 | Error de compilación siguiente / anterior en el Output Log (Código) | Editor |
-| Ctrl+1 … Ctrl+6 | Ir al Viewport, World Outliner, Detalles, Content Browser, Output Log o Historial (Ver > Ir al panel) | Editor |
+| Ctrl+1 … Ctrl+7 | Ir al Viewport, World Outliner, Detalles, Content Browser, Output Log, Historial o Grafo (Ver > Ir al panel) | Editor |
 | Esc | Volver al viewport (salvo lista desplegada o edición de etiqueta) | Editor |
 | F1 | Ayuda del control o panel con el foco (Ayuda > Ayuda del elemento con el foco); también en Preferencias | Editor |
 | Ctrl+F1 | Lista de atajos generada del registro y avisos del archivo de atajos (Ayuda > Atajos) | Editor |
 | Ctrl+Mayús+H | Historial de anuncios (Ayuda > Historial de anuncios) | Editor |
 | Ctrl+Coma | Preferencias de accesibilidad (Editar > Preferencias) | Editor |
-| Ctrl+N / Ctrl+O / Ctrl+S | Nuevo nivel / Abrir nivel / Guardar (aún "no disponible") | Editor |
-| Ctrl+Z / Ctrl+Y | Deshacer / Rehacer el último cambio del nivel (en un cuadro con texto sin aplicar actúan sobre el texto) | Editor |
+| Ctrl+N / Ctrl+O / Ctrl+S | Nuevo nivel / Abrir nivel / Guardar (aún "no disponible"; en el panel Grafo, Ctrl+S guarda el grafo) | Editor |
+| Ctrl+Z / Ctrl+Y | Deshacer / Rehacer el último cambio del nivel o, en el panel Grafo, del grafo (en un cuadro con texto sin aplicar actúan sobre el texto) | Editor |
 | Intro / doble clic | Ir al punto elegido: deshace o rehace de una vez hasta ahí | Editor, lista del panel Historial |
 | Alt+1 … Alt+7 | Vista en perspectiva, superior, frontal, lateral derecha, inferior, trasera o lateral izquierda (Ver > Cámara del viewport) | Editor, foco en el viewport |
 | Ctrl+Mayús+C | Siguiente modo de alto contraste del viewport: desactivado, contornos, siluetas (Ver > Modos visuales) | Editor |
@@ -300,7 +307,7 @@ lector de pantalla y limitaciones conocidas.
 |---|---|---|
 | Nuevo nivel | Ctrl+N | Crea un nivel vacío. |
 | Abrir nivel | Ctrl+O | Abre un nivel guardado. |
-| Guardar | Ctrl+S | Guarda el nivel actual. |
+| Guardar | Ctrl+S | Guarda el grafo si estás en su panel; si no, el nivel actual. |
 | Importar | Ctrl+Mayús+O | Crea assets a partir de mallas glTF y OBJ, imágenes PNG, JPG, TGA y DDS, y sonidos WAV y OGG. |
 | Reimportar | Ctrl+Mayús+U | Elige un asset y vuelve a leer su archivo de origen con las mismas opciones. |
 | Reimportar modificados | Ctrl+Mayús+J | Vuelve a importar todos los assets cuyo archivo de origen ha cambiado. |
@@ -369,6 +376,8 @@ lector de pantalla y limitaciones conocidas.
 | Content Browser: Describir el sonido | Ctrl+I | Dice la duración, los canales, la frecuencia y el pico del sonido, o qué toca el Sound Cue. |
 | Content Browser: Sound Cue nuevo | sin atajo | Crea un Sound Cue en la carpeta que se está viendo, con los sonidos elegidos dentro, y pide su nombre. Intro sobre él lo abre. |
 | Content Browser: Modificar el Sound Cue | sin atajo | Abre el árbol de piezas del Sound Cue elegido. Es lo mismo que Intro. |
+| Content Browser: Grafo nuevo | sin atajo | Empieza un grafo que se guardará en la carpeta que se está viendo. Pide la clase de actor. |
+| Content Browser: Abrir el grafo | sin atajo | Abre el grafo elegido en el panel Grafo. Es lo mismo que Intro. |
 | Content Browser: Quitar de la colección | sin atajo | Saca lo elegido de la colección que se está viendo, sin borrarlo. |
 | Content Browser: Eliminar la colección | sin atajo | Elimina la colección que se está viendo. Sus recursos siguen en su sitio. |
 | Content Browser: Buscar recursos | Ctrl+F | Lleva el foco al cuadro de búsqueda del Content Browser. |
@@ -389,12 +398,14 @@ lector de pantalla y limitaciones conocidas.
 | Content Browser | sin atajo | Muestra u oculta el panel Content Browser. |
 | Output Log | sin atajo | Muestra u oculta el panel Output Log. |
 | Historial | sin atajo | Muestra u oculta el panel Historial. |
+| Grafo | sin atajo | Muestra u oculta el panel Grafo. |
 | Ir a panel: Viewport | Ctrl+1 | Lleva el foco al panel Viewport; si estaba oculto, lo muestra. |
 | Ir a panel: World Outliner | Ctrl+2 | Lleva el foco al panel World Outliner; si estaba oculto, lo muestra. |
 | Ir a panel: Detalles | Ctrl+3 | Lleva el foco al panel Detalles; si estaba oculto, lo muestra. |
 | Ir a panel: Content Browser | Ctrl+4 | Lleva el foco al panel Content Browser; si estaba oculto, lo muestra. |
 | Ir a panel: Output Log | Ctrl+5 | Lleva el foco al panel Output Log; si estaba oculto, lo muestra. |
 | Ir a panel: Historial | Ctrl+6 | Lleva el foco al panel Historial; si estaba oculto, lo muestra. |
+| Ir a panel: Grafo | Ctrl+7 | Lleva el foco al panel Grafo; si estaba oculto, lo muestra. |
 | Ir a panel: Volver al viewport | Esc | Devuelve el foco al viewport desde cualquier panel. |
 | Mover panel activo a: Izquierda | sin atajo | Mueve el panel activo a la zona Izquierda. |
 | Mover panel activo a: Centro | sin atajo | Mueve el panel activo a la zona Centro. |
@@ -501,6 +512,49 @@ lector de pantalla y limitaciones conocidas.
 | Error anterior | Mayús+F8 | Va en el Output Log al error de compilación anterior y lo lee: archivo, línea y mensaje. |
 | Crear módulo de juego | sin atajo | Crea en la carpeta Game un proyecto de C++ para el juego, con un actor de ejemplo. |
 | Abrir en Visual Studio | sin atajo | Abre el código del juego para editarlo. |
+
+##### Grafo
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Nuevo grafo | sin atajo | Empieza un grafo vacío para la clase de actor que elijas. |
+| Guardar el grafo | sin atajo | Guarda el grafo abierto como recurso. En su panel, también con Ctrl+S. |
+| Comprobar | F7 | Comprueba que el grafo se puede ejecutar y enseña los problemas en una lista. |
+| Añadir nodo | Ctrl+E | Busca un nodo y lo añade al grafo. Desde el menú contextual, donde se ha hecho clic. |
+| Añadir un nodo para el pin | Ctrl+J | Busca solo entre los nodos que encajan con el pin elegido y lo deja conectado. Es lo mismo que soltar un cable en vacío. |
+| Conectar el pin | Ctrl+Intro | Empieza un cable desde el pin elegido. Se termina en otro pin con un clic o con Intro, y Esc lo cancela. |
+| Desconectar | Mayús+Supr | Quita el cable elegido o todos los del pin elegido. |
+| Cambiar el valor o el texto | F2 | Cambia el valor del pin elegido o el texto del comentario elegido. |
+| Eliminar | Supr | Elimina los nodos, los comentarios o el cable elegidos. |
+| Seleccionar todo | Ctrl+A | Elige todos los nodos y comentarios del grafo. |
+| Comentario | Ctrl+K | Rodea los nodos elegidos con un recuadro con texto. Al moverlo, se mueven con él. |
+| Variable nueva | Ctrl+Mayús+V | Crea una variable. Después, Añadir nodo ofrece leerla y cambiarla. |
+| Quitar una variable | sin atajo | Elige una variable del grafo y la quita. |
+| Describir lo elegido | Ctrl+I | Dice el nodo elegido con todos sus pines y conexiones o, si no hay ninguno, un resumen del grafo. |
+| Recorrer: Nodo siguiente | Flecha derecha (lo resuelve Windows) | Elige el nodo o comentario siguiente, de izquierda a derecha. |
+| Recorrer: Nodo anterior | Flecha izquierda (lo resuelve Windows) | Elige el nodo o comentario anterior. |
+| Recorrer: Siguiente sin elegirlo | Mayús+Flecha derecha (lo resuelve Windows) | Va al nodo o comentario siguiente y deja la selección como está. |
+| Recorrer: Anterior sin elegirlo | Mayús+Flecha izquierda (lo resuelve Windows) | Va al nodo o comentario anterior y deja la selección como está. |
+| Recorrer: Añadir o quitar de la selección | Ctrl+Espacio (lo resuelve Windows) | Añade a la selección el nodo o comentario actual o, si ya estaba, lo quita. Es lo mismo que Ctrl y clic. |
+| Recorrer: Pin siguiente | Flecha abajo (lo resuelve Windows) | Elige el pin siguiente del nodo: primero las entradas y luego las salidas. |
+| Recorrer: Pin anterior | Flecha arriba (lo resuelve Windows) | Elige el pin anterior del nodo. |
+| Recorrer: Actuar sobre el pin | Intro (lo resuelve Windows) | Cambia su valor o, si no tiene, empieza un cable. Con un cable a medias, lo termina en ese pin. |
+| Mover lo elegido: A la izquierda | Ctrl+Flecha izquierda | Mueve lo elegido un paso de la rejilla. |
+| Mover lo elegido: A la derecha | Ctrl+Flecha derecha | Mueve lo elegido un paso de la rejilla. |
+| Mover lo elegido: Hacia arriba | Ctrl+Flecha arriba | Mueve lo elegido un paso de la rejilla. |
+| Mover lo elegido: Hacia abajo | Ctrl+Flecha abajo | Mueve lo elegido un paso de la rejilla. |
+| Ajustar el tamaño del comentario: Ensanchar | Alt+Flecha derecha | Cambia un paso el tamaño del comentario elegido. Es lo mismo que arrastrar su esquina inferior derecha. |
+| Ajustar el tamaño del comentario: Estrechar | Alt+Flecha izquierda | Cambia un paso el tamaño del comentario elegido. Es lo mismo que arrastrar su esquina inferior derecha. |
+| Ajustar el tamaño del comentario: Alargar | Alt+Flecha abajo | Cambia un paso el tamaño del comentario elegido. Es lo mismo que arrastrar su esquina inferior derecha. |
+| Ajustar el tamaño del comentario: Acortar | Alt+Flecha arriba | Cambia un paso el tamaño del comentario elegido. Es lo mismo que arrastrar su esquina inferior derecha. |
+| Vista: Encuadrar | Ctrl+Inicio | Ajusta la vista a lo elegido o, si no hay nada elegido, a todo el grafo. |
+| Vista: Acercar | Ctrl+Más | Agranda lo que se ve en el lienzo. |
+| Vista: Alejar | Ctrl+Menos | Hace más pequeño lo que se ve, para que quepa más. |
+| Vista: Tamaño normal | Ctrl+0 | Vuelve al 100 %, con la letra al tamaño elegido en Preferencias. |
+| Vista: Desplazar a la izquierda | Ctrl+Mayús+Flecha izquierda | Desplaza la vista sin mover los nodos. |
+| Vista: Desplazar a la derecha | Ctrl+Mayús+Flecha derecha | Desplaza la vista sin mover los nodos. |
+| Vista: Desplazar hacia arriba | Ctrl+Mayús+Flecha arriba | Desplaza la vista sin mover los nodos. |
+| Vista: Desplazar hacia abajo | Ctrl+Mayús+Flecha abajo | Desplaza la vista sin mover los nodos. |
 
 ##### Herramientas
 
@@ -947,6 +1001,22 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - Una conexión rechazada explica el motivo en una frase, y los errores de compilación indican el nodo y el pin, para llevar el foco hasta allí.
 - La pausa del depurador no bloquea la ventana: el lector de pantalla seguirá respondiendo durante ella.
 
+### Etapa 11C — Grafos: lienzo
+- **Panel Grafo** (Ctrl+7, pestaña junto al Viewport): estado del grafo, botones, lienzo y, si la comprobación encuentra algo, la lista «Problemas del grafo».
+- **Solo con ratón**: ningún paso pide el teclado. Los nombres llegan propuestos, los números tienen botones de subir y bajar, los sí o no cambian con un clic y la
+  clase se elige en una lista. Arrastrar no es obligatorio para conectar: un clic en un pin engancha el cable y otro lo suelta. Los pines, los
+  títulos de los comentarios y su esquina son blancos de al menos 24 píxeles con cualquier zoom; los recuadros de valor, desde el 100 %.
+- **Solo con teclado**: cada gesto del ratón tiene su orden en el menú Grafo, en el menú contextual y en la paleta. Tab entra y sale del lienzo sin quedarse atrapado. Esc cancela
+  el cable o el arrastre; después suelta la selección y, si no queda nada que soltar, vuelve al viewport. El cursor (marco discontinuo) puede ir a algo sin
+  elegirlo, para reunir varios sueltos. Ninguna orden usa Insertar, que es la tecla de los lectores de pantalla.
+- **Lector de pantalla**: el lienzo es un contenedor UIA («grafo») y cada nodo y comentario, un hijo con nombre, tipo, posición, selección y sus pines como ayuda: tipo,
+  valor y con qué está conectado. El nodo actual tiene el foco UIA (voz y braille lo siguen, también al volver de un diálogo) y su pin actual va el primero en la ayuda.
+  Sin contenido, la descripción del lienzo dice cómo empezar. Si al editar cambia el número de problemas, el mensaje siguiente lo añade. Al recorrer pines con un cable a medias se dice antes «Encaja» o «No encaja». Si una conexión se rechaza, se dice el motivo.
+- **Nunca solo color**: cada familia de tipos tiene su forma de pin (flecha, rombo, cuadrado, círculo, barra, triángulo, hexágono, círculo con punto), rellena si está
+  conectada; los que no encajan llevan un aspa; la ejecución va en línea gruesa y los datos en fina; un problema se marca con «!»; lo elegido, con un marco grueso.
+- Colores del tema (alto contraste incluido), letra y tamaño del editor (el lienzo entero crece con ellos), foco de al menos 3 píxeles y sin animaciones.
+- Cambios sin guardar: el estado lo dice con palabras, y se pregunta antes de abrir otro grafo o cerrar el editor.
+
 ## Limitaciones conocidas
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
@@ -1048,3 +1118,10 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   se dibujan encima de todo, también los de actores tapados por otros. Las medidas de la caja no dicen cuál es el fondo, el ancho y el alto, y
   `OnStandUpBlocked` no se repite si se vuelve a intentar. Las colisiones añadidas no se recuperan al cargar el nivel desde su JSON. No se ha probado con lectores.
 - Etapa 11B: sin interfaz. Los errores de un grafo en ejecución solo van al registro y a `OnRuntimeError`, con el número del nodo y no su nombre; nadie los anuncia aún.
+- Etapa 11C: los pines no son elementos UIA propios: se leen en la ayuda del nodo o con arriba y abajo; la vista de árbol llega en la 11D. Lo que hay bajo el ratón solo
+  se escribe en la barra de estado. Con zoom por debajo del 100 % la letra es menor que la elegida (Ctrl+0 la devuelve). No se puede
+  copiar ni duplicar nodos, cambiar el nombre de una variable ni darle valor inicial. Si Windows se apaga, no se pregunta por los cambios
+  sin guardar. Varias letras de acceso del menú contextual se repiten. Los botones de subir y bajar de un vector se
+  llaman los tres igual y son bajos (unos 13 píxeles). Al 25 % de zoom, los cables de ejecución y de datos casi no se distinguen por el grosor. El marco del pin no sigue el grosor de
+  foco de Preferencias. Un lector que guarde la ayuda de un nodo no recibe aviso si cambia sin moverse el foco. Clic derecho cancela un cable sin decirlo. Con un cable a medias,
+  el atajo de una orden no disponible da un motivo genérico. Supr en la lista de problemas elimina el nodo elegido (se puede deshacer). No se ha probado con lectores.

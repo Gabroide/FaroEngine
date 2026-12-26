@@ -183,6 +183,7 @@ namespace Faro::Editor
         Context.Preferences = &Preferences;
         Context.SavePreferences = [this] { SavePreferences(); };
         Context.SetStatus = [this](const FString& Text, bool bAnnounce) { SetStatus(Text, bAnnounce); };
+        Context.ShowPanel = [this](EEditorPanelId Panel) { GoToPanel(Panel); };
         Context.GetPanelFocus = [this]() -> HWND
         {
             HWND Focus = GetFocus();
@@ -1436,6 +1437,7 @@ namespace Faro::Editor
                    : Owner->GetId() == EEditorPanelId::History ? "History"
                    : Owner->GetId() == EEditorPanelId::Outliner ? "Outliner"
                    : Owner->GetId() == EEditorPanelId::ContentBrowser ? "ContentBrowser"
+                   : Owner->GetId() == EEditorPanelId::Graph ? "Graph"
                                                                : "Panel";
             if (bKeyboard)
             {
@@ -1444,7 +1446,7 @@ namespace Faro::Editor
                 Screen = {Rect.left + Context.Px(8.0f), Rect.top + Context.Px(8.0f)};
             }
         }
-        // Viewport, Detalles, Historial, World Outliner y Content Browser tienen su propio menú (sus órdenes y, al final, las del panel).
+        // Viewport, Detalles, Historial, World Outliner, Content Browser y Grafo tienen su propio menú (sus órdenes y, al final, las del panel).
         ShowPopupMenu(Menu, Screen);
     }
 
@@ -1545,6 +1547,10 @@ namespace Faro::Editor
             }
             return 0;
         case WM_CLOSE:
+            if (Context.ConfirmCloseGraph && !Context.ConfirmCloseGraph())
+            {
+                return 0; // se ha elegido seguir editando
+            }
             SaveLayout();
             if (PendingPreferencesSaveAt > 0.0)
             {

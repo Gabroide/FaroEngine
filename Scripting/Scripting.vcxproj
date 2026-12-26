@@ -55,6 +55,7 @@
     <ClInclude Include="Public\Graph\GraphVM.h" />
     <ClInclude Include="Public\Graph\GraphDebugger.h" />
     <ClInclude Include="Public\Graph\GraphClass.h" />
+    <ClInclude Include="Public\Graph\GraphAsset.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\ScriptingModule.cpp" />
@@ -68,6 +69,7 @@
     <ClCompile Include="Private\Graph\GraphVM.cpp" />
     <ClCompile Include="Private\Graph\GraphDebugger.cpp" />
     <ClCompile Include="Private\Graph\GraphClass.cpp" />
+    <ClCompile Include="Private\Graph\GraphAsset.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.vcxproj">

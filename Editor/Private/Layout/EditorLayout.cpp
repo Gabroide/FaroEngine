@@ -19,6 +19,7 @@ namespace Faro::Editor
             EDockZone::Bottom,      // ContentBrowser
             EDockZone::BottomRight, // OutputLog
             EDockZone::Left,        // History: pestaña junto al Outliner
+            EDockZone::Center,      // Graph: pestaña junto al Viewport
         };
 
         float ClampSize(float Value)
@@ -49,8 +50,8 @@ namespace Faro::Editor
             Placement.Panel = static_cast<EEditorPanelId>(Index);
             Placement.Zone = DefaultZones[Index];
             Placement.bVisible = true;
-            // Una pestaña activa por zona: el Historial empieza detrás del Outliner.
-            Placement.bSelected = Placement.Panel != EEditorPanelId::History;
+            // Una pestaña activa por zona: el Historial empieza detrás del Outliner, y el Grafo detrás del viewport.
+            Placement.bSelected = Placement.Panel != EEditorPanelId::History && Placement.Panel != EEditorPanelId::Graph;
             Layout.Panels.push_back(Placement);
         }
         return Layout;
@@ -495,6 +496,7 @@ namespace Faro::Editor
         case EEditorPanelId::ContentBrowser: return FARO_TEXT("Editor", "PanelContentBrowser", "Content Browser");
         case EEditorPanelId::OutputLog: return FARO_TEXT("Editor", "PanelOutputLog", "Output Log");
         case EEditorPanelId::History: return FARO_TEXT("Editor", "PanelHistory", "Historial");
+        case EEditorPanelId::Graph: return FARO_TEXT("Editor", "PanelGraph", "Grafo");
         }
         return FText::AsCultureInvariant("?");
     }

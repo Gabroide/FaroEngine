@@ -292,6 +292,16 @@ namespace Faro::Editor
             }
             return Image;
         }
+        case EAssetType::Graph:
+        {
+            // Dos nodos unidos por un cable.
+            const int32 Unit = std::max(1, Size / 16);
+            Frame(Image, Unit, Unit * 2, Unit * 7, Unit * 7, Unit, Fore);
+            Frame(Image, Unit * 9, Unit * 9, Unit * 15, Unit * 14, Unit, Fore);
+            Fill(Image, Unit * 7, Unit * 4, Unit * 12, Unit * 5, Fore);
+            Fill(Image, Unit * 11, Unit * 4, Unit * 12, Unit * 9, Fore);
+            return Image;
+        }
         case EAssetType::Unknown: break;
         }
         Frame(Image, 0, 0, Size, Size, 2, Fore);

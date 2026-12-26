@@ -85,6 +85,13 @@ namespace Faro::AccessibilityKit
             return Items->FindSceneItemIndex(Id);
         }
 
+        // El objeto que tiene el foco de verdad, o 0.
+        [[nodiscard]] uint64 GetFocusedItem() const
+        {
+            ISceneItemSource* Items = GetSource();
+            return Items != nullptr && Items->CanSceneItemsHaveFocus() && ::GetFocus() == Hwnd ? Items->GetFocusedSceneItem() : 0;
+        }
+
         // Hijo en Index como proveedor (con una referencia para quien lo recibe), o nulo.
         IRawElementProviderFragment* MakeItem(int32 Index);
 
@@ -288,8 +295,8 @@ namespace Faro::AccessibilityKit
             {
                 return E_INVALIDARG;
             }
-            // El foco del teclado es siempre la ventana (los actores no lo reciben): nulo = la raíz.
-            *Result = nullptr;
+            // Nulo = la raíz: no hay objeto actual o esta escena no les da el foco.
+            *Result = MakeItem(IndexOf(GetFocusedItem()));
             return S_OK;
         }
 
@@ -440,9 +447,12 @@ namespace Faro::AccessibilityKit
             case UIA_IsOffscreenPropertyId:
                 SetBool(Value, !Info.bOnScreen);
                 break;
+            // Si la escena no les da el foco, se queda en la vista; la selección dice cuál se edita.
             case UIA_IsKeyboardFocusablePropertyId:
+                SetBool(Value, Root->GetSource()->CanSceneItemsHaveFocus());
+                break;
             case UIA_HasKeyboardFocusPropertyId:
-                SetBool(Value, false); // el foco se queda en la vista; la selección dice cuál se edita
+                SetBool(Value, Root->GetFocusedItem() == Id);
                 break;
             case UIA_IsEnabledPropertyId:
             case UIA_IsContentElementPropertyId:
@@ -820,6 +830,28 @@ namespace Faro::AccessibilityKit
             VariantClear(&NewValue);
         }
         Item->Release();
+    }
+
+    bool FAccessibleScene::NotifyFocusChanged()
+    {
+        if (Hwnd == nullptr || !UiaClientsAreListening())
+        {
+            return false;
+        }
+        const uint64 Focused = Provider->GetFocusedItem();
+        if (Focused == 0 || Provider->IndexOf(Focused) < 0)
+        {
+            // Se ha borrado el objeto que lo tenía: el lector vuelve a la ventana, no a algo que ya no existe.
+            if (Provider->GetSource()->CanSceneItemsHaveFocus() && ::GetFocus() == Hwnd)
+            {
+                UiaRaiseAutomationEvent(static_cast<IRawElementProviderSimple*>(Provider), UIA_AutomationFocusChangedEventId);
+            }
+            return false;
+        }
+        auto* Item = new FItemProvider(Provider, Focused);
+        UiaRaiseAutomationEvent(static_cast<IRawElementProviderSimple*>(Item), UIA_AutomationFocusChangedEventId);
+        Item->Release();
+        return true;
     }
 
     bool FAccessibleScene::HandleMessage(uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult)

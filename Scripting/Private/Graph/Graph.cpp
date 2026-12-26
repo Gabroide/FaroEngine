@@ -46,6 +46,11 @@ namespace Faro::Scripting
         FGraphPin ExecInput() { return MakePin("Exec", EGraphType::Exec, "Ejecutar"); }
         FGraphPin ExecOutput() { return MakePin("Then", EGraphType::Exec, "Después"); }
 
+        FText SequenceStepText(int32 Index)
+        {
+            return FText::AsCultureInvariant(FormatText(FARO_TEXT("Grafo", "Pin.Paso", "Paso {}"), Index + 1));
+        }
+
         // Un parámetro llamado "Target" o "Exec" chocaría con los pines del propio nodo.
         FName MakeUniquePinName(const TArray<FGraphPin>& Pins, FName Wanted)
         {
@@ -387,8 +392,7 @@ namespace Faro::Scripting
         Node.Inputs.push_back(ExecInput());
         for (int32 Index = 0; Index < std::clamp(NumOutputs, 2, MaxSequenceOutputs); ++Index)
         {
-            const FString Label = FormatText(FARO_TEXT("Grafo", "Pin.Paso", "Paso {}"), Index + 1);
-            Node.Outputs.push_back({FName(FString::Printf("Then{}", Index)), EGraphType::Exec, FText::AsCultureInvariant(Label), {}});
+            Node.Outputs.push_back({FName(FString::Printf("Then{}", Index)), EGraphType::Exec, SequenceStepText(Index), {}});
         }
         return AddNode(std::move(Node), nullptr);
     }
@@ -445,6 +449,71 @@ namespace Faro::Scripting
             }
         }
         return Fail(OutError, FARO_TEXT("Grafo", "SinPin", "Ese pin no existe.").ToString());
+    }
+
+    bool FGraph::IsWellFormed(const FGraphNode& Node)
+    {
+        switch (Node.Kind)
+        {
+        case EGraphNodeKind::Event: return FindEventInfo(Node.Member) != nullptr;
+        case EGraphNodeKind::GetVariable: return Node.Outputs.size() == 1;
+        case EGraphNodeKind::SetVariable: return Node.Inputs.size() == 2 && Node.Outputs.size() == 1;
+        case EGraphNodeKind::CustomEvent: return Node.Inputs.empty() && !Node.Outputs.empty() && Node.Outputs.front().Type.IsExec();
+        case EGraphNodeKind::Sequence:
+        {
+            const auto IsExec = [](const FGraphPin& Pin) { return Pin.Type.IsExec(); };
+            return Node.Inputs.size() == 1 && Node.Outputs.size() <= static_cast<size_t>(MaxSequenceOutputs) &&
+                   std::ranges::all_of(Node.Inputs, IsExec) && std::ranges::all_of(Node.Outputs, IsExec);
+        }
+        case EGraphNodeKind::CallFunction:
+        case EGraphNodeKind::CallEvent: return true; // Pueden cambiar: los comprueba IsNodeUpToDate.
+        case EGraphNodeKind::Branch:
+        case EGraphNodeKind::ForLoop:
+        case EGraphNodeKind::Delay: break;
+        }
+        // Pines fijos: tienen que ser exactamente los suyos.
+        FGraph Empty;
+        return Empty.IsNodeUpToDate(Node);
+    }
+
+    void FGraph::RefreshPinNames()
+    {
+        for (FGraphNode& Node : Nodes)
+        {
+            if (Node.Kind == EGraphNodeKind::Sequence)
+            {
+                Node.Inputs.front().DisplayName = ExecInput().DisplayName;
+                for (size_t Index = 0; Index < Node.Outputs.size(); ++Index)
+                {
+                    Node.Outputs[Index].DisplayName = SequenceStepText(static_cast<int32>(Index));
+                }
+                continue;
+            }
+            if (Node.Kind == EGraphNodeKind::CustomEvent)
+            {
+                Node.Outputs.front().DisplayName = ExecOutput().DisplayName;
+                continue;
+            }
+            FGraphNode Fresh;
+            Fresh.Kind = Node.Kind;
+            Fresh.Member = Node.Member;
+            Fresh.ClassName = Node.ClassName;
+            FString Ignored;
+            if (!BuildPins(Fresh, Ignored))
+            {
+                continue; // Lo que usa ya no existe: se queda con los que tenía.
+            }
+            for (auto [Pins, Source] : {std::pair{&Node.Inputs, &Fresh.Inputs}, std::pair{&Node.Outputs, &Fresh.Outputs}})
+            {
+                for (FGraphPin& Pin : *Pins)
+                {
+                    if (const FGraphPin* const Found = FindPin(*Source, Pin.Name))
+                    {
+                        Pin.DisplayName = Found->DisplayName;
+                    }
+                }
+            }
+        }
     }
 
     // --- Conexiones -------------------------------------------------------------------------------

@@ -80,6 +80,7 @@ FARO_TEST(EditorLayout, CenterEmptyGivesSpaceToRight)
 {
     FEditorLayout Layout = FEditorLayout::MakeDefault();
     Layout.SetPanelVisible(EEditorPanelId::Viewport, false);
+    Layout.SetPanelVisible(EEditorPanelId::Graph, false); // comparte zona con el viewport (11C)
     const FLayoutGeometry G = Layout.ComputeGeometry(Client, 1.0f);
     const FLayoutRect& R = G.Zones[Zone(EDockZone::Right)];
     FARO_EXPECT(R.X + R.Width == Client.Width && R.Width > 340);

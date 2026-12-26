@@ -37,7 +37,10 @@ namespace Faro
         Texture,
         Sound,
         SoundCue,
+        Graph,
     };
+    // El último: al añadir un tipo hay que ponerlo aquí.
+    inline constexpr EAssetType LastAssetType = EAssetType::Graph;
 
     // Nombre estable que se escribe en el JSON ("StaticMesh"). El nombre visible lo traduce el editor.
     [[nodiscard]] const char* GetAssetTypeName(EAssetType Type) noexcept;

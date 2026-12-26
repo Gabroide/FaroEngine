@@ -20,11 +20,11 @@
 namespace Faro::Editor
 {
     FARO_ENUM(EDockZone, uint8, Left, Center, Right, Bottom, BottomRight);
-    FARO_ENUM(EEditorPanelId, uint8, Viewport, Outliner, Details, ContentBrowser, OutputLog, History);
+    FARO_ENUM(EEditorPanelId, uint8, Viewport, Outliner, Details, ContentBrowser, OutputLog, History, Graph);
     FARO_ENUM(ESplitterId, uint8, LeftCenter, CenterRight, TopBottom, BottomSplit);
 
     inline constexpr int32 DockZoneCount = 5;
-    inline constexpr int32 EditorPanelCount = 6;
+    inline constexpr int32 EditorPanelCount = 7;
     inline constexpr int32 SplitterCount = 4;
 
     // Medidas en DIP (1 DIP = 1 píxel a 96 PPP).

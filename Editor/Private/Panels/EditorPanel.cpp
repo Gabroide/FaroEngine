@@ -54,6 +54,7 @@ namespace Faro::Editor
     std::unique_ptr<FEditorPanel> CreateContentBrowserPanel(FEditorContext& Context);
     std::unique_ptr<FEditorPanel> CreateOutputLogPanel(FEditorContext& Context);
     std::unique_ptr<FEditorPanel> CreateHistoryPanel(FEditorContext& Context);
+    std::unique_ptr<FEditorPanel> CreateGraphPanel(FEditorContext& Context);
 
     std::unique_ptr<FEditorPanel> CreateEditorPanel(EEditorPanelId Id, FEditorContext& Context)
     {
@@ -65,6 +66,7 @@ namespace Faro::Editor
         case EEditorPanelId::ContentBrowser: return CreateContentBrowserPanel(Context);
         case EEditorPanelId::OutputLog: return CreateOutputLogPanel(Context);
         case EEditorPanelId::History: return CreateHistoryPanel(Context);
+        case EEditorPanelId::Graph: return CreateGraphPanel(Context);
         }
         return nullptr;
     }

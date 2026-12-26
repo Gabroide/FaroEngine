@@ -626,3 +626,16 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Delegados dinámicos**: si la clase no tiene la función, preguntan a `UObject::MatchDynamicEvent`; `AActor` lo reenvía a sus componentes.
 - **Depurador**: se detiene en cada nodo de ejecución con las entradas ya calculadas. Guarda la ejecución y devuelve el control; los demás eventos esperan en cola, también
   el grafo cuya llamada a C++ provocó la pausa.
+
+### Etapa 11C — Grafos: lienzo
+- **Modelo puro y panel**: `FGraphCanvas` (`Editor/Private/Graph`, también en Tests) contiene el documento, la selección, la vista, el tamaño de cada nodo y qué hace cada gesto; no
+  conoce Win32. `GraphPanel.cpp` lo dibuja, abre los diálogos y anuncia. Cada gesto devuelve un `FGraphGestureResult` («conectado», «abre el
+  buscador»…). La prueba de la puerta usa el mismo modelo, con coordenadas de ratón.
+- **Acciones**: `EGraphAction` + `Context.GraphAction/CanGraphAction`. Actúan sobre la selección del modelo, no sobre el lienzo, para que la vista de árbol (11D) las comparta.
+- **Buscador**: `MakeGraphCatalog` prueba cada nodo posible en una copia del grafo y se queda con los que se conectan de verdad: las reglas están solo en `FGraph`.
+- **Cursor y selección**: `GetCursor()` es donde está el teclado y puede no estar elegido. `ISceneItemSource::{CanSceneItemsHaveFocus,GetFocusedSceneItem}` lo convierten en el foco
+  UIA; el viewport no lo usa. Si ese foco ya hace hablar al lector, el panel no repite el nombre con un anuncio.
+- **Deshacer propio**: instantáneas del documento (100 pasos), aparte del historial del nivel. Con el panel Grafo activo, Ctrl+Z y Ctrl+S son del grafo.
+- **Escala**: el lienzo mide en unidades con letra de 12; texto, DPI y zoom son un solo factor. Direct2D dibuja a 96 PPP, una unidad por píxel.
+- **Asset** (`EAssetType::Graph`, `Scripting/Graph/GraphAsset`): grafo, posiciones y comentarios. Los nodos se guardan con sus pines: si falta una función de C++, el nodo sigue
+  ahí y Comprobar lo señala. Los datos dañados se rechazan enteros.

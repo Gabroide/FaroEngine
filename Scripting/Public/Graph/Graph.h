@@ -28,6 +28,12 @@
 #include "Containers/Array.h"
 #include "Graph/GraphTypes.h"
 
+namespace Faro
+{
+    class FMemoryReader;
+    class FMemoryWriter;
+}
+
 namespace Faro::Scripting
 {
     enum class EGraphNodeKind : uint8
@@ -172,10 +178,19 @@ namespace Faro::Scripting
 
         static constexpr int32 MaxSequenceOutputs = 16;
 
+        // --- Disco (GraphAsset.h) -----------------------------------------------------------------
+        void Write(FMemoryWriter& Writer) const;
+        // Sobre un grafo recién creado. Si devuelve falso (datos dañados), hay que descartarlo.
+        bool Read(FMemoryReader& Reader);
+
     private:
         // Rellena los pines a partir de Kind, Member y ClassName.
         bool BuildPins(FGraphNode& Node, FString& OutError) const;
         int32 AddNode(FGraphNode Node, FString* OutError);
+        // ¿Tiene los pines y nombres que el resto del código da por hechos? Para lo leído del disco.
+        [[nodiscard]] static bool IsWellFormed(const FGraphNode& Node);
+        // Los nombres legibles se guardan en el idioma de quien guardó: se vuelven a pedir.
+        void RefreshPinNames();
         // ¿Depende el valor del nodo puro Node, directa o indirectamente, de Dependency?
         [[nodiscard]] bool DependsOn(int32 Node, int32 Dependency) const;
 

@@ -184,7 +184,7 @@ namespace Faro
                 OutError = FARO_TEXT("Assets", "AssetSinId", "el asset no tiene un identificador válido.").ToString();
                 return false;
             }
-            if (Header.Type == EAssetType::Unknown || Header.Type > EAssetType::SoundCue)
+            if (Header.Type == EAssetType::Unknown || Header.Type > LastAssetType)
             {
                 OutError = FARO_TEXT("Assets", "AssetTipoDesconocido", "el tipo de asset es desconocido.").ToString();
                 return false;
@@ -390,6 +390,7 @@ namespace Faro
         case EAssetType::Texture: return "Texture";
         case EAssetType::Sound: return "Sound";
         case EAssetType::SoundCue: return "SoundCue";
+        case EAssetType::Graph: return "Graph";
         case EAssetType::Unknown: break;
         }
         return "Unknown";
@@ -398,7 +399,7 @@ namespace Faro
     EAssetType ParseAssetType(std::string_view Name) noexcept
     {
         for (const EAssetType Type : {EAssetType::StaticMesh, EAssetType::Material, EAssetType::Texture, EAssetType::Sound,
-                                      EAssetType::SoundCue})
+                                      EAssetType::SoundCue, EAssetType::Graph})
         {
             if (Name == GetAssetTypeName(Type))
             {
