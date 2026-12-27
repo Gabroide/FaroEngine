@@ -11,6 +11,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/World.h"
 #include "PhysicsWorld.h"
+#include "UI/Subtitles.h"
 
 namespace Faro
 {
@@ -80,7 +81,25 @@ namespace Faro
         bEngineLoops = bLoop && !Playback.bIsCue;
         Params.bLoop = bEngineLoops;
         Handle = Engine.Play(std::move(Playback.Segments), Params);
+        SendSubtitle(); // también si no hay salida de sonido: entonces es cuando más falta hace
         return Handle.IsValid();
+    }
+
+    void UAudioComponent::SendSubtitle() const
+    {
+        const UWorld* const World = GetWorld();
+        // Al escucharlo en el editor no hay jugador, y lo que está fuera de alcance no se oye.
+        if (SubtitleText.IsEmpty() || World == nullptr || !World->HasBegunPlay() ||
+            (bSpatial && DistanceToListener(*this) > InnerRadius + FalloffDistance))
+        {
+            return;
+        }
+        ShowSubtitle({.Speaker = SubtitleSpeaker.ToString(),
+                      .Text = SubtitleText.ToString(),
+                      .Location = bSpatial ? std::optional<FVector3>(GetComponentLocation()) : std::nullopt,
+                      .Duration = GetSubtitleDuration(),
+                      .bSound = bSubtitleIsSound,
+                      .Key = FName(GetPathName())});
     }
 
     bool UAudioComponent::Play()

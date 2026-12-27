@@ -15,6 +15,9 @@ namespace Faro
     public:
         // Fondo liso con borde, para que el texto se lea sobre la escena 3D.
         FARO_PROPERTY("Aspecto", bool, bDrawBackground) = false;
+        // Color del fondo en vez del que da el tema. Con el alto contraste de Windows no se usa.
+        FARO_PROPERTY("Aspecto", bool, bCustomBackground) = false;
+        FARO_PROPERTY("Aspecto", FLinearColor, BackgroundColor){0.007f, 0.009f, 0.014f, 1.0f};
         // Aire entre el borde del panel y sus hijos, en unidades.
         FARO_PROPERTY("Aspecto", float, ContentPadding, .Min(0)) = 0.0f;
 

@@ -58,6 +58,9 @@ namespace Faro
         FARO_PROPERTY("Aspecto", float, TextSize, .Min(0)) = 0.0f; // unidades; 0 = el del tema
         FARO_PROPERTY("Aspecto", bool, bBold) = false;
         FARO_PROPERTY("Aspecto", Renderer::EUITextAlign, Align) = Renderer::EUITextAlign::Left;
+        // Color de la letra en vez del que da el tema. Con el alto contraste de Windows no se usa.
+        FARO_PROPERTY("Aspecto", bool, bCustomColor) = false;
+        FARO_PROPERTY("Aspecto", FLinearColor, Color) = FLinearColor::White;
 
         [[nodiscard]] EWidgetRole GetRole() const override { return EWidgetRole::Text; }
         [[nodiscard]] FString GetAccessibleName() const override;

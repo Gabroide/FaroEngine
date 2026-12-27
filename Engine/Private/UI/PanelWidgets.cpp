@@ -155,7 +155,8 @@ namespace Faro
         {
             const FWidgetContext& Context = Out.Context;
             const float Radius = Context.Px(Context.Theme.CornerRadius);
-            Out.List.FillRect(GetGeometry(), Context.Theme.Panel, Radius);
+            const bool bCustom = bCustomBackground && !Context.Theme.bHighContrast;
+            Out.List.FillRect(GetGeometry(), bCustom ? BackgroundColor.ToFColor() : Context.Theme.Panel, Radius);
             Out.List.StrokeRect(GetGeometry(), Context.Theme.Border, Context.Px(2.0f), Radius);
         }
     }

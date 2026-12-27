@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "Accessibility/GameAnnouncer.h"
+#include "UI/Subtitles.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/Level.h"
 #include "GameFramework/World.h"
@@ -449,6 +450,11 @@ namespace Faro
     void AActor::AnnounceToPlayer(const FString& Message, bool bInterrupt)
     {
         Faro::AnnounceToPlayer(Message, {.bInterrupt = bInterrupt});
+    }
+
+    void AActor::ShowSubtitle(const FString& Speaker, const FString& Text, bool bSound)
+    {
+        Faro::ShowSubtitle({.Speaker = Speaker, .Text = Text, .Location = GetActorLocation(), .bSound = bSound});
     }
 
     bool AActor::Destroy()

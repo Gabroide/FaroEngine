@@ -5,6 +5,7 @@
 #include <format>
 
 #include "Accessibility/GameAnnouncer.h"
+#include "UI/Subtitles.h"
 #include "Assets/SoundLibrary.h"
 #include "Components/AudioComponent.h"
 #include "Components/CameraComponent.h"
@@ -158,6 +159,8 @@ namespace Faro
             Sound->SetRelativeLocation(FVector3(0.0f, 0.0f, BeaconHalfHeight));
             Sound->BeaconName = SoundName;
             Sound->ToneFrequency = ToneFrequency;
+            Sound->SubtitleSpeaker = FText::AsCultureInvariant(Label);
+            Sound->SubtitleText = FARO_TEXT("GameDemo", "SubtituloBaliza", "pitido");
             Sound->Interval = 3.0f; // son cuatro: más seguido, se taparían entre sí
             World.FinishSpawning(Beacon);
             return Beacon;
@@ -410,7 +413,7 @@ namespace Faro
             return;
         }
         // Se lee cada fotograma: el usuario puede cambiar la preferencia del sistema en vivo.
-        USpringArmComponent::SetReduceMotion(FSystemSettings::Get().ShouldReduceMotion());
+        USpringArmComponent::SetReduceMotion(Accessibility.ShouldReduceCameraMotion(FSystemSettings::Get().ShouldReduceMotion()));
         if (APlayerController* Player = GetPlayer())
         {
             Player->SetInputEnabled(!bPaused && !Input->IsCapturing());
@@ -419,9 +422,50 @@ namespace Faro
         {
             return;
         }
-        World->Tick(static_cast<float>(DeltaSeconds));
+        // GameTime sigue en tiempo real: espacia avisos hablados, y la voz no va más despacio.
+        const float WorldDelta = static_cast<float>(DeltaSeconds) * Accessibility.GameSpeed;
+        ApplyAimAssist(WorldDelta);
+        World->Tick(WorldDelta);
         GameTime += DeltaSeconds;
         CheckBeaconProximity();
+    }
+
+    // Este nivel no tiene enemigos: los objetivos son las balizas. Solo actúa al avanzar sin girar: quien gira está
+    // eligiendo a dónde mirar, y quien está quieto puede estar mirando otra cosa.
+    void FGameDemo::ApplyAimAssist(float DeltaSeconds)
+    {
+        APlayerController* const Player = GetPlayer();
+        const ACharacter* const Character = GetCharacter();
+        const auto IsActive = [this](FName Name)
+        {
+            const FInputAction* const Action = Input->GetMapper().FindAction(Name);
+            return Action != nullptr && Action->IsActive();
+        };
+        if (Accessibility.AimAssist <= 0.0f || Player == nullptr || Character == nullptr || !Player->IsInputEnabled() || !IsActive("Mover") ||
+            IsActive("Girar") || (Player->bMouseLookEnabled && IsActive("Mirar")))
+        {
+            return;
+        }
+        const FVector3 Location = Character->GetActorLocation();
+        const float Yaw = Player->GetControlRotation().Yaw;
+        float Turn = 0.0f;
+        float Nearest = 0.0f;
+        for (const FBeacon& Beacon : Beacons)
+        {
+            const FVector3 Offset = Beacon.Location - Location;
+            const float Distance = std::sqrt(Offset.X * Offset.X + Offset.Y * Offset.Y);
+            const float Target = FMath::RadiansToDegrees(std::atan2(Offset.Y, Offset.X));
+            // Ya junto a ella no se tira: la dirección cambiaría de golpe a cada paso.
+            if (Distance > LeaveBeaconRadius && FMath::Abs(FMath::UnwindDegrees(Target - Yaw)) <= AimAssistCone && (Nearest == 0.0f || Distance < Nearest))
+            {
+                Nearest = Distance;
+                Turn = ComputeAimAssist(Yaw, Target, Accessibility.AimAssist, DeltaSeconds);
+            }
+        }
+        if (Turn != 0.0f)
+        {
+            Player->AddYawInput(Turn);
+        }
     }
 
     void FGameDemo::CheckBeaconProximity()
@@ -458,8 +502,9 @@ namespace Faro
                 if (bLast)
                 {
                     // Como lo haría un juego: sin saber si lo leerá un lector o el narrador. Espera su turno.
-                    AnnounceToPlayer(FARO_TEXT("GameDemo", "TodasLasBalizas", "Has visitado todas las balizas.").ToString(),
-                                     {.Importance = EGameAnnounceImportance::Essential});
+                    const FString Text = FARO_TEXT("GameDemo", "TodasLasBalizas", "Has visitado todas las balizas.").ToString();
+                    AnnounceToPlayer(Text, {.Importance = EGameAnnounceImportance::Essential});
+                    ShowSubtitle({.Speaker = FARO_TEXT("GameDemo", "SubtituloNarrador", "Narrador").ToString(), .Text = Text});
                 }
                 OnStatusChanged.Broadcast();
                 return;

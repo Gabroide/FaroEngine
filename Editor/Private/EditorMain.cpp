@@ -14,6 +14,9 @@
 //
 // Faro-Editor.exe --cocinar <carpeta> tampoco: prepara los assets para el Runtime y termina con código
 // 0 si todo fue bien. El resultado se escribe en la salida estándar, si la hay, para usarlo en scripts.
+//
+// Faro-Editor.exe --validar <informe.md> escribe el informe de accesibilidad del proyecto y termina con código 0 si no
+// hay errores (los avisos no cuentan): así, un script puede negarse a publicar un juego con botones sin nombre.
 #include <windows.h>
 
 #include <commctrl.h>
@@ -23,6 +26,7 @@
 #include <fstream>
 
 #include "AccessibleControls.h"
+#include "Accessibility/ProjectValidator.h"
 #include "Assets/AssetCooker.h"
 #include "EditorContext.h"
 #include "EditorMainWindow.h"
@@ -98,6 +102,28 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
         const FString Text = FString::Printf("{}\r\n", FString::Join(Messages, "\r\n"));
         DWORD Written = 0;
         WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), Text.View().data(), static_cast<DWORD>(Text.View().size()), &Written, nullptr);
+        LocalFree(Args);
+        FLog::RemoveSink(LogSink);
+        if (SUCCEEDED(ComResult))
+        {
+            CoUninitialize();
+        }
+        return ExitCode;
+    }
+    if (Args != nullptr && ArgCount >= 3 && lstrcmpiW(Args[1], L"--validar") == 0)
+    {
+        FAssetRegistry Registry(FileSystem);
+        std::vector<FString> Messages = Registry.Scan(); // un archivo que no se lee tampoco se ha comprobado
+        const FValidationReport Report = ValidateProject(Registry, GetInputConfigFile());
+        const FString Text = Report.ToText();
+        std::ofstream Out(std::filesystem::path(Args[2]), std::ios::binary);
+        Out.write(Text.View().data(), static_cast<std::streamsize>(Text.View().size()));
+        Out.close();
+        ExitCode = Out.good() && Report.GetErrorCount() == 0 && Messages.empty() ? 0 : 1;
+        Messages.push_back(Report.Summarize());
+        const FString Console = FString::Printf("{}\r\n", FString::Join(Messages, "\r\n"));
+        DWORD Written = 0;
+        WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), Console.View().data(), static_cast<DWORD>(Console.View().size()), &Written, nullptr);
         LocalFree(Args);
         FLog::RemoveSink(LogSink);
         if (SUCCEEDED(ComResult))

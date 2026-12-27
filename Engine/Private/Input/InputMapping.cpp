@@ -140,6 +140,8 @@ namespace Faro
         return nullptr;
     }
 
+    const FInputMappingContext* FInputMapper::FindContext(FName Name) const { return const_cast<FInputMapper*>(this)->FindContext(Name); }
+
     // ---------------------------------------------------------------- FInputMapper: evaluación
 
     void FInputMapper::Update(const FInputState& State, double Now)

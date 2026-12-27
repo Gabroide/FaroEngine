@@ -43,6 +43,7 @@ namespace Faro
     FWidgetTheme FWidgetTheme::MakeHighContrast(FColor Window, FColor WindowText, FColor Highlight, FColor HighlightText, FColor GrayText)
     {
         FWidgetTheme Theme;
+        Theme.bHighContrast = true;
         Theme.Panel = Window;
         Theme.Fill = Window;
         Theme.FillHovered = Window;

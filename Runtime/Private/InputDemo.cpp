@@ -15,111 +15,8 @@ namespace Faro
     {
         constexpr std::string_view SettingsPath = "/Saved/Config/Input.json";
 
-        FInputModifiers Modifiers(float DeadZone = 0.0f, bool bInvert = false, bool bToYAxis = false, float Scale = 1.0f)
-        {
-            FInputModifiers Result;
-            Result.DeadZone = DeadZone;
-            Result.bInvert = bInvert;
-            Result.bToYAxis = bToYAxis;
-            Result.Scale = Scale;
-            return Result;
-        }
-
-        // Zona muerta de las palancas por defecto: el jugador podrá cambiarla con la UI de 12D.
-        constexpr float StickDeadZone = 0.25f;
-        // Tiempo máximo esperando la tecla nueva del remapeo.
-        constexpr double CaptureTimeout = 10.0;
         // Intervalo mínimo entre actualizaciones del título por cambio de acción activa.
         constexpr double ActiveBroadcastInterval = 0.25;
-    }
-
-    FInputDemo::FInputDemo()
-    {
-        FInputAction& Move = Mapper.AddAction("Mover", "Mover", EInputValueType::Axis2D);
-        FInputAction& Look = Mapper.AddAction("Mirar", "Mirar", EInputValueType::Axis2D);
-        Mapper.AddAction("Girar", "Girar la cámara", EInputValueType::Axis2D);
-        Mapper.AddAction("CentrarCamara", "Centrar la cámara", EInputValueType::Digital);
-        Mapper.AddAction("Saltar", "Saltar", EInputValueType::Digital);
-        Mapper.AddAction("Disparar", "Disparar", EInputValueType::Digital);
-        Mapper.AddAction("Agacharse", "Agacharse", EInputValueType::Digital).bAllowToggle = true;
-        Mapper.AddAction("Interactuar", "Interactuar", EInputValueType::Digital);
-        Mapper.AddAction("Inspeccionar", "Inspeccionar", EInputValueType::Digital);
-        Mapper.AddAction("RemapearSalto", "Remapear salto", EInputValueType::Digital);
-        Mapper.AddAction("AlternarConmutar", "Alternar mantener o conmutar", EInputValueType::Digital);
-        Mapper.AddAction("RestablecerAsignaciones", "Restablecer asignaciones", EInputValueType::Digital);
-        Mapper.AddAction("AbrirMenu", "Abrir el menú", EInputValueType::Digital);
-        Mapper.AddAction("LeerEstado", "Leer estado", EInputValueType::Digital);
-        Mapper.AddAction("CallarNarrador", "Callar al narrador", EInputValueType::Digital);
-        Mapper.AddAction("Sonar", "Sonar", EInputValueType::Digital);
-        static_cast<void>(Move);
-        static_cast<void>(Look);
-
-        // Mover: W/S van al eje Y; S y A invierten.
-        GameContext.Map("Mover", EKeys::Letter('W'), Modifiers(0.0f, false, true));
-        GameContext.Map("Mover", EKeys::Letter('S'), Modifiers(0.0f, true, true));
-        GameContext.Map("Mover", EKeys::Letter('A'), Modifiers(0.0f, true));
-        GameContext.Map("Mover", EKeys::Letter('D'));
-        GameContext.Map("Mover", EKeys::GamepadLeftX, Modifiers(StickDeadZone));
-        GameContext.Map("Mover", EKeys::GamepadLeftY, Modifiers(StickDeadZone, false, true));
-        // Solo ratón (05C): mantener el botón izquierdo avanza hacia donde mira la cámara, y el
-        // ratón gira la cámara. Con el derecho (Saltar) y el central (Agacharse) se juega entero.
-        GameContext.Map("Mover", EKeys::MouseLeft, Modifiers(0.0f, false, true));
-
-        // Mirar: el ratón da píxeles (Y positiva hacia abajo, por eso se invierte). Es un
-        // desplazamiento por fotograma; la palanca y las flechas van en "Girar" (una velocidad).
-        GameContext.Map("Mirar", EKeys::MouseX, Modifiers(0.0f, false, false, 0.1f));
-        GameContext.Map("Mirar", EKeys::MouseY, Modifiers(0.0f, true, true, 0.1f));
-        // Girar: flechas a izquierda y derecha giran; arriba y abajo inclinan la vista. Así, con el
-        // teclado solo, WASD mueve y las flechas miran (como la palanca derecha).
-        GameContext.Map("Girar", EKeys::Left, Modifiers(0.0f, true));
-        GameContext.Map("Girar", EKeys::Right);
-        GameContext.Map("Girar", EKeys::Up, Modifiers(0.0f, false, true));
-        GameContext.Map("Girar", EKeys::Down, Modifiers(0.0f, true, true));
-        GameContext.Map("Girar", EKeys::GamepadRightX, Modifiers(StickDeadZone));
-        GameContext.Map("Girar", EKeys::GamepadRightY, Modifiers(StickDeadZone, false, true));
-
-        // Centrar la cámara detrás del personaje: útil si uno se desorienta (y sin ver la pantalla).
-        GameContext.Map("CentrarCamara", EKeys::Letter('R'));
-        GameContext.Map("CentrarCamara", EKeys::GamepadRightShoulder);
-
-        // Una asignación por dispositivo: el remapeo sustituye la del dispositivo de la tecla nueva.
-        GameContext.Map("Saltar", EKeys::SpaceBar);
-        GameContext.Map("Saltar", EKeys::MouseRight);
-        GameContext.Map("Saltar", EKeys::GamepadA);
-
-        // Sin modificadores solos (Control, Mayúsculas, Alt): los usan los lectores de pantalla
-        // (Control calla la voz de NVDA) y los atajos del sistema.
-        GameContext.Map("Disparar", EKeys::Letter('F'));
-        GameContext.Map("Disparar", EKeys::GamepadRightTrigger, Modifiers(0.1f));
-
-        GameContext.Map("Agacharse", EKeys::Letter('C'));
-        GameContext.Map("Agacharse", EKeys::MouseMiddle);
-        GameContext.Map("Agacharse", EKeys::GamepadB);
-
-        // Las acciones frecuentes son de una sola pulsación; el doble toque se reserva para una
-        // acción secundaria y en teclas que no comparte con nadie.
-        GameContext.Map("Interactuar", EKeys::Letter('E'));
-        GameContext.Map("Interactuar", EKeys::MouseX1);
-        GameContext.Map("Interactuar", EKeys::GamepadX);
-
-        GameContext.Map("Inspeccionar", EKeys::Letter('Q'), {}, EInputTrigger::DoubleTap);
-        GameContext.Map("Inspeccionar", EKeys::MouseX2, {}, EInputTrigger::DoubleTap);
-        GameContext.Map("Inspeccionar", EKeys::GamepadY, {}, EInputTrigger::DoubleTap);
-
-        SystemContext.Map("RemapearSalto", EKeys::Function(2));
-        SystemContext.Map("RemapearSalto", EKeys::GamepadBack);
-        // En el mando, doble toque de las palancas: difícil de hacer sin querer.
-        SystemContext.Map("AlternarConmutar", EKeys::Function(3));
-        SystemContext.Map("AlternarConmutar", EKeys::GamepadLeftThumb, {}, EInputTrigger::DoubleTap);
-        SystemContext.Map("RestablecerAsignaciones", EKeys::Function(4));
-        SystemContext.Map("RestablecerAsignaciones", EKeys::GamepadRightThumb, {}, EInputTrigger::DoubleTap);
-        // Solo el mando: en el teclado, F5 y F7 los atiende la ventana (funcionan aunque la entrada
-        // del juego esté detenida por un remapeo).
-        SystemContext.Map("AbrirMenu", EKeys::Escape);
-        SystemContext.Map("AbrirMenu", EKeys::GamepadStart);
-        SystemContext.Map("LeerEstado", EKeys::GamepadLeftShoulder);
-        SystemContext.Map("Sonar", EKeys::GamepadDPadUp);
-        SystemContext.Map("CallarNarrador", EKeys::GamepadLeftTrigger, Modifiers(0.5f));
     }
 
     bool FInputDemo::Initialize(FWindow& Window, FAnnounceFunction InAnnounce)
@@ -132,15 +29,23 @@ namespace Faro
             FileSystem.Mount("/Saved", FPaths::GetExecutableDir() / L"Saved");
         }
 
-        Mapper.AddContext(GameContext, 0);
-        // El contexto del sistema va encima y consume sus teclas.
-        Mapper.AddContext(SystemContext, 100);
+        FString ConfigError;
+        if (LoadInputConfig(GetInputConfigFile(), Config, ConfigError))
+        {
+            Config.Apply(Mapper, Contexts);
+        }
+        else
+        {
+            // Sin acciones no se puede jugar, pero la ventana y sus menús siguen respondiendo: hay que decirlo.
+            FARO_LOG(LogInputDemo, Error, "{}", ConfigError);
+            Announce(ConfigError);
+        }
         if (Mapper.LoadSettings(SettingsPath))
         {
             FARO_LOG(LogInputDemo, Log, "Ajustes de entrada cargados: {} remapeos, mantener o conmutar {}.",
                      Mapper.GetSettings().Remaps.size(), Mapper.GetSettings().Accessibility.bHoldToToggle ? "activado" : "desactivado");
         }
-        FARO_LOG(LogInputDemo, Log, "Saltar está asignado a: {}.", DescribeJumpKeys());
+        FARO_LOG(LogInputDemo, Log, "Saltar está asignado a: {}.", DescribeKeys("Saltar"));
 
         // Registro de cada acción: así la consola "imprime" la acción activa.
         for (const std::unique_ptr<FInputAction>& ActionPointer : Mapper.GetActions())
@@ -161,16 +66,24 @@ namespace Faro
                 [Action](const FInputActionValue&) { FARO_LOG(LogInputDemo, Log, "Acción terminada: {}.", Action->GetDisplayName()); });
         }
 
-        Mapper.FindAction("RemapearSalto")->OnStarted.Add([this](const FInputActionValue&) { StartCapture(); });
-        Mapper.FindAction("AlternarConmutar")->OnStarted.Add([this](const FInputActionValue&) { ToggleHoldMode(); });
-        Mapper.FindAction("RestablecerAsignaciones")->OnStarted.Add([this](const FInputActionValue&) { ResetBindings(); });
-        Mapper.FindAction("AbrirMenu")->OnStarted.Add([this](const FInputActionValue&) { OnMenuRequested.Broadcast(); });
-        Mapper.FindAction("LeerEstado")->OnStarted.Add([this](const FInputActionValue&) { OnReadStatusRequested.Broadcast(); });
-        Mapper.FindAction("CallarNarrador")->OnStarted.Add([this](const FInputActionValue&) { OnSilenceRequested.Broadcast(); });
-        Mapper.FindAction("Sonar")->OnStarted.Add([this](const FInputActionValue&) { OnSonarRequested.Broadcast(); });
+        // Quitar una acción del archivo solo debe quitar esa acción.
+        const auto OnAction = [this](FName Name, std::function<void()> Function)
+        {
+            if (FInputAction* const Action = Mapper.FindAction(Name))
+            {
+                Action->OnStarted.Add([Function = std::move(Function)](const FInputActionValue&) { Function(); });
+            }
+        };
+        OnAction("RemapearSalto", [this] { StartCapture(JumpTarget); });
+        OnAction("AlternarConmutar", [this] { ToggleHoldMode(); });
+        OnAction("RestablecerAsignaciones", [this] { ResetBindings(); });
+        OnAction("AbrirMenu", [this] { OnMenuRequested.Broadcast(); });
+        OnAction("LeerEstado", [this] { OnReadStatusRequested.Broadcast(); });
+        OnAction("CallarNarrador", [this] { OnSilenceRequested.Broadcast(); });
+        OnAction("Sonar", [this] { OnSonarRequested.Broadcast(); });
 
         // Las mismas órdenes en el menú de la ventana: accesibles solo con el ratón.
-        Window.AddSystemMenuCommand("Remapear &Saltar\tF2", [this] { StartCapture(); });
+        Window.AddSystemMenuCommand("Remapear &Saltar, o cancelar\tF2", [this] { IsCapturing() ? CancelCapture() : StartCapture(JumpTarget); });
         Window.AddSystemMenuCommand("Mantener o conm&utar\tF3", [this] { ToggleHoldMode(); });
         Window.AddSystemMenuCommand("Restablecer &asignaciones\tF4", [this] { ResetBindings(); });
 
@@ -178,44 +91,53 @@ namespace Faro
             Announce(FString::Printf("Mando {} {}.", Index + 1, bConnected ? "conectado" : "desconectado"));
         });
         // Al cambiar de ventana se cancela la captura: si no, al volver, la primera pulsación
-        // (por ejemplo, el clic para recuperar el foco) se asignaría a Saltar sin querer.
+        // (por ejemplo, el clic para recuperar el foco) se asignaría a la acción sin querer.
         // El estado conmutado (Agacharse) se conserva a propósito: quien lo activó con una
         // pulsación no debe tener que repetirla por haber consultado otra ventana.
         Device.OnFocusChanged.Add([this](bool bFocused) {
-            if (!bFocused && bCapturing)
+            if (!bFocused && Remapping.IsActive())
             {
-                bCapturing = false;
+                Remapping.Cancel();
                 Announce("Remapeo cancelado al cambiar de ventana.");
             }
         });
         return Device.Attach(Window);
     }
 
-    void FInputDemo::StartCapture()
+    void FInputDemo::StartCapture(const FRemapTarget& Target)
     {
-        OnCaptureStarting.Broadcast();
-        bCapturing = true;
-        bCaptureArmed = false;
-        CaptureDeadline = FPlatformTime::Seconds() + CaptureTimeout;
-        Announce("Remapear Saltar: pulsa la tecla, botón del ratón o botón del mando nuevo. "
-                 "Escape o B cancelan. Mientras tanto, el juego no recibe entrada.");
+        if (const FString Instruction = Remapping.Start(Target, FPlatformTime::Seconds()); !Instruction.IsEmpty())
+        {
+            Announce(Instruction);
+        }
+    }
+
+    void FInputDemo::CancelCapture()
+    {
+        if (Remapping.IsActive())
+        {
+            Remapping.Cancel();
+            Announce(FARO_TEXT("Controles", "Cancelado", "Cambio cancelado.").ToString());
+        }
     }
 
     void FInputDemo::ToggleHoldMode()
     {
         bool& bToggle = Mapper.GetOptions().bHoldToToggle;
         bToggle = !bToggle;
-        Save();
-        Announce(bToggle ? "Mantener se convierte en conmutar: Agacharse se activa y desactiva con cada pulsación."
-                         : "Mantener vuelve a ser mantener: Agacharse dura mientras se pulsa.");
+        const FString Saved = SaveSettings();
+        Announce(FString(bToggle ? "Mantener se convierte en conmutar: Agacharse se activa y desactiva con cada pulsación."
+                                 : "Mantener vuelve a ser mantener: Agacharse dura mientras se pulsa.") +
+                 Saved);
     }
 
     void FInputDemo::ResetBindings()
     {
-        bCapturing = false;
+        Remapping.Cancel();
         Mapper.ResetRemaps();
-        Save();
-        Announce(FString::Printf("Asignaciones restablecidas. Saltar: {}.", DescribeJumpKeys()));
+        const FString Saved = SaveSettings();
+        OnBindingsChanged.Broadcast();
+        Announce(FString::Printf("Asignaciones restablecidas. Saltar: {}.", DescribeKeys("Saltar")) + Saved);
     }
 
     void FInputDemo::Shutdown()
@@ -223,27 +145,14 @@ namespace Faro
         Device.Detach();
     }
 
-    namespace
-    {
-        bool IsAnyButtonDown(const FInputState& State)
-        {
-            for (uint16 Code = 1; Code < KeyCodeCount; ++Code)
-            {
-                if (const FKey Key(Code); State.IsDown(Key) && !Key.IsAxis())
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-    }
-
     void FInputDemo::Tick()
     {
         Device.Poll();
-        if (bCapturing)
+        if (Remapping.IsActive())
         {
             HandleCapture();
+            Mapper.Update(NeutralState, FPlatformTime::Seconds());
+            bWaitForRelease = true; // la tecla recién elegida, o el Escape que cancela, no deben hacer nada más
         }
         else if (const double Time = FPlatformTime::Seconds(); UIInput && UIInput(Device.GetState(), Time, Mapper.GetSettings().Accessibility))
         {
@@ -272,104 +181,33 @@ namespace Faro
         }
     }
 
-    FString FInputDemo::CheckJumpKey(FKey Key) const
-    {
-        if (Key.IsRelative() || Key.IsAxis())
-        {
-            return "la rueda, el movimiento del ratón y los ejes no sirven para un botón";
-        }
-        // Teclas del sistema, del lector de pantalla o de esta demo: no se pueden asignar.
-        static constexpr uint16 Reserved[] = {0x09 /*Tab*/, 0x12 /*Alt*/, 0x5B, 0x5C /*Windows*/, 0x5D /*Menú*/,
-                                              0xA4, 0xA5 /*Alt izq./der.*/, 0x7A /*F11*/};
-        for (const uint16 Code : Reserved)
-        {
-            if (Key.Code == Code)
-            {
-                return "es una tecla reservada del sistema";
-            }
-        }
-        for (const FKeyMapping& Mapping : SystemContext.GetMappings())
-        {
-            if (Mapping.Key == Key)
-            {
-                return "la usa una orden del sistema";
-            }
-        }
-        for (const FKeyMapping& Mapping : GameContext.GetMappings())
-        {
-            if (Mapping.Key == Key && Mapping.Action != FName("Saltar"))
-            {
-                const FInputAction* Other = Mapper.FindAction(Mapping.Action);
-                return FString::Printf("ya la usa {}", Other != nullptr ? Other->GetDisplayName() : Mapping.Action.ToString());
-            }
-        }
-        return FString();
-    }
-
     void FInputDemo::HandleCapture()
     {
-        const FInputState& State = Device.GetState();
-        // Se espera a que se suelte F2 (o el botón Vista) antes de aceptar la tecla nueva, para
-        // no asignar la misma tecla que inició la captura.
-        if (!bCaptureArmed)
+        FRemapEvent Event = Remapping.Update(Device.GetState(), FPlatformTime::Seconds());
+        if (Event.Result == ERemapResult::Assigned)
         {
-            bCaptureArmed = !State.IsDown(EKeys::Function(2)) && !State.IsDown(EKeys::GamepadBack);
-            return;
+            Event.Message += SaveSettings(); // en la misma frase: dos avisos seguidos se pisarían
+            OnBindingsChanged.Broadcast();
         }
-        if (FPlatformTime::Seconds() >= CaptureDeadline)
+        if (Event.Result != ERemapResult::None)
         {
-            bCapturing = false;
-            Announce("Remapeo cancelado: no se pulsó ninguna tecla en 10 segundos.");
-            return;
+            Announce(Event.Message);
         }
-        for (const FKeyEvent& Event : State.GetEvents())
+    }
+
+    bool FInputDemo::IsActionKeyDown(FName Action) const
+    {
+        for (const std::unique_ptr<FInputMappingContext>& Context : Contexts)
         {
-            if (!Event.bPressed)
+            for (int32 Slot = 0; const FKeyMapping* const Mapping = Context->FindMapping(Action, Slot); ++Slot)
             {
-                continue;
-            }
-            if (Event.Key == EKeys::Escape || Event.Key == EKeys::GamepadB)
-            {
-                bCapturing = false;
-                Announce("Remapeo cancelado.");
-                return;
-            }
-            const FString Problem = CheckJumpKey(Event.Key);
-            if (!Problem.IsEmpty())
-            {
-                // Se sigue esperando: el jugador puede probar con otra tecla.
-                CaptureDeadline = FPlatformTime::Seconds() + CaptureTimeout;
-                Announce(FString::Printf("{} no se puede usar: {}. Pulsa otra, o Escape para cancelar.",
-                                         Event.Key.GetDisplayName(), Problem));
-                return;
-            }
-            // Ranura del mismo dispositivo que la tecla nueva (o la primera si no hay ninguna).
-            int32 Slot = 0;
-            int32 Index = 0;
-            for (const FKeyMapping& Mapping : GameContext.GetMappings())
-            {
-                if (Mapping.Action == FName("Saltar"))
+                if (Device.GetState().GetValue(Mapping->Key) >= FInputMapper::ActuationThreshold)
                 {
-                    if (Mapping.DefaultKey.GetDevice() == Event.Key.GetDevice())
-                    {
-                        Slot = Index;
-                        break;
-                    }
-                    ++Index;
+                    return true;
                 }
             }
-            bCapturing = false;
-            if (Mapper.Remap("Juego", "Saltar", Slot, Event.Key))
-            {
-                Save();
-                Announce(FString::Printf("Saltar asignado a {}. Saltar: {}.", Event.Key.GetDisplayName(), DescribeJumpKeys()));
-            }
-            else
-            {
-                Announce(FString::Printf("No se pudo asignar {} a Saltar.", Event.Key.GetDisplayName()));
-            }
-            return;
         }
+        return false;
     }
 
     void FInputDemo::Announce(const FString& Message)
@@ -381,26 +219,36 @@ namespace Faro
         }
     }
 
-    void FInputDemo::Save()
+    FString FInputDemo::SaveSettings()
     {
         if (Mapper.SaveSettings(SettingsPath))
         {
             FARO_LOG(LogInputDemo, Log, "Ajustes de entrada guardados en {}.", SettingsPath);
+            return FString();
+        }
+        return FARO_TEXT("Controles", "NoGuardadas", " Las teclas no se han podido guardar en el disco: al cerrar el juego se perderán.").ToString();
+    }
+
+    void FInputDemo::Save()
+    {
+        if (const FString Problem = SaveSettings(); !Problem.IsEmpty())
+        {
+            Announce(Problem);
         }
     }
 
-    FString FInputDemo::DescribeJumpKeys() const
+    FString FInputDemo::DescribeKeys(FName ActionName) const
     {
         FString Result;
-        for (const FKeyMapping& Mapping : GameContext.GetMappings())
+        for (const std::unique_ptr<FInputMappingContext>& Context : Contexts)
         {
-            if (Mapping.Action == FName("Saltar"))
+            for (int32 Slot = 0; const FKeyMapping* const Mapping = Context->FindMapping(ActionName, Slot); ++Slot)
             {
-                if (!Result.IsEmpty())
+                Result += (Result.IsEmpty() ? FString() : FString(", ")) + Mapping->Key.GetDisplayName();
+                if (Mapping->Trigger == EInputTrigger::DoubleTap)
                 {
-                    Result.Append(", ");
+                    Result += FARO_TEXT("Controles", "DosToques", " (dos toques)").ToString();
                 }
-                Result += Mapping.Key.GetDisplayName();
             }
         }
         return Result;
@@ -434,7 +282,7 @@ namespace Faro
                 Gamepads += FString::Printf("{}", Index + 1);
             }
         }
-        const FString JumpKeys = DescribeJumpKeys();
+        const FString JumpKeys = DescribeKeys("Saltar");
         return FString::Printf(
             "Acciones activas: {}.\n"
             "Saltar: {}.\n"
@@ -443,19 +291,26 @@ namespace Faro
             "{}\n"
             "Remapear Saltar: F2 o botón Vista. Mantener o conmutar: F3 o doble toque de la palanca izquierda. "
             "Restablecer asignaciones: F4 o doble toque de la palanca derecha. "
-            "Las tres órdenes están también en el menú de la ventana (Alt+Espacio o clic en el icono).",
+            "Las tres órdenes están también en el menú de la ventana (Alt+Espacio o clic en el icono). Las demás teclas se cambian en Opciones, Controles, dentro del menú del juego.",
             DescribeActiveActions(), JumpKeys, Gamepads.IsEmpty() ? FString("ninguno") : Gamepads,
             Mapper.GetSettings().Accessibility.bHoldToToggle ? "conmutar" : "mantener",
-            bCapturing ? "Esperando la tecla nueva para Saltar (Escape o B cancelan).\n" : "", DescribeGameControls());
+            Remapping.IsActive() ? "Esperando la tecla nueva (Escape o Start cancelan).\n" : "", DescribeGameControls());
     }
 
-    FString FInputDemo::DescribeGameControls()
+    FString FInputDemo::DescribeGameControls() const
     {
-        return "Mover: WASD o palanca izquierda; mantener el botón izquierdo del ratón avanza. "
-               "Mirar: ratón (se puede desactivar en el menú de la ventana). Girar la cámara: flechas o palanca derecha. "
-               "Centrar la cámara: R, RB o el menú de la ventana. Menú del juego: Escape o Start. Pausar: F5. Leer el estado: F7 o LB. Callar al narrador: Ctrl o LT. Sonar: F8 o cruceta arriba. "
-               "Saltar: Espacio, botón derecho o A. Agacharse: C, botón central o B. Disparar: F o gatillo derecho. "
-               "Interactuar: E, botón lateral trasero o X. "
-               "Inspeccionar: doble toque de Q, doble clic del botón lateral delantero o doble toque de Y.";
+        FString Result;
+        for (const FInputActionDesc& Action : Config.Actions)
+        {
+            const FInputContextDesc* const Interface = Config.FindContext("Interfaz");
+            if (Interface != nullptr && Config.FindBinding(Interface->Name, Action.Name, 0) != nullptr)
+            {
+                continue; // las de los menús las explica el menú
+            }
+            Result += FString::Printf("{}: {}. ", Action.DisplayName, DescribeKeys(Action.Name));
+        }
+        return Result + FARO_TEXT("Controles", "TeclasVentana",
+                                  "F5: pausa. F6: cuándo habla el narrador. F7: leer el estado. F8: sonar. F9, + y -: volúmenes. Control: callar al narrador.")
+                            .ToString();
     }
 }

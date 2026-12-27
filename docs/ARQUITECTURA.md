@@ -685,3 +685,11 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Eventos** (`Graph/WidgetGraphBinding.h`, en Scripting): Engine no conoce los grafos; los enlaces se guardan por nombre y se conectan al ejecutar.
 - **Prueba**: una copia del árbol con el `FWidgetNavigator` del juego y el grafo en un mundo temporal. Mientras dura, el lienzo cambia `FAccessibleScene` (lista plana) por `FAccessibleElements` con el puente del Runtime: los mismos roles y patrones UIA que en el juego. El depurador es único, así que probar aquí detiene la prueba del panel Grafo, y al revés.
 - **Recarga en caliente**: el diseñador se guarda como datos antes de descargar el módulo y se rehace después; si falta un tipo, conserva los datos.
+
+### Etapa 12D — Accesibilidad por defecto en cada juego
+- **Quién hace qué**: `FOptionsMenu` solo pinta y cambia `FGameAccessibilitySettings`; el juego los aplica y los guarda. Así vale para cualquier juego y se prueba sin ventana.
+- **Acciones en datos** (`Content/Config/Controles.json`, `FInputConfig`): el Runtime crea con él sus acciones, el menú enseña qué se puede cambiar y el validador lo comprueba. Los remapeos guardados se refieren a contexto, acción y ranura: cambiar el orden de las asignaciones de una acción los rompe.
+- **Remapeo** (`FInputRemapSession`, puro): una tecla ocupada se intercambia, porque rechazarla obliga a buscar una libre y duplicarla deja una acción muda. Los menús y el juego no compiten. La pantalla decide qué clics cuentan (`Filter`), porque la sesión no sabe de geometría.
+- **Teclas de menú fijas** detrás de las del jugador (`ApplyInterfaceBindings`): ningún remapeo deja un dispositivo sin elegir ni volver.
+- **Subtítulos**: `ShowSubtitle` solo conoce un enganche, como `AnnounceToPlayer`. La dirección se calcula al dibujar, no al llegar: el jugador gira mientras se leen. No se anuncian al lector: la voz ya se oye.
+- **Validador** (`ProjectValidator`, en Engine): sin interfaz, para que lo usen igual el editor, los scripts y las pruebas. Un fondo translúcido se mide en el peor caso, porque detrás puede haber cualquier cosa. Error = deja fuera a alguien; aviso = hay que mirarlo.

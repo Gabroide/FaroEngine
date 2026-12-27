@@ -65,6 +65,8 @@ namespace Faro
         FColor Accent{255, 196, 64};
         FColor AccentText{16, 18, 24};
         FColor Focus{255, 214, 0};
+        // Los colores son los de Windows: ningún widget debe usar los suyos.
+        bool bHighContrast = false;
 
         float TextSize = 18.0f;
         float FocusThickness = 4.0f; // nunca se dibuja con menos de MinFocusThickness

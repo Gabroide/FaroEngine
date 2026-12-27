@@ -86,6 +86,12 @@
     <ClInclude Include="Public\UI\ControlWidgets.h" />
     <ClInclude Include="Public\UI\WidgetNavigation.h" />
     <ClInclude Include="Public\UI\WidgetAsset.h" />
+    <ClInclude Include="Public\UI\Subtitles.h" />
+    <ClInclude Include="Public\UI\OptionsMenu.h" />
+    <ClInclude Include="Public\Accessibility\GameAccessibilitySettings.h" />
+    <ClInclude Include="Public\Accessibility\ProjectValidator.h" />
+    <ClInclude Include="Public\Input\InputConfig.h" />
+    <ClInclude Include="Public\Input\InputRemapping.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Private\EngineModule.cpp" />
@@ -122,6 +128,12 @@
     <ClCompile Include="Private\UI\ControlWidgets.cpp" />
     <ClCompile Include="Private\UI\WidgetNavigation.cpp" />
     <ClCompile Include="Private\UI\WidgetAsset.cpp" />
+    <ClCompile Include="Private\UI\Subtitles.cpp" />
+    <ClCompile Include="Private\UI\OptionsMenu.cpp" />
+    <ClCompile Include="Private\Accessibility\GameAccessibilitySettings.cpp" />
+    <ClCompile Include="Private\Accessibility\ProjectValidator.cpp" />
+    <ClCompile Include="Private\Input\InputConfig.cpp" />
+    <ClCompile Include="Private\Input\InputRemapping.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Renderer\Renderer.vcxproj">

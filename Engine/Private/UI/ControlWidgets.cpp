@@ -140,7 +140,8 @@ namespace Faro
     void UTextBlock::OnPaint(const FWidgetPaint& Out) const
     {
         const FWidgetTheme& Theme = Out.Context.Theme;
-        Out.List.Text(GetGeometry(), Text.ToString(), Out.Context.TextStyle(TextSize, bBold), IsEnabledInTree() ? Theme.Text : Theme.TextDisabled, Align);
+        const FColor Normal = bCustomColor && !Theme.bHighContrast ? Color.ToFColor() : Theme.Text;
+        Out.List.Text(GetGeometry(), Text.ToString(), Out.Context.TextStyle(TextSize, bBold), IsEnabledInTree() ? Normal : Theme.TextDisabled, Align);
     }
 
     // --- UImage -------------------------------------------------------------------------------

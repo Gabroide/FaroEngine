@@ -123,6 +123,8 @@
     <ClCompile Include="Private\TimerTests.cpp" />
     <ClCompile Include="Private\GameplayTagTests.cpp" />
     <ClCompile Include="Private\WidgetTests.cpp" />
+    <ClCompile Include="Private\GameOptionsTests.cpp" />
+    <ClCompile Include="Private\ValidatorTests.cpp" />
     <ClCompile Include="Private\WidgetAccessibilityTests.cpp" />
     <ClCompile Include="Private\NarratorTests.cpp" />
     <ClCompile Include="..\Runtime\Private\WidgetAccessibility.cpp" />

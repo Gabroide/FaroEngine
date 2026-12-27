@@ -8,11 +8,14 @@
 
 #include "GameDemo.h"
 #include "GameSpeech.h"
+#include "InputDemo.h"
 #include "Log.h"
 #include "Paths.h"
+#include "AudioEngine.h"
 #include "SceneViewport.h"
 #include "UI/ControlWidgets.h"
 #include "UI/PanelWidgets.h"
+#include "UI/Subtitles.h"
 #include "Window.h"
 
 FARO_DECLARE_LOG_CATEGORY(LogMenuDemo);
@@ -22,10 +25,8 @@ namespace Faro
 {
     namespace
     {
-        constexpr float DefaultThickness = 4.0f;
         constexpr const char* SpeechGroup = "Faro.Menu";
-        constexpr FColor FocusColors[] = {FColor(255, 214, 0), FColor(255, 255, 255), FColor(0, 229, 255), FColor(255, 128, 214)};
-        constexpr float InterfaceScales[] = {1.0f, 1.25f, 1.5f, 2.0f};
+        constexpr double SaveDelaySeconds = 1.0; // un deslizador cambia muchas veces seguidas
 
         FColor SystemColor(int Index)
         {
@@ -53,15 +54,36 @@ namespace Faro
         }
     }
 
-    void FMenuDemo::Initialize(FWindow& InWindow, FGameDemo& InGame, FGameSpeech& InSpeech, FCallbacks InCallbacks)
+    void FMenuDemo::Initialize(FWindow& InWindow, FGameDemo& InGame, FInputDemo& InInput, FGameSpeech& InSpeech, FCallbacks InCallbacks)
     {
         Window = &InWindow;
         Game = &InGame;
+        Input = &InInput;
         Speech = &InSpeech;
         Callbacks = std::move(InCallbacks);
+        FString Error;
+        LoadGameAccessibility(Settings, Error);
+        Speech->GetNarrator().SetMode(static_cast<AccessibilityKit::ENarratorMode>(Settings.NarratorMode)); // en silencio: nadie lo ha cambiado ahora
+        ApplySettings();
         Build();
+        if (!Error.IsEmpty())
+        {
+            const FString Message = FormatText(FARO_TEXT("MenuDemo", "OpcionesDanadas", "Las opciones guardadas no se pueden leer; se usan las de serie. {}"), Error);
+            FARO_LOG(LogMenuDemo, Warning, "{}", Message);
+            Speech->Announce(Message, AccessibilityKit::EAnnouncePriority::Polite, SpeechGroup);
+        }
+        Input->OnBindingsChanged.Add([this] { Options.RefreshBindings(); });
+        Input->SetCaptureFilter([this](FKey Key) { return FilterCapture(Key); });
+        SetSubtitleHandler([this](const FSubtitle& Subtitle) { Subtitles.Add(Subtitle, Settings); });
         Window->OnMessage.Add([this](uint32 Message, uintptr_t, intptr_t) { TrackMouse(Message); });
-        Navigator.OnCancel.Add([this] { Close(); });
+        Navigator.OnCancel.Add(
+            [this]
+            {
+                if (!Options.GoBack())
+                {
+                    Close();
+                }
+            });
         Navigator.OnFocusChanged.Add([this](UWidget*) { bFocusChanged = true; });
         Navigator.OnFocusedValueChanged.Add([this](const FString& Value) { PendingValue = Value; });
         Window->AddSystemMenuCommand(FARO_TEXT("MenuDemo", "OrdenMenu", "Abrir o cerrar el &menú del juego\tEsc").ToString(), [this] { Toggle(); });
@@ -71,9 +93,19 @@ namespace Faro
     {
         if (Root != nullptr)
         {
+            SetSubtitleHandler(nullptr);
+            Input->SetCaptureFilter(nullptr);
+            if (SaveIn > 0.0)
+            {
+                Save();
+            }
             Navigator.SetRoot(nullptr);
             Root->RemoveFromRoot();
             Root = nullptr;
+            CancelButton = nullptr;
+            CaptureFocus = nullptr;
+            SubtitleBox->RemoveFromRoot();
+            SubtitleBox = nullptr;
         }
         bOpen = false;
     }
@@ -83,6 +115,8 @@ namespace Faro
         auto* const Canvas = NewObject<UCanvasPanel>(nullptr, "MenuDePausa");
         Canvas->AddToRoot();
         Root = Canvas;
+        SubtitleBox = NewObject<USubtitleBox>(nullptr, "SubtitulosDelJuego"); // aparte: se ven con el menú cerrado
+        SubtitleBox->AddToRoot();
 
         auto* const Box = Canvas->Add<UVerticalBox>("Caja");
         Box->AccessibleName = FARO_TEXT("MenuDemo", "Titulo", "Menú de pausa");
@@ -99,7 +133,8 @@ namespace Faro
         Scroll->Slot.Fill = 1.0f; // cede sitio al aviso de abajo
         Scroll->ContentPadding = 4.0f;
 
-        auto* const Header = Scroll->Add<UHorizontalBox>("Cabecera");
+        MainPage = Scroll->Add<UVerticalBox>("Principal");
+        auto* const Header = MainPage->Add<UHorizontalBox>("Cabecera");
         Header->Slot.Padding = 8.0f;
         auto* const Picture = Header->Add<UImage>("Imagen");
         Picture->AccessibleName = FARO_TEXT("MenuDemo", "Imagen", "Franjas rojas y blancas del faro");
@@ -124,9 +159,9 @@ namespace Faro
         Title->Slot.Padding = 12.0f;
         Title->Slot.VerticalAlign = EWidgetAlign::Center;
 
-        const auto AddOption = [Scroll]<typename T>(std::type_identity<T>, const char* Name)
+        const auto AddOption = [this]<typename T>(std::type_identity<T>, const char* Name)
         {
-            T* const Widget = Scroll->Add<T>(Name);
+            T* const Widget = MainPage->Add<T>(Name);
             Widget->Slot.Padding = 12.0f; // deja sitio al marco de foco
             return Widget;
         };
@@ -143,80 +178,70 @@ namespace Faro
         Beacons = AddOption(std::type_identity<UProgressBar>(), "Balizas");
         Beacons->Label = FARO_TEXT("MenuDemo", "Balizas", "Balizas visitadas");
 
-        MouseLook = AddOption(std::type_identity<UCheckBox>(), "MirarRaton");
-        MouseLook->Label = FARO_TEXT("MenuDemo", "MirarRaton", "Mirar con el ratón");
-        MouseLook->AccessibleDescription = FARO_TEXT("MenuDemo", "MirarRatonAyuda", "Si se desactiva, la vista solo gira con las flechas o la palanca derecha.");
-        MouseLook->OnCheckedChanged.Add([this](bool bChecked) { Game->SetMouseLookEnabled(bChecked); });
-
-        // El orden es el de ENarratorMode.
-        NarratorMode = AddOption(std::type_identity<UComboBox>(), "Narrador");
-        NarratorMode->Label = FARO_TEXT("MenuDemo", "Narrador", "Narrador integrado");
-        NarratorMode->AccessibleDescription = FARO_TEXT("MenuDemo", "NarradorAyuda", "Lee el juego en voz alta. En automático, solo si no hay un lector de pantalla.");
-        for (const AccessibilityKit::ENarratorMode Mode :
-             {AccessibilityKit::ENarratorMode::Automatic, AccessibilityKit::ENarratorMode::Always, AccessibilityKit::ENarratorMode::Off})
-        {
-            NarratorMode->Options.push_back(FGameSpeech::GetModeName(Mode));
-        }
-        NarratorMode->OnSelectionChanged.Add([this](int32 Index) { Speech->SetNarratorModeFromMenu(static_cast<AccessibilityKit::ENarratorMode>(Index)); });
-        const auto AddPercent = [&AddOption](const char* Name, const FText& Label)
-        {
-            USlider* const Slider = AddOption(std::type_identity<USlider>(), Name);
-            Slider->Label = Label;
-            Slider->MaxValue = 100.0f;
-            Slider->StepSize = 10.0f;
-            Slider->FormatValue = [](float Value) { return FormatText(FARO_TEXT("Widgets", "Porcentaje", "{} %"), std::lround(Value)); };
-            return Slider;
-        };
-        NarratorRate = AddPercent("NarradorVelocidad", FARO_TEXT("MenuDemo", "NarradorVelocidad", "Velocidad del narrador"));
-        NarratorRate->OnValueChanged.Add([this](float Value) { Speech->GetNarrator().SetRate(static_cast<int32>(std::lround(Value))); });
-        NarratorVolume = AddPercent("NarradorVolumen", FARO_TEXT("MenuDemo", "NarradorVolumen", "Volumen del narrador"));
-        NarratorVolume->MinValue = 10.0f; // a cero no se oiría cómo volver a subirlo; para callarlo está el modo
-        NarratorVolume->OnValueChanged.Add([this](float Value) { Speech->GetNarrator().SetVolume(static_cast<int32>(std::lround(Value))); });
-
-        InterfaceSize = AddOption(std::type_identity<UComboBox>(), "Tamano");
-        InterfaceSize->Label = FARO_TEXT("MenuDemo", "Tamano", "Tamaño del menú");
-        for (const float Scale : InterfaceScales)
-        {
-            InterfaceSize->Options.push_back(FText::AsCultureInvariant(FString::Printf("{} %", std::lround(Scale * 100.0f))));
-        }
-        InterfaceSize->SetSelectedIndex(0);
-
-        FocusThickness = AddOption(std::type_identity<USlider>(), "GrosorFoco");
-        FocusThickness->Label = FARO_TEXT("MenuDemo", "GrosorFoco", "Grosor del marco de foco");
-        FocusThickness->MinValue = FWidgetTheme::MinFocusThickness;
-        FocusThickness->MaxValue = 8.0f;
-        FocusThickness->StepSize = 1.0f;
-        FocusThickness->FormatValue = [](float Value)
-        { return FormatText(FARO_TEXT("MenuDemo", "GrosorPixeles", "{} píxeles"), std::lround(Value)); };
-        FocusThickness->SetValue(DefaultThickness);
-
-        FocusColor = AddOption(std::type_identity<UComboBox>(), "ColorFoco");
-        FocusColor->Label = FARO_TEXT("MenuDemo", "ColorFoco", "Color del marco de foco");
-        FocusColor->Options = {FARO_TEXT("MenuDemo", "Amarillo", "Amarillo"), FARO_TEXT("MenuDemo", "Blanco", "Blanco"),
-                               FARO_TEXT("MenuDemo", "Cian", "Cian"), FARO_TEXT("MenuDemo", "Rosa", "Rosa")};
-        FocusColor->SetSelectedIndex(0);
-        FocusColorNote = AddOption(std::type_identity<UTextBlock>(), "ColorFocoNota");
-        FocusColorNote->Text = FARO_TEXT("MenuDemo", "ColorFocoContraste", "Con el alto contraste de Windows, el color lo decide Windows.");
-        FocusColorNote->Visibility = EWidgetVisibility::Collapsed;
+        OptionsButton = AddOption(std::type_identity<UButton>(), "AbrirOpciones");
+        OptionsButton->Label = FARO_TEXT("MenuDemo", "Opciones", "Opciones");
+        OptionsButton->AccessibleDescription = FARO_TEXT("MenuDemo", "OpcionesAyuda", "Subtítulos, visión, juego, controles y narrador.");
+        OptionsButton->OnClicked.Add(
+            [this]
+            {
+                MainPage->Visibility = EWidgetVisibility::Collapsed;
+                Options.Open();
+            });
 
         auto* const Help = AddOption(std::type_identity<UTextBlock>(), "Ayuda");
         Help->Text = FARO_TEXT("MenuDemo", "Ayuda",
                                "Teclado: tabulador o flechas para moverse, Intro o Espacio para elegir, Escape para volver. "
                                "Mando: cruceta o palanca izquierda, A para elegir, B para volver y palanca derecha para desplazar. "
-                               "Ratón: clic, arrastrar y rueda. F7 o LB leen el menú. F6 cambia cuándo habla el narrador; Ctrl o LT lo callan. Los cambios duran hasta cerrar el juego.");
+                               "Ratón: clic, arrastrar y rueda. F7 o LB leen el menú. F6 cambia cuándo habla el narrador; Ctrl o LT lo callan. Las opciones se guardan solas.");
 
         MessageText = Box->Add<UTextBlock>("Aviso");
         MessageText->Slot.Padding = 8.0f;
         MessageText->Visibility = EWidgetVisibility::Collapsed;
 
-        // Uno debajo de otro: con letra grande, dos en una fila partirían las palabras.
-        auto* const Reset = AddOption(std::type_identity<UButton>(), "Restablecer");
-        Reset->Label = FARO_TEXT("MenuDemo", "Restablecer", "Restablecer");
-        Reset->AccessibleDescription = FARO_TEXT("MenuDemo", "RestablecerAyuda", "Devuelve las opciones de este menú a su valor inicial.");
-        Reset->OnClicked.Add([this] { ResetSettings(); });
+        // Fuera de la zona que se desplaza: quien solo usa el ratón tiene que verlo siempre.
+        CancelButton = Box->Add<UButton>("CancelarTecla");
+        CancelButton->Slot.Padding = 12.0f;
+        CancelButton->Label = FARO_TEXT("Controles", "CancelarCambio", "Cancelar el cambio");
+        CancelButton->Visibility = EWidgetVisibility::Collapsed;
+        CancelButton->OnClicked.Add([this] { Input->CancelCapture(); }); // desde un lector; con el ratón pasa por FilterCapture
+
         auto* const Quit = AddOption(std::type_identity<UButton>(), "Salir");
         Quit->Label = FARO_TEXT("MenuDemo", "Salir", "Salir del juego");
         Quit->OnClicked.Add([this] { Callbacks.Quit(); });
+
+        Options.Build(*Scroll, Settings, Input->GetConfig(), Input->GetMapper(), Navigator,
+                      {.OnChanged =
+                           [this]
+                       {
+                           ApplySettings();
+                           SaveIn = SaveDelaySeconds;
+                       },
+                       .OnInputChanged = [this] { Input->Save(); },
+                       .OnRemap = [this](const FRemapTarget& Target) { Input->StartCapture(Target); },
+                       .OnResetControls = [this] { Input->ResetBindings(); },
+                       .OnReset =
+                           [this](bool bUndone)
+                       {
+                           const FString Message = (bUndone ? FARO_TEXT("MenuDemo", "RestablecidoDeshecho", "Las opciones vuelven a estar como antes.")
+                                                            : FARO_TEXT("MenuDemo", "Restablecido", "Opciones restablecidas. El botón siguiente lo deshace."))
+                                                       .ToString();
+                           ShowMessage(Message);
+                           Speech->Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, SpeechGroup);
+                       },
+                       .OnPageShown =
+                           [this](const FText& Title)
+                       {
+                           PendingTitle = Title.ToString();
+                           bFocusChanged = true;
+                           MessageText->Visibility = EWidgetVisibility::Collapsed; // hablaba de la página anterior
+                       },
+                       .OnClosed =
+                           [this]
+                       {
+                           ShowMainPage();
+                           PendingTitle = FARO_TEXT("MenuDemo", "Titulo", "Menú de pausa").ToString();
+                           Navigator.SetFocus(OptionsButton);
+                       }});
     }
 
     // Se fía de a quién manda Windows el ratón, y no de WindowFromPoint: las capas que dejan pasar los clics (lupas,
@@ -244,25 +269,97 @@ namespace Faro
         const int32 Visited = Game->GetVisitedBeaconCount();
         Beacons->Percent = Total > 0 ? static_cast<float>(Visited) / static_cast<float>(Total) : 0.0f;
         Beacons->ValueText = FText::AsCultureInvariant(FormatText(FARO_TEXT("MenuDemo", "BalizasValor", "{} de {}"), Visited, Total));
-        MouseLook->SetChecked(Game->IsMouseLookEnabled()); // también se cambia en el menú de la ventana
-        const AccessibilityKit::FNarrator& Narrator = Speech->GetNarrator(); // y el modo, con F6
-        NarratorMode->SetSelectedIndex(static_cast<int32>(Narrator.GetMode()));
-        NarratorRate->SetValue(static_cast<float>(Narrator.GetRate()));
-        NarratorVolume->SetValue(static_cast<float>(Narrator.GetVolume()));
     }
 
-    void FMenuDemo::ResetSettings()
+    void FMenuDemo::ShowMainPage()
     {
-        MouseLook->SetChecked(true);
-        InterfaceSize->SetSelectedIndex(0);
-        FocusThickness->SetValue(DefaultThickness);
-        FocusColor->SetSelectedIndex(0);
-        NarratorMode->SetSelectedIndex(static_cast<int32>(AccessibilityKit::ENarratorMode::Automatic));
-        NarratorRate->SetValue(static_cast<float>(AccessibilityKit::FNarrator::DefaultRate));
-        NarratorVolume->SetValue(static_cast<float>(AccessibilityKit::FNarrator::DefaultVolume));
-        const FString Message = FARO_TEXT("MenuDemo", "Restablecido", "Opciones del menú restablecidas.").ToString();
-        ShowMessage(Message);
-        Speech->Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, SpeechGroup);
+        Options.Close();
+        MainPage->Visibility = EWidgetVisibility::Visible;
+    }
+
+    void FMenuDemo::ApplySettings()
+    {
+        Game->SetAccessibility(Settings);
+        Game->SetMouseLookEnabled(Settings.bMouseLook);
+        Speech->SetNarratorModeFromMenu(static_cast<AccessibilityKit::ENarratorMode>(Settings.NarratorMode)); // no hace nada si es el mismo
+        Speech->GetNarrator().SetRate(Settings.NarratorRate);
+        Speech->GetNarrator().SetVolume(Settings.NarratorVolume);
+    }
+
+    void FMenuDemo::Save()
+    {
+        SaveIn = 0.0;
+        if (!SaveGameAccessibility(Settings))
+        {
+            const FString Message = FARO_TEXT("MenuDemo", "OpcionesNoGuardadas", "Las opciones no se han podido guardar en el disco.").ToString();
+            FARO_LOG(LogMenuDemo, Warning, "{}", Message);
+            ShowMessage(Message);
+            Speech->Announce(Message, AccessibilityKit::EAnnouncePriority::Polite, SpeechGroup);
+        }
+    }
+
+    void FMenuDemo::Tick(double DeltaSeconds)
+    {
+        if (Root == nullptr)
+        {
+            return;
+        }
+        UpdateCapture();
+        // El modo del narrador se cambia también con F6, y mirar con el ratón, en el menú de la ventana.
+        const auto Mode = static_cast<EMenuNarrator>(Speech->GetNarrator().GetMode());
+        if (Mode != Settings.NarratorMode || Game->IsMouseLookEnabled() != Settings.bMouseLook)
+        {
+            Settings.NarratorMode = Mode;
+            Settings.bMouseLook = Game->IsMouseLookEnabled();
+            SaveIn = SaveDelaySeconds;
+        }
+        if (SaveIn > 0.0 && (SaveIn -= DeltaSeconds) <= 0.0)
+        {
+            Save();
+        }
+        if (!Callbacks.IsPaused())
+        {
+            Subtitles.Tick(static_cast<float>(DeltaSeconds) * Settings.GameSpeed);
+        }
+    }
+
+    void FMenuDemo::UpdateCapture()
+    {
+        if (Input->IsCapturing())
+        {
+            // Un gatillo recién elegido sigue apretado al terminar: no debe callar ni leer nada hasta que se suelte.
+            bSilenceHeld = true;
+            bReadHeld = true;
+        }
+        const bool bShow = bOpen && Input->IsCapturing();
+        if (bShow == (CancelButton->Visibility == EWidgetVisibility::Visible))
+        {
+            return;
+        }
+        if (bShow)
+        {
+            CaptureFocus = Navigator.GetFocus();
+        }
+        else if (bOpen && Navigator.GetFocus() == CancelButton)
+        {
+            Navigator.SetFocus(CaptureFocus); // el lector lo había llevado al botón, que desaparece
+        }
+        CancelButton->Visibility = bShow ? EWidgetVisibility::Visible : EWidgetVisibility::Collapsed;
+    }
+
+    ERemapPress FMenuDemo::FilterCapture(FKey Key) const
+    {
+        if (Key.GetDevice() != EKeyDevice::Mouse)
+        {
+            return ERemapPress::Use;
+        }
+        const FWidgetPointer Pointer = ReadPointer(static_cast<HWND>(Window->GetNativeHandle()), bMouseOver);
+        if (!Pointer.bInside)
+        {
+            return ERemapPress::Ignore; // la barra de título, u otra ventana
+        }
+        const bool bOnCancel = bOpen && CancelButton->Visibility == EWidgetVisibility::Visible && CancelButton->GetGeometry().Contains(Pointer.Position);
+        return bOnCancel ? ERemapPress::Cancel : ERemapPress::Use;
     }
 
     void FMenuDemo::Open()
@@ -273,6 +370,7 @@ namespace Faro
         }
         bOpen = true;
         MessageText->Visibility = EWidgetVisibility::Collapsed;
+        ShowMainPage();
         RefreshValues();
         Navigator.SetRoot(Root);
         Callbacks.OnOpenChanged(true);
@@ -282,6 +380,7 @@ namespace Faro
                              FormatText(FARO_TEXT("MenuDemo", "Abierto", "Menú de pausa. Juego en pausa. {} {}"), Status, DescribeFocus()), SpeechGroup);
         bFocusChanged = false;
         PendingValue.Empty();
+        PendingTitle.Empty();
     }
 
     void FMenuDemo::Close()
@@ -290,10 +389,12 @@ namespace Faro
         {
             return;
         }
+        Input->CancelCapture(); // si no, el primer clic en el juego sería la tecla nueva
         bOpen = false;
         Navigator.SetRoot(nullptr);
         bFocusChanged = false;
         PendingValue.Empty();
+        PendingTitle.Empty();
         Callbacks.OnOpenChanged(false);
         const FString Message = (Callbacks.IsPaused() ? FARO_TEXT("MenuDemo", "CerradoEnPausa", "Menú cerrado. El juego sigue en pausa; F5 lo reanuda.")
                                                  : FARO_TEXT("MenuDemo", "Cerrado", "Menú cerrado. Juego reanudado."))
@@ -311,7 +412,8 @@ namespace Faro
     {
         if (bOpen && bFocusChanged)
         {
-            Speech->Narrate(DescribeFocus()); // ya incluye el valor nuevo
+            // Ya incluye el valor nuevo. El lector sabe la página por el grupo en el que entra; al narrador hay que decírsela.
+            Speech->Narrate(PendingTitle.IsEmpty() ? DescribeFocus() : FString::Printf("{}. {}", PendingTitle, DescribeFocus()));
         }
         else if (bOpen && !PendingValue.IsEmpty())
         {
@@ -319,6 +421,7 @@ namespace Faro
         }
         bFocusChanged = false;
         PendingValue.Empty();
+        PendingTitle.Empty();
     }
 
     void FMenuDemo::NarratePlace()
@@ -361,11 +464,12 @@ namespace Faro
         };
         const auto Append = [&Say, Focus](const auto& Self, const UWidget& Widget) -> void
         {
-            if (Widget.Visibility != EWidgetVisibility::Visible || Widget.bDecorative)
+            if (Widget.Visibility != EWidgetVisibility::Visible)
             {
                 return;
             }
-            const EWidgetRole Role = Widget.GetRole();
+            // Un adorno no se dice, pero lo que contiene sí: es lo que hace el árbol del lector.
+            const EWidgetRole Role = Widget.bDecorative ? EWidgetRole::None : Widget.GetRole();
             if (Role == EWidgetRole::Text)
             {
                 Say(Widget.GetAccessibleName()); // sin decir "texto": se oye que lo es
@@ -386,7 +490,7 @@ namespace Faro
         Speech->Announce(Message, AccessibilityKit::EAnnouncePriority::MostRecent, SpeechGroup);
     }
 
-    bool FMenuDemo::HandleInput(const FInputState& State, double Now, const FInputAccessibilityOptions& Options)
+    bool FMenuDemo::HandleInput(const FInputState& State, double Now, const FInputAccessibilityOptions& InputOptions)
     {
         if (!bOpen)
         {
@@ -397,13 +501,22 @@ namespace Faro
             Close(); // Start abre el menú y también lo cierra, aunque haya una lista desplegada
             return true;
         }
-        Navigator.Update(State, ReadPointer(static_cast<HWND>(Window->GetNativeHandle()), bMouseOver), Now, Options);
+        ApplyInterfaceBindings(Input->GetConfig(), Input->GetMapper(), Navigator.Bindings);
+        Navigator.Update(State, ReadPointer(static_cast<HWND>(Window->GetNativeHandle()), bMouseOver), Now, InputOptions);
         FlushAnnouncements();
-        if (bOpen && State.WasPressed(EKeys::GamepadLeftShoulder))
+        // Las mismas teclas que en el juego, también si se han cambiado. Si una sirve además para moverse por el menú, es del menú.
+        const auto IsHeld = [this, &State](FName Action)
+        {
+            return Input->IsActionKeyDown(Action) &&
+                   std::ranges::none_of(Navigator.Bindings, [&State](const FWidgetKeyBinding& Binding) { return State.IsDown(Binding.Key); });
+        };
+        const bool bRead = IsHeld("LeerEstado");
+        if (bOpen && bRead && !bReadHeld)
         {
             AnnounceContents();
         }
-        const bool bSilence = State.GetValue(EKeys::GamepadLeftTrigger) > 0.5f;
+        bReadHeld = bRead;
+        const bool bSilence = IsHeld("CallarNarrador");
         if (bSilence && !bSilenceHeld)
         {
             Speech->GetNarrator().Silence();
@@ -412,36 +525,53 @@ namespace Faro
         return true;
     }
 
-    void FMenuDemo::UpdateView(Renderer::FSceneViewport& View, const FSystemAccessibilitySettings& Settings)
+    void FMenuDemo::UpdateView(Renderer::FSceneViewport& View, const FSystemAccessibilitySettings& System)
     {
         Renderer::FUIDrawList List;
-        if (bOpen && View.GetWidth() > 0 && View.GetHeight() > 0)
+        const FVector2 Size(static_cast<float>(View.GetWidth()), static_cast<float>(View.GetHeight()));
+        if (Root != nullptr && Size.X > 0.0f && Size.Y > 0.0f && (bOpen || !Subtitles.GetActive().empty()))
         {
-            RefreshValues();
-            POINT Corner = {}; // la vista empieza en la esquina de la ventana
-            ClientToScreen(static_cast<HWND>(Window->GetNativeHandle()), &Corner);
-            Elements.SetViewOrigin(FVector2(static_cast<float>(Corner.x), static_cast<float>(Corner.y)));
-            Theme = Settings.bHighContrast
-                        ? FWidgetTheme::MakeHighContrast(SystemColor(COLOR_WINDOW), SystemColor(COLOR_WINDOWTEXT), SystemColor(COLOR_HIGHLIGHT),
-                                                         SystemColor(COLOR_HIGHLIGHTTEXT), SystemColor(COLOR_GRAYTEXT))
-                        : FWidgetTheme();
-            Theme.FocusThickness = FocusThickness->GetValue();
-            const int32 ColorIndex = FMath::Clamp(FocusColor->GetSelectedIndex(), 0, static_cast<int32>(std::size(FocusColors)) - 1);
-            if (!Settings.bHighContrast)
+            Theme = ApplyPlayerTheme(System.bHighContrast ? FWidgetTheme::MakeHighContrast(SystemColor(COLOR_WINDOW), SystemColor(COLOR_WINDOWTEXT),
+                                                                                          SystemColor(COLOR_HIGHLIGHT), SystemColor(COLOR_HIGHLIGHTTEXT),
+                                                                                          SystemColor(COLOR_GRAYTEXT))
+                                                         : FWidgetTheme(),
+                                     Settings);
+            const FWidgetContext Context{Theme, View.GetUIRenderer(), Size, Window->GetDpiScale() * Settings.InterfaceScale, System.TextScale};
+            PaintSubtitles(Context, List); // debajo del menú, que es lo que se está usando
+            if (bOpen)
             {
-                Theme.Focus = FocusColors[ColorIndex];
+                RefreshValues();
+                Options.Refresh(System.bHighContrast);
+                POINT Corner = {}; // la vista empieza en la esquina de la ventana
+                ClientToScreen(static_cast<HWND>(Window->GetNativeHandle()), &Corner);
+                Elements.SetViewOrigin(FVector2(static_cast<float>(Corner.x), static_cast<float>(Corner.y)));
+                Navigator.Layout(Context);
+                Navigator.Paint(Context, List);
             }
-            // En alto contraste los colores son los de Windows: elegir otro aquí no haría nada.
-            FocusColor->bEnabled = !Settings.bHighContrast;
-            FocusColorNote->Visibility = Settings.bHighContrast ? EWidgetVisibility::Visible : EWidgetVisibility::Collapsed;
-
-            const int32 ScaleIndex = FMath::Clamp(InterfaceSize->GetSelectedIndex(), 0, static_cast<int32>(std::size(InterfaceScales)) - 1);
-            const FWidgetContext Context{Theme, View.GetUIRenderer(),
-                                         FVector2(static_cast<float>(View.GetWidth()), static_cast<float>(View.GetHeight())),
-                                         Window->GetDpiScale() * InterfaceScales[ScaleIndex], Settings.TextScale};
-            Navigator.Layout(Context);
-            Navigator.Paint(Context, List);
         }
         View.SetUI(std::move(List));
+    }
+
+    void FMenuDemo::PaintSubtitles(const FWidgetContext& Context, Renderer::FUIDrawList& Out)
+    {
+        SubtitleBox->Lines.clear();
+        // En cada fotograma: al girar, lo que estaba a la derecha deja de estarlo.
+        const Audio::FAudioListener& Listener = Audio::FAudioEngine::Get().GetListener();
+        const float Yaw = FMath::RadiansToDegrees(std::atan2(Listener.Forward.Y, Listener.Forward.X));
+        for (const FSubtitle& Subtitle : Subtitles.GetActive())
+        {
+            SubtitleBox->Lines.push_back(MakeSubtitleLine(Subtitle, Settings, Listener.Location, Yaw));
+        }
+        if (SubtitleBox->Lines.empty())
+        {
+            return;
+        }
+        SubtitleBox->FontScale = Settings.SubtitleScale;
+        SubtitleBox->Background = Settings.SubtitleBackground;
+        const float Margin = Context.Px(24.0f);
+        const float Width = Context.ViewSize.X * 0.8f;
+        const float Height = FMath::Min(SubtitleBox->Measure(Context, Width).Y, Context.ViewSize.Y - 2.0f * Margin);
+        SubtitleBox->Arrange(Context, {(Context.ViewSize.X - Width) * 0.5f, Context.ViewSize.Y - Margin - Height, Width, Height});
+        SubtitleBox->Paint({Context, Out});
     }
 }

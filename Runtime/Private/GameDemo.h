@@ -30,6 +30,7 @@
 
 #include <functional>
 
+#include "Accessibility/GameAccessibilitySettings.h"
 #include "Containers/Array.h"
 #include "Delegate.h"
 #include "Math/Vector3.h"
@@ -95,6 +96,8 @@ namespace Faro
         void ToggleMouseLook();
         // Para el menú (12A), que ya dice él el cambio.
         void SetMouseLookEnabled(bool bEnabled);
+        // Velocidad, cámara y ayuda de puntería (12D).
+        void SetAccessibility(const FGameAccessibilitySettings& Settings) { Accessibility = Settings; }
         [[nodiscard]] bool IsMouseLookEnabled() const;
         [[nodiscard]] int32 GetBeaconCount() const noexcept { return static_cast<int32>(Beacons.size()); }
         [[nodiscard]] int32 GetVisitedBeaconCount() const;
@@ -117,12 +120,14 @@ namespace Faro
         void BuildMusic();
         void BindCharacterEvents();
         void CheckBeaconProximity();
+        void ApplyAimAssist(float DeltaSeconds);
         void Announce(const FString& Message, ECue Cue = ECue::None, const char* Group = "Faro.Juego");
         [[nodiscard]] ACharacter* GetCharacter() const;
         [[nodiscard]] APlayerController* GetPlayer() const;
         [[nodiscard]] FString DescribeNearestBeacon() const;
 
         const FInputDemo* Input = nullptr;
+        FGameAccessibilitySettings Accessibility;
         UWorld* World = nullptr;
         FAnnounceFunction AnnounceFunction;
         TArray<FBeacon> Beacons;

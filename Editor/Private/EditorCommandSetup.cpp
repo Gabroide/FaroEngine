@@ -15,10 +15,12 @@
 #include <string>
 
 #include "AccessibleControls.h"
+#include "Accessibility/ProjectValidator.h"
 #include "Commands/CommandPalette.h"
 #include "Dialogs/PreferencesDialog.h"
 #include "Dialogs/TextViewerDialog.h"
 #include "FileSystem/VirtualFileSystem.h"
+#include "Object/GarbageCollector.h"
 #include "PlatformTime.h"
 #include "Serialization/Serialization.h"
 #include "SystemSettings.h"
@@ -1300,6 +1302,13 @@ namespace Faro::Editor
                              .Description = FARO_TEXT("Editor", "DescPaleta", "Busca cualquier orden del editor por su nombre y la ejecuta."),
                              .DefaultChord = Chord('P', Ctrl | Shift),
                              .Execute = [this] { OpenCommandPalette(); }});
+        Add("Herramientas", {.Id = "Herramientas.Validar",
+                             .Label = FARO_TEXT("Editor", "MenuValidar", "Comprobar la &accesibilidad del proyecto"),
+                             .Description = FARO_TEXT("Editor", "DescValidar",
+                                                      "Busca en las interfaces y los controles guardados widgets sin nombre, textos con poco contraste y "
+                                                      "acciones que no se pueden cambiar de tecla, y enseña un informe."),
+                             .DefaultChord = Chord(VK_F7, Ctrl),
+                             .Execute = [this] { ValidateAccessibility(); }});
 
         AddMenu(Root, "Ayuda", FARO_TEXT("Editor", "MenuAyuda", "A&yuda"));
         Add("Ayuda", {.Id = "Ayuda.Contextual",
@@ -1682,6 +1691,21 @@ namespace Faro::Editor
         }
         const FString Title = FARO_TEXT("Editor", "TituloAtajos", "Atajos de teclado").ToString();
         ShowTextViewer(Hwnd, Title, FString(std::move(Text)), Font, Context.DpiScale);
+    }
+
+    void FEditorMainWindow::ValidateAccessibility()
+    {
+        const FValidationReport Report = ValidateProject(Assets, GetInputConfigFile());
+        CollectGarbage(); // las interfaces leídas ya no hacen falta
+        const FString Summary = Report.Summarize();
+        FARO_LOG(LogEditor, Log, "{}", Summary);
+        // Primero el resultado: el visor se abre encima y se recorre con las flechas.
+        Notify({.Text = Summary,
+                .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                .Cue = Report.GetErrorCount() > 0 ? AccessibilityKit::EAnnounceCue::Error
+                       : Report.Issues.empty()    ? AccessibilityKit::EAnnounceCue::Success
+                                                  : AccessibilityKit::EAnnounceCue::Warning});
+        ShowTextViewer(Hwnd, FARO_TEXT("Validador", "Titulo", "Informe de accesibilidad").ToString(), Report.ToText(), Font, Context.DpiScale);
     }
 
     FString FEditorMainWindow::DescribeFocusedElement() const

@@ -185,6 +185,9 @@ namespace Faro
         // Contar algo a quien juega, por su lector de pantalla o el narrador integrado (Accessibility/GameAnnouncer.h).
         FARO_FUNCTION("Accesibilidad", AnnounceToPlayer, .Params({"Message", "bInterrupt"}))
         void AnnounceToPlayer(const FString& Message, bool bInterrupt);
+        // Escribir lo que se oye desde este actor (UI/Subtitles.h). Si no suena, usar además AnnounceToPlayer.
+        FARO_FUNCTION("Accesibilidad", ShowSubtitle, .Params({"Speaker", "Text", "bSound"}))
+        void ShowSubtitle(const FString& Speaker, const FString& Text, bool bSound);
 
         // Ver la cabecera. Devuelve falso si ya estaba destruyéndose.
         FARO_FUNCTION("General", Destroy)

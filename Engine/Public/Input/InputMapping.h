@@ -186,6 +186,7 @@ namespace Faro
         void AddContext(FInputMappingContext& Context, int32 Priority = 0);
         bool RemoveContext(const FInputMappingContext& Context);
         [[nodiscard]] FInputMappingContext* FindContext(FName Name);
+        [[nodiscard]] const FInputMappingContext* FindContext(FName Name) const;
 
         // Evalúa la entrada del fotograma. Now: segundos del mismo reloj que FKeyEvent::Time.
         void Update(const FInputState& State, double Now);

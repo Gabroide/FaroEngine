@@ -1,0 +1,109 @@
+{
+  "Version": 1,
+  "ReservedKeys": [
+    "Tab", "Alt", "LeftAlt", "RightAlt", "LeftWindows", "RightWindows", "Menu",
+    "F5", "F6", "F7", "F8", "F9", "F11", "NumpadAdd", "NumpadSubtract", "OemPlus", "OemMinus"
+  ],
+  "Actions": [
+    {"Name": "Mover", "DisplayName": {"Namespace": "Controles", "Key": "Mover", "Source": "Mover"}, "Type": "Axis2D"},
+    {"Name": "Mirar", "DisplayName": {"Namespace": "Controles", "Key": "Mirar", "Source": "Mirar"}, "Type": "Axis2D", "Exception": {"Namespace": "Controles", "Key": "MirarMotivo", "Source": "Es el movimiento del ratón. Con el teclado y el mando se usa «Girar la cámara»."}},
+    {"Name": "Girar", "DisplayName": {"Namespace": "Controles", "Key": "Girar", "Source": "Girar la cámara"}, "Type": "Axis2D", "Exception": {"Namespace": "Controles", "Key": "GirarMotivo", "Source": "Con el ratón se usa «Mirar»."}},
+    {"Name": "CentrarCamara", "DisplayName": {"Namespace": "Controles", "Key": "CentrarCamara", "Source": "Centrar la cámara"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "CentrarCamaraMotivo", "Source": "Con el ratón está en el menú de la ventana (clic en el icono)."}},
+    {"Name": "Saltar", "DisplayName": {"Namespace": "Controles", "Key": "Saltar", "Source": "Saltar"}, "Type": "Digital"},
+    {"Name": "Disparar", "DisplayName": {"Namespace": "Controles", "Key": "Disparar", "Source": "Disparar"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "DispararMotivo", "Source": "Los cinco botones del ratón ya hacen otra cosa: en Opciones, Controles, se le puede dar cualquiera de ellos."}},
+    {"Name": "Agacharse", "DisplayName": {"Namespace": "Controles", "Key": "Agacharse", "Source": "Agacharse"}, "Type": "Digital", "bAllowToggle": true},
+    {"Name": "Interactuar", "DisplayName": {"Namespace": "Controles", "Key": "Interactuar", "Source": "Interactuar"}, "Type": "Digital"},
+    {"Name": "Inspeccionar", "DisplayName": {"Namespace": "Controles", "Key": "Inspeccionar", "Source": "Inspeccionar"}, "Type": "Digital"},
+    {"Name": "RemapearSalto", "DisplayName": {"Namespace": "Controles", "Key": "RemapearSalto", "Source": "Cambiar la tecla de Saltar"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "RemapearSaltoMotivo", "Source": "Con el ratón está en Opciones, Controles, y en el menú de la ventana."}},
+    {"Name": "AlternarConmutar", "DisplayName": {"Namespace": "Controles", "Key": "AlternarConmutar", "Source": "Alternar mantener o conmutar"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "AlternarConmutarMotivo", "Source": "Con el ratón está en Opciones, Controles, y en el menú de la ventana."}},
+    {"Name": "RestablecerAsignaciones", "DisplayName": {"Namespace": "Controles", "Key": "RestablecerAsignaciones", "Source": "Restablecer las teclas"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "RestablecerAsignacionesMotivo", "Source": "Con el ratón está en Opciones, Controles, y en el menú de la ventana."}},
+    {"Name": "AbrirMenu", "DisplayName": {"Namespace": "Controles", "Key": "AbrirMenu", "Source": "Abrir el menú"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "AbrirMenuMotivo", "Source": "Escape y Start abren siempre el menú: así nadie se queda sin poder volver a las opciones. Con el ratón está en el menú de la ventana."}},
+    {"Name": "LeerEstado", "DisplayName": {"Namespace": "Controles", "Key": "LeerEstado", "Source": "Leer el estado"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "LeerEstadoMotivo", "Source": "En el teclado es F7, y con el ratón está en el menú de la ventana."}},
+    {"Name": "CallarNarrador", "DisplayName": {"Namespace": "Controles", "Key": "CallarNarrador", "Source": "Callar al narrador"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "CallarNarradorMotivo", "Source": "En el teclado es Control, como en los lectores de pantalla, y con el ratón está en el menú de la ventana."}},
+    {"Name": "Sonar", "DisplayName": {"Namespace": "Controles", "Key": "Sonar", "Source": "Sonar"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "SonarMotivo", "Source": "En el teclado es F8, y con el ratón está en el menú de la ventana."}},
+    {"Name": "UIArriba", "DisplayName": {"Namespace": "Controles", "Key": "UIArriba", "Source": "Arriba"}, "Type": "Digital"},
+    {"Name": "UIAbajo", "DisplayName": {"Namespace": "Controles", "Key": "UIAbajo", "Source": "Abajo"}, "Type": "Digital"},
+    {"Name": "UIIzquierda", "DisplayName": {"Namespace": "Controles", "Key": "UIIzquierda", "Source": "Izquierda"}, "Type": "Digital"},
+    {"Name": "UIDerecha", "DisplayName": {"Namespace": "Controles", "Key": "UIDerecha", "Source": "Derecha"}, "Type": "Digital"},
+    {"Name": "UIElegir", "DisplayName": {"Namespace": "Controles", "Key": "UIElegir", "Source": "Elegir"}, "Type": "Digital"},
+    {"Name": "UIVolver", "DisplayName": {"Namespace": "Controles", "Key": "UIVolver", "Source": "Volver"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "UIVolverMotivo", "Source": "En el teclado, Escape vuelve siempre."}}
+  ],
+  "Contexts": [
+    {
+      "Name": "Juego",
+      "DisplayName": {"Namespace": "Controles", "Key": "ContextoJuego", "Source": "Durante el juego"},
+      "Priority": 0,
+      "Bindings": [
+        {"Action": "Mover", "Key": "W", "Label": {"Namespace": "Controles", "Key": "Adelante", "Source": "adelante"}, "Modifiers": {"bToYAxis": true}},
+        {"Action": "Mover", "Key": "S", "Label": {"Namespace": "Controles", "Key": "Atras", "Source": "atrás"}, "Modifiers": {"bInvert": true, "bToYAxis": true}},
+        {"Action": "Mover", "Key": "A", "Label": {"Namespace": "Controles", "Key": "ALaIzquierda", "Source": "a la izquierda"}, "Modifiers": {"bInvert": true}},
+        {"Action": "Mover", "Key": "D", "Label": {"Namespace": "Controles", "Key": "ALaDerecha", "Source": "a la derecha"}},
+        {"Action": "Mover", "Key": "Gamepad_LeftX", "Modifiers": {"DeadZone": 0.25}},
+        {"Action": "Mover", "Key": "Gamepad_LeftY", "Modifiers": {"DeadZone": 0.25, "bToYAxis": true}},
+        {"Action": "Mover", "Key": "LeftMouseButton", "Label": {"Namespace": "Controles", "Key": "Adelante", "Source": "adelante"}, "Modifiers": {"bToYAxis": true}},
+        {"Action": "Mirar", "Key": "MouseX", "Modifiers": {"Scale": 0.1}},
+        {"Action": "Mirar", "Key": "MouseY", "Modifiers": {"Scale": 0.1, "bInvert": true, "bToYAxis": true}},
+        {"Action": "Girar", "Key": "Left", "Label": {"Namespace": "Controles", "Key": "ALaIzquierda", "Source": "a la izquierda"}, "Modifiers": {"bInvert": true}},
+        {"Action": "Girar", "Key": "Right", "Label": {"Namespace": "Controles", "Key": "ALaDerecha", "Source": "a la derecha"}},
+        {"Action": "Girar", "Key": "Up", "Label": {"Namespace": "Controles", "Key": "HaciaArriba", "Source": "hacia arriba"}, "Modifiers": {"bToYAxis": true}},
+        {"Action": "Girar", "Key": "Down", "Label": {"Namespace": "Controles", "Key": "HaciaAbajo", "Source": "hacia abajo"}, "Modifiers": {"bInvert": true, "bToYAxis": true}},
+        {"Action": "Girar", "Key": "Gamepad_RightX", "Modifiers": {"DeadZone": 0.25}},
+        {"Action": "Girar", "Key": "Gamepad_RightY", "Modifiers": {"DeadZone": 0.25, "bToYAxis": true}},
+        {"Action": "CentrarCamara", "Key": "R"},
+        {"Action": "CentrarCamara", "Key": "Gamepad_RightShoulder"},
+        {"Action": "Saltar", "Key": "SpaceBar"},
+        {"Action": "Saltar", "Key": "RightMouseButton"},
+        {"Action": "Saltar", "Key": "Gamepad_A"},
+        {"Action": "Disparar", "Key": "F"},
+        {"Action": "Disparar", "Key": "Gamepad_RightTrigger", "Modifiers": {"DeadZone": 0.1}},
+        {"Action": "Agacharse", "Key": "C"},
+        {"Action": "Agacharse", "Key": "MiddleMouseButton"},
+        {"Action": "Agacharse", "Key": "Gamepad_B"},
+        {"Action": "Interactuar", "Key": "E"},
+        {"Action": "Interactuar", "Key": "ThumbMouseButton"},
+        {"Action": "Interactuar", "Key": "Gamepad_X"},
+        {"Action": "Inspeccionar", "Key": "Q", "Trigger": "DoubleTap"},
+        {"Action": "Inspeccionar", "Key": "ThumbMouseButton2", "Trigger": "DoubleTap"},
+        {"Action": "Inspeccionar", "Key": "Gamepad_Y", "Trigger": "DoubleTap"}
+      ]
+    },
+    {
+      "Name": "Sistema",
+      "DisplayName": {"Namespace": "Controles", "Key": "ContextoSistema", "Source": "Menú y ayudas"},
+      "Priority": 100,
+      "Bindings": [
+        {"Action": "RemapearSalto", "Key": "F2"},
+        {"Action": "RemapearSalto", "Key": "Gamepad_Back"},
+        {"Action": "AlternarConmutar", "Key": "F3"},
+        {"Action": "AlternarConmutar", "Key": "Gamepad_LeftThumbstick", "Trigger": "DoubleTap"},
+        {"Action": "RestablecerAsignaciones", "Key": "F4"},
+        {"Action": "RestablecerAsignaciones", "Key": "Gamepad_RightThumbstick", "Trigger": "DoubleTap"},
+        {"Action": "AbrirMenu", "Key": "Escape", "bRemappable": false},
+        {"Action": "AbrirMenu", "Key": "Gamepad_Start", "bRemappable": false},
+        {"Action": "LeerEstado", "Key": "Gamepad_LeftShoulder"},
+        {"Action": "Sonar", "Key": "Gamepad_DPad_Up"},
+        {"Action": "CallarNarrador", "Key": "Gamepad_LeftTrigger", "Modifiers": {"DeadZone": 0.5}}
+      ]
+    },
+    {
+      "Name": "Interfaz",
+      "DisplayName": {"Namespace": "Controles", "Key": "ContextoInterfaz", "Source": "Dentro de los menús"},
+      "Priority": 200,
+      "bInterface": true,
+      "Bindings": [
+        {"Action": "UIArriba", "Key": "Up"},
+        {"Action": "UIArriba", "Key": "Gamepad_DPad_Up"},
+        {"Action": "UIAbajo", "Key": "Down"},
+        {"Action": "UIAbajo", "Key": "Gamepad_DPad_Down"},
+        {"Action": "UIIzquierda", "Key": "Left"},
+        {"Action": "UIIzquierda", "Key": "Gamepad_DPad_Left"},
+        {"Action": "UIDerecha", "Key": "Right"},
+        {"Action": "UIDerecha", "Key": "Gamepad_DPad_Right"},
+        {"Action": "UIElegir", "Key": "Enter"},
+        {"Action": "UIElegir", "Key": "SpaceBar"},
+        {"Action": "UIElegir", "Key": "Gamepad_A"},
+        {"Action": "UIVolver", "Key": "Gamepad_B"}
+      ]
+    }
+  ]
+}

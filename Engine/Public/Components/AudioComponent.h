@@ -48,6 +48,15 @@ namespace Faro
                       .Tooltip(FARO_TEXT("Sonido", "Priority.Tooltip",
                                          "Si hay demasiados sonidos a la vez, se oyen los de número más alto."))) = 50;
 
+        FARO_PROPERTY("Subtítulo", FText, SubtitleSpeaker,
+                      .Tooltip(FARO_TEXT("Sonido", "SubtitleSpeaker.Tooltip", "Quién habla o qué suena, para los subtítulos.")));
+        FARO_PROPERTY("Subtítulo", FText, SubtitleText,
+                      .Tooltip(FARO_TEXT("Sonido", "SubtitleText.Tooltip",
+                                         "Lo que se oye, por escrito. Vacío, el sonido no tiene subtítulo.")));
+        FARO_PROPERTY("Subtítulo", bool, bSubtitleIsSound,
+                      .Tooltip(FARO_TEXT("Sonido", "bSubtitleIsSound.Tooltip",
+                                         "Es un ruido y no una voz: solo se escribe si el jugador pide subtítulos de los sonidos."))) = true;
+
         FARO_PROPERTY("Espacio", bool, bSpatial,
                       .Tooltip(FARO_TEXT("Sonido", "bSpatial.Tooltip",
                                          "Se oye desde su sitio. Si es falso, igual en todas partes, como la música."))) = true;
@@ -91,6 +100,9 @@ namespace Faro
 
     private:
         [[nodiscard]] bool TraceOcclusion() const;
+        void SendSubtitle() const;
+        // Segundos; 0 = lo que se tarda en leerlo.
+        [[nodiscard]] virtual float GetSubtitleDuration() const { return 0.0f; }
 
         Audio::FSoundHandle Handle;
         Audio::FSoundCueState CueState;
@@ -139,6 +151,9 @@ namespace Faro
         void TickComponent(float DeltaSeconds) override;
 
     private:
+        // Hasta el aviso siguiente y algo más: si no, su línea parpadearía entre pitido y pitido.
+        [[nodiscard]] float GetSubtitleDuration() const override { return UntilNext + 0.5f; }
+
         float UntilNext = 0.0f;
         bool bSounding = false;
     };

@@ -141,6 +141,8 @@ namespace Faro::Editor
         void ShowContextHelp();
         // Ctrl+Mayús+H: historial de anuncios (AccessibilityKit::FAnnouncer).
         void ShowAnnouncementHistory();
+        // Ctrl+F7: informe de accesibilidad del proyecto (Accessibility/ProjectValidator.h, 12D).
+        void ValidateAccessibility();
         // Editar > Preferencias (Ctrl+Coma).
         void OpenPreferences();
         void ReportNotAvailable(const FString& What);

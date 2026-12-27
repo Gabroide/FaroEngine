@@ -351,14 +351,16 @@ namespace
     }
 
     // Mismos colores que la franja: en alto contraste, solo los del sistema.
-    Renderer::FSceneStyle MakeSceneStyle(const FSystemAccessibilitySettings& Settings)
+    Renderer::FSceneStyle MakeSceneStyle(const FSystemAccessibilitySettings& Settings, EColorBlindMode ColorBlindMode)
     {
         auto ToLinear = [](COLORREF Color) {
             return FLinearColor(GetRValue(Color) / 255.0f, GetGValue(Color) / 255.0f, GetBValue(Color) / 255.0f, 1.0f);
         };
-        // Luces, sombras, cielo y niebla con sus valores de serie (FSceneStyle); el Runtime aún no
-        // tiene menú de opciones visuales (llegará con la UI del juego).
+        // Luces, sombras, cielo y niebla con sus valores de serie (FSceneStyle).
         Renderer::FSceneStyle Style;
+        // El filtro pasa también por la interfaz, y los colores de alto contraste no se tocan: los ha elegido el jugador.
+        Style.ColorVision = Settings.bHighContrast ? Renderer::EColorVisionDeficiency::None : static_cast<Renderer::EColorVisionDeficiency>(ColorBlindMode);
+        Style.ColorVisionFilter = Renderer::EColorVisionFilter::Correct;
         Style.bHighContrast = Settings.bHighContrast;
         Style.Background = ToLinear(Settings.bHighContrast ? GetSysColor(COLOR_WINDOW) : RGB(24, 28, 36));
         Style.Foreground = ToLinear(Settings.bHighContrast ? GetSysColor(COLOR_WINDOWTEXT) : RGB(232, 234, 240));
@@ -536,8 +538,9 @@ int main()
         Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility(), false));
     };
     Window.SetMessageHook([&Accessible, &Speech, &TogglePause, &Game, &Volumes, &Input, &Menu](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
+        // Mientras se elige una tecla, estas son teclas como las demás: el remapeo dirá que están reservadas.
         // Bit 30 de LParam: la tecla ya estaba pulsada (autorrepetición); solo cuenta la primera.
-        if (Message == WM_KEYDOWN && WParam == VK_F5 && (LParam & (1 << 30)) == 0)
+        if (Message == WM_KEYDOWN && WParam == VK_F5 && !Input.IsCapturing() && (LParam & (1 << 30)) == 0)
         {
             TogglePause();
             OutResult = 0;
@@ -565,14 +568,14 @@ int main()
             Menu.NarratePlace();
         }
         // F7: leer el estado del personaje (posición, estado y baliza más cercana).
-        if (Message == WM_KEYDOWN && WParam == VK_F7 && (LParam & (1 << 30)) == 0)
+        if (Message == WM_KEYDOWN && WParam == VK_F7 && !Input.IsCapturing() && (LParam & (1 << 30)) == 0)
         {
             Menu.IsOpen() ? Menu.AnnounceContents() : Game.AnnounceStatus();
             OutResult = 0;
             return true;
         }
         // F8: qué hay alrededor del personaje.
-        if (Message == WM_KEYDOWN && WParam == VK_F8 && (LParam & (1 << 30)) == 0)
+        if (Message == WM_KEYDOWN && WParam == VK_F8 && !Input.IsCapturing() && (LParam & (1 << 30)) == 0)
         {
             Game.AnnounceSonar();
             OutResult = 0;
@@ -691,13 +694,11 @@ int main()
         MenuCallbacks.ResumeOnClose = [&bPausedBeforeMenu] { bPausedBeforeMenu = false; };
         MenuCallbacks.IsPaused = [&Panel] { return Panel.IsPaused(); };
         MenuCallbacks.Quit = [MainHwnd] { PostMessageW(MainHwnd, WM_CLOSE, 0, 0); };
-        Menu.Initialize(Window, Game, Speech, std::move(MenuCallbacks));
+        Menu.Initialize(Window, Game, Input, Speech, std::move(MenuCallbacks));
         Input.SetUIInput([&Menu](const FInputState& State, double Now, const FInputAccessibilityOptions& Options) {
             return Menu.HandleInput(State, Now, Options);
         });
         Input.OnMenuRequested.Add([&Menu] { Menu.Open(); });
-        // Las teclas van a ser para el remapeo: con el menú delante, parecería que no responde.
-        Input.OnCaptureStarting.Add([&Menu] { Menu.Close(); });
         // LB y cruceta arriba del mando: las mismas funciones que F7 y F8.
         Input.OnReadStatusRequested.Add([&Game] { Game.AnnounceStatus(); });
         Input.OnSonarRequested.Add([&Game] { Game.AnnounceSonar(); });
@@ -723,6 +724,7 @@ int main()
     Loop.OnTick.Add([&](double Delta) {
         Game.Tick(Delta, Panel.IsPaused());
         Volumes.Tick(Delta);
+        Menu.Tick(Delta);
         Speech.Tick(Delta);
         Audio::FAudioEngine::Get().Update(static_cast<float>(Delta)); // tras el mundo, que ya ha movido al oyente
         Game.UpdateScene(SceneViewport.GetMeshScene());
@@ -737,7 +739,7 @@ int main()
             // Aquí y no en el tick: Panel.Render acaba de fijar el tamaño de la vista.
             Menu.UpdateView(SceneViewport, FSystemSettings::Get().GetAccessibility());
             Accessible.Sync(); // con los widgets ya colocados: el lector recibe los rectángulos buenos
-            SceneViewport.RenderFrame(MakeSceneStyle(FSystemSettings::Get().GetAccessibility()), true);
+            SceneViewport.RenderFrame(MakeSceneStyle(FSystemSettings::Get().GetAccessibility(), Menu.GetSettings().ColorBlindMode), true);
         }
     };
     Loop.OnRender.Add(RenderAll);

@@ -8,12 +8,12 @@ lector de pantalla y limitaciones conocidas.
 | Atajo | Comando | Contexto |
 |---|---|---|
 | F11 / Alt+Intro | Alternar pantalla completa (también en el menú de sistema, Alt+Espacio) | Ventana del motor (`FWindow`) |
-| F2 / botón Vista | Remapear Saltar (también en el menú de sistema) | Runtime (demo 02B) |
+| F2 / botón Vista | Cambiar la tecla de Saltar; las demás, en Opciones > Controles | Runtime |
 | F3 / doble toque palanca izq. | Alternar mantener o conmutar (también en el menú de sistema) | Runtime (demo 02B) |
 | F4 / doble toque palanca der. | Restablecer asignaciones (también en el menú de sistema) | Runtime (demo 02B) |
-| Escape / botón B | Cancelar la captura de remapeo | Runtime, durante el remapeo |
+| Escape / Start / botón «Cancelar el cambio» | Cancelar el cambio de tecla | Runtime, mientras se espera la tecla nueva |
 | WASD / palanca izq. / mantener botón izq. del ratón | Mover el personaje (el ratón avanza hacia donde mira la cámara) | Runtime (nivel 05C) |
-| Ratón / flechas / palanca der. | Mirar o girar la cámara (mirar con el ratón se desactiva en el menú de sistema) | Runtime (nivel 05C) |
+| Ratón / flechas / palanca der. | Mirar o girar la cámara (mirar con el ratón se desactiva en Opciones > Juego) | Runtime (nivel 05C) |
 | Espacio / botón der. del ratón / A | Saltar | Runtime (nivel 05C) |
 | C / botón central / B | Agacharse (admite mantener o conmutar) | Runtime (nivel 05C) |
 | R / RB | Centrar la cámara detrás del personaje (también en el menú de sistema) | Runtime (nivel 05C) |
@@ -45,6 +45,7 @@ lector de pantalla y limitaciones conocidas.
 | F7 / Ctrl+K / Ctrl+Mayús+V / Ctrl+I | Comprobar el grafo / comentario / variable nueva / describir lo elegido (Grafo) | Editor, panel Grafo |
 | Mayús+F10 / tecla Aplicación / clic derecho | Menú contextual del panel o pestaña (mover, ocultar, tamaño, paleta) | Editor, sobre una pestaña o un panel |
 | Ctrl+Mayús+P | Paleta de comandos (Herramientas > Paleta) | Editor |
+| Ctrl+F7 | Comprobar la accesibilidad del proyecto (Herramientas) | Editor |
 | Ctrl+Alt+F11 | Compilar el código C++ del juego y recargarlo sin cerrar el editor (Código) | Editor |
 | F8 / Mayús+F8 | Error de compilación siguiente / anterior en el Output Log (Código) | Editor |
 | Ctrl+1 … Ctrl+7 | Ir al Viewport, World Outliner, Detalles, Content Browser, Output Log, Historial o Grafo (Ver > Ir al panel) | Editor |
@@ -650,6 +651,7 @@ lector de pantalla y limitaciones conocidas.
 | Orden | Atajo | Descripción |
 |---|---|---|
 | Paleta de comandos | Ctrl+Mayús+P | Busca cualquier orden del editor por su nombre y la ejecuta. |
+| Comprobar la accesibilidad del proyecto | Ctrl+F7 | Busca en las interfaces y los controles guardados widgets sin nombre, textos con poco contraste y acciones que no se pueden cambiar de tecla, y enseña un informe. |
 
 ##### Ayuda
 
@@ -1167,18 +1169,35 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Probar** (F5): la interfaz se usa en el lienzo como en el juego, con teclado o ratón, y se oye lo que oiría el jugador y lo que hace el grafo. Los controles tienen los mismos roles y patrones UIA que en el Runtime: el lector puede pulsar, marcar y cambiar valores. El tabulador es entonces del juego; Esc termina y F6 sale, así que no hay trampa de foco.
 - **Alto contraste**: el lienzo usa los colores de Windows, y el marco de foco no baja de su grosor mínimo aunque la vista esté reducida.
 
+### Etapa 12D — Accesibilidad por defecto en cada juego
+- **Menú de opciones hecho** (`FOptionsMenu`): Subtítulos, Visión, Juego, Controles y Narrador. Cada página lleva el foco a su primer control, y Volver lo devuelve al botón por el que se entró.
+  Cada cambio se aplica al momento y se guarda solo en `/Saved/Config/GameAccessibility.json`; un archivo dañado o con valores imposibles no impide jugar.
+- **Subtítulos**: tamaño (100–250 %), fondo, quién habla y de dónde viene, con palabras y con una flecha. Los ruidos van entre corchetes y se piden aparte. La página enseña una muestra.
+  Desde C++, `ShowSubtitle`; en los grafos, «Enseñar un subtítulo»; y en el componente de sonido, su texto.
+- **Teclas**: todas las de pulsar se cambian con teclado, ratón o mando, también las de los menús. Si otra acción ya la usa, se intercambian: ninguna se queda sin tecla. Escape y Start abren siempre el menú.
+  Mientras se espera la tecla, Control, Insertar y Bloq Mayús se dejan para el lector, y los clics en la barra de título no cuentan. Hay 60 s, que cada intento reinicia. Intro, A y B eligen y vuelven siempre en los menús.
+- **Restablecer** las opciones se puede deshacer con el botón que aparece debajo, hasta salir de ellas.
+- **Visión y juego**: corrección de daltonismo, tamaño de la interfaz, marco de foco, velocidad (30–100 %), ayuda de puntería y movimiento de cámara (por defecto, lo que diga Windows).
+- **Validador** (Ctrl+F7, o `Editor.exe --validar <informe.md>`, que devuelve 1 si hay errores): widgets sin nombre, textos marcados como adorno, contraste menor de 4,5:1 (3:1 en letra grande), y acciones sin remapeo, sin teclado,
+  ratón o mando, con direcciones que faltan o con teclas reservadas. Cada problema dice dónde, qué y cómo se arregla. Una excepción hay que justificarla en `Content/Config/Controles.json`, y sale en el informe.
+- **Colores propios** en textos y paneles: con alto contraste se usan los de Windows.
+
 ## Limitaciones conocidas
+- Etapa 12D: no se puede elegir la voz del narrador, ni la zona muerta de las palancas. Los nombres de las acciones se quedan en el idioma del arranque. El juego de muestra no tiene voces grabadas.
+  El validador mira lo guardado en disco (y no avisa si hay cambios sin guardar) y no ve lo que se crea por código. No se ha probado con lectores ni con mando.
+  Bajas de la revisión: en alto contraste, la página Subtítulos no explica por qué el fondo está desactivado; los botones de tecla no dicen que sirven para cambiarla; el tamaño de la interfaz no agranda la franja de estado;
+  los subtítulos no están en el árbol UIA (una línea braille no los puede consultar); quedan textos del remapeo sin `FText`; `--validar` sin ruta abre el editor. Restablecer las teclas no se puede deshacer.
 - Etapa 12C: el Runtime aún no carga interfaces diseñadas, y un grafo recibe eventos de la interfaz pero no puede cambiar sus widgets. La paleta solo se ordena por tipos, sin buscador. Con la vista reducida, el texto del lienzo es pequeño (Ctrl++ la amplía).
   Dónde caerá lo que se arrastra se ve, pero no se anuncia hasta soltar. Al añadir con el foco en el lienzo, el lector puede decir el widget dos veces. La prueba no simula el mando. Si Windows se apaga, no se pregunta por los cambios sin guardar. No se ha probado con lectores.
   Bajas de la revisión: desplazar la vista no se anuncia; con la prueba en marcha, Esc fuera del lienzo va al viewport y no la termina; al renombrar, Aceptar sin cambios da un error, y el mensaje de nombre ya usado
   dice que hay dos iguales; el árbol no marca los widgets con problemas; se repiten letras de acceso en el menú contextual; los atajos citados en los mensajes no siguen los cambios del usuario; con un panel muy bajo
   la paleta puede quedarse sin altura; los nombres de partida (Boton, CajaVertical) están siempre en español. Supr y F2 solo valen en el árbol y el lienzo, y no se pueden reasignar.
-- Etapa 12B: el modo, la velocidad y el volumen del narrador no se guardan, ni se puede elegir la voz (12D); el narrador no baja el volumen del juego al hablar. La detección usa el aviso de Windows (y el proceso de Narrador, que no lo activa):
+- Etapa 12B: el narrador no baja el volumen del juego al hablar. La detección usa el aviso de Windows (y el proceso de Narrador, que no lo activa):
   un lector que se cierre mal puede dejarlo puesto, y entonces hay que elegir «Siempre». El Runtime no tiene interfaz para la verbosidad. En el editor, `AnnounceToPlayer` solo se oye al probar una interfaz (12C).
   Bajas de la revisión: en una lista desplegada el lector no puede llevar el foco ni desplazarse a una opción concreta; si la rueda saca el foco de la vista, el primer Intro solo lo enseña y el lector no lo dice;
   «Opciones restablecidas» puede perderse en el narrador si el botón se pulsa desde un lector; no se avisa del desplazamiento; el menú sale como grupo y no como diálogo; el nodo de grafo no elige importancia;
   F6 en el editor recorre paneles y aquí cambia el narrador. Falta confirmar de oído con NVDA, JAWS, Narrador y el narrador integrado.
-- Etapa 12A: las teclas de la interfaz no se cambian desde el menú (12D). El menú no tiene sonidos propios.
+- Etapa 12A: el menú no tiene sonidos propios.
 - Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
   interacción es la de una ventana estándar de Windows.
 - Etapa 01A: sin interfaz ni atajos nuevos. El registro solo llega a la consola y a archivos; el
@@ -1191,8 +1210,7 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   no hay controles todavía). `Announce` es por ventana y sin niveles de verbosidad. Los atajos
   F11/Alt+Intro son de la ventana, no Comandos registrados (llegarán con la entrada). Los textos del
   panel, del título y de `FSystemSettings::Describe` aún no son `FText`.
-- Etapa 02B: sin UI de remapeo (etapa 12D); en el Runtime solo se remapea Saltar y la ayuda del
-  panel es fija (salvo Saltar). F2/F3/F4 son entradas del menú de sistema, aún no Comandos
+- Etapa 02B: F2/F3/F4 son entradas del menú de sistema, aún no Comandos
   registrados. Nombres de teclas, de acciones y mensajes del Runtime aún son `FString`, no `FText`.
   Los anuncios no tienen niveles de verbosidad (pendiente desde 02A). Letras por código virtual
   (carácter de la distribución), no por posición física: en AZERTY, WASD no queda en su sitio.
@@ -1213,7 +1231,7 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   ayuda no cambian de idioma en vivo. El historial no distingue de qué ventana vino cada anuncio.
 - Etapa 04A: la escena de demostración (si la malla de 04B no carga) no tiene cámara ni interacción. El texto de la franja del Runtime sigue en GDI hasta DirectWrite. El editor
   deja de animar durante los bucles modales de Windows (menús, arrastre de separadores).
-- Etapa 04C: el Runtime no tiene menú de opciones visuales (valores de serie y alto contraste del sistema). Las
+- Etapa 04C: en el Runtime, de las opciones visuales solo se elige la corrección de daltonismo. Las
   opciones excluyentes del menú (contraste, daltonismo) se marcan como casillas, no como botones de opción. Los
   atajos de grosor usan las teclas + y − de la fila principal (sin alternativa en el teclado numérico). La escena
   de respaldo (sin malla) ignora siluetas y grosor. Las opciones del viewport no están en el diálogo de
@@ -1225,7 +1243,7 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   JSON no se traducen. La cámara ignora el alabeo (roll).
 - Etapa 05C: el nivel de prueba usa una sola malla (el faro) para todo. Sin colisión entre el personaje y las
   balizas (llega en la etapa 09). Con solo ratón no se puede retroceder ni desplazarse de lado (se gira).
-  «Mirar con el ratón» no se guarda entre sesiones. El ratón no se captura. F5, F7 y las órdenes del menú no
+  El ratón no se captura. F5, F7 y las órdenes del menú no
   son Comandos (el Runtime no tiene ese sistema). Muchos textos anteriores del Runtime y de la demo de entrada
   (franja, remapeo, pantalla completa, escala) siguen sin ser `FText`. Los anuncios no tienen niveles de
   verbosidad propios. Al agacharse, la altura de la cámara cambia de golpe. No se ha probado con lectores.
