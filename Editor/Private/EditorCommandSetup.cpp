@@ -129,8 +129,24 @@ namespace Faro::Editor
                                 Context.SequenceAction(ESequenceAction::Save);
                                 return;
                             }
+                            if (Context.SaveLevel)
+                            {
+                                Context.SaveLevel();
+                                return;
+                            }
                             ReportNotAvailable(Commands.GetPlainName(Commands.FindIndex("Archivo.Guardar")));
                         }});
+        Commands.AddMenuSeparator("Archivo");
+        Add("Archivo", {.Id = "Archivo.NuevoProyecto",
+                        .Label = FARO_TEXT("Editor", "MenuNuevoProyecto", "Nue&vo proyecto..."),
+                        .Description = FARO_TEXT("Editor", "DescNuevoProyecto", "Crea un juego a partir de una plantilla y lo abre. El editor se reinicia con él."),
+                        .DefaultChord = Chord('N', Ctrl | Alt | Shift), // Ctrl+Alt+N es de NVDA en todo Windows: lo arranca o lo reinicia
+                        .Execute = [this] { SwitchProject(true); }});
+        Add("Archivo", {.Id = "Archivo.AbrirProyecto",
+                        .Label = FARO_TEXT("Editor", "MenuAbrirProyecto", "Abrir &proyecto..."),
+                        .Description = FARO_TEXT("Editor", "DescAbrirProyecto", "Abre otro proyecto, de los recientes o buscando su archivo. El editor se reinicia con él."),
+                        .DefaultChord = Chord('O', Ctrl | Alt),
+                        .Execute = [this] { SwitchProject(false); }});
         Commands.AddMenuSeparator("Archivo");
         Add("Archivo", {.Id = "Archivo.Importar",
                         .Label = FARO_TEXT("Editor", "MenuImportar", "&Importar..."),
@@ -1298,6 +1314,12 @@ namespace Faro::Editor
                           .Label = FARO_TEXT("Editor", "MenuReproducir", "&Reproducir en el editor"),
                           .Description = FARO_TEXT("Editor", "TbReproducirAyuda", "Prueba el nivel dentro del editor."),
                           .Execute = NotYet("Construir.Reproducir")});
+
+        Add("Construir", {.Id = "Construir.JugarProyecto",
+                          .Label = FARO_TEXT("Editor", "MenuJugarProyecto", "&Jugar el proyecto"),
+                          .Description = FARO_TEXT("Editor", "DescJugarProyecto", "Abre el juego en su propia ventana, con el nivel guardado. Si hay cambios sin guardar, pregunta antes."),
+                          .DefaultChord = Chord(VK_F5, Ctrl | Alt),
+                          .Execute = [this] { PlayProject(); }});
 
         // Código C++ del juego (11A).
         AddMenu(Root, "Codigo", FARO_TEXT("Editor", "MenuCodigo", "Có&digo"));

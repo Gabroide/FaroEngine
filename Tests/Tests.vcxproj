@@ -65,6 +65,7 @@
     <ClCompile Include="..\Editor\Private\Sequencer\SequencePreview.cpp" />
     <ClCompile Include="Private\SequenceTimelineTests.cpp" />
     <ClCompile Include="Private\LevelSequenceTests.cpp" />
+    <ClCompile Include="Private\ProjectTests.cpp" />
     <ClCompile Include="Private\GraphTreeTests.cpp" />
     <ClCompile Include="Private\GraphTextTests.cpp" />
     <ClCompile Include="Private\WidgetDesignerTests.cpp" />

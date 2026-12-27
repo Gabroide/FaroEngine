@@ -14,6 +14,7 @@
 
 #include "Assets/AssetCooker.h"
 #include "Assets/AssetImporter.h"
+#include "Content/ContentShell.h"
 #include "Dialogs/AssetPickerDialog.h"
 #include "Dialogs/ImportDialog.h"
 #include "FileSystem/VirtualFileSystem.h"
@@ -85,25 +86,25 @@ namespace Faro::Editor
             }
             return Files;
         }
+    }
 
-        // Carpeta elegida con el diálogo de Windows. Vacía = cancelado.
-        std::filesystem::path AskForFolder(HWND Owner, const FString& Title)
+    // Carpeta elegida con el diálogo de Windows. Vacía = cancelado.
+    std::filesystem::path AskForFolder(HWND Owner, const FString& Title)
+    {
+        Microsoft::WRL::ComPtr<IFileOpenDialog> Dialog;
+        Microsoft::WRL::ComPtr<IShellItem> Item;
+        FILEOPENDIALOGOPTIONS Options = 0;
+        PWSTR Path = nullptr;
+        if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&Dialog))) ||
+            FAILED(Dialog->GetOptions(&Options)) || FAILED(Dialog->SetOptions(Options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)) ||
+            FAILED(Dialog->SetTitle(Title.ToWide().c_str())) || FAILED(Dialog->Show(Owner)) || FAILED(Dialog->GetResult(&Item)) ||
+            FAILED(Item->GetDisplayName(SIGDN_FILESYSPATH, &Path)))
         {
-            ComPtr<IFileOpenDialog> Dialog;
-            ComPtr<IShellItem> Item;
-            FILEOPENDIALOGOPTIONS Options = 0;
-            PWSTR Path = nullptr;
-            if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&Dialog))) ||
-                FAILED(Dialog->GetOptions(&Options)) || FAILED(Dialog->SetOptions(Options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)) ||
-                FAILED(Dialog->SetTitle(Title.ToWide().c_str())) || FAILED(Dialog->Show(Owner)) || FAILED(Dialog->GetResult(&Item)) ||
-                FAILED(Item->GetDisplayName(SIGDN_FILESYSPATH, &Path)))
-            {
-                return {};
-            }
-            std::filesystem::path Result(Path);
-            CoTaskMemFree(Path);
-            return Result;
+            return {};
         }
+        std::filesystem::path Result(Path);
+        CoTaskMemFree(Path);
+        return Result;
     }
 
     void FEditorMainWindow::RefreshAssets()

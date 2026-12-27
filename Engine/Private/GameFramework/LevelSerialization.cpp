@@ -7,7 +7,7 @@
 // ejecuta, el resto de actores del nivel ya existen y tienen sus valores del archivo.
 #include <format>
 
-#include "Components/ActorComponent.h"
+#include "Components/SceneComponent.h"
 #include "FileSystem/VirtualFileSystem.h"
 #include "GameFramework/World.h"
 #include "Reflection/Registry.h"
@@ -26,6 +26,71 @@ namespace Faro
             if (OutError != nullptr)
             {
                 *OutError = std::move(Message);
+            }
+        }
+
+        FName ReadName(const FJsonValue* Object, std::string_view Key)
+        {
+            const FJsonValue* const Field = Object != nullptr && Object->IsObject() ? Object->Find(Key) : nullptr;
+            return Field != nullptr && Field->IsString() && !Field->AsString().IsEmpty() ? FName(Field->AsString()) : FName();
+        }
+
+        // Desde la 14A se guarda también cómo está montado el actor: la clase y el padre de cada componente. Sin eso, una
+        // colisión o un sonido añadidos en el editor se perderían al guardar. Un nivel anterior no lo trae, y se lee igual.
+        FJsonValue SaveHierarchy(const AActor& Actor)
+        {
+            FJsonValue Result = FJsonValue::MakeObject();
+            for (const UActorComponent* Component : Actor.GetComponents())
+            {
+                if (Component == nullptr || Component->IsBeingDestroyed())
+                {
+                    continue;
+                }
+                FJsonValue Info = FJsonValue::MakeObject();
+                Info.Add("Class", FJsonValue::MakeString(Component->GetClass().GetName().ToString()));
+                const auto* const Scene = Cast<const USceneComponent>(Component);
+                if (Scene != nullptr && Scene->GetAttachParent() != nullptr && Scene->GetAttachParent()->GetOwner() == &Actor)
+                {
+                    Info.Add("Parent", FJsonValue::MakeString(Scene->GetAttachParent()->GetName().ToString()));
+                }
+                Result.Add(Component->GetName().ToString(), std::move(Info));
+            }
+            return Result;
+        }
+
+        void LoadHierarchy(AActor& Actor, const FJsonValue& Entry)
+        {
+            const FJsonValue* const Hierarchy = Entry.Find("Hierarchy");
+            if (Hierarchy == nullptr || !Hierarchy->IsObject())
+            {
+                return;
+            }
+            for (int32 Index = 0; Index < Hierarchy->Num(); ++Index)
+            {
+                const FName Name(Hierarchy->GetKey(Index));
+                if (Actor.FindComponentByName(Name) != nullptr)
+                {
+                    continue;
+                }
+                const UClass* const Class = FReflectionRegistry::FindClass(ReadName(&Hierarchy->GetChild(Index), "Class"));
+                if (Class != nullptr && Class->IsChildOf(UActorComponent::StaticClass()) && Class->CanConstruct())
+                {
+                    Actor.AddComponent(*Class, Name);
+                }
+            }
+            // Primero la raíz: cambiarla mueve de sitio a la anterior.
+            if (auto* const Root = Cast<USceneComponent>(Actor.FindComponentByName(ReadName(&Entry, "Root"))))
+            {
+                Actor.SetRootComponent(Root);
+            }
+            for (int32 Index = 0; Index < Hierarchy->Num(); ++Index)
+            {
+                auto* const Child = Cast<USceneComponent>(Actor.FindComponentByName(FName(Hierarchy->GetKey(Index))));
+                auto* const Parent = Cast<USceneComponent>(Actor.FindComponentByName(ReadName(&Hierarchy->GetChild(Index), "Parent")));
+                if (Child != nullptr && Parent != nullptr && Child != Parent && Child->GetAttachParent() != Parent)
+                {
+                    Child->AttachToComponent(Parent, EAttachmentRule::KeepRelative);
+                }
             }
         }
     }
@@ -52,8 +117,7 @@ namespace Faro
             // dynamic_cast<const void*>: dirección del objeto completo, la que espera la
             // reflexión cuando se le pasa la clase real.
             Entry.Add("Properties", FJsonSerializer::StructToJson(Class, dynamic_cast<const void*>(Actor), false));
-            // Componentes: solo sus propiedades, por nombre. Los componentes los crea el
-            // constructor del actor (o la carga los busca por nombre); el enganche no se guarda.
+            // Componentes: sus propiedades, por nombre, y aparte cómo están montados (SaveHierarchy).
             if (!Actor->GetComponents().empty())
             {
                 FJsonValue Components = FJsonValue::MakeObject();
@@ -66,6 +130,16 @@ namespace Faro
                     }
                 }
                 Entry.Add("Components", std::move(Components));
+                Entry.Add("Hierarchy", SaveHierarchy(*Actor));
+                if (Actor->GetRootComponent() != nullptr)
+                {
+                    Entry.Add("Root", FJsonValue::MakeString(Actor->GetRootComponent()->GetName().ToString()));
+                }
+            }
+            if (const AActor* const Parent = Actor->GetAttachParentActor(); Parent != nullptr && Parent->GetLevel() == &Level && !Parent->IsTransient())
+            {
+                Entry.Add("AttachActor", FJsonValue::MakeString(Parent->GetName().ToString()));
+                Entry.Add("AttachComponent", FJsonValue::MakeString(Actor->GetRootComponent()->GetAttachParent()->GetName().ToString()));
             }
             Actors.Add(std::move(Entry));
         }
@@ -103,6 +177,7 @@ namespace Faro
         }
 
         TArray<AActor*> Spawned;
+        TArray<const FJsonValue*> SpawnedEntries; // la entrada de cada uno
         int32 NumSkipped = 0;
         FString Error;
         const int32 NumEntries = ActorList != nullptr ? ActorList->Num() : 0;
@@ -141,6 +216,8 @@ namespace Faro
                 break;
             }
             Spawned.push_back(Actor);
+            SpawnedEntries.push_back(&Entry);
+            LoadHierarchy(*Actor, Entry);
 
             if (const FJsonValue* Properties = Entry.Find("Properties"))
             {
@@ -190,6 +267,17 @@ namespace Faro
         for (AActor* Actor : Spawned)
         {
             FinishSpawning(Actor);
+        }
+        // Los enganches entre actores, con todos ya en su sitio: la posición guardada es la del mundo.
+        for (size_t Index = 0; Index < Spawned.size(); ++Index)
+        {
+            AActor* const Parent = Level.FindActor(ReadName(SpawnedEntries[Index], "AttachActor"));
+            if (Parent == nullptr || Parent == Spawned[Index])
+            {
+                continue;
+            }
+            auto* const Component = Cast<USceneComponent>(Parent->FindComponentByName(ReadName(SpawnedEntries[Index], "AttachComponent")));
+            Spawned[Index]->AttachToComponent(Component != nullptr ? Component : Parent->GetRootComponent(), EAttachmentRule::KeepWorld);
         }
         if (NumSkipped > 0)
         {

@@ -32,65 +32,35 @@
 //    deslizarse), lo que reduce el mareo.
 #pragma once
 
-#include <functional>
 #include <memory>
 
-#include "Accessibility/GameAccessibilitySettings.h"
 #include "Containers/Array.h"
-#include "Delegate.h"
 #include "Math/Vector3.h"
-#include "ParticleRenderer.h"
+#include "RuntimeGame.h"
 #include "String/FaroString.h"
 
 namespace Faro
 {
-    class FInputDemo;
-    class FWindow;
     class UWorld;
-    class APlayerController;
-    class ACharacter;
     class USequenceComponent;
-    class USkeletalMeshComponent;
     struct FLevelSequence;
     struct FAnimStateMachine;
     struct FParticleSystem;
-    namespace Renderer
-    {
-        class FMeshScene;
-    }
 
-    class FGameDemo
+    class FGameDemo final : public FRuntimeGame
     {
     public:
-        enum class ECue : uint8
-        {
-            None,
-            Warning,
-            Success,
-            Info
-        };
-        // Grupo: un aviso solo sustituye a los pendientes de su mismo grupo. Así, chocar mientras se anda no
-        // borra la respuesta que el jugador acaba de pedir.
-        using FAnnounceFunction = std::function<void(const FString& Message, ECue Cue, const char* Group)>;
-
         FGameDemo() = default;
-        ~FGameDemo();
+        ~FGameDemo() override;
         FGameDemo(const FGameDemo&) = delete;
         FGameDemo& operator=(const FGameDemo&) = delete;
 
-        bool Initialize(FWindow& Window, const FInputDemo& Input, FAnnounceFunction InAnnounce);
-        void Shutdown();
+        bool Initialize(FWindow& Window, const FInputDemo& Input, FAnnounceFunction InAnnounce) override;
+        void Shutdown() override;
 
-        // Una vez por fotograma, después de leer la entrada. Paused: F5 (el mundo no avanza).
-        void Tick(double DeltaSeconds, bool bPaused);
-        // Pasa la cámara del personaje y las mallas del mundo a la escena 3D. Devuelve las partículas, que dibuja el viewport.
-        [[nodiscard]] TArray<Renderer::FParticleSprite> UpdateScene(Renderer::FMeshScene& Scene) const;
-
-        // Prepara en la escena los obstáculos y el personaje animado. Después de Initialize.
-        void LoadMeshes(Renderer::FMeshScene& Scene);
-        // false = no se pudo cargar o dibujar, y el personaje sigue siendo un faro pequeño. Hay que decirlo: quien
-        // no ve la pantalla no tiene otra forma de saberlo.
-        [[nodiscard]] bool HasAnimatedBody() const { return GetBody() != nullptr; }
+        void Tick(double DeltaSeconds, bool bPaused) override;
+        // Prepara en la escena los obstáculos y el personaje animado.
+        void LoadMeshes(Renderer::FMeshScene& Scene) override;
         // Malla de las balizas (08B): Key es la clave con la que está en la escena y Bottom, la Z más baja de
         // la malla, para que se apoyen en el suelo.
         void SetBeaconMesh(const FString& Key, float Bottom);
@@ -106,30 +76,15 @@ namespace Faro
         // este nivel por su nombre interno (Brasero, Plataforma, CameraActor_1, CameraActor_2...). Falso si no hay nivel.
         bool PlayCinematic(std::shared_ptr<const FLevelSequence> Sequence);
 
-        // Texto del estado. bLive = true (franja y F7): con posición, velocidad y baliza más cercana,
-        // que cambian sin parar. false (descripción UIA): solo lo que cambia por eventos (agachado,
-        // junto a una baliza), para que la descripción nunca quede desfasada ni cambie continuamente.
-        [[nodiscard]] FString BuildStatusText(bool bLive = true) const;
-        void AnnounceStatus();
-        // Lo último anunciado, para mostrarlo en la franja: quien no usa lector también tiene que enterarse.
-        // Vacío si no ha habido nada.
-        [[nodiscard]] const FString& GetLastMessage() const noexcept { return LastMessage; }
-        void AnnounceSonar();
-        void CenterView();
-        void ToggleMouseLook();
-        // Para el menú (12A), que ya dice él el cambio.
-        void SetMouseLookEnabled(bool bEnabled);
-        // Velocidad, cámara y ayuda de puntería (12D).
-        void SetAccessibility(const FGameAccessibilitySettings& Settings) { Accessibility = Settings; }
-        [[nodiscard]] bool IsMouseLookEnabled() const;
-        [[nodiscard]] int32 GetBeaconCount() const noexcept { return static_cast<int32>(Beacons.size()); }
-        [[nodiscard]] int32 GetVisitedBeaconCount() const;
-
-        // Se emite cuando cambia algo que dice BuildStatusText de forma relevante (estado del
-        // personaje o baliza cercana), nunca por tiempo: la descripción UIA no debe cambiar sin parar.
-        TMulticastDelegate<> OnStatusChanged;
+        [[nodiscard]] FString DescribeScene() const override;
+        [[nodiscard]] FString BuildStatusText(bool bLive = true) const override;
+        void AnnounceSonar() override;
+        [[nodiscard]] int32 GetBeaconCount() const override { return static_cast<int32>(Beacons.size()); }
+        [[nodiscard]] int32 GetVisitedBeaconCount() const override;
 
     private:
+        [[nodiscard]] UWorld* GetWorld() const override { return World; }
+        [[nodiscard]] float GetGroundHalfExtent() const override;
         [[nodiscard]] USequenceComponent* GetCinematic() const;
         struct FBeacon
         {
@@ -146,19 +101,9 @@ namespace Faro
         void BindCharacterEvents();
         void CheckBeaconProximity();
         void ApplyAimAssist(float DeltaSeconds);
-        bool BuildCharacterMesh(Renderer::FMeshScene& Scene, FString& OutError);
-        // La animación la elige UAnimationComponent; aquí solo se pasa a palabras.
-        void UpdateStatusFromAnimation();
-        [[nodiscard]] USkeletalMeshComponent* GetBody() const; // nulo si su malla no se pudo leer
-        void Announce(const FString& Message, ECue Cue = ECue::None, const char* Group = "Faro.Juego");
-        [[nodiscard]] ACharacter* GetCharacter() const;
-        [[nodiscard]] APlayerController* GetPlayer() const;
         [[nodiscard]] FString DescribeNearestBeacon() const;
 
-        const FInputDemo* Input = nullptr;
-        FGameAccessibilitySettings Accessibility;
         UWorld* World = nullptr;
-        FAnnounceFunction AnnounceFunction;
         TArray<FBeacon> Beacons;
         int32 NearBeacon = -1; // índice de la baliza junto a la que está el personaje, o -1
         // Tiempo de juego y del último aviso de borde o baliza: los avisos repetidos se espacian
@@ -168,6 +113,5 @@ namespace Faro
         double LastWallWarning = -100.0;
         bool bInRestArea = false;
         bool bCinematicPending = false;
-        FString LastMessage;
     };
 }

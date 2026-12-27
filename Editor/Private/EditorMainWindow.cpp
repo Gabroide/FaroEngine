@@ -246,10 +246,8 @@ namespace Faro::Editor
             return false;
         }
 
-        LoadLayout();
-        LoadPreferences();
-        // Antes de crear nada: los controles nacen ya con los colores y el foco elegidos.
-        Theme::Apply(Preferences, FSystemSettings::Get().IsHighContrast(), FSystemSettings::Get().ShouldReduceMotion());
+        LoadLayout(); // las preferencias y el tema ya los ha puesto ChooseProject
+        Context.LevelPath = Project.StartLevel;
 
         // Posición guardada, solo si sigue cayendo en algún monitor (pudo desconectarse).
         int X = CW_USEDEFAULT;
@@ -269,7 +267,8 @@ namespace Faro::Editor
             }
         }
 
-        const std::wstring Title = FARO_TEXT("Editor", "TituloVentana", "Faro Editor").ToString().ToWide();
+        // El proyecto primero: es lo que distingue dos editores abiertos.
+        const std::wstring Title = FString::Printf("{} - {}", Project.Name, FARO_TEXT("Editor", "TituloVentana", "Faro Editor")).ToWide();
         // WS_EX_CONTROLPARENT: Tab entra en los paneles (que también lo tienen) como en un diálogo.
         HWND Window = CreateWindowExW(WS_EX_CONTROLPARENT, MainClassName, Title.c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                       X, Y, Width, Height, nullptr, nullptr, GetModuleHandleW(nullptr), this);
@@ -318,11 +317,10 @@ namespace Faro::Editor
         return true;
     }
 
-    void FEditorMainWindow::UpdateFont()
+    HFONT CreateEditorFont(const FEditorPreferences& Preferences, UINT Dpi)
     {
         // Fuente de los mensajes del sistema a los PPP de este monitor: respeta la escala y la
         // fuente que el usuario haya elegido en Windows.
-        const UINT Dpi = GetDpiForWindow(Hwnd);
         NONCLIENTMETRICSW Metrics = {};
         Metrics.cbSize = sizeof(Metrics);
         SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(Metrics), &Metrics, 0, Dpi);
@@ -336,7 +334,13 @@ namespace Faro::Editor
             // Familia elegida en preferencias (Sanitize garantiza que cabe en lfFaceName).
             lstrcpynW(Metrics.lfMessageFont.lfFaceName, Preferences.FontFace.ToWide().c_str(), LF_FACESIZE);
         }
-        HFONT NewFont = CreateFontIndirectW(&Metrics.lfMessageFont);
+        return CreateFontIndirectW(&Metrics.lfMessageFont);
+    }
+
+    void FEditorMainWindow::UpdateFont()
+    {
+        const UINT Dpi = GetDpiForWindow(Hwnd);
+        HFONT NewFont = CreateEditorFont(Preferences, Dpi);
         HFONT OldFont = Font;
         Font = NewFont;
         Context.Font = NewFont;
@@ -1578,10 +1582,9 @@ namespace Faro::Editor
             }
             return 0;
         case WM_CLOSE:
-            if ((Context.ConfirmCloseGraph && !Context.ConfirmCloseGraph()) || (Context.ConfirmCloseWidget && !Context.ConfirmCloseWidget()) ||
-                (Context.ConfirmCloseAnimation && !Context.ConfirmCloseAnimation()) || (Context.ConfirmCloseEffect && !Context.ConfirmCloseEffect()) ||
-                (Context.ConfirmCloseSequence && !Context.ConfirmCloseSequence()))
+            if (!ConfirmCloseAll())
             {
+                NextProject.clear();
                 return 0; // se ha elegido seguir editando
             }
             SaveLayout();

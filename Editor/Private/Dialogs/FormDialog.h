@@ -73,12 +73,22 @@ namespace Faro::Editor
             return Row.Control;
         }
 
-        HWND AddList(int Id, const FText& Label)
+        HWND AddList(int Id, const FText& Label, int Lines = 4)
         {
             FRow& Row = Rows.emplace_back();
             Row.Label = CreateLabel(Label);
             Row.Control = CreateControl(L"ListBox", WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, WS_EX_CLIENTEDGE, Id, FString());
-            Row.Lines = 4;
+            Row.Lines = Lines;
+            return Row.Control;
+        }
+
+        // Texto largo que se puede recorrer, sin poder cambiarlo.
+        HWND AddReadOnly(int Id, const FText& Label, int Lines)
+        {
+            FRow& Row = Rows.emplace_back();
+            Row.Label = CreateLabel(Label);
+            Row.Control = CreateReadOnlyText(Id, Label);
+            Row.Lines = Lines;
             return Row.Control;
         }
 
@@ -91,11 +101,12 @@ namespace Faro::Editor
             }
         }
 
-        void AddFooter()
+        void AddFooter(const FText& Accept = FARO_TEXT("Editor", "TransformacionAceptar", "Aceptar"),
+                       const FText& Cancel = FARO_TEXT("Editor", "TransformacionCancelar", "Cancelar"))
         {
-            Error = CreateControl(L"Static", SS_LEFT | SS_NOPREFIX, 0, -1, FString());
-            OkButton = CreateButton(IDOK, FARO_TEXT("Editor", "TransformacionAceptar", "Aceptar"), true);
-            CancelButton = CreateButton(IDCANCEL, FARO_TEXT("Editor", "TransformacionCancelar", "Cancelar"));
+            Error = CreateControl(L"Static", SS_LEFT | SS_NOPREFIX | SS_EDITCONTROL, 0, -1, FString());
+            OkButton = CreateButton(IDOK, Accept, true);
+            CancelButton = CreateButton(IDCANCEL, Cancel);
         }
 
         static void FillCombo(HWND Combo, const TArray<FString>& Items, const FString& Selected)
@@ -158,9 +169,23 @@ namespace Faro::Editor
             return false;
         }
 
+        // Entero, ocupe las líneas que ocupe: un motivo con una ruta no cabe en dos.
+        void ShowProblem(const FString& Text)
+        {
+            if (Error == nullptr || (Text.IsEmpty() && GetWindowTextLengthW(Error) == 0))
+            {
+                return;
+            }
+            SetWindowTextW(Error, Text.ToWide().c_str());
+            if (ErrorHeight > 0 && MeasureWrapped(Error, ErrorWidth) > ErrorHeight)
+            {
+                Relayout();
+            }
+        }
+
         void Complain(HWND Field, const FString& Text)
         {
-            SetWindowTextW(Error, Text.ToWide().c_str());
+            ShowProblem(Text);
             SetFocus(Field);
             MessageBeep(MB_ICONERROR);
             SayLater(Text); // después del campo, que el lector dice al recibir el foco
@@ -201,9 +226,18 @@ namespace Faro::Editor
                     Wide = std::max(Wide, MeasureText(Row.Control) + Px(32.0f)); // la casilla
                 }
             }
-            const int FieldWidth = std::max({Px(300.0f), GetLineHeight() * 15, Wide - LabelWidth - Gap});
-            const int Width = LabelWidth + Gap + FieldWidth;
-            const int Left = Margin + LabelWidth + Gap;
+            int FieldWidth = std::max({Px(300.0f), GetLineHeight() * 15, Wide - LabelWidth - Gap});
+            int Width = LabelWidth + Gap + FieldWidth;
+            int Left = Margin + LabelWidth + Gap;
+            // Con letra muy grande no caben lado a lado: cada etiqueta, encima de su campo.
+            const int Available = GetMaxClientWidth() - Margin * 2;
+            const bool bStacked = Width > Available;
+            if (bStacked)
+            {
+                FieldWidth = std::min(std::max(FieldWidth, LabelWidth), Available);
+                Width = FieldWidth;
+                Left = Margin;
+            }
             int Y = Margin;
             for (const FRow& Row : Rows)
             {
@@ -229,7 +263,8 @@ namespace Faro::Editor
                 }
                 else
                 {
-                    MoveWindow(Row.Label, Margin, Y, LabelWidth, Height, TRUE);
+                    MoveWindow(Row.Label, Margin, Y, std::min(LabelWidth, Width), Height, TRUE);
+                    Y += bStacked ? Height : 0;
                     if (Row.Lines > 1)
                     {
                         SendMessageW(Row.Control, LB_SETITEMHEIGHT, 0, std::max(GetLineHeight(), Px(24.0f)));
@@ -243,9 +278,19 @@ namespace Faro::Editor
                 }
                 Y += RowHeight + Gap;
             }
-            MoveWindow(Error, Margin, Y, Width, GetLineHeight() * 2, TRUE);
-            Y += GetLineHeight() * 2 + Gap;
+            // Nunca mengua: que la ventana encoja al borrarse el mensaje, mientras se escribe, despista.
+            ErrorWidth = Width;
+            ErrorHeight = std::max({ErrorHeight, GetLineHeight() * 2, MeasureWrapped(Error, Width)});
+            MoveWindow(Error, Margin, Y, Width, ErrorHeight, TRUE);
+            Y += ErrorHeight + Gap;
             const int ButtonWidth = std::max(MeasureButton(OkButton), MeasureButton(CancelButton));
+            if (ButtonWidth * 2 + Gap > Width)
+            {
+                MoveWindow(OkButton, Margin, Y, std::min(ButtonWidth, Width), Height, TRUE);
+                Y += Height + Gap;
+                MoveWindow(CancelButton, Margin, Y, std::min(ButtonWidth, Width), Height, TRUE);
+                return {Width + Margin * 2, Y + Height + Margin};
+            }
             MoveWindow(OkButton, Margin + Width - ButtonWidth * 2 - Gap, Y, ButtonWidth, Height, TRUE);
             MoveWindow(CancelButton, Margin + Width - ButtonWidth, Y, ButtonWidth, Height, TRUE);
             return {Width + Margin * 2, Y + Height + Margin};
@@ -286,6 +331,11 @@ namespace Faro::Editor
             }
             else if (!bSyncing)
             {
+                static_assert(LBN_SELCHANGE == CBN_SELCHANGE);
+                if (Code == EN_CHANGE || Code == BN_CLICKED || Code == LBN_SELCHANGE)
+                {
+                    ShowProblem({}); // era de lo que había antes de este cambio
+                }
                 OnControl(Id, Code);
             }
         }
@@ -307,6 +357,8 @@ namespace Faro::Editor
         };
         TArray<FRow> Rows;
         HWND Error = nullptr;
+        int ErrorWidth = 0;
+        int ErrorHeight = 0; // 0: todavía no se ha colocado nada
         HWND OkButton = nullptr;
         HWND CancelButton = nullptr;
     };

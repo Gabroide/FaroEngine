@@ -63,6 +63,10 @@
     <ClInclude Include="Public\Animation\AnimStateMachine.h" />
     <ClInclude Include="Public\Effects\ParticleSystem.h" />
     <ClInclude Include="Public\Cinematics\LevelSequence.h" />
+    <ClInclude Include="Public\Project\ProjectActors.h" />
+    <ClInclude Include="Public\Project\ProjectFile.h" />
+    <ClInclude Include="Public\Project\ProjectTemplates.h" />
+    <ClInclude Include="Public\Project\ProjectGame.h" />
     <ClInclude Include="Public\GameFramework\CameraActor.h" />
     <ClInclude Include="Public\Components\SequenceComponent.h" />
     <ClInclude Include="Public\Components\ParticleSystemComponent.h" />
@@ -121,6 +125,10 @@
     <ClCompile Include="Private\Animation\AnimStateMachine.cpp" />
     <ClCompile Include="Private\Effects\ParticleSystem.cpp" />
     <ClCompile Include="Private\Cinematics\LevelSequence.cpp" />
+    <ClCompile Include="Private\Project\ProjectActors.cpp" />
+    <ClCompile Include="Private\Project\ProjectFile.cpp" />
+    <ClCompile Include="Private\Project\ProjectTemplates.cpp" />
+    <ClCompile Include="Private\Project\ProjectGame.cpp" />
     <ClCompile Include="Private\GameFramework\CameraActor.cpp" />
     <ClCompile Include="Private\Components\SequenceComponent.cpp" />
     <ClCompile Include="Private\Components\ParticleSystemComponent.cpp" />

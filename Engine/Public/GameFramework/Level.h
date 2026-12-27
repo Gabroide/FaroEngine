@@ -14,7 +14,7 @@
 //       ]
 //   }
 // Las propiedades de cada actor son las de la reflexión (FJsonSerializer), así que un actor nuevo
-// se guarda sin escribir código de serialización. Los punteros entre actores aún no se guardan.
+// se guarda sin escribir código de serialización. También los componentes y los enganches entre actores (14A).
 #pragma once
 
 #include "Containers/Array.h"

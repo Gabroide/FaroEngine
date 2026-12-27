@@ -9,6 +9,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/World.h"
 #include "Object/GarbageCollector.h"
+#include "Reflection/Reflection.h"
 #include "Sound/SoundEdit.h"
 #include "Transactions/ActorSnapshot.h"
 #include "Viewport/CollisionView.h"
@@ -108,12 +109,192 @@ namespace Faro::Editor
         Selection.Clear();
         Groups.clear();
         Folders.clear();
+        Unresolved.clear();
+        PendingAttachments.clear();
         if (World != nullptr)
         {
             World->DestroyWorld();
             World = nullptr;
             FGarbageCollector::Collect();
         }
+    }
+
+    // --- Archivo ---------------------------------------------------------------------------------
+    namespace
+    {
+        FString ReadText(const FJsonValue& Object, std::string_view Key)
+        {
+            const FJsonValue* const Field = Object.Find(Key);
+            return Field != nullptr ? Field->AsString() : FString();
+        }
+
+        bool IsKnownActorClass(const FString& Name)
+        {
+            const UClass* const Class = FReflectionRegistry::FindClass(FName(Name));
+            return Class != nullptr && Class->IsChildOf(AActor::StaticClass()) && Class->CanConstruct();
+        }
+
+        // El mismo nivel con otra lista de actores.
+        FJsonValue WithActors(const FJsonValue& Level, FJsonValue Actors)
+        {
+            FJsonValue Result = FJsonValue::MakeObject();
+            for (int32 Index = 0; Index < Level.Num(); ++Index)
+            {
+                if (Level.GetKey(Index) != "Actors")
+                {
+                    Result.Add(Level.GetKey(Index), Level.GetChild(Index));
+                }
+            }
+            Result.Add("Actors", std::move(Actors));
+            return Result;
+        }
+    }
+
+    FJsonValue FEditorWorld::SaveLevel() const
+    {
+        const FJsonValue Level = UWorld::SaveLevelToJson(*World->GetPersistentLevel());
+        FJsonValue Actors = *Level.Find("Actors");
+        for (const FJsonValue& Entry : Unresolved)
+        {
+            Actors.Add(Entry);
+        }
+        FJsonValue Result = WithActors(Level, std::move(Actors));
+
+        FJsonValue Editor = FJsonValue::MakeObject();
+        FJsonValue& SavedGroups = Editor.Add("Groups", FJsonValue::MakeArray());
+        for (const TArray<AActor*>& Group : Groups)
+        {
+            FJsonValue& Names = SavedGroups.Add(FJsonValue::MakeArray());
+            for (const AActor* const Actor : Group)
+            {
+                Names.Add(FJsonValue::MakeString(Actor->GetName().ToString()));
+            }
+        }
+        FJsonValue& SavedFolders = Editor.Add("Folders", FJsonValue::MakeArray());
+        for (const FString& Folder : Folders)
+        {
+            SavedFolders.Add(FJsonValue::MakeString(Folder));
+        }
+        FJsonValue& Waiting = Editor.Add("PendingAttachments", FJsonValue::MakeArray());
+        for (const FPendingAttachment& Pending : PendingAttachments)
+        {
+            FJsonValue& Pair = Waiting.Add(FJsonValue::MakeObject());
+            Pair.Add("Child", FJsonValue::MakeString(Pending.Child.ToString()));
+            Pair.Add("Parent", FJsonValue::MakeString(Pending.Parent.ToString()));
+        }
+        Result.Add("Editor", std::move(Editor));
+        return Result;
+    }
+
+    bool FEditorWorld::LoadLevel(const FJsonValue& Json, FString& OutError)
+    {
+        if (!Initialize(0.0f, 0))
+        {
+            OutError = "No se pudo crear el mundo del editor.";
+            return false;
+        }
+        FJsonValue Known = FJsonValue::MakeArray();
+        TArray<FJsonValue> Unknown;
+        const FJsonValue* const Actors = Json.IsObject() ? Json.Find("Actors") : nullptr;
+        for (int32 Index = 0; Actors != nullptr && Index < Actors->Num(); ++Index)
+        {
+            const FJsonValue& Entry = Actors->GetChild(Index);
+            // Sin clase escrita es un error del archivo, no una clase por cargar: que lo diga la carga de siempre.
+            const bool bWaits = Entry.IsObject() && !ReadText(Entry, "Class").IsEmpty() && !IsKnownActorClass(ReadText(Entry, "Class"));
+            bWaits ? Unknown.push_back(Entry) : static_cast<void>(Known.Add(Entry));
+        }
+        const bool bLoaded = Json.IsObject() && (Actors == nullptr || Actors->IsArray())
+                                 ? World->LoadLevelFromJson(*World->GetPersistentLevel(), WithActors(Json, Known), &OutError)
+                                 : World->LoadLevelFromJson(*World->GetPersistentLevel(), Json, &OutError);
+        if (!bLoaded)
+        {
+            return false;
+        }
+        Unresolved = std::move(Unknown);
+        for (int32 Index = 0; Index < Known.Num(); ++Index)
+        {
+            const FString Parent = ReadText(Known.GetChild(Index), "AttachActor");
+            if (std::ranges::any_of(Unresolved, [&Parent](const FJsonValue& Entry) { return !Parent.IsEmpty() && ReadText(Entry, "Name") == Parent; }))
+            {
+                PendingAttachments.push_back({FName(ReadText(Known.GetChild(Index), "Name")), FName(Parent)});
+            }
+        }
+        const FJsonValue* const Editor = Json.Find("Editor");
+        if (Editor == nullptr || !Editor->IsObject())
+        {
+            return true;
+        }
+        if (const FJsonValue* const Saved = Editor->Find("Groups"))
+        {
+            for (int32 Index = 0; Index < Saved->Num(); ++Index)
+            {
+                TArray<AActor*> Group;
+                for (int32 Member = 0; Member < Saved->GetChild(Index).Num(); ++Member)
+                {
+                    if (AActor* const Actor = World->FindActor(FName(Saved->GetChild(Index).GetChild(Member).AsString())))
+                    {
+                        Group.push_back(Actor);
+                    }
+                }
+                GroupActors(Group); // con menos de dos no hay grupo
+            }
+        }
+        if (const FJsonValue* const Saved = Editor->Find("Folders"))
+        {
+            for (int32 Index = 0; Index < Saved->Num(); ++Index)
+            {
+                Folders.push_back(Saved->GetChild(Index).AsString());
+            }
+        }
+        if (const FJsonValue* const Saved = Editor->Find("PendingAttachments"))
+        {
+            for (int32 Index = 0; Index < Saved->Num(); ++Index)
+            {
+                const FJsonValue& Pair = Saved->GetChild(Index);
+                if (Pair.IsObject())
+                {
+                    PendingAttachments.push_back({FName(ReadText(Pair, "Child")), FName(ReadText(Pair, "Parent"))});
+                }
+            }
+            ResolveAttachments();
+        }
+        return true;
+    }
+
+    int32 FEditorWorld::LoadUnresolved()
+    {
+        if (World == nullptr)
+        {
+            return 0;
+        }
+        FJsonValue Ready = FJsonValue::MakeArray();
+        TArray<FJsonValue> Waiting;
+        for (const FJsonValue& Entry : Unresolved)
+        {
+            IsKnownActorClass(ReadText(Entry, "Class")) ? static_cast<void>(Ready.Add(Entry)) : Waiting.push_back(Entry);
+        }
+        FString Error; // ya queda en el registro
+        if (Ready.Num() == 0 ||
+            !World->LoadLevelFromJson(*World->GetPersistentLevel(), WithActors(UWorld::SaveLevelToJson(*World->GetPersistentLevel()), Ready), &Error))
+        {
+            return 0;
+        }
+        Unresolved = std::move(Waiting);
+        ResolveAttachments();
+        return Ready.Num();
+    }
+
+    void FEditorWorld::ResolveAttachments()
+    {
+        std::erase_if(PendingAttachments, [this](const FPendingAttachment& Pending) {
+            AActor* const Child = World->FindActor(Pending.Child);
+            AActor* const Parent = World->FindActor(Pending.Parent);
+            if (Child != nullptr && Parent != nullptr && Child->GetAttachParentActor() == nullptr)
+            {
+                Child->AttachToActor(Parent, EAttachmentRule::KeepWorld);
+            }
+            return Child == nullptr || Parent != nullptr;
+        });
     }
 
     void FEditorWorld::GatherMeshes(TArray<AActor*>& OutActors, TArray<FMatrix44>& OutWorlds) const
@@ -268,9 +449,15 @@ namespace Faro::Editor
                 continue;
             }
             const FString MeshPath = GetMeshPath(*Source);
-            const bool bAsset = MeshPath.EndsWith(AssetExtension);
-            AActor* Copy = SpawnMeshActor(Transform.Translation, MeshPath,
-                                          bAsset ? GetPathName(StripAssetExtension(MeshPath.View())) : FString("Faro"));
+            // La copia se llama como el original y otro número: «pared» → «pared_1», «Faro_1» → «Faro_2».
+            const FString Label = Source->GetActorLabel();
+            std::string_view Prefix = Label.View();
+            const size_t Digits = Prefix.find_last_not_of("0123456789");
+            if (Digits != std::string_view::npos && Digits > 0 && Digits + 1 < Prefix.size() && Prefix[Digits] == '_')
+            {
+                Prefix = Prefix.substr(0, Digits);
+            }
+            AActor* Copy = SpawnMeshActor(Transform.Translation, MeshPath, FString(Prefix));
             if (Copy == nullptr)
             {
                 continue;

@@ -1,9 +1,8 @@
 // EditorWorld.h — el mundo que se edita en el viewport y su selección (etapa 06A).
 //
 // El editor tiene su propio UWorld, que NO juega (sin BeginPlay ni Tick): los actores están
-// quietos y solo cambian cuando el usuario los mueve. Por ahora el nivel se crea en memoria con
-// unos faros de muestra (abrir y guardar niveles llegará con el Content Browser) y todas las
-// mallas parten de la de muestra; al colocar un asset, el actor usa la suya (08B).
+// quietos y solo cambian cuando el usuario los mueve. El nivel es el inicial del proyecto (14A), y
+// al colocar un asset, el actor usa su malla (08B).
 //
 // La selección es una lista ordenada: el ÚLTIMO seleccionado es el principal, donde se coloca
 // el gizmo y alrededor del cual giran los demás (como en Unreal). Se guarda aparte de la vista
@@ -12,6 +11,7 @@
 #pragma once
 
 #include "Containers/Array.h"
+#include "Json/Json.h"
 #include "Math/FaroMath.h"
 #include "String/FaroString.h"
 #include "String/Name.h"
@@ -67,6 +67,17 @@ namespace Faro::Editor
         void Shutdown();
         [[nodiscard]] bool IsActive() const noexcept { return World != nullptr; }
         [[nodiscard]] UWorld* GetWorld() const noexcept { return World; }
+
+        // --- Archivo (14A) ---------------------------------------------------------------------
+        // El formato de UWorld::SaveLevelToJson más lo que solo usa el editor: grupos y carpetas.
+        [[nodiscard]] FJsonValue SaveLevel() const;
+        // Sustituye al nivel que hubiera. Si falla queda vacío, y OutError dice por qué.
+        bool LoadLevel(const FJsonValue& Json, FString& OutError);
+        // Los actores de clases que aún no existen, casi siempre porque el código del juego no se ha cargado. No se ven,
+        // pero SaveLevel los conserva tal como estaban: guardar antes de compilar no debe borrarlos.
+        [[nodiscard]] size_t GetUnresolvedCount() const noexcept { return Unresolved.size(); }
+        // Vuelve a intentarlo, al cargar el código. Devuelve cuántos han aparecido.
+        int32 LoadUnresolved();
 
         // Actores con malla, en orden estable (el de sus niveles), y la matriz de mundo de cada
         // malla. El índice de cada matriz es el número que usa el búfer de selección.
@@ -136,5 +147,13 @@ namespace Faro::Editor
         FEditorSelection Selection;
         TArray<TArray<AActor*>> Groups;
         TArray<FString> Folders;
+        TArray<FJsonValue> Unresolved;
+        struct FPendingAttachment
+        {
+            FName Child;
+            FName Parent; // uno de Unresolved
+        };
+        TArray<FPendingAttachment> PendingAttachments;
+        void ResolveAttachments();
     };
 }

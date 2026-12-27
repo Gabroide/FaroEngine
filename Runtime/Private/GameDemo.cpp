@@ -46,15 +46,10 @@ namespace Faro
         constexpr float BeaconHalfHeight = 137.0f;
         constexpr float NearBeaconRadius = 250.0f;  // "junto a la baliza"
         constexpr float LeaveBeaconRadius = 350.0f; // histéresis: no repetir el aviso al rozar el límite
-        constexpr float ShadowFocusRadius = 1200.0f;
         constexpr double ProximityWarningInterval = 2.0; // s entre avisos de borde o baliza
 
         // Clave en la escena de un cubo de un metro: cada obstáculo es ese cubo estirado.
         constexpr const char* CubeMeshKey = "Demo/Cubo";
-
-        // El personaje y sus clips (tools/generar_personaje_gltf.py). Las velocidades, en cm/s, son aquellas a
-        // las que los pies de cada clip no patinan.
-        constexpr const char* CharacterMeshPath = "Meshes/Personaje.gltf";
 
         Renderer::FMeshData MakeCubeMesh()
         {
@@ -182,28 +177,6 @@ namespace Faro
         }
 
         constexpr const char* MusicPath = "generado:musica";
-        constexpr const char* StepPath = "generado:paso";
-
-        // Un golpe sordo y corto: el talón (grave) y el roce de la suela (ruido).
-        Audio::FSoundData MakeStep()
-        {
-            constexpr uint32 SampleRate = 22050;
-            Audio::FSoundData Data;
-            Data.SampleRate = SampleRate;
-            Data.ChannelCount = 1;
-            uint32 Noise = 12345;
-            double Filtered = 0.0;
-            for (uint32 Frame = 0; Frame < SampleRate / 8; ++Frame)
-            {
-                const double Time = static_cast<double>(Frame) / SampleRate;
-                Noise = Noise * 1664525u + 1013904223u;
-                Filtered += (static_cast<double>(Noise >> 16) / 32768.0 - 1.0 - Filtered) * 0.25;
-                const double Attack = std::min(Time / 0.003, 1.0);
-                const double Value = std::sin(6.28318530717959 * 95.0 * Time) * std::exp(-Time * 45.0) * 0.7 + Filtered * std::exp(-Time * 60.0) * 0.5;
-                Data.Samples.push_back(static_cast<int16>(std::clamp(Value * Attack, -1.0, 1.0) * 24000.0));
-            }
-            return Data;
-        }
 
         // Ocho segundos de acordes suaves que enlazan consigo mismos. Hecha por código: el repositorio no
         // guarda música de nadie, y así el nivel suena sin importar nada.
@@ -324,13 +297,7 @@ namespace Faro
         Player->OnViewCentered.Add([this] { Announce(FARO_TEXT("GameDemo", "CamaraCentrada", "Cámara detrás del personaje.").ToString()); });
         BindCharacterEvents();
 
-        // Las mismas órdenes en el menú de la ventana: así se hacen también solo con el ratón.
-        Window.AddSystemMenuCommand(FARO_TEXT("GameDemo", "MenuLeerEstado", "&Leer estado del personaje\tF7").ToString(),
-                                    [this] { AnnounceStatus(); });
-        Window.AddSystemMenuCommand(FARO_TEXT("GameDemo", "MenuSonar", "S&onar: qué hay alrededor\tF8").ToString(), [this] { AnnounceSonar(); });
-        Window.AddSystemMenuCommand(FARO_TEXT("GameDemo", "MenuCentrarCamara", "C&entrar la cámara\tR").ToString(), [this] { CenterView(); });
-        Window.AddSystemMenuCommand(FARO_TEXT("GameDemo", "MenuMirarRaton", "Mirar con el ratón (act&ivar o desactivar)").ToString(),
-                                    [this] { ToggleMouseLook(); });
+        AddMenuCommands(Window);
         FARO_LOG(LogGameDemo, Log, "Nivel de prueba listo: {} actores, personaje {}.", static_cast<int32>(World->GetAllActors().size()),
                  GetCharacter()->GetName());
         return true;
@@ -498,77 +465,6 @@ namespace Faro
         }
     }
 
-    bool FGameDemo::BuildCharacterMesh(Renderer::FMeshScene& Scene, FString& OutError)
-    {
-        // Primero se comprueba todo, y solo al final se quita el faro: si algo falla, se sigue viendo un personaje.
-        ACharacter* const Character = GetCharacter();
-        const auto Data = Character != nullptr ? FSkeletalMeshLibrary::Get().Load(CharacterMeshPath, OutError) : nullptr;
-        if (Data == nullptr || Data->Mesh.BoundsMax.Z <= 0.0f)
-        {
-            return false;
-        }
-        TArray<FString> ClipNames;
-        for (const Renderer::FAnimationClip& Clip : Data->Clips)
-        {
-            ClipNames.push_back(Clip.Name);
-        }
-        const auto Machine = std::make_shared<const FAnimStateMachine>(FAnimStateMachine::MakeCharacterSample(StepPath));
-        for (const FAnimProblem& Problem : CheckAnimStateMachine(*Machine, ClipNames))
-        {
-            if (Problem.bError)
-            {
-                OutError = Problem.Message;
-                return false;
-            }
-        }
-        // Una copia: la escena se queda con la geometría y la biblioteca, con el esqueleto y los clips.
-        const Renderer::FStaticMesh* const Drawn = Scene.AddMesh(CharacterMeshPath, Renderer::FMeshData(Data->Mesh), OutError);
-        if (!Scene.CanDrawSkinned(Drawn))
-        {
-            Scene.RemoveMesh(CharacterMeshPath);
-            return false;
-        }
-        auto* const Body = Cast<USkeletalMeshComponent>(Character->AddComponent(USkeletalMeshComponent::StaticClass(), "Cuerpo"));
-        if (Body == nullptr)
-        {
-            return false;
-        }
-        // Cuelga de la malla estática, ya sin nada que dibujar, para heredar la escala que ACharacter calcula
-        // según la altura y el agachado.
-        Body->AttachToComponent(Character->GetMesh());
-        Character->GetMesh()->SetMeshPath(FString());
-        Character->MeshNativeHeight = Data->Mesh.BoundsMax.Z;
-        Character->UpdateBodyHeight();
-        Body->MeshPath = CharacterMeshPath;
-        Body->SetMesh(Data);
-        FSoundLibrary::Get().AddGenerated(StepPath, MakeStep());
-        // De qué animación toca se ocupa la máquina de estados, a partir del movimiento del personaje.
-        auto* const Animation = Cast<UAnimationComponent>(Character->AddComponent(UAnimationComponent::StaticClass(), "Animacion"));
-        if (Animation == nullptr)
-        {
-            return false;
-        }
-        Animation->SetStateMachine(Machine);
-        return true;
-    }
-
-    USkeletalMeshComponent* FGameDemo::GetBody() const
-    {
-        const ACharacter* const Character = GetCharacter();
-        return Character != nullptr ? Character->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
-    }
-
-    void FGameDemo::UpdateStatusFromAnimation()
-    {
-        const USkeletalMeshComponent* const Body = GetBody();
-        AHUD* const Hud = Body != nullptr ? GetPlayer()->GetHUD() : nullptr;
-        if (Hud != nullptr)
-        {
-            // Lo que se ve y lo que dice F7 tienen que coincidir, y en el idioma del jugador.
-            Hud->SetMovingText(Body->GetClipName().View() == "Correr" ? FARO_TEXT("GameDemo", "Corriendo", "corriendo").ToString() : FString());
-        }
-    }
-
     bool FGameDemo::SetStateMachine(std::shared_ptr<const FAnimStateMachine> Machine, FString& OutError)
     {
         const ACharacter* const Character = GetCharacter();
@@ -644,33 +540,13 @@ namespace Faro
         Beacons.clear();
     }
 
-    ACharacter* FGameDemo::GetCharacter() const
-    {
-        const APlayerController* Player = GetPlayer();
-        return Player != nullptr ? Cast<ACharacter>(Player->GetPawn()) : nullptr;
-    }
-
-    APlayerController* FGameDemo::GetPlayer() const
-    {
-        return World != nullptr ? World->GetFirstPlayerController() : nullptr;
-    }
-
     void FGameDemo::Tick(double DeltaSeconds, bool bPaused)
     {
         if (World == nullptr)
         {
             return;
         }
-        // Se lee cada fotograma: el usuario puede cambiar la preferencia del sistema en vivo.
-        UParticleSystemComponent::SetReduceMotion(FSystemSettings::Get().ShouldReduceMotion());
-        USkeletalMeshComponent::SetReduceMotion(FSystemSettings::Get().ShouldReduceMotion());
-        USpringArmComponent::SetReduceMotion(Accessibility.ShouldReduceCameraMotion(FSystemSettings::Get().ShouldReduceMotion()));
-        USequenceComponent::SetReduceMotion(Accessibility.ShouldReduceCameraMotion(FSystemSettings::Get().ShouldReduceMotion()));
-        if (APlayerController* Player = GetPlayer())
-        {
-            Player->SetInputEnabled(!bPaused && !Input->IsCapturing());
-        }
-        if (bPaused)
+        if (!BeginTick(bPaused))
         {
             return;
         }
@@ -769,46 +645,6 @@ namespace Faro
         }
     }
 
-    TArray<Renderer::FParticleSprite> FGameDemo::UpdateScene(Renderer::FMeshScene& Scene) const
-    {
-        if (World == nullptr)
-        {
-            return {};
-        }
-        const APlayerController* Player = GetPlayer();
-        FWorldRenderScene RenderScene = GatherWorldRenderScene(*World, Player != nullptr ? Player->GetViewCamera() : nullptr);
-        // La malla que no esté en la escena se dibuja con la de muestra.
-        TArray<FMatrix44> Instances;
-        TArray<const Renderer::FStaticMesh*> Meshes;
-        Instances.reserve(RenderScene.Meshes.size());
-        Meshes.reserve(RenderScene.Meshes.size());
-        for (const FStaticMeshRenderItem& Item : RenderScene.Meshes)
-        {
-            Instances.push_back(Item.WorldMatrix);
-            Meshes.push_back(Scene.FindMesh(Item.MeshPath.ToStdString()));
-        }
-        Scene.SetInstances(std::move(Instances), std::move(Meshes));
-        TArray<Renderer::FSkinnedInstance> Skinned;
-        for (const FSkeletalMeshRenderItem& Item : RenderScene.SkeletalMeshes)
-        {
-            Skinned.push_back({Scene.FindMesh(Item.MeshPath.ToStdString()), Item.WorldMatrix, Item.SkinMatrices, Item.bCastShadow});
-        }
-        Scene.SetSkinnedInstances(std::move(Skinned));
-        if (RenderScene.bHasCamera)
-        {
-            const ACharacter* Character = GetCharacter();
-            const bool bCinematic = Player != nullptr && Player->GetCinematicCamera() != nullptr;
-            // En una cinemática, la sombra acompaña a lo que enseña la cámara y no al personaje.
-            const FVector3 Focus = bCinematic ? RenderScene.Camera.Position + RenderScene.Camera.GetForward() * 400.0f
-                                   : Character != nullptr ? Character->GetActorLocation() : FVector3::Zero;
-            Scene.SetExternalView(RenderScene.Camera, Focus, ShadowFocusRadius);
-        }
-        // El suelo de la escena mide doce radios de la malla: se agranda hasta cubrir el área caminable.
-        const float GroundHalf = FMath::Max(Scene.GetMesh().GetData().GetBoundsRadius(), 1.0f) * 6.0f;
-        Scene.SetGroundScale((WalkableHalfExtent + 500.0f) / GroundHalf);
-        return std::move(RenderScene.Particles);
-    }
-
     FString FGameDemo::DescribeNearestBeacon() const
     {
         const ACharacter* Character = GetCharacter();
@@ -870,10 +706,22 @@ namespace Faro
         return Text;
     }
 
-    void FGameDemo::AnnounceStatus()
+    FString FGameDemo::DescribeScene() const
     {
-        Announce(BuildStatusText(true), ECue::None, "Faro.Consulta");
+        return HasAnimatedBody()
+                   ? FARO_TEXT("Runtime", "EscenaJuego",
+                               "Escena 3D: nivel de prueba en tercera persona. El personaje es una persona con camisa naranja; "
+                               "hay cuatro balizas, faros, a 10 metros en los puntos cardinales. Entre ellas, una escalera con "
+                               "plataforma y rampa al noreste, una pared al suroeste, un brasero encendido y un yunque que echa chispas al noroeste, y una zona de descanso al sureste.")
+                         .ToString()
+                   : FARO_TEXT("Runtime", "EscenaJuegoFaro",
+                               "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño, sin animar; "
+                               "hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales. Entre ellas, una escalera con "
+                               "plataforma y rampa al noreste, una pared al suroeste, un brasero encendido y un yunque que echa chispas al noroeste, y una zona de descanso al sureste.")
+                         .ToString();
     }
+
+    float FGameDemo::GetGroundHalfExtent() const { return WalkableHalfExtent; }
 
     void FGameDemo::AnnounceSonar()
     {
@@ -889,54 +737,8 @@ namespace Faro
         Announce(USonarComponent::DescribeScan(Sonar->Scan(Player->GetControlRotation().Yaw)), ECue::None, "Faro.Consulta");
     }
 
-    void FGameDemo::CenterView()
-    {
-        // El controlador lo anuncia (OnViewCentered).
-        if (APlayerController* Player = GetPlayer())
-        {
-            Player->CenterView();
-        }
-    }
-
-    void FGameDemo::SetMouseLookEnabled(bool bEnabled)
-    {
-        if (APlayerController* const Player = GetPlayer())
-        {
-            Player->bMouseLookEnabled = bEnabled;
-        }
-    }
-
-    bool FGameDemo::IsMouseLookEnabled() const
-    {
-        const APlayerController* const Player = GetPlayer();
-        return Player != nullptr && Player->bMouseLookEnabled;
-    }
-
     int32 FGameDemo::GetVisitedBeaconCount() const
     {
         return static_cast<int32>(std::ranges::count(Beacons, true, &FBeacon::bVisited));
-    }
-
-    void FGameDemo::ToggleMouseLook()
-    {
-        APlayerController* Player = GetPlayer();
-        if (Player == nullptr)
-        {
-            return;
-        }
-        Player->bMouseLookEnabled = !Player->bMouseLookEnabled;
-        Announce(Player->bMouseLookEnabled
-                     ? FARO_TEXT("GameDemo", "MirarRatonSi", "Mirar con el ratón activado.").ToString()
-                     : FARO_TEXT("GameDemo", "MirarRatonNo", "Mirar con el ratón desactivado: gira con las flechas o la palanca derecha.").ToString());
-    }
-
-    void FGameDemo::Announce(const FString& Message, ECue Cue, const char* Group)
-    {
-        LastMessage = Message;
-        FARO_LOG(LogGameDemo, Log, "{}", Message);
-        if (AnnounceFunction)
-        {
-            AnnounceFunction(Message, Cue, Group);
-        }
     }
 }

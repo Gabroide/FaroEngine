@@ -333,6 +333,8 @@ lector de pantalla y limitaciones conocidas.
 | Nuevo nivel | Ctrl+N | Crea un nivel vacío. |
 | Abrir nivel | Ctrl+O | Abre un nivel guardado. |
 | Guardar | Ctrl+S | Guarda el grafo, la interfaz, la máquina de estados, el efecto o la cinemática si estás en su panel; si no, el nivel actual. |
+| Nuevo proyecto | Ctrl+Alt+Mayús+N | Crea un juego a partir de una plantilla y lo abre. El editor se reinicia con él. |
+| Abrir proyecto | Ctrl+Alt+O | Abre otro proyecto, de los recientes o buscando su archivo. El editor se reinicia con él. |
 | Importar | Ctrl+Mayús+O | Crea assets a partir de mallas glTF y OBJ, imágenes PNG, JPG, TGA y DDS, y sonidos WAV y OGG. |
 | Reimportar | Ctrl+Mayús+U | Elige un asset y vuelve a leer su archivo de origen con las mismas opciones. |
 | Reimportar modificados | Ctrl+Mayús+J | Vuelve a importar todos los assets cuyo archivo de origen ha cambiado. |
@@ -542,6 +544,7 @@ lector de pantalla y limitaciones conocidas.
 |---|---|---|
 | Construir todo | sin atajo | Construye iluminación, navegación y scripts. |
 | Reproducir en el editor | sin atajo | Prueba el nivel dentro del editor. |
+| Jugar el proyecto | Ctrl+Alt+F5 | Abre el juego en su propia ventana, con el nivel guardado. Si hay cambios sin guardar, pregunta antes. |
 
 ##### Código
 
@@ -1367,7 +1370,24 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Con las órdenes del lector**: pistas y claves dicen su sitio entre las suyas y su nivel; se pueden activar (editan) y las pistas, conmutar.
 - **Claves sin depender del color**: son rombos, y la del cursor lleva además un recuadro.
 
+### Etapa 14A — Proyectos y plantillas
+- **Project Browser**: lo primero que se abre, una sola ventana sin páginas ni pestañas. El foco empieza en los proyectos recientes o, si no hay, en las plantillas. Cada plantilla dice lo que trae al elegirla, y se puede releer en un cuadro de solo lectura. Otro cuadro enseña entera la ruta del reciente elegido. Si con letra grande no caben lado a lado, cada etiqueta va encima de su campo.
+- **Solo con teclado**: flechas para elegir, letras de acceso en cada campo, Intro abre el reciente elegido y, en el resto, crea el proyecto; Supr quita un reciente de la lista sin borrarlo del disco; F1 explica la ventana y Esc la cierra. **Solo con ratón**: doble clic, Examinar y los botones hacen lo mismo; el nombre ya viene escrito.
+- **Los errores dicen qué pasa y cómo arreglarlo**, y dejan el foco en el campo. Los signos que no valen en un nombre se dicen con palabras, porque un lector puede callárselos.
+- **Órdenes**: Nuevo proyecto (Ctrl+Alt+Mayús+N, porque Ctrl+Alt+N arranca NVDA), Abrir proyecto (Ctrl+Alt+O), Jugar el proyecto (Ctrl+Alt+F5) y Guardar (Ctrl+S), que dice cuántos actores ha guardado. Al cerrar o cambiar de proyecto se pregunta por los cambios. El título de la ventana empieza por el nombre del proyecto.
+- **Las cinco plantillas se pueden jugar sin ver**: hay balizas que se visitan por orden y solo pita la que toca. Al llegar se dice cuál es la siguiente, hacia dónde y a cuánto. F7 lo repite, F8 dice qué hay alrededor y al chocar se dice con qué.
+- **Juego de audio**: un patio cerrado con cuatro balizas de tonos distintos y obstáculos con nombre. Una prueba automática lo completa, y nada de lo necesario está solo en la imagen.
+- **Plataformas 2D**: avisa «Foso a la derecha» antes de llegar y el personaje se para en el borde y se dice, una vez por intento (se puede quitar en las reglas del nivel); se cae solo saltando mal, y entonces se vuelve a la última baliza y se dice. Una prueba lo completa atendiendo solo a los avisos. **Solo con ratón**: el botón izquierdo anda, el derecho salta y un gesto a un lado cambia la dirección, y se dice.
+- **Las instrucciones se repiten** en el menú de pausa, escritas y con un botón que las lee, junto con las teclas que haya ahora. Lo importante (llegar, caer, ganar) no lo corta girar ni agacharse.
+- **Si el proyecto no se puede jugar**, el motivo se queda en la ventana, en su descripción y en F7.
+- **Reglas del nivel** es un actor más: la vista, el suelo, los fosos y los mensajes de inicio y final se cambian en Detalles.
+- **Los nombres de los bloques son lo que se oye** al chocar y en el sonar: salen en el idioma de quien crea el proyecto y se cambian en el World Outliner.
+
 ## Limitaciones conocidas
+- Etapa 14A: no se ha probado con lectores, en alto contraste ni con texto al 200 %. Las plantillas se han completado por simulación, no de oído. El Runtime no carga todavía el código C++ del proyecto: los actores de sus clases no salen en el juego. Nuevo nivel y Abrir nivel siguen sin estar disponibles.
+  Bajas de la revisión: al quitar un reciente no se dice cuál queda elegido; la descripción de la plantilla no se dice al llegar a la lista, solo al cambiar; con «Abrir proyecto» y sin recientes, «Buscar otro proyecto» queda al final;
+  al arrancar, «Cerrar» no dice que sale del editor; el navegador no se adapta si se cambia de monitor o de contraste con él abierto; no se puede consultar si el nivel tiene cambios; en primera persona, si falla el personaje, se habla de un faro que no se ve;
+  los subtítulos de sonidos vienen apagados.
 - Etapa 13D: no se ha probado con lectores, en alto contraste ni con las animaciones completas. En el juego, una descripción larga puede juntarse con la siguiente.
   Bajas de la revisión: antes de tomar la vista, Saltar hace saltar; reproducir se detiene sin decirlo al cambiar de panel o dar otra orden; un doble clic en una fila a medias
   puede caer en la de al lado; los sonidos se leen con su ruta entera; si falta el sonido o quien lo emite, el juego no enseña su subtítulo; el cursor de tiempo no es un elemento

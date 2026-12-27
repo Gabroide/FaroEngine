@@ -22,6 +22,9 @@ namespace Faro::Editor
     // Diálogo de tareas de Windows, que los lectores leen entero. El botón de fábrica es Cancelar.
     [[nodiscard]] bool RunConfirmDialog(HWND Owner, const FConfirmDesc& Desc);
 
+    // Carpeta elegida con el diálogo de Windows. Vacía = cancelado.
+    [[nodiscard]] std::filesystem::path AskForFolder(HWND Owner, const FString& Title);
+
     // Si en esa unidad no hay Papelera, Windows avisa de que el borrado sería definitivo y se puede
     // cancelar. false = no se ha borrado todo.
     [[nodiscard]] bool MoveToRecycleBin(HWND Owner, const std::vector<std::filesystem::path>& Paths);

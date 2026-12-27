@@ -104,7 +104,6 @@ namespace Faro::Editor
         constexpr UINT_PTR WheelAnnounceTimer = 1;
         constexpr UINT WheelAnnounceDelayMs = 300;
         // Edición con ratón (06A).
-        constexpr float SampleSpacingRadii = 3.0f;  // separación de los faros iniciales, en radios de la malla
         constexpr float DefaultFlySpeed = 600.0f;    // cm/s volando con el botón derecho
         constexpr float FlyDegreesPerPixel = 0.25f;
         constexpr float DollyPerPixel = 0.01f;       // Alt + derecho: factor de acercamiento por píxel
@@ -222,6 +221,8 @@ namespace Faro::Editor
                 Context.SelectActors = nullptr;
                 Context.World = nullptr;
                 Context.History = nullptr;
+                Context.SaveLevel = nullptr;
+                Context.ConfirmCloseLevel = nullptr;
                 Context.GoToHistory = nullptr;
                 Context.PlaceActorOfClass = nullptr;
                 Context.RefreshSequencePreview = nullptr;
@@ -468,6 +469,10 @@ namespace Faro::Editor
                 GameReloadedHandle = Context.OnGameCodeReloaded.Add([this] {
                     if (HasWorld())
                     {
+                        // Los que esperaban a que hubiera código (14A). No es un cambio: ya estaban en el archivo.
+                        const bool bModified = IsLevelModified();
+                        EditorWorld.LoadUnresolved();
+                        SavedRevision = bModified ? SavedRevision : History.GetRevision();
                         TraversalActor = EditorWorld.GetSelection().GetPrimary();
                         HoverAxis = EGizmoAxis::None;
                         SyncScene();
@@ -679,19 +684,112 @@ namespace Faro::Editor
             void StartEditorWorld()
             {
                 Renderer::FMeshScene& Scene = Viewport.GetMeshScene();
-                const float Radius = FMath::Max(Scene.GetMesh().GetData().GetBoundsRadius(), 10.0f);
-                if (!EditorWorld.Initialize(Radius * SampleSpacingRadii))
+                FString Text;
+                FJsonValue Json;
+                bLevelReadable = FVirtualFileSystem::Get().ReadTextFile(Context.LevelPath.View(), Text) && FJsonValue::Parse(Text.View(), Json, &LevelProblem) &&
+                                 EditorWorld.LoadLevel(Json, LevelProblem);
+                if (!bLevelReadable)
                 {
-                    FARO_LOG(LogEditor, Error, "No se pudo crear el mundo del editor: el viewport muestra solo la malla de muestra.");
-                    return;
+                    FARO_LOG(LogEditor, Error, "No se pudo abrir el nivel {}. {}", Context.LevelPath, LevelProblem);
+                    Context.NotifyWhenReady(
+                        {.Text = FARO_TEXT("Proyecto", "NivelNoAbre", "No se ha podido abrir el nivel del proyecto. El archivo no se tocará, y lo que cambies en la vista no se podrá guardar. El motivo está en el Output Log.").ToString(),
+                         .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                         .Cue = AccessibilityKit::EAnnounceCue::Error,
+                         .ActivityId = "Faro.Nivel"});
+                    if (!EditorWorld.IsActive() && !EditorWorld.Initialize(0.0f, 0))
+                    {
+                        return;
+                    }
                 }
+                Context.SaveLevel = [this] { return SaveLevel(); };
+                Context.ConfirmCloseLevel = [this] { return ConfirmCloseLevel(); };
                 History.Clear();
+                SavedRevision = History.GetRevision();
                 Context.History = &History;
                 Context.World = &EditorWorld;
                 Scene.SetInstancesOnly(true);
                 SyncScene();
                 Scene.ResetCamera();
                 FrameActors(EditorWorld.GetAllActors());
+            }
+
+            [[nodiscard]] bool IsLevelModified() const { return bLevelReadable && History.GetRevision() != SavedRevision; }
+
+            // Falso, con el motivo ya dicho, si no se ha guardado.
+            bool SaveLevel()
+            {
+                const auto Report = [this](const FString& Text, bool bSuccess)
+                {
+                    Context.Announce({.Text = Text,
+                                      .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                      .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                      .Cue = bSuccess ? AccessibilityKit::EAnnounceCue::Success : AccessibilityKit::EAnnounceCue::Error,
+                                      .ActivityId = "Faro.Nivel"});
+                    return bSuccess;
+                };
+                if (!bLevelReadable)
+                {
+                    // Lo que hay en la vista no es el nivel: guardarlo lo borraría.
+                    return Report(FARO_TEXT("Proyecto", "NivelNoGuarda", "No se guarda: el nivel no se pudo abrir, y se perdería lo que tiene el archivo.").ToString(), false);
+                }
+                if (Context.CommitPendingEdits)
+                {
+                    Context.CommitPendingEdits();
+                }
+                if (Context.EndSequencePreview)
+                {
+                    Context.EndSequencePreview(); // mueve los actores, y esas posiciones no son del nivel
+                }
+                // Primero aparte: si se corta a la mitad, el nivel anterior sigue entero.
+                const FVirtualFileSystem& Files = FVirtualFileSystem::Get();
+                const FString Temporary = FString::Printf("{}.tmp", Context.LevelPath);
+                const auto From = Files.Resolve(Temporary.View());
+                const auto To = Files.Resolve(Context.LevelPath.View());
+                std::error_code Problem;
+                bool bWritten = From.has_value() && To.has_value() && Files.WriteTextFile(Temporary.View(), EditorWorld.SaveLevel().ToString(true).View());
+                if (bWritten)
+                {
+                    std::filesystem::rename(*From, *To, Problem);
+                    bWritten = !Problem;
+                }
+                if (!bWritten)
+                {
+                    return Report(FARO_TEXT("Proyecto", "NivelNoEscribe", "No se ha podido guardar el nivel. Comprueba que hay sitio y que el archivo no es de solo lectura.").ToString(), false);
+                }
+                SavedRevision = History.GetRevision();
+                return Report(FormatText(FARO_TEXT("Proyecto", "NivelGuardado", "Nivel guardado, con {} actores."), EditorWorld.GetActorCount() + EditorWorld.GetUnresolvedCount()), true);
+            }
+
+            bool ConfirmCloseLevel()
+            {
+                if (Context.CommitPendingEdits)
+                {
+                    Context.CommitPendingEdits();
+                }
+                const HWND Previous = GetFocus();
+                if (!bLevelReadable && History.GetRevision() != SavedRevision)
+                {
+                    const std::wstring Lost = FARO_TEXT("Proyecto", "NivelSePierde", "El nivel no se pudo abrir, así que lo que has cambiado en la vista no se guarda. ¿Quieres continuar?").ToString().ToWide();
+                    const std::wstring LostTitle = FARO_TEXT("Proyecto", "NivelSePierdeTitulo", "Cambios que no se guardan").ToString().ToWide();
+                    const int Choice = MessageBoxW(GetAncestor(Surface, GA_ROOT), Lost.c_str(), LostTitle.c_str(), MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2);
+                    if (Previous != nullptr && IsWindow(Previous))
+                    {
+                        SetFocus(Previous);
+                    }
+                    return Choice == IDOK;
+                }
+                if (!IsLevelModified())
+                {
+                    return true;
+                }
+                const std::wstring Question = FARO_TEXT("Proyecto", "NivelPregunta", "El nivel tiene cambios sin guardar. ¿Quieres guardarlos?").ToString().ToWide();
+                const std::wstring Title = FARO_TEXT("Proyecto", "NivelPreguntaTitulo", "Guardar el nivel").ToString().ToWide();
+                const int Answer = MessageBoxW(GetAncestor(Surface, GA_ROOT), Question.c_str(), Title.c_str(), MB_YESNOCANCEL | MB_ICONWARNING);
+                if (Previous != nullptr && IsWindow(Previous))
+                {
+                    SetFocus(Previous);
+                }
+                return Answer == IDNO || (Answer == IDYES && SaveLevel());
             }
 
             // Cámara y tamaño actuales (lo mismo que se dibuja: la órbita aplicada a la cámara).
@@ -2518,6 +2616,9 @@ namespace Faro::Editor
             FEditorWorld EditorWorld;
             Audio::FSoundCueState ListenState; // para que un cue no repita al volver a escucharlo
             FTransactionHistory History{EditorWorld};
+            uint64 SavedRevision = 0; // la del historial al abrir o guardar el nivel
+            bool bLevelReadable = false;
+            FString LevelProblem;
             TArray<AActor*> DrawnActors; // índice del búfer de selección → actor
             std::set<std::string> LoadedMeshes;   // claves añadidas a la escena
             std::set<std::string> FailedMeshes;   // no volver a intentarlas en cada fotograma

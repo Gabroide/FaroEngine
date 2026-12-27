@@ -24,7 +24,7 @@
 
 namespace Faro
 {
-    class FGameDemo;
+    class FRuntimeGame;
     class FGameSpeech;
     class FInputDemo;
     class FWindow;
@@ -55,7 +55,7 @@ namespace Faro
         FMenuDemo(const FMenuDemo&) = delete;
         FMenuDemo& operator=(const FMenuDemo&) = delete;
 
-        void Initialize(FWindow& InWindow, FGameDemo& InGame, FInputDemo& InInput, FGameSpeech& InSpeech, FCallbacks InCallbacks);
+        void Initialize(FWindow& InWindow, FRuntimeGame& InGame, FInputDemo& InInput, FGameSpeech& InSpeech, FCallbacks InCallbacks);
         void Shutdown();
 
         // Tiempo real. Guarda las opciones un momento después del último cambio y hace pasar los subtítulos.
@@ -95,7 +95,7 @@ namespace Faro
         [[nodiscard]] ERemapPress FilterCapture(FKey Key) const;
 
         FWindow* Window = nullptr;
-        FGameDemo* Game = nullptr;
+        FRuntimeGame* Game = nullptr;
         FInputDemo* Input = nullptr;
         FGameSpeech* Speech = nullptr;
         FCallbacks Callbacks;
@@ -117,6 +117,7 @@ namespace Faro
         UButton* OptionsButton = nullptr;
         USubtitleBox* SubtitleBox = nullptr; // en la raíz por su cuenta
         UProgressBar* Beacons = nullptr;
+        UTextBlock* Instructions = nullptr; // nulo si el juego no las tiene
         UTextBlock* MessageText = nullptr;
         UButton* CancelButton = nullptr;
         UWidget* CaptureFocus = nullptr; // dónde estaba el foco al pedir la tecla

@@ -6,7 +6,7 @@
 #include <cmath>
 #include <iterator>
 
-#include "GameDemo.h"
+#include "RuntimeGame.h"
 #include "GameSpeech.h"
 #include "InputDemo.h"
 #include "Log.h"
@@ -54,7 +54,7 @@ namespace Faro
         }
     }
 
-    void FMenuDemo::Initialize(FWindow& InWindow, FGameDemo& InGame, FInputDemo& InInput, FGameSpeech& InSpeech, FCallbacks InCallbacks)
+    void FMenuDemo::Initialize(FWindow& InWindow, FRuntimeGame& InGame, FInputDemo& InInput, FGameSpeech& InSpeech, FCallbacks InCallbacks)
     {
         Window = &InWindow;
         Game = &InGame;
@@ -103,6 +103,7 @@ namespace Faro
             Root->RemoveFromRoot();
             Root = nullptr;
             CancelButton = nullptr;
+            Instructions = nullptr;
             CaptureFocus = nullptr;
             SubtitleBox->RemoveFromRoot();
             SubtitleBox = nullptr;
@@ -177,6 +178,15 @@ namespace Faro
 
         Beacons = AddOption(std::type_identity<UProgressBar>(), "Balizas");
         Beacons->Label = FARO_TEXT("MenuDemo", "Balizas", "Balizas visitadas");
+
+        if (!Game->GetInstructions().IsEmpty())
+        {
+            // Escritas para releerlas, y con un botón que las dice: un texto no recibe el foco.
+            auto* const Read = AddOption(std::type_identity<UButton>(), "LeerInstrucciones");
+            Read->Label = FARO_TEXT("MenuDemo", "LeerInstrucciones", "Leer las instrucciones");
+            Read->OnClicked.Add([this] { Speech->Announce(Game->GetInstructions(), AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Instrucciones"); });
+            Instructions = AddOption(std::type_identity<UTextBlock>(), "Instrucciones");
+        }
 
         OptionsButton = AddOption(std::type_identity<UButton>(), "AbrirOpciones");
         OptionsButton->Label = FARO_TEXT("MenuDemo", "Opciones", "Opciones");
@@ -265,6 +275,10 @@ namespace Faro
 
     void FMenuDemo::RefreshValues()
     {
+        if (Instructions != nullptr)
+        {
+            Instructions->Text = FText::AsCultureInvariant(Game->GetInstructions()); // las teclas pueden haber cambiado
+        }
         const int32 Total = Game->GetBeaconCount();
         const int32 Visited = Game->GetVisitedBeaconCount();
         Beacons->Percent = Total > 0 ? static_cast<float>(Visited) / static_cast<float>(Total) : 0.0f;

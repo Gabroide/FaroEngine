@@ -53,8 +53,10 @@ namespace Faro::Editor
         }
 
         std::filesystem::path GetEngineRoot() { return FPaths::FindEngineContentDir().parent_path(); }
-        std::filesystem::path GetGameFolder() { return GetEngineRoot() / L"Game"; }
     }
+
+    // El código es del proyecto (14A): viaja con él y cada juego tiene el suyo.
+    std::filesystem::path FEditorMainWindow::GetGameFolder() const { return Project.GetRoot() / L"Game"; }
 
     FString FEditorMainWindow::GetGameName() const { return FString::FromWide(GameProject.stem().wstring()); }
 
@@ -79,7 +81,7 @@ namespace Faro::Editor
                               "solo letras sin tilde, números y guiones bajos.")
                         .ToString();
         Desc.Value = "MiJuego";
-        Desc.Apply = [](const FString& Name) -> FString
+        Desc.Apply = [this](const FString& Name) -> FString
         {
             FString Error;
             Scripting::CreateGameModule(GetGameFolder(), Name, GetEngineRoot(), &Error);

@@ -9,6 +9,9 @@
 // los atajos globales del editor (F6, Ctrl+Tab, Alt+Mayús+flechas) y después se comprueba si el
 // foco cambió de panel.
 //
+// Faro-Editor.exe [archivo.faroproject] abre ese proyecto; sin él, enseña el Project Browser (14A). Las órdenes --cocinar y
+// --validar admiten también el proyecto, al final.
+//
 // Faro-Editor.exe --exportar-atajos <archivo.md> no abre ventana: escribe la tabla de todas las
 // órdenes con su atajo (la de docs/ACCESIBILIDAD.md) generada desde el registro de comandos.
 //
@@ -34,6 +37,7 @@
 #include "FaroBuild.h"
 #include "FileSystem/VirtualFileSystem.h"
 #include "Paths.h"
+#include "Project/ProjectFile.h"
 #include "String/TextLocalization.h"
 
 #pragma comment(lib, "comctl32.lib")
@@ -64,16 +68,44 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
     {
         FileSystem.Mount("/Saved", FPaths::GetExecutableDir() / L"Saved");
     }
-    // Provisional hasta que haya proyectos: el contenido del juego vive en Content/Game.
-    if (const std::filesystem::path Content = FPaths::FindEngineContentDir(); !Content.empty() && !FileSystem.IsMounted("/Game"))
-    {
-        FileSystem.Mount("/Game", Content / L"Game");
-    }
     FARO_LOG(LogEditor, Log, "Faro Editor ({}) arrancando.", FARO_CONFIG_NAME);
 
     int ExitCode = 1;
     int ArgCount = 0;
     LPWSTR* Args = CommandLineToArgvW(GetCommandLineW(), &ArgCount);
+    std::filesystem::path ProjectArg;
+    if (Args != nullptr && ArgCount >= 2 && lstrcmpiW(std::filesystem::path(Args[ArgCount - 1]).extension().c_str(), ProjectExtension.data()) == 0)
+    {
+        ProjectArg = Args[ArgCount - 1];
+    }
+    const bool bCommandLine = Args != nullptr && ArgCount >= 3 && (lstrcmpiW(Args[1], L"--cocinar") == 0 || lstrcmpiW(Args[1], L"--validar") == 0);
+    if (bCommandLine)
+    {
+        // Sin proyecto, el contenido de ejemplo del motor.
+        FProjectFile Project;
+        FString Problem;
+        if (ProjectArg.empty())
+        {
+            FileSystem.Mount("/Game", FPaths::FindEngineContentDir() / L"Game");
+        }
+        else if (LoadProject(ProjectArg, Project, Problem))
+        {
+            Project.Mount(FileSystem);
+        }
+        else
+        {
+            const FString Text = FString::Printf("{}\r\n", Problem);
+            DWORD Written = 0;
+            WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), Text.View().data(), static_cast<DWORD>(Text.View().size()), &Written, nullptr);
+            LocalFree(Args);
+            FLog::RemoveSink(LogSink);
+            if (SUCCEEDED(ComResult))
+            {
+                CoUninitialize();
+            }
+            return 1;
+        }
+    }
     if (Args != nullptr && ArgCount >= 3 && lstrcmpiW(Args[1], L"--exportar-atajos") == 0)
     {
         // Sin ventana: solo el registro de comandos. Los atajos son los predeterminados (no se
@@ -136,9 +168,14 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
     {
         LocalFree(Args);
     }
+    std::filesystem::path NextProject;
     {
         Editor::FEditorMainWindow MainWindow(LogSink);
-        if (MainWindow.Create(ShowCommand))
+        if (!MainWindow.ChooseProject(ProjectArg))
+        {
+            ExitCode = 0; // se ha salido sin elegir
+        }
+        else if (MainWindow.Create(ShowCommand))
         {
             // Bucle mixto: se vacían los mensajes pendientes y luego se da un Tick (el viewport
             // dibuja). Si nadie pide fotogramas seguidos, MsgWaitForMultipleObjectsEx duerme hasta
@@ -173,12 +210,26 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
                 }
             }
             ExitCode = static_cast<int>(Message.wParam);
+            NextProject = MainWindow.GetNextProject();
         }
     }
 
     Audio::FAudioEngine::Get().Shutdown(); // antes de cerrar COM, del que depende XAudio2
     FLog::RemoveSink(LogSink);
     AccessibilityKit::ShutdownAccessibleControls();
+    if (!NextProject.empty())
+    {
+        // Otro proceso, con todo ya guardado y cerrado: el proyecto nuevo empieza de cero, sin restos del anterior.
+        if (!Editor::LaunchProgram(L"Editor.exe", FString::Printf("\"{}\"", FString::FromWide(NextProject.wstring()))))
+        {
+            // Ya no queda ventana ni registro: sin este cuadro, el editor desaparecería sin explicación.
+            const std::wstring Text =
+                FormatText(FARO_TEXT("Proyecto", "SinReinicio", "El editor se ha cerrado, pero no ha podido volver a abrirse con {}. Ábrelo a mano: el proyecto está en la lista de recientes."),
+                           FString::FromWide(NextProject.stem().wstring())).ToWide();
+            MessageBoxW(nullptr, Text.c_str(), FARO_TEXT("Editor", "TituloVentana", "Faro Editor").ToString().ToWide().c_str(), MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+            ExitCode = 1;
+        }
+    }
     if (SUCCEEDED(ComResult))
     {
         CoUninitialize();

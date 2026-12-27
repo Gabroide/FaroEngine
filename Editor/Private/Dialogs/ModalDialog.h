@@ -47,7 +47,11 @@ namespace Faro::Editor
         // Al volver de otro diálogo: el lector lee el foco que vuelve y taparía lo que se dijera a la vez.
         void SayLater(const FString& Text);
 
+        // Vuelve a colocarlo todo: algo ha cambiado de tamaño con el diálogo ya abierto.
+        void Relayout();
         // Medidas, con la fuente del diálogo.
+        [[nodiscard]] int GetMaxClientWidth() const; // lo que cabe en la pantalla
+        [[nodiscard]] int MeasureWrapped(HWND Control, int Width) const; // alto del texto partido en líneas de ese ancho
         [[nodiscard]] int MeasureText(HWND Control) const;
         [[nodiscard]] int MeasureButton(HWND Button) const { return std::max(Px(90.0f), MeasureText(Button) + Px(28.0f)); }
         [[nodiscard]] int GetLineHeight() const;

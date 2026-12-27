@@ -105,6 +105,8 @@
     <ClCompile Include="Private\EditorAnimation.cpp" />
     <ClCompile Include="Private\EditorEffects.cpp" />
     <ClCompile Include="Private\EditorSequencer.cpp" />
+    <ClCompile Include="Private\EditorProject.cpp" />
+    <ClCompile Include="Private\Dialogs\ProjectBrowserDialog.cpp" />
     <ClCompile Include="Private\Sequencer\SequenceTimeline.cpp" />
     <ClCompile Include="Private\Sequencer\SequencePreview.cpp" />
     <ClCompile Include="Private\Dialogs\SequenceDialogs.cpp" />
@@ -158,6 +160,7 @@
     <ClInclude Include="Private\Sequencer\SequenceTimeline.h" />
     <ClInclude Include="Private\Sequencer\SequencePreview.h" />
     <ClInclude Include="Private\Dialogs\SequenceDialogs.h" />
+    <ClInclude Include="Private\Dialogs\ProjectBrowserDialog.h" />
     <ClInclude Include="Private\Dialogs\FormDialog.h" />
     <ClInclude Include="Private\Viewport\ViewportStyle.h" />
     <ClInclude Include="Private\Dialogs\AnimDialogs.h" />

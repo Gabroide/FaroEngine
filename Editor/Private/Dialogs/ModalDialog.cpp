@@ -35,7 +35,17 @@ namespace Faro::Editor
         }
         Font = InFont;
         RECT OwnerRect = {};
-        GetWindowRect(Owner, &OwnerRect);
+        if (Owner != nullptr)
+        {
+            GetWindowRect(Owner, &OwnerRect);
+        }
+        else
+        {
+            // Al arrancar aún no hay ventana principal: el monitor en el que está el puntero.
+            POINT Cursor = {};
+            GetCursorPos(&Cursor);
+            OwnerRect = {Cursor.x, Cursor.y, Cursor.x, Cursor.y};
+        }
         CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT, ModalClassName, InTitle.ToWide().c_str(),
                         WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, (OwnerRect.left + OwnerRect.right) / 2,
                         (OwnerRect.top + OwnerRect.bottom) / 2, 100, 100, Owner, nullptr, GetModuleHandleW(nullptr), this);
@@ -83,6 +93,17 @@ namespace Faro::Editor
                     if (Focus != nullptr && IsWindow(Focus))
                     {
                         SetFocus(Focus);
+                    }
+                    continue;
+                }
+                // Intro sobre un botón es ese botón. Sin esto, si el foco ha llegado por código (al volver de Examinar, por
+                // ejemplo), Windows pulsaría el predeterminado: se crearía un proyecto sin querer.
+                if (Key == VK_RETURN && Message.message == WM_KEYDOWN &&
+                    (SendMessageW(Focus, WM_GETDLGCODE, 0, 0) & (DLGC_DEFPUSHBUTTON | DLGC_UNDEFPUSHBUTTON)) != 0)
+                {
+                    if ((Message.lParam & (1 << 30)) == 0)
+                    {
+                        SendMessageW(Window, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(Focus), BN_CLICKED), reinterpret_cast<LPARAM>(Focus));
                     }
                     continue;
                 }
@@ -144,6 +165,14 @@ namespace Faro::Editor
             Info.nPage = static_cast<UINT>(Client.cy - ScrollRange);
             SetScrollInfo(Window, SB_VERT, &Info, TRUE); // muestra la barra
         }
+    }
+
+    void FModalDialog::Relayout()
+    {
+        ScrollTo(0); // los controles se colocan contando desde arriba
+        Resize();
+        RedrawWindow(Window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+        ScrollToFocus();
     }
 
     void FModalDialog::ScrollTo(int Position)
@@ -351,6 +380,31 @@ namespace Faro::Editor
         SelectObject(Dc, Old);
         ReleaseDC(Window, Dc);
         return Rect.right;
+    }
+
+    int FModalDialog::GetMaxClientWidth() const
+    {
+        MONITORINFO Monitor = {};
+        Monitor.cbSize = sizeof(Monitor);
+        GetMonitorInfoW(MonitorFromWindow(Window, MONITOR_DEFAULTTONEAREST), &Monitor);
+        RECT Frame = {};
+        AdjustWindowRectExForDpi(&Frame, static_cast<DWORD>(GetWindowLongPtrW(Window, GWL_STYLE)), FALSE,
+                                 static_cast<DWORD>(GetWindowLongPtrW(Window, GWL_EXSTYLE)), GetDpiForWindow(Window));
+        // Con la barra de desplazamiento, que sale si tampoco cabe a lo alto.
+        return (Monitor.rcWork.right - Monitor.rcWork.left) - (Frame.right - Frame.left) - GetSystemMetricsForDpi(SM_CXVSCROLL, GetDpiForWindow(Window));
+    }
+
+    int FModalDialog::MeasureWrapped(HWND Control, int Width) const
+    {
+        std::wstring Text(static_cast<size_t>(GetWindowTextLengthW(Control)) + 1, L'\0');
+        GetWindowTextW(Control, Text.data(), static_cast<int>(Text.size()));
+        HDC Dc = GetDC(Window);
+        HGDIOBJ Old = SelectObject(Dc, Font);
+        RECT Rect = {0, 0, Width, 0};
+        DrawTextW(Dc, Text.c_str(), -1, &Rect, DT_CALCRECT | DT_WORDBREAK | DT_EDITCONTROL | DT_NOPREFIX);
+        SelectObject(Dc, Old);
+        ReleaseDC(Window, Dc);
+        return Rect.bottom;
     }
 
     int FModalDialog::GetLineHeight() const

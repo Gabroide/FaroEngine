@@ -186,6 +186,11 @@ FARO_TEST(Content, Referencias)
     FARO_EXPECT(FEditorWorld::GetMeshPath(*Actor) == "/Game/Pueblo/Casa.fasset");
     const TArray<AActor*> Copies = World.DuplicateActors({Actor}, {10.0f, 0.0f, 0.0f});
     FARO_EXPECT(Copies.size() == 1 && Copies[0]->GetActorLabel() == "Casa_2" && FEditorWorld::GetMeshPath(*Copies[0]) == "/Game/Pueblo/Casa.fasset");
+    // Con nombre propio, la copia se llama como el original y no como su malla (14A).
+    Copies[0]->ActorLabel = FString("pared");
+    const TArray<AActor*> Named = World.DuplicateActors({Copies[0]}, {10.0f, 0.0f, 0.0f});
+    FARO_EXPECT(Named.size() == 1 && Named[0]->GetActorLabel() == "pared_1");
+    FARO_EXPECT(World.DestroyActors(Named) == 1);
 
     // Una referencia rota se lee en la propia lista.
     F.Remove(F.Material);

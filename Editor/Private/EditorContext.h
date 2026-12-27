@@ -518,6 +518,11 @@ namespace Faro::Editor
         // en él (FScopedTransaction); para recorrerlo se llama a GoToHistory, que además repinta la
         // vista y lo anuncia. CommitPendingEdits aplica lo escrito en un campo y aún sin aplicar.
         FTransactionHistory* History = nullptr;
+        // El nivel del proyecto (14A). La ruta la pone la ventana principal antes de crear los paneles; lo demás, el
+        // viewport si ha podido abrirlo.
+        FString LevelPath;
+        std::function<bool()> SaveLevel; // falso, con el motivo ya dicho, si no se ha guardado
+        std::function<bool()> ConfirmCloseLevel; // como ConfirmCloseGraph
         std::function<void(int32 Position)> GoToHistory;
         std::function<void()> CommitPendingEdits;
         // Las instala el panel Historial: ir al punto elegido en su lista.

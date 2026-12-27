@@ -190,7 +190,16 @@ namespace Faro::Renderer
         Spot.OuterConeDegrees = 28.0f;
         Lighting.LocalLights.push_back(Spot);
 
-        // Niebla: nada sobre el objeto (a unos 2 radios de la cámara) y casi opaca en el borde del suelo.
+        UpdateFog();
+    }
+
+    void FMeshScene::UpdateFog() noexcept
+    {
+        // Nada sobre lo que se mira (a unos 2 radios de la cámara) y casi opaca en el borde del suelo.
+        // Lo que se mira puede ser un nivel entero: con el radio de una sola malla, sus bloques
+        // más lejanos se borraban del todo y solo quedaba el contorno (14A).
+        float Radius = FMath::Max(Mesh.GetData().GetBoundsRadius(), 1.0f);
+        Radius = FMath::Max(Radius, bExternalView && ExternalFocusRadius > 0.0f ? ExternalFocusRadius : ShadowFocusRadius);
         Lighting.Sky.FogStart = Radius * 3.0f;
         Lighting.Sky.FogDensity = 0.25f / Radius;
     }
@@ -225,6 +234,7 @@ namespace Faro::Renderer
         ExternalCamera = InCamera;
         ExternalFocus = Focus;
         ExternalFocusRadius = FocusRadius;
+        UpdateFog();
     }
 
     bool FMeshScene::Initialize(FRenderDevice& Device, FShaderLibrary& Shaders)
@@ -579,7 +589,7 @@ namespace Faro::Renderer
                 Context->DrawIndexed(static_cast<UINT>(Drawn.GetData().Indices.size()), 0, 0);
             }
         }
-        else if (Style.bSkyAndFog && GroundVertices.IsValid())
+        else if (Style.bSkyAndFog && bGroundVisible && GroundVertices.IsValid())
         {
             // El suelo no gira con la plataforma: matriz de mundo identidad.
             FMeshObjectConstants GroundObject = Object;

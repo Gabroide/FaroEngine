@@ -23,6 +23,7 @@
 // Etapa 10: balizas que suenan, música y volúmenes con F9, + y − (VolumeControl.h). Con --contenido,
 // --musica </Game/Ruta> pone de fondo un sonido o un Sound Cue cocinado.
 //
+// Etapa 14A: --proyecto <archivo.faroproject> juega ese proyecto en lugar del nivel de prueba (ProjectRuntime.h).
 // Etapa 13B: con --contenido, --animacion </Game/Ruta> mueve al personaje con una máquina de estados hecha en
 // el panel Animación del editor.
 // Etapa 13C: con --contenido, --efecto </Game/Ruta> cambia el fuego del brasero por un efecto hecho en el panel
@@ -34,6 +35,8 @@
 // Etapa 12B: el menú está en el árbol UI Automation de la ventana, y un narrador integrado (GameSpeech.h) lee en voz
 // alta cuando no hay lector de pantalla. F6 cambia cuándo habla y Ctrl lo calla.
 #include <windows.h>
+
+#include <memory>
 
 #include <objbase.h>
 #include <shellapi.h>
@@ -52,6 +55,7 @@
 #include "AudioEngine.h"
 #include "EngineLoop.h"
 #include "GameDemo.h"
+#include "ProjectRuntime.h"
 #include "InputDemo.h"
 #include "GameSpeech.h"
 #include "MenuDemo.h"
@@ -122,12 +126,14 @@ namespace
         [[nodiscard]] bool IsPaused() const noexcept { return bPaused; }
 
         // Nivel de prueba (05C): si está, la escena lo describe y su estado entra en el texto.
-        void SetGame(const FGameDemo* InGame) noexcept { Game = InGame; }
+        void SetGame(const FRuntimeGame* InGame) noexcept { Game = InGame; }
         void SetMenuOpen(bool bInMenuOpen) noexcept { bMenuOpen = bInMenuOpen; }
         // Lo último dicho de los volúmenes: también tiene que verse.
         void SetVolumeText(const FString& Text) { VolumeText = Text; }
         // Anuncio del juego o del narrador, a la vista hasta que pase otra cosa. Sin límite de tiempo: cada cual lee a su ritmo.
         void SetNotice(const FString& Text) { NoticeText = Text; }
+        // Por qué no se puede jugar. No se borra, y también lo lleva la descripción UIA.
+        void SetProblem(const FString& Text) { ProblemText = Text; }
 
         void SetSceneWindow(HWND InSceneWindow, bool bInSceneAvailable, bool bInShowingMesh)
         {
@@ -257,17 +263,7 @@ namespace
                 !bSceneAvailable ? FARO_TEXT("Runtime", "EscenaNoDisponible", "Escena 3D: no disponible, Direct3D 11 no arrancó.").ToString()
                 : Game != nullptr && bShowingMesh
                     ? FString::Printf("{}{}\n{}",
-                                      Game->HasAnimatedBody()
-                                          ? FARO_TEXT("Runtime", "EscenaJuego",
-                                                      "Escena 3D: nivel de prueba en tercera persona. El personaje es una persona con camisa naranja; "
-                                                      "hay cuatro balizas, faros, a 10 metros en los puntos cardinales. Entre ellas, una escalera con "
-                                                      "plataforma y rampa al noreste, una pared al suroeste, un brasero encendido y un yunque que echa chispas al noroeste, y una zona de descanso al sureste.")
-                                                .ToString()
-                                          : FARO_TEXT("Runtime", "EscenaJuegoFaro",
-                                                      "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño, sin animar; "
-                                                      "hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales. Entre ellas, una escalera con "
-                                                      "plataforma y rampa al noreste, una pared al suroeste, un brasero encendido y un yunque que echa chispas al noroeste, y una zona de descanso al sureste.")
-                                                .ToString(),
+                                      Game->DescribeScene(),
                                       bPaused ? FARO_TEXT("Runtime", "JuegoEnPausaSufijo", " Juego en pausa.").ToString() : FString(),
                                       Game->BuildStatusText(bIncludeFps))
                 : bShowingMesh
@@ -291,7 +287,8 @@ namespace
             const FString Menu =
                 bMenuOpen ? FARO_TEXT("Runtime", "MenuAbierto", "Menú de pausa abierto. F7: leer el menú. Escape: cerrarlo.").ToString() + "\n" : FString();
             const FString Notice = bIncludeFps && !NoticeText.IsEmpty() ? NoticeText + "\n" : FString();
-            return Notice + Menu + Volume + Last + FString::Printf(
+            const FString Problem = !ProblemText.IsEmpty() ? ProblemText + "\n" : FString();
+            return Problem + Notice + Menu + Volume + Last + FString::Printf(
                 "Faro Runtime ({})\n"
                 "Sistema: {}\n"
                 "{}\n"
@@ -313,9 +310,10 @@ namespace
         FWindow& Window;
         FEngineLoop& Loop;
         const FInputDemo& Input;
-        const FGameDemo* Game = nullptr;
+        const FRuntimeGame* Game = nullptr;
         FString VolumeText;
         FString NoticeText;
+        FString ProblemText;
         HFONT Font = nullptr;
         HWND SceneWindow = nullptr;
         bool bSceneAvailable = false;
@@ -391,10 +389,13 @@ namespace
     // El título resume el estado: los lectores de pantalla lo leen al enfocar la ventana (NVDA+T).
     // Sin raya larga: algunos lectores la leen en voz alta ("guion largo").
     // La acción activa va primero: es lo que cambia y lo que interesa oír.
+    // Lo primero que dice el lector de la ventana: con un proyecto, el nombre del juego.
+    FString WindowName = "Faro Runtime";
+
     void UpdateTitle(FWindow& Window, AccessibilityKit::FAccessibleElements& Accessible, const FInputDemo& Input)
     {
         const FSystemAccessibilitySettings& Settings = FSystemSettings::Get().GetAccessibility();
-        const FString Title = FString::Printf("Faro Runtime: acción {}; escala {} %, texto {} %{}{}{}", Input.DescribeActiveActions(),
+        const FString Title = FString::Printf("{}: acción {}; escala {} %, texto {} %{}{}{}", WindowName, Input.DescribeActiveActions(),
                                               ToPercent(Window.GetDpiScale()),
                                               ToPercent(Settings.TextScale), Settings.bHighContrast ? ", alto contraste" : "",
                                               Settings.bReduceMotion ? ", animaciones reducidas" : "",
@@ -407,6 +408,23 @@ namespace
 namespace
 {
     using namespace Faro;
+
+    // El proyecto de --proyecto (14A); vacío si no se pidió.
+    std::filesystem::path GetProjectArgument()
+    {
+        int Count = 0;
+        LPWSTR* const Args = CommandLineToArgvW(GetCommandLineW(), &Count);
+        std::filesystem::path Result;
+        for (int Index = 1; Args != nullptr && Index + 1 < Count; ++Index)
+        {
+            if (lstrcmpiW(Args[Index], L"--proyecto") == 0)
+            {
+                Result = Args[Index + 1];
+            }
+        }
+        LocalFree(Args);
+        return Result;
+    }
 
     // Pone en las balizas una malla cocinada. Devuelve qué ha pasado, para decirlo; vacío si no se pidió.
     FString UseCookedContent(Renderer::FMeshScene& Scene, FGameDemo& Game, bool& bOutSuccess)
@@ -598,7 +616,25 @@ int main()
     Loop.SetWindow(&Window);
 
     FInputDemo Input;
-    FGameDemo Game;
+    // Sin --proyecto, el nivel de prueba de siempre.
+    const std::filesystem::path ProjectFile = GetProjectArgument();
+    std::unique_ptr<FRuntimeGame> GameHolder;
+    FGameDemo* Demo = nullptr;
+    FProjectRuntime* ProjectGame = nullptr;
+    if (ProjectFile.empty())
+    {
+        auto Owned = std::make_unique<FGameDemo>();
+        Demo = Owned.get();
+        GameHolder = std::move(Owned);
+    }
+    else
+    {
+        auto Owned = std::make_unique<FProjectRuntime>(ProjectFile);
+        ProjectGame = Owned.get();
+        GameHolder = std::move(Owned);
+    }
+    FRuntimeGame& Game = *GameHolder;
+    FString ProjectProblem; // si no se ha podido abrir: lo que contesta F7
     FVolumeControl Volumes;
     FMenuDemo Menu;
     FStatusPanel Panel(Window, Loop, Input);
@@ -628,7 +664,7 @@ int main()
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Animacion");
         Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility(), false));
     };
-    Window.SetMessageHook([&Accessible, &Speech, &TogglePause, &Game, &Volumes, &Input, &Menu](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
+    Window.SetMessageHook([&Accessible, &Speech, &TogglePause, &Game, &Volumes, &Input, &Menu, &ProjectProblem](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
         // Mientras se elige una tecla, estas son teclas como las demás: el remapeo dirá que están reservadas.
         // Bit 30 de LParam: la tecla ya estaba pulsada (autorrepetición); solo cuenta la primera.
         if (Message == WM_KEYDOWN && WParam == VK_F5 && !Input.IsCapturing() && (LParam & (1 << 30)) == 0)
@@ -661,7 +697,14 @@ int main()
         // F7: leer el estado del personaje (posición, estado y baliza más cercana).
         if (Message == WM_KEYDOWN && WParam == VK_F7 && !Input.IsCapturing() && (LParam & (1 << 30)) == 0)
         {
-            Menu.IsOpen() ? Menu.AnnounceContents() : Game.AnnounceStatus();
+            if (!ProjectProblem.IsEmpty())
+            {
+                Speech.Announce(ProjectProblem, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Proyecto");
+            }
+            else
+            {
+                Menu.IsOpen() ? Menu.AnnounceContents() : Game.AnnounceStatus();
+            }
             OutResult = 0;
             return true;
         }
@@ -744,11 +787,11 @@ int main()
     });
     // Nivel de prueba (05C). Necesita la entrada iniciada (presta su Input Mapping al jugador).
     if (bSceneAvailable && SceneViewport.IsShowingMesh() &&
-        Game.Initialize(Window, Input, [&](const FString& Message, FGameDemo::ECue Cue, const char* Group) {
-            if (Cue != FGameDemo::ECue::None)
+        Game.Initialize(Window, Input, [&](const FString& Message, EGameCue Cue, const char* Group) {
+            if (Cue != EGameCue::None)
             {
-                AccessibilityKit::PlayCue(Cue == FGameDemo::ECue::Warning ? AccessibilityKit::EAnnounceCue::Warning
-                                          : Cue == FGameDemo::ECue::Info  ? AccessibilityKit::EAnnounceCue::Info
+                AccessibilityKit::PlayCue(Cue == EGameCue::Warning ? AccessibilityKit::EAnnounceCue::Warning
+                                          : Cue == EGameCue::Info  ? AccessibilityKit::EAnnounceCue::Info
                                                                           : AccessibilityKit::EAnnounceCue::Success);
             }
             Panel.SetNotice(FString()); // ya hay un aviso más nuevo en «Último aviso»
@@ -756,6 +799,10 @@ int main()
         }))
     {
         Panel.SetGame(&Game);
+        if (ProjectGame != nullptr)
+        {
+            WindowName = ProjectGame->GetName();
+        }
         Game.LoadMeshes(SceneViewport.GetMeshScene());
         if (!Game.HasAnimatedBody())
         {
@@ -766,7 +813,7 @@ int main()
             Speech.Announce(Text, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Personaje");
         }
         bool bCooked = false;
-        if (const FString Text = UseCookedContent(SceneViewport.GetMeshScene(), Game, bCooked); !Text.IsEmpty())
+        if (const FString Text = Demo != nullptr ? UseCookedContent(SceneViewport.GetMeshScene(), *Demo, bCooked) : FString(); !Text.IsEmpty())
         {
             if (bCooked)
             {
@@ -804,7 +851,17 @@ int main()
     }
     else
     {
-        FARO_LOG(LogRuntime, Warning, "El nivel de prueba no está disponible (sin escena 3D o sin malla): se muestra la escena de 04B.");
+        FARO_LOG(LogRuntime, Warning, "El nivel no está disponible (sin escena 3D, sin malla o sin poder leerlo): se muestra la escena de 04B.");
+        if (ProjectGame != nullptr)
+        {
+            ProjectProblem = !ProjectGame->GetProblem().IsEmpty() ? ProjectGame->GetProblem()
+                                                                      : FARO_TEXT("Proyecto", "SinEscena", "No se puede jugar: la escena 3D no ha arrancado.").ToString();
+            AccessibilityKit::PlayCue(AccessibilityKit::EAnnounceCue::Error);
+            Panel.SetProblem(ProjectProblem);
+            Speech.Announce(ProjectProblem, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Proyecto");
+            Input.OnReadStatusRequested.Add([&Speech, &ProjectProblem]
+                                            { Speech.Announce(ProjectProblem, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Proyecto"); });
+        }
         Input.OnMenuRequested.Add([&TogglePause] { TogglePause(); }); // sin menú, al menos se puede pausar
     }
     // La entrada se lee al principio del fotograma, antes de la lógica del juego.

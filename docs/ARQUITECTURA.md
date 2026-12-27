@@ -727,3 +727,15 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Editor**: `FSequenceTimeline` (pistas, cursor, historial y gestos) y `FSequencePreview` son puros y están también en Tests. La clave elegida es la que está en el cursor: no hay dos cosas que seguir.
 - **La vista previa toma prestado el nivel**: mueve los actores de verdad y los devuelve. `FTransactionHistory::SetBeforeAccess` la termina antes de fotografiar o cambiar nada, así que un cambio nunca guarda una posición prestada. La cámara va por `FEditorContext::SequenceCamera`, sin tocar la órbita del Viewport.
 - **Asset** `EAssetType::LevelSequence`. `Runtime.exe --contenido <carpeta> --cinematica </Game/X>`, o `--cinematica muestra` sin contenido. El Runtime aún no carga niveles: las pistas actúan sobre los actores de su nivel de prueba que se llamen igual (`Brasero`, `CameraActor_1`...).
+
+### Etapa 14A — Proyectos y plantillas
+- **Un proyecto** (`Project/ProjectFile.h`, en Engine) es una carpeta con su `.faroproject` (JSON), `Content/` y, si tiene código, `Game/`. Abrirlo es montar `Content` en `/Game`: nada más en el motor sabe que hay proyectos.
+- **Las plantillas son código** (`Project/ProjectTemplates.h`): montan un `UWorld` y lo guardan como cualquier nivel. No hay archivos de plantilla que se queden atrás al cambiar el formato.
+- **Las reglas van en el nivel**, no en el proyecto: un actor `ALevelRules` dice la vista (tercera, primera persona, de lado), el suelo y los mensajes, y se edita en Detalles. `AGoalPoint` son las metas, por orden.
+- **La partida** (`Project/ProjectGame.h`) no conoce ventanas ni teclas: recibe un `FInputMapper` y devuelve frases. Por eso `ProjectTests.cpp` puede jugar cada plantilla hasta el final.
+- **Runtime**: `FRuntimeGame` es lo que la ventana, el menú y la franja necesitan de una partida; la implementan `FGameDemo` (nivel de prueba) y `FProjectRuntime` (`Runtime.exe --proyecto <archivo>`), que usa los assets sin cocinar.
+- **Editor**: `ChooseProject` va antes que la ventana principal. Cambiar de proyecto cierra el editor y abre otro: en caliente, cada panel tendría que soltar assets, grafos y la DLL del juego anterior.
+- **El nivel guardado** incluye ahora la jerarquía de componentes, los enganches entre actores y, en `Editor`, grupos y carpetas. Se escribe aparte y se renombra. Los actores de clases sin cargar se conservan tal cual (`FEditorWorld::LoadUnresolved` los recupera al cargar el código).
+- **Avisos por grupos**: uno solo corta a los de su grupo. Meta, orientación, fosos, choques, inicio y consultas van aparte, para que girar justo al llegar no tape cuál es la baliza siguiente.
+- **La niebla** (`FMeshScene::UpdateFog`) se mide con lo que se mira (el nivel o los alrededores del jugador), no con una malla: con la de un cubo, los bloques lejanos se borraban.
+

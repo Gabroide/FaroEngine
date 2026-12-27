@@ -134,9 +134,12 @@ namespace Faro::Renderer
         {
             ShadowFocusCenter = Center;
             ShadowFocusRadius = Radius;
+            UpdateFog();
         }
         // Escala horizontal del suelo (1 = doce radios de la malla de lado).
         void SetGroundScale(float Scale) noexcept { GroundScale = Scale > 0.01f ? Scale : 0.01f; }
+        // Sin él se ven los fosos de un nivel que no tiene suelo sin fin (14A).
+        void SetGroundVisible(bool bVisible) noexcept { bGroundVisible = bVisible; }
 
     private:
         [[nodiscard]] float GetShadowRadius() const noexcept;
@@ -188,8 +191,10 @@ namespace Faro::Renderer
         std::map<std::string, std::unique_ptr<FStaticMesh>> ExtraMeshes;
         ID3D11Device* GpuDevice = nullptr; // nulo mientras no hay recursos de GPU
         bool bInstancesOnly = false;
+        void UpdateFog() noexcept; // la niebla empieza más allá de lo que se mira
         FVector3 ShadowFocusCenter;
         float ShadowFocusRadius = 0.0f;
         float GroundScale = 1.0f;
+        bool bGroundVisible = true;
     };
 }

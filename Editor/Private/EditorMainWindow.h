@@ -29,9 +29,16 @@
 #include "Layout/EditorLayout.h"
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorPreferences.h"
+#include "Project/ProjectFile.h"
 
 namespace Faro::Editor
 {
+    // La del sistema a esos PPP, con el tamaño y la familia de las preferencias. La destruye quien la pide.
+    [[nodiscard]] HFONT CreateEditorFont(const FEditorPreferences& Preferences, UINT Dpi);
+
+    // Un programa del motor, de la misma carpeta que el editor.
+    bool LaunchProgram(const wchar_t* Name, const FString& Arguments);
+
     class FEditorMainWindow
     {
     public:
@@ -43,6 +50,11 @@ namespace Faro::Editor
 
         bool Create(int ShowCommand);
         [[nodiscard]] HWND GetHandle() const noexcept { return Hwnd; }
+
+        // Antes de Create: abre ese proyecto o, sin archivo o si no se puede, enseña el Project Browser. Falso si se sale.
+        bool ChooseProject(const std::filesystem::path& File);
+        // Al cerrar: el proyecto que se ha pedido abrir en su lugar. Vacío si no hay ninguno.
+        [[nodiscard]] const std::filesystem::path& GetNextProject() const noexcept { return NextProject; }
 
         // Atajos globales; se llama antes de IsDialogMessage. Devuelve true si consumió el mensaje.
         bool PreTranslateMessage(const MSG& Message);
@@ -98,6 +110,14 @@ namespace Faro::Editor
         void CreateStatusBar();
         void CreateZonesAndPanels();
         void UpdateFont();
+
+        // Proyecto (14A, EditorProject.cpp).
+        void SwitchProject(bool bCreate);
+        void PlayProject();
+        // Pregunta por todo lo que no esté guardado. Falso si se ha elegido seguir editando.
+        bool ConfirmCloseAll();
+        FProjectFile Project;
+        std::filesystem::path NextProject;
 
         // Preferencias de accesibilidad (Saved/Config/EditorAccessibility.json).
         void LoadPreferences();
@@ -233,6 +253,7 @@ namespace Faro::Editor
         FString LastImportFolder = "/Game";
         FAssetImportSettings LastImportSettings;
         // Código del juego (11A).
+        [[nodiscard]] std::filesystem::path GetGameFolder() const;
         std::filesystem::path GameProject; // vacío si no hay módulo
         Scripting::FGameModuleBuilder GameBuilder;
         std::filesystem::path PendingModule; // compilado y a la espera de poder recargarse
