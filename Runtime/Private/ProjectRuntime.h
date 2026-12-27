@@ -1,10 +1,12 @@
 // ProjectRuntime.h — un proyecto jugándose en el Runtime (etapa 14A): Runtime.exe --proyecto <archivo.faroproject>.
 //
 // Las reglas del juego están en FProjectGame (Engine), sin ventanas. Aquí, lo que falta para verlo y oírlo: las mallas, los
-// sonidos y demás assets de su carpeta Content, y el cuerpo animado.
+// sonidos y demás assets de su carpeta Content, y el cuerpo animado. En un juego empaquetado (14C) los assets ya están cocinados.
 #pragma once
 
+#include "Assets/AssetCooker.h"
 #include "Assets/AssetRegistry.h"
+#include "Assets/SoundLibrary.h"
 #include "FileSystem/VirtualFileSystem.h"
 #include "Project/ProjectFile.h"
 #include "Project/ProjectGame.h"
@@ -15,7 +17,8 @@ namespace Faro
     class FProjectRuntime final : public FRuntimeGame
     {
     public:
-        explicit FProjectRuntime(std::filesystem::path InFile) : File(std::move(InFile)) {}
+        // bInPackaged: viene con el ejecutable, así que los assets tienen que estar cocinados.
+        FProjectRuntime(std::filesystem::path InFile, bool bInPackaged) : File(std::move(InFile)), bPackaged(bInPackaged) {}
         ~FProjectRuntime() override;
 
         bool Initialize(FWindow& Window, const FInputDemo& Input, FAnnounceFunction InAnnounce) override;
@@ -38,12 +41,18 @@ namespace Faro
         [[nodiscard]] UWorld* GetWorld() const override { return Game.GetWorld(); }
         [[nodiscard]] float GetGroundHalfExtent() const override;
         [[nodiscard]] bool IsFirstPerson() const override { return Game.GetView() == EGameView::FirstPerson; }
+        [[nodiscard]] static FString DescribeDamagedPackage();
+        bool OpenAssets(); // falso si faltan los cocinados de un juego empaquetado
         void SetLoaders();
 
         std::filesystem::path File;
+        bool bPackaged = false;
         FProjectFile Project;
         FString Problem;
         FAssetRegistry Assets{FVirtualFileSystem::Get()};
+        FCookedAssets Cooked; // en su lugar, si el juego está empaquetado
+        FSoundLibrary::FPathResolver FindAsset;
+        FAssetLoader LoadAsset;
         FProjectGame Game;
     };
 }

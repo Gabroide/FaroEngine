@@ -1775,6 +1775,12 @@ namespace Faro::Editor
                 switch (Action)
                 {
                 case EDesignAction::TestStop: return IsTesting();
+                case EDesignAction::Test:
+                    if (Context.bPlaying)
+                    {
+                        return false; // la voz y los subtítulos son de la partida
+                    }
+                    break;
                 case EDesignAction::Save:
                 case EDesignAction::ZoomIn:
                 case EDesignAction::ZoomOut:

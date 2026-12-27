@@ -13,6 +13,7 @@
 
 #include "Announcer.h"
 #include "Camera.h"
+#include "Json/Json.h"
 #include "Containers/Array.h"
 #include "Delegate.h"
 #include "Guid.h"
@@ -641,6 +642,19 @@ namespace Faro::Editor
         // (devuelve cómo se llama, o vacío si no se ha podido).
         std::function<void()> RefreshSequencePreview;
         std::function<FString()> AddCameraAtView;
+        // --- Jugar en el editor (14B) ------------------------------------------------------------------
+        // Las instala el viewport. Mientras se juega, el nivel queda en espera: ni World ni History, para que nada lo
+        // toque. HoldLevel entrega una copia; HostPlayView mete la vista de juego en el sitio de la de edición.
+        struct FHeldLevel
+        {
+            FJsonValue Level;
+            int32 Missing = 0; // actores cuya clase no está cargada, que no jugarán
+            Renderer::FOrbitCamera Camera;
+        };
+        std::function<bool(FHeldLevel& Out)> HoldLevel;
+        std::function<void(HWND View)> HostPlayView;
+        std::function<void()> ReleaseLevel;
+        bool bPlaying = false;
         // Muestra un panel, aunque estuviera oculto o detrás de otra pestaña, y le da el foco.
         std::function<void(EEditorPanelId Panel)> ShowPanel;
         // --- Código del juego (11A) ---------------------------------------------------------------

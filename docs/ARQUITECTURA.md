@@ -193,7 +193,7 @@ Core ← Tests (y el resto según lo que se pruebe)
   WCAG. `Theme::` (EditorTheme) es estado de proceso del hilo de UI que consultan paneles y subclases al
   pintar; con alto contraste el esquema efectivo es siempre el del sistema. `ApplyPreferences` aplica
   verbosidad, sonidos, tema, fuente y grosor del foco en vivo; el diálogo recibe callbacks (`Apply`,
-  `GetFont`) y copia la fuente, porque el editor la recrea al aplicar.
+  `GetFont`) y adopta la fuente nueva, porque el editor destruye la anterior al aplicar.
 - **Ayuda contextual**: `AccessibilityKit::SetContextHelp/GetContextHelp` guarda texto por HWND sin exponerlo
   como descripción UIA (no se lee en cada foco); `SetAccessibleHelpText` también lo registra. F1 sube por los
   padres del foco y añade panel y atajos vigentes.
@@ -739,3 +739,17 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Avisos por grupos**: uno solo corta a los de su grupo. Meta, orientación, fosos, choques, inicio y consultas van aparte, para que girar justo al llegar no tape cuál es la baliza siguiente.
 - **La niebla** (`FMeshScene::UpdateFog`) se mide con lo que se mira (el nivel o los alrededores del jugador), no con una malla: con la de un cubo, los bloques lejanos se borraban.
 
+
+### Probar en el editor y ajustes (14B)
+- **La partida** es la misma en el Runtime y en el editor: `Runtime/Private/GameScene` dibuja y `Engine/Project/ProjectGame` juega. El editor compila `GameScene.cpp` en su proyecto.
+- **`FPlaySession`** (`Editor/Private/Play`) no conoce ventanas: recibe el nivel como JSON y crea otro `UWorld`. El del editor no se toca, solo se suelta de la vista (`HoldLevel`/`ReleaseLevel`); por eso no hay nada que restaurar ni historial que rehacer. Se prueba sin interfaz.
+- **`FPlayView`** es la ventana, dentro del Viewport o aparte: su dispositivo, su entrada y la franja de estado. Las órdenes están en `EditorPlay.cpp`, en el contexto «Juego».
+- **Ajustes**: `UEditorSettings` y `UProjectSettings` (`Editor/Private/Settings`) envuelven las estructuras que se guardan, con `.InlineByCategory()`, y `FSettingsDialog` enseña las filas de `FDetailsModel`. Para añadir uno basta la propiedad con `DisplayName` y `Tooltip`; si se elige de una lista sin ser un enum, sus valores van en `GetEditorSettingChoices`.
+
+### Empaquetado (14C)
+- **`PackageProject`** (Engine) solo junta archivos ya hechos: no sabe compilar, y las pruebas lo usan con un programa de mentira. **`FPackageJob`** (`Editor/Private/Package`) compila antes con `FGameModuleBuilder`, siempre `Runtime.vcxproj` en Release, y monta la carpeta en otro hilo con un sistema de archivos y un registro propios.
+- **Reconocer un juego empaquetado**: el Runtime busca `Juego/*.faroproject` junto a su `.exe`. Si está `Juego/Cocinado`, los assets salen de ahí; si no, del registro. `FGameScene::LoadProjectMeshes` recibe funciones y no sabe de cuál de los dos vienen.
+- **Nunca se borra lo ajeno**: `FaroPaquete.txt` lista lo que puso el motor. Solo se sustituye una carpeta con esa lista y sin nada más. Se monta aparte y se renombra al final, así que un fallo deja el paquete anterior entero.
+- **Bibliotecas de Visual C++** copiadas junto al `.exe`, y no enlazadas de forma estática: habría que compilar todo el motor de otra manera. Se elige la versión más nueva, que es compatible con las anteriores.
+- **`/Saved`** de un juego empaquetado es `%LOCALAPPDATA%/Faro/<juego>`: su carpeta puede ser de solo lectura.
+- **Porcentaje de compilar**: MSBuild no lo da; se cuentan los proyectos que termina, de los diez que necesita el Runtime.

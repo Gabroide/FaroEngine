@@ -15,6 +15,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/World.h"
 #include "Input/InputMapping.h"
+#include "Json/Json.h"
 #include "Object/GarbageCollector.h"
 #include "UI/Subtitles.h"
 
@@ -37,11 +38,22 @@ namespace Faro
 
     bool FProjectGame::Start(std::string_view LevelPath, const FInputMapper& InMapper, FAnnounceFunction InAnnounce, FString& OutError)
     {
+        return StartWith([&](UWorld& Target) { return Target.LoadPersistentLevel(LevelPath, &OutError); }, InMapper, std::move(InAnnounce), OutError);
+    }
+
+    bool FProjectGame::Start(const FJsonValue& Level, const FInputMapper& InMapper, FAnnounceFunction InAnnounce, FString& OutError)
+    {
+        return StartWith([&](UWorld& Target) { return Target.LoadLevelFromJson(*Target.GetPersistentLevel(), Level, &OutError); }, InMapper, std::move(InAnnounce),
+                         OutError);
+    }
+
+    bool FProjectGame::StartWith(const std::function<bool(UWorld&)>& Load, const FInputMapper& InMapper, FAnnounceFunction InAnnounce, FString& OutError)
+    {
         Shutdown();
         Mapper = &InMapper;
         Announce = std::move(InAnnounce);
         World = UWorld::CreateWorld("MundoDelProyecto");
-        if (World == nullptr || !World->LoadPersistentLevel(LevelPath, &OutError))
+        if (World == nullptr || !Load(*World))
         {
             Shutdown();
             return false;

@@ -37,6 +37,20 @@ namespace Faro::Scripting
             return {std::istreambuf_iterator<char>(Stream), std::istreambuf_iterator<char>()};
         }
 
+        // Con el nivel de detalle mínimo, MSBuild escribe una línea así por cada proyecto que acaba:
+        //   Core.vcxproj -> C:\Faro\Binaries\x64\Release\Core.lib
+        int32 CountFinishedProjects(const std::filesystem::path& Output)
+        {
+            constexpr std::string_view Mark = ".vcxproj -> ";
+            const std::string Text = ReadFile(Output);
+            int32 Count = 0;
+            for (size_t At = Text.find(Mark); At != std::string::npos; At = Text.find(Mark, At + Mark.size()))
+            {
+                ++Count;
+            }
+            return Count;
+        }
+
         FGameBuildResult Failure(const FText& Message)
         {
             FGameBuildResult Result;
@@ -66,6 +80,7 @@ namespace Faro::Scripting
         }
         bBusy = true;
         bCancel = false;
+        FinishedProjects = 0;
         Worker = std::thread([this, Request, OnFinished = std::move(OnFinished)] {
             const auto Begin = std::chrono::steady_clock::now();
             FGameBuildResult Done = Run(Request);
@@ -106,7 +121,7 @@ namespace Faro::Scripting
         }
     }
 
-    bool FGameModuleBuilder::RunProcess(const std::wstring& CommandLine, void* Output, uint32& OutExitCode)
+    bool FGameModuleBuilder::RunProcess(const std::wstring& CommandLine, void* Output, uint32& OutExitCode, const std::function<void()>& OnWait)
     {
         const FScopedHandle NewJob(CreateJobObjectW(nullptr, nullptr));
         STARTUPINFOW Startup = {};
@@ -138,7 +153,11 @@ namespace Faro::Scripting
             Job = NewJob.Handle;
         }
         ResumeThread(Thread.Handle);
-        WaitForSingleObject(Process.Handle, INFINITE);
+        constexpr DWORD WaitStepMs = 250;
+        while (WaitForSingleObject(Process.Handle, OnWait ? WaitStepMs : INFINITE) == WAIT_TIMEOUT)
+        {
+            OnWait();
+        }
         {
             std::scoped_lock Lock(Mutex);
             Job = nullptr;
@@ -151,7 +170,9 @@ namespace Faro::Scripting
 
     FGameBuildResult FGameModuleBuilder::Run(const FGameBuildRequest& Request)
     {
-        const std::filesystem::path Folder = Request.Project.parent_path();
+        const std::filesystem::path Folder = Request.Root.empty() ? Request.Project.parent_path() : Request.Root;
+        const FString Configuration = Request.Configuration.IsEmpty() ? FString(FARO_GAME_MODULE_CONFIGURATION) : Request.Configuration;
+        SECURITY_ATTRIBUTES Inherit = {sizeof(Inherit), nullptr, TRUE};
         const std::filesystem::path Work = Folder / L"Intermediate" / L"Editor";
         std::error_code Problem;
         std::filesystem::create_directories(Work, Problem);
@@ -169,7 +190,6 @@ namespace Faro::Scripting
             const std::wstring Command = L"\"" + std::wstring(ProgramFiles) +
                                          L"\\Microsoft Visual Studio\\Installer\\vswhere.exe\" -latest -utf8 "
                                          L"-requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find MSBuild\\Current\\Bin\\MSBuild.exe";
-            SECURITY_ATTRIBUTES Inherit = {sizeof(Inherit), nullptr, TRUE};
             uint32 ExitCode = 1;
             {
                 const FScopedHandle Output(
@@ -192,15 +212,25 @@ namespace Faro::Scripting
         const std::filesystem::path Log = Work / L"compilacion.log";
         std::filesystem::remove(Log, Problem);
         const std::wstring Command = L"\"" + MsBuild.wstring() + L"\" \"" + Request.Project.wstring() +
-                                     L"\" /m /nologo /nodeReuse:false /noConsoleLogger /p:Platform=x64 /p:Configuration=" +
-                                     FString(FARO_GAME_MODULE_CONFIGURATION).ToWide() + L" /p:FaroHost=" + Request.Host.ToWide() +
+                                     L"\" /m /nologo /nodeReuse:false /tl:off /v:minimal /p:Platform=x64 /p:Configuration=" +
+                                     Configuration.ToWide() + (Request.Host.IsEmpty() ? std::wstring() : L" /p:FaroHost=" + Request.Host.ToWide()) +
                                      L" /fl \"/flp:LogFile=" + Log.wstring() + L";Encoding=UTF-8;ErrorsOnly;WarningsOnly;NoSummary\"";
         uint32 ExitCode = 1;
-        const bool bRan = RunProcess(Command, nullptr, ExitCode);
+        // La salida de consola solo sirve para saber por dónde va.
+        const std::filesystem::path Progress = Work / L"progreso.log";
+        bool bRan = false;
+        {
+            const FScopedHandle Output(
+                CreateFileW(Progress.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &Inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+            bRan = RunProcess(Command, Output.Handle != INVALID_HANDLE_VALUE ? Output.Handle : nullptr, ExitCode,
+                              [this, &Progress] { FinishedProjects = CountFinishedProjects(Progress); });
+        }
 
         FGameBuildResult Done;
         Done.bSuccess = bRan && ExitCode == 0;
-        Done.Module = Folder / L"Binaries" / L"x64" / FString(FARO_GAME_MODULE_CONFIGURATION).ToWide() / Request.Project.stem();
+        // <Visual Studio>/MSBuild/Current/Bin/MSBuild.exe
+        Done.VisualStudio = MsBuild.parent_path().parent_path().parent_path().parent_path();
+        Done.Module = Folder / L"Binaries" / L"x64" / Configuration.ToWide() / Request.Project.stem();
         Done.Module += L".dll";
         if (!Done.bSuccess)
         {

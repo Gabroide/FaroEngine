@@ -27,7 +27,9 @@
 #include "GameModuleBuilder.h"
 #include "GameModuleLoader.h"
 #include "Layout/EditorLayout.h"
+#include "Package/PackageJob.h"
 #include "Panels/EditorPanel.h"
+#include "Play/PlayView.h"
 #include "Preferences/EditorPreferences.h"
 #include "Project/ProjectFile.h"
 
@@ -114,6 +116,31 @@ namespace Faro::Editor
         // Proyecto (14A, EditorProject.cpp).
         void SwitchProject(bool bCreate);
         void PlayProject();
+
+        // Empaquetar el juego (14C, EditorPackage.cpp).
+        void ReadPackageProgress();
+        void PackageGame(); // pide la carpeta y sigue en segundo plano
+        [[nodiscard]] DWORD TickPackage(); // cuenta el progreso; devuelve la espera en ms
+        void OnPackaged(const FPackageJobResult& Result);
+        FPackageJob PackageJob;
+        FPackageProgressAnnouncer PackageProgress;
+        FString LastPackageStatus;
+
+        // Probar el juego (14B, EditorPlay.cpp).
+        void RegisterPlayCommands();
+        void StartPlay(EPlayMode Mode, bool bOwnWindow);
+        // Termina en el siguiente Tick: quien lo pide puede ser la propia vista, a mitad de un mensaje.
+        void RequestStopPlay() { bStopPlay = true; }
+        void StopPlay(bool bAnnounce);
+        void TogglePlayControl();
+        void OnPlayStateChanged();
+        [[nodiscard]] DWORD TickPlay(double DeltaSeconds);
+        [[nodiscard]] bool IsPlayFocused() const;
+        std::unique_ptr<FPlayView> PlayView; // nulo si no se está jugando
+        bool bStopPlay = false;
+        bool bPlayHadControl = false;
+        HWND FocusBeforePlay = nullptr;
+        std::optional<EEditorPanelId> PanelBeforePlay; // el suyo: al empezar puede quedar detrás de la pestaña Viewport
         // Pregunta por todo lo que no esté guardado. Falso si se ha elegido seguir editando.
         bool ConfirmCloseAll();
         FProjectFile Project;
@@ -175,6 +202,9 @@ namespace Faro::Editor
         void ValidateAccessibility();
         // Editar > Preferencias (Ctrl+Coma).
         void OpenPreferences();
+        // Editar > Ajustes del proyecto (Ctrl+Alt+Coma, EditorProject.cpp).
+        void OpenProjectSettings();
+        [[nodiscard]] FString MakeWindowTitle() const { return FString::Printf("{} - {}", Project.Name, FARO_TEXT("Editor", "TituloVentana", "Faro Editor")); }
         void ReportNotAvailable(const FString& What);
 
         // Assets (EditorAssets.cpp, 08A).
@@ -206,6 +236,7 @@ namespace Faro::Editor
         // Recoge el resultado de la compilación; devuelve la espera en ms.
         [[nodiscard]] DWORD TickScripting();
         void OnGameCodeBuilt(const Scripting::FGameBuildResult& Result);
+        void SetBuildErrors(const TArray<Scripting::FBuildDiagnostic>& Errors); // al registro, y a F8
         void ReloadGameCode();
         void GoToBuildError(int32 Direction);
         void PlaceGameActor();

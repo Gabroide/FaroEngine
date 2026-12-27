@@ -21,6 +21,7 @@ namespace Faro
     class ACharacter;
     class APlayerController;
     class FInputMapper;
+    class FJsonValue;
     class UWorld;
 
     enum class EGameCue : uint8
@@ -44,6 +45,8 @@ namespace Faro
 
         // El mapeador debe vivir más que la partida. Si falla, OutError es una frase para leer en voz alta.
         bool Start(std::string_view LevelPath, const FInputMapper& Mapper, FAnnounceFunction InAnnounce, FString& OutError);
+        // Lo mismo con un nivel que ya está en memoria (14B): así el editor juega una copia de lo que hay, aunque no se haya guardado.
+        bool Start(const FJsonValue& Level, const FInputMapper& Mapper, FAnnounceFunction InAnnounce, FString& OutError);
         void Shutdown();
         // RealSeconds: tiempo de verdad. El del juego va más despacio si el jugador lo ha pedido en las opciones.
         void Tick(float RealSeconds);
@@ -80,6 +83,7 @@ namespace Faro
             float Radius = 0.0f;
         };
 
+        bool StartWith(const std::function<bool(UWorld&)>& Load, const FInputMapper& Mapper, FAnnounceFunction InAnnounce, FString& OutError);
         void ApplyRules(const ALevelRules* Rules);
         void BindEvents();
         void ApplyAimAssist(float DeltaSeconds);

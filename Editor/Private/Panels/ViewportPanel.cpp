@@ -71,6 +71,7 @@
 #include "Dialogs/FindActorDialog.h"
 #include "Dialogs/TransformDialog.h"
 #include "FileSystem/VirtualFileSystem.h"
+#include "GameFramework/World.h"
 #include "Paths.h"
 #include "Panels/EditorPanel.h"
 #include "Preferences/EditorPreferences.h"
@@ -227,6 +228,9 @@ namespace Faro::Editor
                 Context.PlaceActorOfClass = nullptr;
                 Context.RefreshSequencePreview = nullptr;
                 Context.AddCameraAtView = nullptr;
+                Context.HoldLevel = nullptr;
+                Context.HostPlayView = nullptr;
+                Context.ReleaseLevel = nullptr;
                 Context.OnGameCodeReloaded.Remove(GameReloadedHandle);
                 // La raíz UIA deja de preguntar a este panel antes de que desaparezcan los actores.
                 if (Surface != nullptr && IsWindow(Surface))
@@ -407,7 +411,7 @@ namespace Faro::Editor
                                       .ActivityId = "Faro.Dispositivo"});
                 });
                 Context.ViewportCamera = [this](EViewportCameraAction Action) { OnCameraAction(Action); };
-                Context.HasViewportCamera = [this] { return bRendererStarted && !bViewFailed && Viewport.IsShowingMesh(); };
+                Context.HasViewportCamera = [this] { return !bHeld && bRendererStarted && !bViewFailed && Viewport.IsShowingMesh(); };
                 Context.IsViewportOrthographic = [this] {
                     return Viewport.GetMeshScene().GetProjection() == Renderer::ECameraProjection::Orthographic;
                 };
@@ -484,19 +488,16 @@ namespace Faro::Editor
                     const HWND Window = WindowFromPoint(Screen);
                     return HasWorld() && (Window == Surface || Window == RenderWindow);
                 };
+                Context.HoldLevel = [this](FEditorContext::FHeldLevel& Out) { return HoldLevel(Out); };
+                Context.HostPlayView = [this](HWND View) { HostPlayView(View); };
+                Context.ReleaseLevel = [this] { ReleaseLevel(); };
                 Context.OnAssetsChanged.Add([this] {
-                    // Un material o una textura también cambian la malla que los usa: se releen todas las usadas.
-                    for (const std::string& Key : LoadedMeshes)
+                    if (bHeld)
                     {
-                        Viewport.GetMeshScene().RemoveMesh(Key);
+                        bAssetsStale = true; // al terminar la partida
+                        return;
                     }
-                    LoadedMeshes.clear();
-                    FailedMeshes.clear();
-                    if (HasWorld())
-                    {
-                        SyncScene();
-                        UpdateDescription();
-                    }
+                    ReloadMeshes();
                 });
                 if (bRendererStarted && Viewport.IsShowingMesh())
                 {
@@ -678,7 +679,92 @@ namespace Faro::Editor
 
             [[nodiscard]] bool HasWorld() const noexcept
             {
-                return bRendererStarted && !bViewFailed && EditorWorld.IsActive() && Viewport.IsShowingMesh();
+                return !bHeld && bRendererStarted && !bViewFailed && EditorWorld.IsActive() && Viewport.IsShowingMesh();
+            }
+
+            void ReloadMeshes()
+            {
+                // Un material o una textura también cambian la malla que los usa: se releen todas las usadas.
+                for (const std::string& Key : LoadedMeshes)
+                {
+                    Viewport.GetMeshScene().RemoveMesh(Key);
+                }
+                LoadedMeshes.clear();
+                FailedMeshes.clear();
+                if (HasWorld())
+                {
+                    SyncScene();
+                    bNeedsFrame = true;
+                    UpdateDescription();
+                }
+            }
+
+            // --- Jugar en el editor (14B) --------------------------------------------------------------
+
+            bool HoldLevel(FEditorContext::FHeldLevel& Out)
+            {
+                if (bHeld || !EditorWorld.IsActive() || MouseOp != EMouseOp::None)
+                {
+                    return false;
+                }
+                if (Context.CommitPendingEdits)
+                {
+                    Context.CommitPendingEdits();
+                }
+                if (Context.EndSequencePreview)
+                {
+                    Context.EndSequencePreview(); // mueve los actores, y esas posiciones no son del nivel
+                }
+                Out.Level = UWorld::SaveLevelToJson(*EditorWorld.GetWorld()->GetPersistentLevel());
+                Out.Missing = static_cast<int32>(EditorWorld.GetUnresolvedCount());
+                Out.Camera = Viewport.GetMeshScene().GetOrbit();
+                bHeld = true;
+                Context.bPlaying = true;
+                Context.World = nullptr;
+                Context.History = nullptr;
+                MessageText = FARO_TEXT("Juego", "NivelEnEspera", "El nivel está en espera mientras se prueba el juego. Al terminar vuelve como estaba.").ToString().ToWide();
+                SetPropW(Surface, L"FaroMessage", const_cast<wchar_t*>(MessageText.c_str()));
+                ShowWindow(RenderWindow, SW_HIDE);
+                InvalidateRect(Surface, nullptr, TRUE);
+                UpdateDescription();
+                return true;
+            }
+
+            // La vista de juego ocupa el sitio de la de edición. Si el foco estaba en esta, pasa a la otra.
+            void HostPlayView(HWND View)
+            {
+                PlayWindow = View;
+                Relayout();
+                SetFocus(View);
+                ShowWindow(Surface, SW_HIDE);
+            }
+
+            void ReleaseLevel()
+            {
+                if (!bHeld)
+                {
+                    return;
+                }
+                bHeld = false;
+                Context.bPlaying = false;
+                Context.World = &EditorWorld;
+                Context.History = &History;
+                PlayWindow = nullptr;
+                if (!bViewFailed)
+                {
+                    MessageText.clear();
+                    SetPropW(Surface, L"FaroMessage", const_cast<wchar_t*>(MessageText.c_str()));
+                    ShowWindow(RenderWindow, bRendererStarted ? SW_SHOW : SW_HIDE);
+                }
+                ShowWindow(Surface, SW_SHOW);
+                if (bAssetsStale)
+                {
+                    bAssetsStale = false;
+                    ReloadMeshes();
+                }
+                bNeedsFrame = true;
+                InvalidateRect(Surface, nullptr, TRUE);
+                UpdateDescription();
             }
 
             void StartEditorWorld()
@@ -3157,6 +3243,10 @@ namespace Faro::Editor
                 const int Width = std::max(0, static_cast<int>(Inner.right - Inner.left) - 2 * Inset);
                 const int Height = std::max(0, static_cast<int>(Inner.bottom - Inner.top) - 2 * Inset);
                 MoveWindow(RenderWindow, Inset, Inset, Width, Height, TRUE);
+                if (PlayWindow != nullptr)
+                {
+                    MoveWindow(PlayWindow, Inner.left, Inner.top, Inner.right - Inner.left, Inner.bottom - Inner.top, TRUE);
+                }
             }
 
             FText GetDescription() const override
@@ -3252,7 +3342,7 @@ namespace Faro::Editor
             void UpdateDescription()
             {
                 FString Text;
-                if (!bRendererStarted || bViewFailed)
+                if (!bRendererStarted || bViewFailed || bHeld)
                 {
                     Text = FString::FromWide(MessageText);
                 }
@@ -3383,6 +3473,9 @@ namespace Faro::Editor
 
             HWND Surface = nullptr;
             HWND RenderWindow = nullptr;
+            HWND PlayWindow = nullptr; // la vista de juego, si está dentro del panel (14B)
+            bool bHeld = false;        // el nivel espera a que termine la partida
+            bool bAssetsStale = false;
             std::wstring MessageText; // vive mientras la superficie (la usa WM_PAINT)
             std::unique_ptr<AccessibilityKit::FAccessibleScene> SurfaceRoot;
             Renderer::FRenderDevice Device;

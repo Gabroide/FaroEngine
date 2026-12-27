@@ -37,6 +37,10 @@ namespace Faro
 
         // Empieza a escuchar los mensajes de la ventana y registra Raw Input para ella.
         bool Attach(FWindow& Window);
+        // Con una ventana que no es una FWindow, como la vista de juego del editor (14B): quien la tiene pasa sus mensajes
+        // a HandleMessage. Puede ser una ventana hija.
+        bool AttachNative(void* Hwnd);
+        void HandleMessage(uint32 Message, uintptr_t WParam, intptr_t LParam);
         void Detach();
 
         // Lee los mandos. Llamar una vez por fotograma, después de procesar los mensajes.
@@ -55,7 +59,6 @@ namespace Faro
         TMulticastDelegate<bool> OnFocusChanged;
 
     private:
-        void HandleMessage(uint32 Message, uintptr_t WParam, intptr_t LParam);
         void HandleRawInput(intptr_t LParam);
         void PollGamepad(int32 Index, double Now);
         void ClearGamepad(int32 Index);
@@ -71,7 +74,8 @@ namespace Faro
         };
 
         FInputState State;
-        FWindow* Window = nullptr;
+        FWindow* Window = nullptr; // nulo si es una ventana ajena
+        void* AttachedHwnd = nullptr;
         FDelegateHandle MessageHandle;
         std::array<FGamepadSlot, MaxGamepads> Gamepads{};
         bool bHasFocus = true;

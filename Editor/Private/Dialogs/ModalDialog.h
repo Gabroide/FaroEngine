@@ -45,12 +45,15 @@ namespace Faro::Editor
         void SetEnabled(HWND Control, bool bEnabled, HWND Fallback) const;
         void Say(const FString& Text, AccessibilityKit::EAnnounceCue Cue = AccessibilityKit::EAnnounceCue::None) const;
         // Al volver de otro diálogo: el lector lee el foco que vuelve y taparía lo que se dijera a la vez.
-        void SayLater(const FString& Text);
+        void SayLater(const FString& Text, AccessibilityKit::EAnnounceCue Cue = AccessibilityKit::EAnnounceCue::None);
 
         // Vuelve a colocarlo todo: algo ha cambiado de tamaño con el diálogo ya abierto.
         void Relayout();
         // Medidas, con la fuente del diálogo.
         [[nodiscard]] int GetMaxClientWidth() const; // lo que cabe en la pantalla
+        [[nodiscard]] int GetMaxClientHeight() const;
+        // Otra letra con el diálogo abierto (la acaba de cambiar): la llevan los controles y se recoloca todo.
+        void ChangeFont(HFONT NewFont);
         [[nodiscard]] int MeasureWrapped(HWND Control, int Width) const; // alto del texto partido en líneas de ese ancho
         [[nodiscard]] int MeasureText(HWND Control) const;
         [[nodiscard]] int MeasureButton(HWND Button) const { return std::max(Px(90.0f), MeasureText(Button) + Px(28.0f)); }
@@ -67,13 +70,14 @@ namespace Faro::Editor
     private:
         static LRESULT CALLBACK WindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam);
         LRESULT HandleMessage(UINT Message, WPARAM WParam, LPARAM LParam);
-        void Resize();
+        void Resize(bool bCenter);
         // Si no cabe en la pantalla (texto grande, 200 %), barra de desplazamiento que sigue al foco.
         void ScrollTo(int Position);
         void ScrollToFocus();
 
         std::unique_ptr<AccessibilityKit::FAccessibleWindowRoot> Root;
         FString LaterText;
+        AccessibilityKit::EAnnounceCue LaterCue = AccessibilityKit::EAnnounceCue::None;
         int ScrollRange = 0; // lo que queda fuera de la ventana; 0 = todo cabe
         int ScrollPosition = 0;
         bool bDone = false;

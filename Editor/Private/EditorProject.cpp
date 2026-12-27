@@ -9,9 +9,11 @@
 #include <shellscalingapi.h>
 
 #include "Dialogs/ProjectBrowserDialog.h"
+#include "Dialogs/SettingsDialog.h"
 #include "FileSystem/VirtualFileSystem.h"
 #include "Paths.h"
 #include "Preferences/EditorTheme.h"
+#include "Settings/EditorSettings.h"
 #include "SystemSettings.h"
 
 #pragma comment(lib, "shcore.lib")
@@ -109,6 +111,48 @@ namespace Faro::Editor
                 .ActivityId = "Faro.Proyecto"});
         NextProject = Next.File;
         PostMessageW(Hwnd, WM_CLOSE, 0, 0);
+    }
+
+    void FEditorMainWindow::OpenProjectSettings()
+    {
+        const HWND Previous = GetFocus();
+        const TSettingsObject<UProjectSettings> Settings;
+        Settings->Values = Project;
+        FSettingsDialogDesc Desc;
+        Desc.Title = FARO_TEXT("Ajustes", "TituloProyecto", "Ajustes del proyecto").ToString();
+        Desc.Object = Settings.Get();
+        Desc.GetChoices = [Levels = FindProjectLevels(Project)](const FDetailsRow& Row) { return GetProjectSettingChoices(Row.GetLeaf(), Levels); };
+        // Se guarda con el diálogo aún abierto: si no se puede, lo escrito no se pierde.
+        Desc.Accept = [&Settings](FName& OutProperty)
+        {
+            FString Error;
+            if (!CheckProjectSettings(Settings->Values).IsEmpty())
+            {
+                OutProperty = FName(Settings->Values.Name.IsEmpty() ? "Name" : "StartLevel");
+            }
+            SaveProject(Settings->Values, Error);
+            return Error;
+        };
+        if (RunSettingsDialog(Hwnd, Font, Desc))
+        {
+            const bool bLevelChanged = Project.StartLevel != Settings->Values.StartLevel;
+            Project = Settings->Values;
+            SetWindowTextW(Hwnd, MakeWindowTitle().ToWide().c_str());
+            AccessibleRoot->SetName(MakeWindowTitle());
+            FString Text = FARO_TEXT("Ajustes", "ProyectoGuardado", "Ajustes del proyecto guardados.").ToString();
+            if (bLevelChanged)
+            {
+                Text = FString::Printf("{} {}", Text, FARO_TEXT("Ajustes", "NivelAlReabrir", "El nivel inicial nuevo se abrirá la próxima vez que abras el proyecto.").ToString());
+            }
+            NotifyWhenReady({.Text = Text,
+                             .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                             .Cue = AccessibilityKit::EAnnounceCue::Success,
+                             .ActivityId = "Faro.Proyecto"});
+        }
+        if (Previous != nullptr && IsWindow(Previous) && IsWindowVisible(Previous))
+        {
+            SetFocus(Previous);
+        }
     }
 
     void FEditorMainWindow::PlayProject()

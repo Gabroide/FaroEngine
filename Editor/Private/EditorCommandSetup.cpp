@@ -17,12 +17,14 @@
 #include "AccessibleControls.h"
 #include "Accessibility/ProjectValidator.h"
 #include "Commands/CommandPalette.h"
-#include "Dialogs/PreferencesDialog.h"
+#include "Dialogs/SettingsDialog.h"
 #include "Dialogs/TextViewerDialog.h"
 #include "FileSystem/VirtualFileSystem.h"
 #include "Object/GarbageCollector.h"
 #include "PlatformTime.h"
+#include "Serialization/JsonSerializer.h"
 #include "Serialization/Serialization.h"
+#include "Settings/EditorSettings.h"
 #include "SystemSettings.h"
 #include "Transactions/TransactionHistory.h"
 
@@ -45,6 +47,10 @@ namespace Faro::Editor
 
     FName FEditorMainWindow::GetActiveContext() const
     {
+        if (IsPlayFocused())
+        {
+            return FName("Juego");
+        }
         EEditorPanelId Active = EEditorPanelId::Viewport;
         if (GetActivePanel(Active))
         {
@@ -797,11 +803,17 @@ namespace Faro::Editor
                                  .Execute = [this] { RefreshAssets(); }});
         Commands.AddMenuSeparator("Editar");
         Add("Editar", {.Id = "Editar.Preferencias",
-                       .Label = FARO_TEXT("Editor", "MenuPreferencias", "&Preferencias..."),
+                       .Label = FARO_TEXT("Editor", "MenuPreferencias", "&Preferencias del editor..."),
                        .Description = FARO_TEXT("Editor", "DescPreferencias",
-                                                "Abre las preferencias de accesibilidad: verbosidad, fuente, foco, sonidos, animaciones y colores."),
+                                                "Abre las preferencias del editor, con buscador: verbosidad, fuente, foco, sonidos, animaciones, colores, vista 3D y assets."),
                        .DefaultChord = Chord(VK_OEM_COMMA, Ctrl),
                        .Execute = [this] { OpenPreferences(); }});
+        Add("Editar", {.Id = "Editar.AjustesProyecto",
+                       .Label = FARO_TEXT("Ajustes", "MenuProyecto", "Aj&ustes del proyecto..."),
+                       .Description = FARO_TEXT("Ajustes", "DescProyecto",
+                                                "Abre los ajustes del juego, con buscador: nombre, descripción, versión, nivel inicial y ventana."),
+                       .DefaultChord = Chord(VK_OEM_COMMA, Ctrl | Alt),
+                       .Execute = [this] { OpenProjectSettings(); }});
         Add("Editar", {.Id = "Editar.Volumen",
                        .Label = FARO_TEXT("Editor", "MenuVolumen", "&Volumen..."),
                        .Description = FARO_TEXT("Editor", "DescVolumen",
@@ -1310,16 +1322,36 @@ namespace Faro::Editor
                           .Label = FARO_TEXT("Editor", "MenuConstruirTodo", "&Construir todo"),
                           .Description = FARO_TEXT("Editor", "TbConstruirAyuda", "Construye iluminación, navegación y scripts."),
                           .Execute = NotYet("Construir.Todo")});
-        Add("Construir", {.Id = "Construir.Reproducir",
-                          .Label = FARO_TEXT("Editor", "MenuReproducir", "&Reproducir en el editor"),
-                          .Description = FARO_TEXT("Editor", "TbReproducirAyuda", "Prueba el nivel dentro del editor."),
-                          .Execute = NotYet("Construir.Reproducir")});
-
-        Add("Construir", {.Id = "Construir.JugarProyecto",
-                          .Label = FARO_TEXT("Editor", "MenuJugarProyecto", "&Jugar el proyecto"),
+        // Probar el juego (14B).
+        AddMenu(Root, "Juego", FARO_TEXT("Juego", "Menu", "&Juego"));
+        RegisterPlayCommands();
+        Commands.AddMenuSeparator("Juego");
+        Add("Juego", {.Id = "Construir.JugarProyecto",
+                          .Label = FARO_TEXT("Editor", "MenuJugarProyecto", "Jugar el &proyecto"),
                           .Description = FARO_TEXT("Editor", "DescJugarProyecto", "Abre el juego en su propia ventana, con el nivel guardado. Si hay cambios sin guardar, pregunta antes."),
                           .DefaultChord = Chord(VK_F5, Ctrl | Alt),
                           .Execute = [this] { PlayProject(); }});
+        Commands.AddMenuSeparator("Juego");
+        Add("Juego", {.Id = "Juego.Empaquetar",
+                      .Label = FARO_TEXT("Empaquetar", "Menu", "&Empaquetar el juego..."),
+                      .Description = FARO_TEXT("Empaquetar", "Desc", "Crea una carpeta con el juego terminado, que funciona en otro equipo sin instalar nada. Pide dónde dejarla y trabaja en segundo plano."),
+                      .DefaultChord = Chord(VK_F5, Ctrl | Alt | Shift),
+                      .Execute = [this] { PackageGame(); },
+                      .CanExecute = [this] { return !PackageJob.IsRunning(); },
+                      .DisabledText = FARO_TEXT("Empaquetar", "YaEmpaqueta", "Ya se está empaquetando. Se puede detener con Juego, Cancelar el empaquetado.")});
+        Add("Juego", {.Id = "Juego.ProgresoEmpaquetado",
+                      .Label = FARO_TEXT("Empaquetar", "MenuProgreso", "Leer el pr&ogreso del empaquetado"),
+                      .Description = FARO_TEXT("Empaquetar", "DescProgreso", "Dice qué se está haciendo y qué porcentaje lleva."),
+                      .DefaultChord = Chord(VK_F7, Ctrl | Alt | Shift),
+                      .Execute = [this] { ReadPackageProgress(); },
+                      .CanExecute = [this] { return PackageJob.IsRunning(); },
+                      .DisabledText = FARO_TEXT("Empaquetar", "NoEmpaqueta", "No se está empaquetando nada.")});
+        Add("Juego", {.Id = "Juego.CancelarEmpaquetado",
+                      .Label = FARO_TEXT("Empaquetar", "MenuCancelar", "Ca&ncelar el empaquetado"),
+                      .Description = FARO_TEXT("Empaquetar", "DescCancelar", "Detiene el empaquetado en marcha. Si había un paquete anterior, se queda como estaba."),
+                      .Execute = [this] { PackageJob.Cancel(); },
+                      .CanExecute = [this] { return PackageJob.IsRunning(); },
+                      .DisabledText = FARO_TEXT("Empaquetar", "NoEmpaqueta", "No se está empaquetando nada.")});
 
         // Código C++ del juego (11A).
         AddMenu(Root, "Codigo", FARO_TEXT("Editor", "MenuCodigo", "Có&digo"));
@@ -1859,6 +1891,12 @@ namespace Faro::Editor
             }
         }
 
+        // Las teclas del juego, que cambian con el nivel y con lo que haya elegido quien juega.
+        if (PlayView && IsPlayFocused())
+        {
+            AddParagraph(PlayView->DescribeControls().View());
+        }
+
         // Panel que lo contiene: nombre y para qué sirve.
         for (const auto& Panel : Panels)
         {
@@ -1950,20 +1988,37 @@ namespace Faro::Editor
 
     void FEditorMainWindow::OpenPreferences()
     {
-        HWND Previous = GetFocus();
-        FPreferencesDialogCallbacks Callbacks;
-        Callbacks.Apply = [this](const FEditorPreferences& Chosen)
+        const HWND Previous = GetFocus();
+        const FEditorPreferences Before = Preferences;
+        const TSettingsObject<UEditorSettings> Settings;
+        Settings->Values = Preferences;
+        FSettingsDialogDesc Desc;
+        Desc.Title = FARO_TEXT("Ajustes", "TituloEditor", "Preferencias del editor").ToString();
+        Desc.Object = Settings.Get();
+        Desc.GetChoices = [Faces = EnumerateFontFaces()](const FDetailsRow& Row) { return GetEditorSettingChoices(Row.GetLeaf(), Faces); };
+        Desc.Apply = [this, &Settings]
         {
-            Preferences = Chosen;
+            Settings->Values.Sanitize();
+            Preferences = Settings->Values;
             ApplyPreferences();
         };
-        Callbacks.GetFont = [this] { return Font; };
-        Callbacks.GetDpiScale = [this] { return Context.DpiScale; };
-        Callbacks.OpenVolume = [this](HWND Owner) { OpenVolume(Owner); };
-        FEditorPreferences Edited = Preferences;
-        if (RunPreferencesDialog(Hwnd, Edited, Callbacks))
+        Desc.GetFont = [this] { return Font; };
+        Desc.ExtraLabel = FARO_TEXT("Editor", "PrefVolumen", "Vol&umen...");
+        Desc.ExtraHelp = FARO_TEXT("Editor", "PrefVolumenAyuda",
+                                   "Volumen de la música, los efectos, la voz, la interfaz y los avisos de accesibilidad. Se guarda "
+                                   "aparte y vale también para el juego.").ToString();
+        Desc.Extra = [this](HWND Owner) { OpenVolume(Owner); };
+        if (!RunSettingsDialog(Hwnd, Font, Desc))
         {
-            Preferences = Edited;
+            // Lo que se haya probado con Aplicar se deshace. Sin cambios no se rehace la ventana entera.
+            if (FJsonSerializer::ToString(Before) != FJsonSerializer::ToString(Preferences))
+            {
+                Preferences = Before;
+                ApplyPreferences();
+            }
+        }
+        else
+        {
             SavePreferences();
             Notify({.Text = FARO_TEXT("Editor", "PrefGuardadas", "Preferencias guardadas.").ToString(),
                     .Cue = AccessibilityKit::EAnnounceCue::Success});

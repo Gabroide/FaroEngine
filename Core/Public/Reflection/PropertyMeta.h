@@ -43,6 +43,8 @@ namespace Faro
         bool bHiddenInDetails = false;
         // De una estructura: sus campos se enseñan sin el nombre de ella delante («Relleno» y no «Ranura, Relleno»).
         bool bInlineInDetails = false;
+        // De una estructura en línea: cada campo va a su propia categoría, no a la de ella (los ajustes, 14B).
+        bool bFieldCategories = false;
 
         // Constructores encadenables (estilo "builder").
         FPropertyMeta& DisplayName(FText Text)
@@ -101,6 +103,12 @@ namespace Faro
         FPropertyMeta& Inline()
         {
             bInlineInDetails = true;
+            return *this;
+        }
+        FPropertyMeta& InlineByCategory()
+        {
+            bInlineInDetails = true;
+            bFieldCategories = true;
             return *this;
         }
         FPropertyMeta& HideInDetails()

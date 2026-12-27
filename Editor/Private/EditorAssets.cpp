@@ -286,9 +286,9 @@ namespace Faro::Editor
     {
         FARO_LOG(LogEditor, Log, "{}", Request.Text);
         SetStatus(Request.Text, false);
-        if (Request.ActivityId == FString("Faro.Codigo"))
+        if (Request.ActivityId == FString("Faro.Codigo") || Request.ActivityId == FString("Faro.Empaquetar"))
         {
-            // Del código del juego interesa cómo ha quedado: al volver de otro programa, "Compilando" ya no
+            // Del código del juego y del empaquetado interesa cómo ha quedado: al volver de otro programa, "Compilando" ya no
             // es verdad. Los de assets hablan de cosas distintas y se acumulan.
             std::erase_if(PendingNotices, [&](const AccessibilityKit::FAnnounceRequest& Notice) { return Notice.ActivityId == Request.ActivityId; });
         }

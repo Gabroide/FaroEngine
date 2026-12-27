@@ -203,7 +203,7 @@ namespace Faro
             MONITORINFO Monitor{};
             Monitor.cbSize = sizeof(Monitor);
             GetMonitorInfoW(MonitorFromWindow(Hwnd, MONITOR_DEFAULTTONEAREST), &Monitor);
-            SetWindowLongW(Hwnd, GWL_STYLE, static_cast<LONG>((SavedStyle & ~WS_OVERLAPPEDWINDOW) | WS_POPUP));
+            SetWindowLongW(Hwnd, GWL_STYLE, static_cast<LONG>((SavedStyle & ~WS_OVERLAPPEDWINDOW) | WS_POPUP | WS_SYSMENU)); // con WS_SYSMENU, Alt+Espacio sigue abriendo el menú
             const RECT& Area = Monitor.rcMonitor;
             SetWindowPos(Hwnd, HWND_TOP, Area.left, Area.top, Area.right - Area.left, Area.bottom - Area.top,
                          SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);

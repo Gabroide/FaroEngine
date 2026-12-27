@@ -102,6 +102,12 @@
     <ClCompile Include="Private\AnnouncerTests.cpp" />
     <ClCompile Include="..\Editor\Private\Preferences\EditorPreferences.cpp" />
     <ClCompile Include="Private\EditorPreferencesTests.cpp" />
+    <ClCompile Include="..\Editor\Private\Play\PlaySession.cpp" />
+    <ClCompile Include="Private\PlaySessionTests.cpp" />
+    <ClCompile Include="..\Editor\Private\Package\PackageJob.cpp" />
+    <ClCompile Include="Private\PackageTests.cpp" />
+    <ClCompile Include="..\Editor\Private\Settings\EditorSettings.cpp" />
+    <ClCompile Include="Private\SettingsTests.cpp" />
     <ClCompile Include="Private\InputTests.cpp" />
     <ClCompile Include="Private\JobSystemTests.cpp" />
     <ClCompile Include="Private\LogTests.cpp" />

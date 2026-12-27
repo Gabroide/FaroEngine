@@ -1811,6 +1811,11 @@ namespace Faro::Editor
                 {
                     return false;
                 }
+                // Renombrar, mover o eliminar cambia los usos del nivel, y mientras se juega está en espera (14B).
+                if (Context.bPlaying && (Action == EContentAction::Place || Action == EContentAction::Rename || Action == EContentAction::Move || Action == EContentAction::Delete))
+                {
+                    return false;
+                }
                 switch (Action)
                 {
                 case EContentAction::Place: return GetMainAsset() != nullptr && Context.PlaceAsset;

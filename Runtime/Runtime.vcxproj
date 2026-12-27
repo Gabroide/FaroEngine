@@ -43,6 +43,11 @@
     <Link>
       <SubSystem>Console</SubSystem>
     </Link>
+    <!-- Release es lo que se reparte (14C): sin ventana de consola detrás del juego. El punto de entrada sigue siendo main. -->
+    <Link Condition="'$(Configuration)'=='Release'">
+      <SubSystem>Windows</SubSystem>
+      <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
+    </Link>
     <Manifest>
       <!-- DPI Per-Monitor v2, Common Controls v6 y UTF-8 (ver el propio archivo). -->
       <AdditionalManifestFiles>Private\Runtime.manifest;%(AdditionalManifestFiles)</AdditionalManifestFiles>
@@ -56,6 +61,7 @@
     <ClCompile Include="Private\InputDemo.cpp" />
     <ClCompile Include="Private\GameDemo.cpp" />
     <ClCompile Include="Private\RuntimeGame.cpp" />
+    <ClCompile Include="Private\GameScene.cpp" />
     <ClCompile Include="Private\ProjectRuntime.cpp" />
     <ClCompile Include="Private\VolumeControl.cpp" />
     <ClCompile Include="Private\MenuDemo.cpp" />
@@ -66,6 +72,7 @@
     <ClInclude Include="Private\InputDemo.h" />
     <ClInclude Include="Private\GameDemo.h" />
     <ClInclude Include="Private\RuntimeGame.h" />
+    <ClInclude Include="Private\GameScene.h" />
     <ClInclude Include="Private\ProjectRuntime.h" />
     <ClInclude Include="Private\VolumeControl.h" />
     <ClInclude Include="Private\MenuDemo.h" />

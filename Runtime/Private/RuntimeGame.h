@@ -9,7 +9,7 @@
 #include "Accessibility/GameAccessibilitySettings.h"
 #include "Containers/Array.h"
 #include "Delegate.h"
-#include "ParticleRenderer.h"
+#include "GameScene.h"
 #include "Project/ProjectGame.h" // EGameCue
 #include "String/FaroString.h"
 
@@ -26,7 +26,7 @@ namespace Faro
         class FMeshScene;
     }
 
-    class FRuntimeGame
+    class FRuntimeGame : public FGameScene
     {
     public:
         using ECue = EGameCue;
@@ -35,7 +35,7 @@ namespace Faro
         using FAnnounceFunction = std::function<void(const FString& Message, ECue Cue, const char* Group)>;
 
         FRuntimeGame() = default;
-        virtual ~FRuntimeGame() = default;
+        ~FRuntimeGame() override = default;
         FRuntimeGame(const FRuntimeGame&) = delete;
         FRuntimeGame& operator=(const FRuntimeGame&) = delete;
 
@@ -45,8 +45,6 @@ namespace Faro
         virtual void Tick(double DeltaSeconds, bool bPaused) = 0;
         // Prepara en la escena las mallas del nivel y el personaje animado. Después de Initialize.
         virtual void LoadMeshes(Renderer::FMeshScene& Scene) = 0;
-        // Pasa la cámara del personaje y las mallas del mundo a la escena 3D. Devuelve las partículas, que dibuja el viewport.
-        [[nodiscard]] TArray<Renderer::FParticleSprite> UpdateScene(Renderer::FMeshScene& Scene) const;
         // false = no se pudo cargar o dibujar, y el personaje sigue siendo un faro pequeño. Hay que decirlo: quien
         // no ve la pantalla no tiene otra forma de saberlo.
         [[nodiscard]] bool HasAnimatedBody() const { return GetBody() != nullptr; }
@@ -80,24 +78,11 @@ namespace Faro
         TMulticastDelegate<> OnStatusChanged;
 
     protected:
-        static constexpr const char* StepPath = "generado:paso";
-
-        [[nodiscard]] virtual UWorld* GetWorld() const = 0;
-        // Mitad del lado del suelo que se dibuja. 0: no hay suelo.
-        [[nodiscard]] virtual float GetGroundHalfExtent() const = 0;
-        [[nodiscard]] virtual bool IsFirstPerson() const { return false; }
-
-        [[nodiscard]] ACharacter* GetCharacter() const;
-        [[nodiscard]] APlayerController* GetPlayer() const;
-        [[nodiscard]] USkeletalMeshComponent* GetBody() const; // nulo si su malla no se pudo leer
         void Announce(const FString& Message, ECue Cue = ECue::None, const char* Group = "Faro.Juego");
         // Las mismas órdenes en el menú de la ventana: así se hacen también solo con el ratón.
         void AddMenuCommands(FWindow& Window);
         // Preferencias del sistema y si el jugador tiene el control. false: en pausa, el mundo no avanza.
         bool BeginTick(bool bPaused);
-        bool BuildCharacterMesh(Renderer::FMeshScene& Scene, FString& OutError);
-        // La animación la elige UAnimationComponent; aquí solo se pasa a palabras.
-        void UpdateStatusFromAnimation();
 
         const FInputDemo* Input = nullptr;
         FGameAccessibilitySettings Accessibility;

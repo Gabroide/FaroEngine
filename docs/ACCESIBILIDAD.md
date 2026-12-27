@@ -58,7 +58,10 @@ lector de pantalla y limitaciones conocidas.
 | F1 | Ayuda del control o panel con el foco (Ayuda > Ayuda del elemento con el foco); también en Preferencias | Editor |
 | Ctrl+F1 | Lista de atajos generada del registro y avisos del archivo de atajos (Ayuda > Atajos) | Editor |
 | Ctrl+Mayús+H | Historial de anuncios (Ayuda > Historial de anuncios) | Editor |
-| Ctrl+Coma | Preferencias de accesibilidad (Editar > Preferencias) | Editor |
+| Ctrl+Coma / Ctrl+Alt+Coma | Preferencias del editor / ajustes del proyecto (Editar). Dentro, Ctrl+F va al buscador | Editor |
+| Alt+P / Alt+Mayús+P / Alt+S | Jugar en el Viewport / en una ventana nueva / simular (Juego) | Editor |
+| Mayús+F1 | Devolver el teclado y el ratón al editor sin parar la partida, o dárselos otra vez al juego (Juego) | Editor, durante una partida |
+| F5 / F7 / F8 / Esc | Pausa / estado / alrededores / terminar (Juego) | Editor, partida |
 | Ctrl+N / Ctrl+O / Ctrl+S | Nuevo nivel / Abrir nivel / Guardar (aún "no disponible"; en el panel Grafo, Ctrl+S guarda el grafo) | Editor |
 | Ctrl+Z / Ctrl+Y | Deshacer / Rehacer el último cambio del nivel o, en el panel Grafo, del grafo (en un cuadro con texto sin aplicar actúan sobre el texto) | Editor |
 | Intro / doble clic | Ir al punto elegido: deshace o rehace de una vez hasta ahí | Editor, lista del panel Historial |
@@ -304,16 +307,14 @@ lector de pantalla y limitaciones conocidas.
   reciente al más antiguo, con hora y tipo de señal; los que la verbosidad calló van marcados
   "(no dicho)". Se lee en el visor de texto (flechas, copiar, Esc). Los efímeros (recuento de la
   paleta, elemento elegido) no se guardan.
-- **Preferencias** (Ctrl+Coma o Editar > Preferencias), en `Saved/Config/EditorAccessibility.json`:
+- **Preferencias** (el diálogo es otro desde la 14B; Ctrl+Coma o Editar > Preferencias del editor), en `Saved/Config/EditorAccessibility.json`:
   verbosidad, esquema de colores (del sistema, claro, oscuro), fuente del editor (familias instaladas;
   escribir las primeras letras salta), tamaño del texto (100–200 % sobre el de Windows), grosor del marco
   de foco (3–8 px a 100 %, escalado por PPP), sonidos de interfaz y reducir animaciones (seguir a Windows,
-  siempre, nunca). Diálogo con etiquetas visibles y letra de acceso (Alt+V, E, F, T, G, S, R; A**p**licar,
-  Resta**b**lecer), ayuda de cada opción con F1 (no como descripción UIA, para no leerla en cada Tab; solo el
-  esquema la expone cuando el alto contraste lo anula). Sin fuentes de símbolos en la lista. Aplicar muestra el
+  siempre, nunca). Ayuda de cada opción con F1 (no como descripción UIA, para no leerla en cada Tab). Sin fuentes de símbolos en la lista. Aplicar muestra el
   cambio en vivo sin cerrar; Cancelar (Esc) deshace lo aplicado; Aceptar (Intro) guarda.
 - **Alto contraste** manda: con él activo el editor usa los colores de Windows sea cual sea el esquema
-  elegido (el diálogo lo explica en la descripción del esquema), y se reevalúa al activarlo o desactivarlo
+  elegido (lo explica la ayuda F1 del esquema), y se reevalúa al activarlo o desactivarlo
   en vivo. Las paletas clara y oscura cumplen 4,5:1 en texto y 3:1 en foco y bordes (prueba automática).
 - **F1 contextual**: explica el control con el foco (botón de la barra con su orden y atajo, pestañas,
   árbol, lista, filtro…), el panel que lo contiene y los atajos generales con su tecla vigente.
@@ -420,7 +421,8 @@ lector de pantalla y limitaciones conocidas.
 | Content Browser: Vista de cuadrícula | Ctrl+Mayús+V | Alterna entre la lista con columnas y la cuadrícula con miniaturas. En las dos se lee el nombre y el tipo. |
 | Content Browser: Subir a la carpeta superior | Retroceso | Muestra la carpeta que contiene a la actual. |
 | Content Browser: Actualizar | F5 | Vuelve a leer del disco las carpetas y los recursos, y dice si alguno tiene referencias rotas. |
-| Preferencias | Ctrl+Coma | Abre las preferencias de accesibilidad: verbosidad, fuente, foco, sonidos, animaciones y colores. |
+| Preferencias del editor | Ctrl+Coma | Abre las preferencias del editor, con buscador: verbosidad, fuente, foco, sonidos, animaciones, colores, vista 3D y assets. |
+| Ajustes del proyecto | Ctrl+Alt+Coma | Abre los ajustes del juego, con buscador: nombre, descripción, versión, nivel inicial y ventana. |
 | Volumen | Ctrl+Mayús+Coma | Ajusta o silencia la música, los efectos, la voz, la interfaz y los avisos de accesibilidad. |
 
 ##### Ver
@@ -543,8 +545,25 @@ lector de pantalla y limitaciones conocidas.
 | Orden | Atajo | Descripción |
 |---|---|---|
 | Construir todo | sin atajo | Construye iluminación, navegación y scripts. |
-| Reproducir en el editor | sin atajo | Prueba el nivel dentro del editor. |
+
+##### Juego
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Jugar en el Viewport | Alt+P | Prueba el nivel tal como está, aunque no esté guardado, en el sitio de la vista 3D. Al terminar, el nivel vuelve como estaba. |
+| Jugar en una ventana nueva | Alt+Mayús+P | Prueba el nivel en una ventana aparte, del tamaño que dicen los ajustes del proyecto. Cerrarla termina la partida. |
+| Simular | Alt+S | Pone en marcha la física y los actores del nivel sin jugador, para mirarlos desde fuera. Al terminar, el nivel vuelve como estaba. |
+| Pausar | F5 | Detiene el tiempo de la partida, o lo pone otra vez en marcha. |
+| Detener | Esc | Termina la partida y vuelve al nivel, que está como lo dejaste. |
+| Teclado para el juego o para el editor | Mayús+F1 | Devuelve el teclado y el ratón al editor sin parar la partida, o se los vuelve a dar al juego. |
+| Leer el estado | F7 | Dice cómo va la partida: dónde está el personaje y qué falta. Al simular, qué actores se han movido. |
+| Leer los alrededores | F8 | Dice qué hay alrededor del personaje. Al simular, a qué altura está cada actor. |
+| Centrar la vista | sin atajo | Pone la cámara del jugador recta, mirando hacia delante. |
+| Mirar con el ratón | sin atajo | Elige si mover el ratón gira la vista del jugador. También se puede girar con las flechas. |
 | Jugar el proyecto | Ctrl+Alt+F5 | Abre el juego en su propia ventana, con el nivel guardado. Si hay cambios sin guardar, pregunta antes. |
+| Empaquetar el juego | Ctrl+Alt+Mayús+F5 | Crea una carpeta con el juego terminado, que funciona en otro equipo sin instalar nada. Pide dónde dejarla y trabaja en segundo plano. |
+| Leer el progreso del empaquetado | Ctrl+Alt+Mayús+F7 | Dice qué se está haciendo y qué porcentaje lleva. |
+| Cancelar el empaquetado | sin atajo | Detiene el empaquetado en marcha. Si había un paquete anterior, se queda como estaba. |
 
 ##### Código
 
@@ -1383,7 +1402,29 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Reglas del nivel** es un actor más: la vista, el suelo, los fosos y los mensajes de inicio y final se cambian en Detalles.
 - **Los nombres de los bloques son lo que se oye** al chocar y en el sonar: salen en el idioma de quien crea el proyecto y se cambian en el World Outliner.
 
+### Etapa 14B — Probar el juego en el editor y ajustes
+- **Jugar (Alt+P) y Simular (Alt+S)** ocupan el sitio de la vista 3D; Alt+Mayús+P abre una ventana aparte. Todo está también en el menú Juego, en la barra y en la paleta. Se juega con una copia del nivel: al terminar, el nivel, la selección y el historial están como estaban.
+- **Se dice** que la partida empieza y termina, y de quién es el teclado cada vez que cambia. Una franja bajo la imagen lo deja escrito, con el último aviso del juego y las teclas que sirven en ese momento. Son dos textos estándar que se pueden releer con el lector o en braille, y las teclas no se cortan aunque el aviso sea largo.
+- **Sin trampa de foco**: Mayús+F1 devuelve el teclado al editor sin parar la partida; otra vez Mayús+F1, Intro o un clic se lo dan al juego. Esc termina, y las teclas de función y las que llevan Alt siguen siendo del editor. Al terminar, el foco vuelve a donde estaba, también si era otra pestaña. Desde la ventana aparte, ir a la del editor también le devuelve el teclado, y se dice.
+- **F7 y F8 sirven también al simular**: dicen qué actores se han movido y a qué altura está cada uno. F1 dice las teclas del juego. Al desplazar la cámara se dice hacia dónde y qué actor queda más cerca del centro.
+- **Mientras se prueba**, el World Outliner y la vista dicen que el nivel está en espera, en vez de quedarse mudos.
+- **Preferencias del editor (Ctrl+Coma) y Ajustes del proyecto (Ctrl+Alt+Coma)** salen de la reflexión: un ajuste nuevo aparece con su nombre, su explicación y su control. Una prueba recorre todos y falla si a alguno le falta el nombre o la explicación, o si el buscador no lo encuentra.
+- **Buscador**: el foco empieza en él. Busca sin tildes en el nombre, la categoría y la explicación, y al dejar de escribir se dice cuántos quedan. Se puede filtrar por categoría o ver solo los cambiados. Ctrl+F vuelve al buscador y Esc lo borra antes de cerrar.
+- **Cada ajuste** es un control estándar con su etiqueta, dentro del grupo de su categoría. F1 lo explica y dice su valor de serie. El botón Restablecer lleva escrito cuál va a restablecer, que siempre es uno de los que se ven.
+- **Un valor que no vale** se dice al salir del campo, con texto y sonido, sin retener el foco; al aceptar, el foco vuelve a él, aunque el filtro lo tapase. Lo escrito por dictado o por otro programa con UIA también cuenta. Un número fuera de rango se lleva al límite y se dice; si pasa justo al aceptar, el diálogo lo enseña y se acepta a la siguiente.
+
+### Etapa 14C — Empaquetado
+- **Empaquetar el juego (Ctrl+Alt+Mayús+F5)**, en el menú Juego y en la paleta. La carpeta se elige con el diálogo de Windows y el editor sigue respondiendo mientras trabaja.
+- **Progreso**: se dice al cambiar de fase y cada 10 %. Con verbosidad mínima calla. Ctrl+Alt+Mayús+F7 lo dice cuando se quiera, y la barra de estado lo enseña.
+- **Los errores dicen qué pasa y qué hacer**. Lo que se puede saber antes de compilar se dice al momento. Si el motor no compila, F8 recorre los errores.
+- **`LEEME.html`**: una página con idioma, encabezados, listas y una tabla de controles por contexto (acción, teclado, ratón y mando) con cabeceras de fila y columna. No fija colores, así que respeta el tema y el alto contraste, y ninguna celda está vacía.
+- **El juego empaquetado** se abre sin ventana de consola: lo primero que dice el lector es el nombre del juego. Si faltan archivos, el motivo está en la ventana y en F7. Un clic en la franja de texto de abajo abre el menú de la ventana, también a pantalla completa, donde antes no había salida con solo el ratón; Alt+Espacio también funciona ahí.
+
 ## Limitaciones conocidas
+- Etapa 14C: no se ha probado con lectores ni en otro equipo. «Cancelar el empaquetado» no tiene atajo. Cerrar el editor cancela el empaquetado sin preguntar. Al responder que no se guarden los cambios, se empaqueta lo del disco sin recordarlo. Si alguien copia solo el `.exe`, sin su carpeta, se abre el nivel de prueba del motor.
+- Etapa 14B: no se ha probado con lectores, en alto contraste ni con texto al 200 %. Solo una partida a la vez, y el código C++ no se recarga mientras se juega. Los ajustes ya no tienen letra de acceso propia: se llega con el buscador o con Tab.
+  Bajas de la revisión: una lista cuyo valor ya no existe (una letra desinstalada, un nivel borrado) se queda vacía sin decir por qué; F7 y F8 con el teclado se escriben en la barra de estado del editor y no en la franja; la ventana aparte usa el tamaño de letra del monitor del editor;
+  las instrucciones de las plantillas dicen que Escape abre el menú del juego, pero dentro del editor termina la partida; Centrar la vista y Mirar con el ratón no tienen atajo; en el menú Editar, Buscar actor y Content Browser comparten la letra B.
 - Etapa 14A: no se ha probado con lectores, en alto contraste ni con texto al 200 %. Las plantillas se han completado por simulación, no de oído. El Runtime no carga todavía el código C++ del proyecto: los actores de sus clases no salen en el juego. Nuevo nivel y Abrir nivel siguen sin estar disponibles.
   Bajas de la revisión: al quitar un reciente no se dice cuál queda elegido; la descripción de la plantilla no se dice al llegar a la lista, solo al cambiar; con «Abrir proyecto» y sin recientes, «Buscar otro proyecto» queda al final;
   al arrancar, «Cerrar» no dice que sale del editor; el navegador no se adapta si se cambia de monitor o de contraste con él abierto; no se puede consultar si el nivel tiene cambios; en primera persona, si falla el personaje, se habla de un faro que no se ve;

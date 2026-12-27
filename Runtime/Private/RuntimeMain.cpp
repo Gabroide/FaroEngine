@@ -24,6 +24,7 @@
 // --musica </Game/Ruta> pone de fondo un sonido o un Sound Cue cocinado.
 //
 // Etapa 14A: --proyecto <archivo.faroproject> juega ese proyecto en lugar del nivel de prueba (ProjectRuntime.h).
+// Etapa 14C: junto a una carpeta Juego (un juego empaquetado, ProjectPackager.h) lo abre sin argumentos.
 // Etapa 13B: con --contenido, --animacion </Game/Ruta> mueve al personaje con una máquina de estados hecha en
 // el panel Animación del editor.
 // Etapa 13C: con --contenido, --efecto </Game/Ruta> cambia el fuego del brasero por un efecto hecho en el panel
@@ -40,6 +41,7 @@
 
 #include <objbase.h>
 #include <shellapi.h>
+#include <shlobj.h>
 
 #include <algorithm>
 #include <cmath>
@@ -60,8 +62,10 @@
 #include "GameSpeech.h"
 #include "MenuDemo.h"
 #include "FaroBuild.h"
+#include "FileSystem/VirtualFileSystem.h"
 #include "Log.h"
 #include "Paths.h"
+#include "Project/ProjectPackager.h"
 #include "String/TextLocalization.h"
 #include "SystemSettings.h"
 #include "AccessibleControls.h"
@@ -128,6 +132,8 @@ namespace
         // Nivel de prueba (05C): si está, la escena lo describe y su estado entra en el texto.
         void SetGame(const FRuntimeGame* InGame) noexcept { Game = InGame; }
         void SetMenuOpen(bool bInMenuOpen) noexcept { bMenuOpen = bInMenuOpen; }
+        // ¿Cae en la franja de estado? Con el menú abierto no hay franja.
+        [[nodiscard]] bool IsInBand(int32 Y) const noexcept { return !bMenuOpen && LastBandTop >= 0 && Y >= LastBandTop; }
         // Lo último dicho de los volúmenes: también tiene que verse.
         void SetVolumeText(const FString& Text) { VolumeText = Text; }
         // Anuncio del juego o del narrador, a la vista hasta que pase otra cosa. Sin límite de tiempo: cada cual lee a su ritmo.
@@ -286,9 +292,13 @@ namespace
             const FString Volume = bIncludeFps && !VolumeText.IsEmpty() ? VolumeText + "\n" : FString();
             const FString Menu =
                 bMenuOpen ? FARO_TEXT("Runtime", "MenuAbierto", "Menú de pausa abierto. F7: leer el menú. Escape: cerrarlo.").ToString() + "\n" : FString();
+            // Arriba, para que no se recorte: a pantalla completa es la única salida con el ratón. El lector ya oye Alt+Espacio.
+            const FString Click = bIncludeFps && !bMenuOpen
+                                      ? FARO_TEXT("Runtime", "FranjaClic", "Clic en esta franja: menú de la ventana, con todas las órdenes.").ToString() + "\n"
+                                      : FString();
             const FString Notice = bIncludeFps && !NoticeText.IsEmpty() ? NoticeText + "\n" : FString();
             const FString Problem = !ProblemText.IsEmpty() ? ProblemText + "\n" : FString();
-            return Problem + Notice + Menu + Volume + Last + FString::Printf(
+            return Problem + Click + Notice + Menu + Volume + Last + FString::Printf(
                 "Faro Runtime ({})\n"
                 "Sistema: {}\n"
                 "{}\n"
@@ -424,6 +434,32 @@ namespace
         }
         LocalFree(Args);
         return Result;
+    }
+
+    // Mensaje propio, para abrirlo cuando el juego ya haya recibido que el botón se ha soltado.
+    constexpr UINT WM_FARO_WINDOW_MENU = WM_APP + 0x60;
+
+    // El menú de la ventana donde está el ratón: a pantalla completa no hay icono en el que hacer clic.
+    void ShowWindowMenu(HWND Window)
+    {
+        POINT Cursor = {};
+        GetCursorPos(&Cursor);
+        const int Command = TrackPopupMenu(GetSystemMenu(Window, FALSE), TPM_RETURNCMD | TPM_RIGHTBUTTON, Cursor.x, Cursor.y, 0, Window, nullptr);
+        if (Command != 0)
+        {
+            PostMessageW(Window, WM_SYSCOMMAND, static_cast<WPARAM>(Command), 0);
+        }
+    }
+
+    // Un juego empaquetado puede estar en Archivos de programa o en un USB protegido: lo del jugador va a su perfil.
+    void MountPlayerFolder(const std::filesystem::path& Project)
+    {
+        PWSTR Local = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &Local)))
+        {
+            FVirtualFileSystem::Get().Mount("/Saved", std::filesystem::path(Local) / L"Faro" / Project.stem());
+        }
+        CoTaskMemFree(Local);
     }
 
     // Pone en las balizas una malla cocinada. Devuelve qué ha pasado, para decirlo; vacío si no se pidió.
@@ -603,8 +639,34 @@ int main()
     FWindow Window;
     FWindowDesc Desc;
     Desc.Title = "Faro Runtime";
+    // Sin --proyecto, el juego que lo acompañe; si no hay ninguno, el nivel de prueba de siempre.
+    std::filesystem::path ProjectFile = GetProjectArgument();
+    bool bPackaged = false;
+    if (ProjectFile.empty())
+    {
+        ProjectFile = FindPackagedProject(FPaths::GetExecutableDir());
+        if (!ProjectFile.empty())
+        {
+            bPackaged = true;
+            MountPlayerFolder(ProjectFile);
+        }
+    }
+    if (FProjectFile Settings; !ProjectFile.empty())
+    {
+        // La ventana nace ya como la quiere el proyecto (14B). Si no se puede leer, lo dirá la partida al empezar.
+        if (FString Ignored; LoadProject(ProjectFile, Settings, Ignored))
+        {
+            Desc.Title = Settings.Name;
+            Desc.Width = Settings.WindowWidth;
+            Desc.Height = Settings.WindowHeight;
+            Desc.bStartFullscreen = Settings.bStartFullscreen;
+        }
+    }
     if (!Window.Create(Desc))
     {
+        // En Release no hay consola: sin esto, el juego se cerraría sin decir nada.
+        MessageBoxW(nullptr, FARO_TEXT("Runtime", "SinVentana", "No se ha podido abrir la ventana del juego. Cierra otros programas o reinicia Windows y vuelve a intentarlo.").ToString().ToWide().c_str(),
+                    Desc.Title.ToWide().c_str(), MB_OK | MB_ICONERROR);
         FLog::RemoveSink(ConsoleSink);
         return 1;
     }
@@ -616,8 +678,6 @@ int main()
     Loop.SetWindow(&Window);
 
     FInputDemo Input;
-    // Sin --proyecto, el nivel de prueba de siempre.
-    const std::filesystem::path ProjectFile = GetProjectArgument();
     std::unique_ptr<FRuntimeGame> GameHolder;
     FGameDemo* Demo = nullptr;
     FProjectRuntime* ProjectGame = nullptr;
@@ -629,7 +689,7 @@ int main()
     }
     else
     {
-        auto Owned = std::make_unique<FProjectRuntime>(ProjectFile);
+        auto Owned = std::make_unique<FProjectRuntime>(ProjectFile, bPackaged);
         ProjectGame = Owned.get();
         GameHolder = std::move(Owned);
     }
@@ -664,7 +724,17 @@ int main()
                             AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Animacion");
         Accessible.SetDescription(Panel.BuildStatusText(FSystemSettings::Get().GetAccessibility(), false));
     };
-    Window.SetMessageHook([&Accessible, &Speech, &TogglePause, &Game, &Volumes, &Input, &Menu, &ProjectProblem](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
+    Window.SetMessageHook([&Accessible, &Speech, &TogglePause, &Game, &Volumes, &Input, &Menu, &ProjectProblem, &Panel, &Window](uint32 Message, uintptr_t WParam, intptr_t LParam, intptr_t& OutResult) {
+        if (Message == WM_LBUTTONUP && !Input.IsCapturing() && Panel.IsInBand(static_cast<int16>(HIWORD(LParam))))
+        {
+            PostMessageW(static_cast<HWND>(Window.GetNativeHandle()), WM_FARO_WINDOW_MENU, 0, 0); // sin consumirlo: también es una tecla del juego
+        }
+        if (Message == WM_FARO_WINDOW_MENU)
+        {
+            ShowWindowMenu(static_cast<HWND>(Window.GetNativeHandle()));
+            OutResult = 0;
+            return true;
+        }
         // Mientras se elige una tecla, estas son teclas como las demás: el remapeo dirá que están reservadas.
         // Bit 30 de LParam: la tecla ya estaba pulsada (autorrepetición); solo cuenta la primera.
         if (Message == WM_KEYDOWN && WParam == VK_F5 && !Input.IsCapturing() && (LParam & (1 << 30)) == 0)
@@ -869,10 +939,14 @@ int main()
     UpdateTitle(Window, Accessible, Input);
     RefreshDescription();
     // Quien oye una voz que no ha pedido tiene que saber qué es y cómo se apaga.
-    Speech.GetNarrator().Say({.Text = FARO_TEXT("Runtime", "NarradorSaludo",
-                                                "Faro Runtime. Narrador integrado activado. Control o el gatillo izquierdo lo callan, y F6 cambia cuándo habla. Escape o Start: menú o pausa. F7 o LB: dónde estás.")
-                                          .ToString(),
-                              .Activity = "Faro.Narrador"});
+    // Si no se puede jugar, lo que hace falta oír es el motivo, y no teclas que no hacen nada.
+    if (ProjectProblem.IsEmpty())
+    {
+        Speech.GetNarrator().Say({.Text = FARO_TEXT("Runtime", "NarradorSaludo",
+                                                    "Faro Runtime. Narrador integrado activado. Control o el gatillo izquierdo lo callan, y F6 cambia cuándo habla. Escape o Start: menú o pausa. F7 o LB: dónde estás.")
+                                              .ToString(),
+                                  .Activity = "Faro.Narrador"});
+    }
     FARO_LOG(LogRuntime, Log, "Preferencias del sistema al arrancar: {}",
              FSystemSettings::Describe(FSystemSettings::Get().GetAccessibility()));
 

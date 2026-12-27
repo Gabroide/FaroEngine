@@ -1,21 +1,16 @@
 // ProjectRuntime.cpp — ver ProjectRuntime.h.
 #include "ProjectRuntime.h"
 
-#include <set>
-
-#include "Assets/AssetMesh.h"
 #include "Assets/AssetPayloads.h"
 #include "Assets/SoundLibrary.h"
 #include "Components/AnimationComponent.h"
 #include "Components/ParticleSystemComponent.h"
 #include "Components/SequenceComponent.h"
-#include "Components/StaticMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/World.h"
 #include "InputDemo.h"
 #include "Log.h"
-#include "MeshScene.h"
-#include "Paths.h"
+#include "Project/ProjectPackager.h"
 
 FARO_DEFINE_LOG_CATEGORY(LogProyecto, Log);
 
@@ -29,12 +24,18 @@ namespace Faro
         AnnounceFunction = std::move(InAnnounce);
         if (!LoadProject(File, Project, Problem))
         {
+            if (bPackaged)
+            {
+                // Quien juega no sabe qué es un proyecto: solo puede volver a copiar la carpeta.
+                FARO_LOG(LogProyecto, Error, "{}", Problem);
+                Problem = DescribeDamagedPackage();
+            }
             return false;
         }
         Project.Mount(FVirtualFileSystem::Get());
-        for (const FString& Message : Assets.Scan())
+        if (!OpenAssets())
         {
-            FARO_LOG(LogProyecto, Warning, "{}", Message);
+            return false;
         }
         SetLoaders();
         FString Detail;
@@ -51,15 +52,48 @@ namespace Faro
         return true;
     }
 
-    // Lo mismo que hace el editor, del mismo registro: se juega con los assets sin cocinar.
-    void FProjectRuntime::SetLoaders()
+    FString FProjectRuntime::DescribeDamagedPackage()
     {
-        const auto Find = [this](std::string_view Path)
+        return FARO_TEXT("Proyecto", "PaqueteDanado", "Al juego le faltan archivos, o están dañados. Vuelve a copiar su carpeta entera.").ToString();
+    }
+
+    bool FProjectRuntime::OpenAssets()
+    {
+        if (bPackaged)
+        {
+            FString Detail;
+            if (!Cooked.Open(GetCookedDir(Project), Detail))
+            {
+                FARO_LOG(LogProyecto, Error, "{}", Detail);
+                Problem = DescribeDamagedPackage();
+                return false;
+            }
+            FindAsset = [this](std::string_view Path)
+            {
+                const FCookedAssets::FEntry* const Entry = Cooked.FindByPath(Path);
+                return Entry != nullptr ? Entry->Id : FGuid();
+            };
+            LoadAsset = [this](const FGuid& Id, FAsset& Out, FString& OutError) { return Cooked.Load(Id, Out, OutError); };
+            return true;
+        }
+        // Desde el editor se juega con los assets sin cocinar.
+        for (const FString& Message : Assets.Scan())
+        {
+            FARO_LOG(LogProyecto, Warning, "{}", Message);
+        }
+        FindAsset = [this](std::string_view Path)
         {
             const FAssetInfo* const Info = Assets.FindByReference(Path);
             return Info != nullptr ? Info->Header.Id : FGuid();
         };
-        const FAssetLoader Load = [this](const FGuid& Id, FAsset& Out, FString& OutError) { return Assets.Load(Id, Out, OutError); };
+        LoadAsset = [this](const FGuid& Id, FAsset& Out, FString& OutError) { return Assets.Load(Id, Out, OutError); };
+        return true;
+    }
+
+    void FProjectRuntime::SetLoaders()
+    {
+        const auto& Find = FindAsset;
+        const auto& Load = LoadAsset;
         FSoundLibrary::Get().SetSource(Find, Load);
         UAnimationComponent::SetLoader([Find, Load](const FString& Path, FString& OutError) { return LoadAnimStateMachine(Find(Path.View()), Load, OutError); });
         UParticleSystemComponent::SetLoader([Find, Load](const FString& Path, FString& OutError) { return LoadParticleSystem(Find(Path.View()), Load, OutError); });
@@ -95,66 +129,23 @@ namespace Faro
         Game.SetAccessibility(Settings);
     }
 
-    void FProjectRuntime::LoadMeshes(Renderer::FMeshScene& Scene)
-    {
-        FString Error;
-        if (!BuildCharacterMesh(Scene, Error))
-        {
-            FARO_LOG(LogProyecto, Error, "El personaje se verá como un faro, sin animar. {}", Error);
-        }
-        std::set<std::string> Seen;
-        for (const AActor* const Actor : GetWorld()->GetAllActors())
-        {
-            for (const UActorComponent* const Component : Actor->GetComponents())
-            {
-                const auto* const Mesh = Cast<const UStaticMeshComponent>(Component);
-                // La clave es la ruta tal cual: con ella la busca UpdateScene.
-                const FString Path = Mesh != nullptr ? Mesh->MeshPath : FString();
-                if (Path.IsEmpty() || !Seen.insert(Path.ToStdString()).second)
-                {
-                    continue;
-                }
-                Renderer::FMeshData Data;
-                std::vector<FString> Warnings;
-                bool bRead = false;
-                Error = FString();
-                if (const FAssetInfo* const Info = Assets.FindByReference(Path.View()))
-                {
-                    bRead = BuildRenderMesh(Info->Header.Id, [this](const FGuid& Id, FAsset& Out, FString& OutError) { return Assets.Load(Id, Out, OutError); }, Data,
-                                            Warnings, Error);
-                }
-                else
-                {
-                    const std::filesystem::path Real = Path.StartsWith("/") ? FVirtualFileSystem::Get().Resolve(Path.View()).value_or(std::filesystem::path())
-                                                                            : FPaths::FindEngineContentDir() / Path.ToWide();
-                    bRead = Renderer::ImportMesh(Real, Data, Error);
-                }
-                for (const FString& Warning : Warnings)
-                {
-                    FARO_LOG(LogProyecto, Warning, "{}: {}", Path, Warning);
-                }
-                if (!bRead || Scene.AddMesh(Path.ToStdString(), std::move(Data), Error) == nullptr)
-                {
-                    FARO_LOG(LogProyecto, Error, "La malla {} se verá como la de muestra. {}", Path, Error);
-                }
-            }
-        }
-        if (IsFirstPerson() && !HasAnimatedBody())
-        {
-            GetCharacter()->GetMesh()->SetMeshPath(FString()); // el faro taparía la vista
-        }
-    }
+    void FProjectRuntime::LoadMeshes(Renderer::FMeshScene& Scene) { LoadProjectMeshes(Scene, FindAsset, LoadAsset); }
 
-    float FProjectRuntime::GetGroundHalfExtent() const
-    {
-        constexpr float Endless = 5000.0f; // más allá lo tapa la niebla
-        return !Game.HasGroundPlane() ? 0.0f : Game.GetWalkableHalfExtent() > 0.0f ? Game.GetWalkableHalfExtent() : Endless;
-    }
+    float FProjectRuntime::GetGroundHalfExtent() const { return MakeGroundHalfExtent(Game.HasGroundPlane(), Game.GetWalkableHalfExtent()); }
 
     // Las teclas, las de ahora: el texto del nivel no sabe si se han cambiado.
     FString FProjectRuntime::GetInstructions() const
     {
-        return Game.GetIntroText().IsEmpty() ? Input->DescribeGameControls() : FString::Printf("{}\n{}", Game.GetIntroText(), Input->DescribeGameControls());
+        std::vector<FString> Lines;
+        for (const FString& Line : {Project.Description, Game.GetIntroText(), Input->DescribeGameControls(),
+                                    FormatText(FARO_TEXT("Proyecto", "VersionJuego", "{}, versión {}."), Project.Name, Project.GameVersion)})
+        {
+            if (!Line.IsEmpty())
+            {
+                Lines.push_back(Line);
+            }
+        }
+        return FString::Join(Lines, "\n");
     }
 
     FString FProjectRuntime::DescribeScene() const

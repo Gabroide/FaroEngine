@@ -8,6 +8,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -26,9 +27,12 @@ namespace Faro
         FString Error;                 // no vacío = no se ha cocinado
     };
 
+    // Tras cada asset. Falso = no seguir: CookAssets devuelve entonces falso con Error vacío.
+    using FCookProgress = std::function<bool(int32 Done, int32 Total)>;
+
     // Un asset dañado detiene el cocinado; el índice anterior sigue entonces en su sitio. Directory no
     // puede estar dentro del contenido: el registro vería cada asset dos veces.
-    bool CookAssets(const FAssetRegistry& Registry, const std::filesystem::path& Directory, FCookResult& Out);
+    bool CookAssets(const FAssetRegistry& Registry, const std::filesystem::path& Directory, FCookResult& Out, const FCookProgress& Progress = {});
 
     // Assets cocinados, solo lectura.
     class FCookedAssets

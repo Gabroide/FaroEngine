@@ -57,7 +57,7 @@ namespace Faro::Editor
         Root = std::make_unique<AccessibilityKit::FAccessibleWindowRoot>(Window);
         Root->SetName(InTitle);
         CreateControls();
-        Resize();
+        Resize(true);
         Theme::ApplyToWindowTree(Window);
 
         EnableWindow(Owner, FALSE);
@@ -140,7 +140,7 @@ namespace Faro::Editor
         bDone = true;
     }
 
-    void FModalDialog::Resize()
+    void FModalDialog::Resize(bool bCenter)
     {
         const SIZE Client = LayoutControls();
         MONITORINFO Monitor = {};
@@ -154,8 +154,15 @@ namespace Faro::Editor
         ScrollRange = (Frame.bottom - Frame.top) - Height;
         const int BarWidth = ScrollRange > 0 ? GetSystemMetricsForDpi(SM_CXVSCROLL, GetDpiForWindow(Window)) : 0;
         const int Width = std::min<int>(Frame.right - Frame.left + BarWidth, Work.right - Work.left);
-        SetWindowPos(Window, nullptr, Work.left + ((Work.right - Work.left) - Width) / 2, Work.top + ((Work.bottom - Work.top) - Height) / 2, Width,
-                     Height, SWP_NOZORDER | SWP_NOACTIVATE);
+        POINT Corner = {Work.left + ((Work.right - Work.left) - Width) / 2, Work.top + ((Work.bottom - Work.top) - Height) / 2};
+        if (!bCenter)
+        {
+            // Ya abierta, se queda donde está: quien usa la lupa o la ha movido no debe tener que buscarla.
+            RECT Current = {};
+            GetWindowRect(Window, &Current);
+            Corner = {std::clamp<LONG>(Current.left, Work.left, Work.right - Width), std::clamp<LONG>(Current.top, Work.top, Work.bottom - Height)};
+        }
+        SetWindowPos(Window, nullptr, Corner.x, Corner.y, Width, Height, SWP_NOZORDER | SWP_NOACTIVATE);
         if (ScrollRange > 0)
         {
             SCROLLINFO Info = {};
@@ -165,12 +172,16 @@ namespace Faro::Editor
             Info.nPage = static_cast<UINT>(Client.cy - ScrollRange);
             SetScrollInfo(Window, SB_VERT, &Info, TRUE); // muestra la barra
         }
+        else
+        {
+            ShowScrollBar(Window, SB_VERT, FALSE); // la de antes, si con menos controles ya cabe todo
+        }
     }
 
     void FModalDialog::Relayout()
     {
         ScrollTo(0); // los controles se colocan contando desde arriba
-        Resize();
+        Resize(false);
         RedrawWindow(Window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
         ScrollToFocus();
     }
@@ -272,11 +283,19 @@ namespace Faro::Editor
             if (WParam == LaterTimer)
             {
                 KillTimer(Window, LaterTimer);
-                Say(LaterText);
+                Say(LaterText, LaterCue);
             }
             return 0;
         case WM_PAINT:
             Theme::PaintDialogFocus(Window);
+            // Los marcos de grupo son transparentes: el fondo del diálogo se pinta encima y hay que rehacerlos.
+            for (HWND Child = GetWindow(Window, GW_CHILD); Child != nullptr; Child = GetWindow(Child, GW_HWNDNEXT))
+            {
+                if ((GetWindowLongPtrW(Child, GWL_EXSTYLE) & WS_EX_TRANSPARENT) != 0)
+                {
+                    InvalidateRect(Child, nullptr, FALSE);
+                }
+            }
             return 0;
         case WM_CTLCOLORSTATIC:
         case WM_CTLCOLOREDIT:
@@ -363,8 +382,9 @@ namespace Faro::Editor
                                    Root.get());
     }
 
-    void FModalDialog::SayLater(const FString& Text)
+    void FModalDialog::SayLater(const FString& Text, AccessibilityKit::EAnnounceCue Cue)
     {
+        LaterCue = Cue;
         LaterText = Text;
         SetTimer(Window, LaterTimer, LaterDelayMs, nullptr);
     }
@@ -392,6 +412,32 @@ namespace Faro::Editor
                                  static_cast<DWORD>(GetWindowLongPtrW(Window, GWL_EXSTYLE)), GetDpiForWindow(Window));
         // Con la barra de desplazamiento, que sale si tampoco cabe a lo alto.
         return (Monitor.rcWork.right - Monitor.rcWork.left) - (Frame.right - Frame.left) - GetSystemMetricsForDpi(SM_CXVSCROLL, GetDpiForWindow(Window));
+    }
+
+    int FModalDialog::GetMaxClientHeight() const
+    {
+        MONITORINFO Monitor = {};
+        Monitor.cbSize = sizeof(Monitor);
+        GetMonitorInfoW(MonitorFromWindow(Window, MONITOR_DEFAULTTONEAREST), &Monitor);
+        RECT Frame = {};
+        AdjustWindowRectExForDpi(&Frame, static_cast<DWORD>(GetWindowLongPtrW(Window, GWL_STYLE)), FALSE,
+                                 static_cast<DWORD>(GetWindowLongPtrW(Window, GWL_EXSTYLE)), GetDpiForWindow(Window));
+        return (Monitor.rcWork.bottom - Monitor.rcWork.top) - (Frame.bottom - Frame.top);
+    }
+
+    void FModalDialog::ChangeFont(HFONT NewFont)
+    {
+        Font = NewFont;
+        EnumChildWindows(
+            Window,
+            [](HWND Child, LPARAM Param) -> BOOL
+            {
+                SendMessageW(Child, WM_SETFONT, static_cast<WPARAM>(Param), FALSE);
+                return TRUE;
+            },
+            reinterpret_cast<LPARAM>(NewFont));
+        Theme::ApplyToWindowTree(Window);
+        Relayout();
     }
 
     int FModalDialog::MeasureWrapped(HWND Control, int Width) const

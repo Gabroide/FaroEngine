@@ -42,9 +42,20 @@ namespace Faro
 
     bool FInputDevice::Attach(FWindow& InWindow)
     {
-        Detach();
+        if (!AttachNative(InWindow.GetNativeHandle()))
+        {
+            return false;
+        }
         Window = &InWindow;
-        HWND Hwnd = static_cast<HWND>(Window->GetNativeHandle());
+        MessageHandle = Window->OnMessage.Add(
+            [this](uint32 Message, uintptr_t WParam, intptr_t LParam) { HandleMessage(Message, WParam, LParam); });
+        return true;
+    }
+
+    bool FInputDevice::AttachNative(void* NativeWindow)
+    {
+        Detach();
+        HWND Hwnd = static_cast<HWND>(NativeWindow);
 
         // Sin RIDEV_NOLEGACY ni RIDEV_INPUTSINK: los mensajes clásicos siguen llegando (atajos
         // del sistema y de los lectores de pantalla intactos) y solo se recibe con foco.
@@ -55,13 +66,11 @@ namespace Faro
         if (!RegisterRawInputDevices(Devices, 2, sizeof(RAWINPUTDEVICE)))
         {
             FARO_LOG(LogPlatform, Error, "No se pudo registrar la entrada directa (Raw Input). Código de error {}.", GetLastError());
-            Window = nullptr;
             return false;
         }
 
-        MessageHandle = Window->OnMessage.Add(
-            [this](uint32 Message, uintptr_t WParam, intptr_t LParam) { HandleMessage(Message, WParam, LParam); });
-        bHasFocus = GetForegroundWindow() == Hwnd;
+        AttachedHwnd = Hwnd;
+        bHasFocus = GetForegroundWindow() == Hwnd || GetFocus() == Hwnd;
         // Primer sondeo inmediato de todos los mandos, para anunciar los ya conectados.
         for (FGamepadSlot& Slot : Gamepads)
         {
@@ -72,12 +81,15 @@ namespace Faro
 
     void FInputDevice::Detach()
     {
-        if (Window == nullptr)
+        if (AttachedHwnd == nullptr)
         {
             return;
         }
-        Window->OnMessage.Remove(MessageHandle);
-        MessageHandle.Reset();
+        if (Window != nullptr)
+        {
+            Window->OnMessage.Remove(MessageHandle);
+            MessageHandle.Reset();
+        }
         // Quitar el registro: RIDEV_REMOVE exige hwndTarget nulo.
         RAWINPUTDEVICE Devices[2] = {
             {HidUsagePageGeneric, HidUsageMouse, RIDEV_REMOVE, nullptr},
@@ -85,6 +97,7 @@ namespace Faro
         };
         RegisterRawInputDevices(Devices, 2, sizeof(RAWINPUTDEVICE));
         Window = nullptr;
+        AttachedHwnd = nullptr;
     }
 
     bool FInputDevice::IsGamepadConnected(int32 Index) const noexcept

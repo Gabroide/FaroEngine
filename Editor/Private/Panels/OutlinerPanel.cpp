@@ -490,7 +490,7 @@ namespace Faro::Editor
                 {
                     Cut.clear();
                     Selected.clear();
-                    NewNodes.push_back({{}, 0, FString(), FARO_TEXT("Editor", "OutNoHayNivel", "No hay ningún nivel abierto.").ToString()});
+                    NewNodes.push_back({{}, 0, FString(), (Context.bPlaying ? FARO_TEXT("Juego", "ArbolEnEspera", "El nivel está en espera mientras se prueba el juego.") : FARO_TEXT("Editor", "OutNoHayNivel", "No hay ningún nivel abierto.")).ToString()});
                 }
                 const bool bSameShape = std::equal(Nodes.begin(), Nodes.end(), NewNodes.begin(), NewNodes.end(),
                                                    [](const FOutlinerNode& A, const FOutlinerNode& B) { return A.Ref == B.Ref && A.Depth == B.Depth; });

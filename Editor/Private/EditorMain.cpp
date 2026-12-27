@@ -37,6 +37,7 @@
 #include "FaroBuild.h"
 #include "FileSystem/VirtualFileSystem.h"
 #include "Paths.h"
+#include "Package/PackageJob.h"
 #include "Project/ProjectFile.h"
 #include "String/TextLocalization.h"
 
@@ -78,7 +79,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
     {
         ProjectArg = Args[ArgCount - 1];
     }
-    const bool bCommandLine = Args != nullptr && ArgCount >= 3 && (lstrcmpiW(Args[1], L"--cocinar") == 0 || lstrcmpiW(Args[1], L"--validar") == 0);
+    const bool bCommandLine = Args != nullptr && ArgCount >= 3 && (lstrcmpiW(Args[1], L"--cocinar") == 0 || lstrcmpiW(Args[1], L"--validar") == 0 || lstrcmpiW(Args[1], L"--empaquetar") == 0);
     if (bCommandLine)
     {
         // Sin proyecto, el contenido de ejemplo del motor.
@@ -134,6 +135,61 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
         const FString Text = FString::Printf("{}\r\n", FString::Join(Messages, "\r\n"));
         DWORD Written = 0;
         WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), Text.View().data(), static_cast<DWORD>(Text.View().size()), &Written, nullptr);
+        LocalFree(Args);
+        FLog::RemoveSink(LogSink);
+        if (SUCCEEDED(ComResult))
+        {
+            CoUninitialize();
+        }
+        return ExitCode;
+    }
+    // --empaquetar <carpeta> <archivo.faroproject>: lo mismo que la orden del menú Juego (14C).
+    if (Args != nullptr && ArgCount >= 3 && lstrcmpiW(Args[1], L"--empaquetar") == 0)
+    {
+        const auto Print = [](const FString& Line)
+        {
+            const FString Text = FString::Printf("{}\r\n", Line);
+            DWORD Written = 0;
+            WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), Text.View().data(), static_cast<DWORD>(Text.View().size()), &Written, nullptr);
+        };
+        FProjectFile Project;
+        FString Problem;
+        std::error_code Ignored;
+        ExitCode = 1;
+        if (ArgCount < 4 || ProjectArg.empty())
+        {
+            Print("Uso: Editor.exe --empaquetar <carpeta> <archivo.faroproject>");
+        }
+        else if (!LoadProject(ProjectArg, Project, Problem))
+        {
+            Print(Problem);
+        }
+        else
+        {
+            Editor::FPackageJob Job;
+            Editor::FPackageProgressAnnouncer Progress;
+            Job.Start(Project, std::filesystem::absolute(Args[2], Ignored), FPaths::FindEngineContentDir().parent_path());
+            std::optional<Editor::FPackageJobResult> Result;
+            while (!Result)
+            {
+                Result = Job.Poll();
+                if (const FString Line = Result ? FString() : Progress.Update(Job.GetState()); !Line.IsEmpty())
+                {
+                    Print(Line);
+                }
+                Sleep(Result ? 0 : 100);
+            }
+            for (const FString& Warning : Result->Package.Warnings)
+            {
+                Print(Warning);
+            }
+            for (const Scripting::FBuildDiagnostic& Error : Result->BuildErrors)
+            {
+                Print(Scripting::DescribeBuildError(Error));
+            }
+            Print(Result->bSuccess ? FString::Printf("{} ({} bytes)", FString::FromWide(Result->Package.Folder.wstring()), Result->Package.Bytes) : Result->Error);
+            ExitCode = Result->bSuccess ? 0 : 1;
+        }
         LocalFree(Args);
         FLog::RemoveSink(LogSink);
         if (SUCCEEDED(ComResult))

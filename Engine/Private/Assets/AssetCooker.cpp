@@ -78,7 +78,7 @@ namespace Faro
         }
     }
 
-    bool CookAssets(const FAssetRegistry& Registry, const std::filesystem::path& Directory, FCookResult& Out)
+    bool CookAssets(const FAssetRegistry& Registry, const std::filesystem::path& Directory, FCookResult& Out, const FCookProgress& Progress)
     {
         Out = {};
         if (Directory.empty() || Registry.GetFileSystem().MakeVirtual(Directory).has_value())
@@ -122,6 +122,10 @@ namespace Faro
             Current.insert(MakeKey(Info->Path.View()));
             ++Out.AssetCount;
             Out.Bytes += Binary.size();
+            if (Progress && !Progress(Out.AssetCount, static_cast<int32>(Assets.size())))
+            {
+                return false;
+            }
         }
         if (!WriteFile(Directory / CookedIndexName, Index.GetBuffer()))
         {

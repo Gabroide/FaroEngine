@@ -135,7 +135,10 @@ namespace Faro::Editor
                 {"Editar.Deshacer", FARO_TEXT("Editor", "TbDeshacer", "Deshacer")},
                 {"Editar.Rehacer", FARO_TEXT("Editor", "TbRehacer", "Rehacer")},
                 {FName(), FText()},
-                {"Construir.Reproducir", FARO_TEXT("Editor", "TbReproducir", "Reproducir")},
+                {"Juego.Jugar", FARO_TEXT("Juego", "TbJugar", "Jugar")},
+                {"Juego.Simular", FARO_TEXT("Juego", "TbSimular", "Simular")},
+                {"Juego.Pausar", FARO_TEXT("Juego", "TbPausar", "Pausar")},
+                {"Juego.Detener", FARO_TEXT("Juego", "TbDetener", "Detener")},
                 {"Construir.Todo", FARO_TEXT("Editor", "TbConstruir", "Construir")},
                 {FName(), FText()},
                 {"Ver.Restablecer", FARO_TEXT("Editor", "TbRestablecer", "Restablecer distribución")},
@@ -217,6 +220,7 @@ namespace Faro::Editor
 
     FEditorMainWindow::~FEditorMainWindow()
     {
+        PlayView.reset(); // su ventana cuelga de un panel
         if (Hwnd != nullptr)
         {
             DestroyWindow(Hwnd);
@@ -268,7 +272,7 @@ namespace Faro::Editor
         }
 
         // El proyecto primero: es lo que distingue dos editores abiertos.
-        const std::wstring Title = FString::Printf("{} - {}", Project.Name, FARO_TEXT("Editor", "TituloVentana", "Faro Editor")).ToWide();
+        const std::wstring Title = MakeWindowTitle().ToWide();
         // WS_EX_CONTROLPARENT: Tab entra en los paneles (que también lo tienen) como en un diálogo.
         HWND Window = CreateWindowExW(WS_EX_CONTROLPARENT, MainClassName, Title.c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                       X, Y, Width, Height, nullptr, nullptr, GetModuleHandleW(nullptr), this);
@@ -345,6 +349,10 @@ namespace Faro::Editor
         Font = NewFont;
         Context.Font = NewFont;
         Context.DpiScale = static_cast<float>(Dpi) / 96.0f;
+        if (PlayView != nullptr)
+        {
+            PlayView->Refresh();
+        }
 
         for (HWND Control : {Toolbar, StatusBar})
         {
@@ -1101,7 +1109,13 @@ namespace Faro::Editor
         const bool bKeyDown = Message.message == WM_KEYDOWN || Message.message == WM_SYSKEYDOWN;
         Context.bInputRepeat = (bKeyDown && (Message.lParam & (1 << 30)) != 0) || Message.message == WM_TIMER;
 
-        if (Hwnd == nullptr || (Message.hwnd != Hwnd && !IsChild(Hwnd, Message.hwnd)))
+        const bool bPlayWindow = PlayView != nullptr && (Message.hwnd == PlayView->GetHandle() || IsChild(PlayView->GetHandle(), Message.hwnd));
+        if (Hwnd == nullptr || (Message.hwnd != Hwnd && !IsChild(Hwnd, Message.hwnd) && !bPlayWindow))
+        {
+            return false;
+        }
+        // Jugando, las teclas del juego no son órdenes: Ctrl puede ser agacharse, y Ctrl+S, agacharse y retroceder.
+        if (bPlayWindow && bKeyDown && PlayView->WantsKey(static_cast<UINT>(Message.wParam), GetKeyState(VK_MENU) < 0))
         {
             return false;
         }
@@ -1214,13 +1228,14 @@ namespace Faro::Editor
         {
             PumpAudio(); // un tono pedido por un panel: a partir de aquí sigue solo
         }
+        const DWORD PlayWait = TickPlay(Delta); // también minimizada: la partida puede estar en su propia ventana
         if (Hwnd == nullptr || IsIconic(Hwnd))
         {
             // Minimizada no se dibuja nada (WM_SIZE despertará el bucle), pero los archivos de origen se
             // siguen vigilando: es cuando se trabaja en el otro programa. Lo que pase se dirá al volver.
-            return Hwnd == nullptr ? INFINITE : std::min({TickAssets(Now), TickScripting(), FlushPendingNotices(Now)});
+            return Hwnd == nullptr ? INFINITE : std::min({PlayWait, TickAssets(Now), TickScripting(), TickPackage(), FlushPendingNotices(Now)});
         }
-        DWORD Wait = INFINITE;
+        DWORD Wait = PlayWait;
         // Guardado diferido de las preferencias (modos visuales del viewport, 04C): mantener
         // pulsado un atajo repetible no escribe el archivo en cada repetición.
         if (PendingPreferencesSaveAt > 0.0)
@@ -1237,6 +1252,7 @@ namespace Faro::Editor
         }
         Wait = std::min(Wait, TickAssets(Now));
         Wait = std::min(Wait, TickScripting());
+        Wait = std::min(Wait, TickPackage());
         Wait = std::min(Wait, FlushPendingNotices(Now));
         for (const std::unique_ptr<FEditorPanel>& Panel : Panels)
         {
@@ -1587,6 +1603,7 @@ namespace Faro::Editor
                 NextProject.clear();
                 return 0; // se ha elegido seguir editando
             }
+            StopPlay(false);
             SaveLayout();
             if (PendingPreferencesSaveAt > 0.0)
             {

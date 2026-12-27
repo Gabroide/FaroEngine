@@ -553,6 +553,12 @@ namespace Faro::Editor
             // También se encuentra por su categoría y por su nombre en el código.
             NewRow.SearchText = FoldForSearch(FString::Printf("{} {} {}", NewRow.Name, Categories[static_cast<size_t>(NewRow.Category)].Title,
                                                               NewRow.Path.front().Property->GetName().ToString()));
+            if (NewRow.Path.front().Property->GetMeta().bFieldCategories)
+            {
+                // De los ajustes se recuerda lo que hacen, no cómo se llaman: también vale la explicación.
+                NewRow.SearchText = FString::Printf("{} {}", NewRow.SearchText,
+                                                    FoldForSearch(FString::Printf("{} {}", NewRow.GetLeaf().GetName().ToString(), NewRow.GetLeaf().GetTooltip().ToString())));
+            }
             Rows.push_back(std::move(NewRow));
         };
 
@@ -592,11 +598,26 @@ namespace Faro::Editor
         case EPropertyType::Struct:
             for (const FProperty* Field : Leaf.GetStructType()->GetProperties())
             {
+                if (Field->GetMeta().bHiddenInDetails)
+                {
+                    continue;
+                }
+                int32 FieldCategory = Category;
+                if (Meta.bFieldCategories)
+                {
+                    const FString Key = FString::Printf("/{}", Field->GetCategory().ToString());
+                    const auto Found = std::find_if(Categories.begin(), Categories.end(), [&Key](const FDetailsCategory& Other) { return Other.Key == Key; });
+                    FieldCategory = static_cast<int32>(Found - Categories.begin());
+                    if (Found == Categories.end())
+                    {
+                        Categories.push_back({Key, Field->GetCategoryDisplayName().ToString()});
+                    }
+                }
                 TArray<FPropertyStep> FieldPath = Row.Path;
                 FieldPath.push_back({Field, INDEX_NONE});
                 AddProperty(Object, Others, std::move(FieldPath), Meta.bInlineInDetails ? Field->GetDisplayName().ToString()
                                                    : FString::Printf("{}, {}", Name, Field->GetDisplayName().ToString()),
-                            Category,
+                            FieldCategory,
                             bReadOnly || Field->IsReadOnly());
             }
             break;

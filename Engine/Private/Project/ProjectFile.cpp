@@ -19,6 +19,11 @@ namespace Faro
     {
         constexpr int32 ProjectVersion = 1;
         constexpr int64 MaxNameLength = 60;
+        // Los mismos límites que declaran las propiedades.
+        constexpr int32 MinWindowWidth = 640;
+        constexpr int32 MaxWindowWidth = 7680;
+        constexpr int32 MinWindowHeight = 360;
+        constexpr int32 MaxWindowHeight = 4320;
 
         FString PathText(const std::filesystem::path& Path) { return FString::FromWide(Path.wstring()); }
 
@@ -96,6 +101,9 @@ namespace Faro
         }
         std::error_code Ignored;
         Loaded.File = std::filesystem::absolute(File, Ignored);
+        // Un archivo escrito a mano puede traer cualquier cosa, y una ventana de un píxel no se encuentra.
+        Loaded.WindowWidth = std::clamp(Loaded.WindowWidth, MinWindowWidth, MaxWindowWidth);
+        Loaded.WindowHeight = std::clamp(Loaded.WindowHeight, MinWindowHeight, MaxWindowHeight);
         if (Loaded.Name.IsEmpty())
         {
             Loaded.Name = PathText(File.stem());
@@ -140,6 +148,64 @@ namespace Faro
             return FormatText(FARO_TEXT("Proyecto", "NombreReservado", "Windows no deja usar el nombre {}. Elige otro."), Name);
         }
         return {};
+    }
+
+    TArray<FString> FindProjectLevels(const FProjectFile& Project)
+    {
+        TArray<FString> Levels;
+        std::error_code Problem;
+        const std::filesystem::path Content = Project.GetContentDir();
+        for (std::filesystem::recursive_directory_iterator It(Content, Problem), End; !Problem && It != End; It.increment(Problem))
+        {
+            // En Niveles y sus subcarpetas: en Content también hay otros archivos .json que no son niveles.
+            const std::filesystem::path Relative = It->path().lexically_relative(Content);
+            if (It->is_regular_file(Problem) && FString::FromWide(Relative.extension().wstring()).EqualsIgnoreCase(".json") && !Relative.empty() &&
+                FString::FromWide(Relative.begin()->wstring()).EqualsIgnoreCase("Niveles"))
+            {
+                Levels.push_back(FString::Printf("/Game/{}", FString::FromWide(Relative.generic_wstring())));
+            }
+        }
+        std::sort(Levels.begin(), Levels.end(), [](const FString& A, const FString& B) { return A.View() < B.View(); });
+        return Levels;
+    }
+
+    FString CheckProjectSettings(const FProjectFile& Project)
+    {
+        if (Project.Name.IsEmpty() || Project.Name.Contains("\n"))
+        {
+            return FARO_TEXT("Ajustes", "SinNombre", "El juego necesita un nombre.").ToString();
+        }
+        const TArray<FString> Levels = FindProjectLevels(Project);
+        if (std::none_of(Levels.begin(), Levels.end(), [&Project](const FString& Level) { return Level.EqualsIgnoreCase(Project.StartLevel.View()); }))
+        {
+            return FormatText(FARO_TEXT("Ajustes", "SinNivel", "El nivel inicial {} no existe."), Project.StartLevel);
+        }
+        return FString();
+    }
+
+    bool SaveProject(const FProjectFile& Project, FString& OutError)
+    {
+        OutError = CheckProjectSettings(Project);
+        if (!OutError.IsEmpty())
+        {
+            return false;
+        }
+        std::filesystem::path Temporary = Project.File;
+        Temporary += L".tmp";
+        std::error_code Problem;
+        bool bWritten = WriteText(Temporary, FJsonSerializer::ToString(Project));
+        if (bWritten)
+        {
+            std::filesystem::rename(Temporary, Project.File, Problem);
+            bWritten = !Problem;
+        }
+        if (!bWritten)
+        {
+            std::filesystem::remove(Temporary, Problem);
+            OutError = FormatText(FARO_TEXT("Ajustes", "NoEscribe", "No se ha podido guardar {}. Comprueba que hay sitio y que el archivo no es de solo lectura."),
+                                  PathText(Project.File));
+        }
+        return bWritten;
     }
 
     bool CreateProject(const FNewProject& Desc, FProjectFile& Out, FString& OutError)

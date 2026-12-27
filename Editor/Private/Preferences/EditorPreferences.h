@@ -49,45 +49,93 @@ namespace Faro::Editor
     struct FEditorPreferences
     {
         FARO_STRUCT(FEditorPreferences)
-        FARO_PROPERTY("Accesibilidad", int32, Version) = 1;
+        FARO_PROPERTY("Accesibilidad", int32, Version, .HideInDetails()) = 1;
         // Cuánto hablan los anuncios (los que se callan siguen en el historial, Ctrl+Mayús+H).
-        FARO_PROPERTY("Accesibilidad", AccessibilityKit::EVerbosity, Verbosity) = AccessibilityKit::EVerbosity::Normal;
+        FARO_PROPERTY("Accesibilidad", AccessibilityKit::EVerbosity, Verbosity,
+                      .DisplayName(FARO_TEXT("Ajustes", "Verbosity", "Verbosidad de los anuncios"))
+                          .Tooltip(FARO_TEXT("Ajustes", "Verbosity.Ayuda", "Mínima: solo errores y respuestas a lo que pides. Normal: además, confirmaciones. Detallada: además, explicaciones y consejos. Todo queda en el historial (Ctrl+Mayús+H)."))) = AccessibilityKit::EVerbosity::Normal;
         // Familia de la fuente del editor; vacía = la fuente de mensajes de Windows.
-        FARO_PROPERTY("Accesibilidad", FString, FontFace);
+        FARO_PROPERTY("Accesibilidad", FString, FontFace,
+                      .DisplayName(FARO_TEXT("Ajustes", "FontFace", "Fuente del editor"))
+                          .Tooltip(FARO_TEXT("Ajustes", "FontFace.Ayuda", "Familia de letra del editor. Escribe las primeras letras para saltar a una. Fuente del sistema usa la de los mensajes de Windows.")));
         // Tamaño sobre el de Windows (que ya incluye su "Tamaño del texto"), en %.
-        FARO_PROPERTY("Accesibilidad", int32, FontScalePercent) = 100;
+        FARO_PROPERTY("Accesibilidad", int32, FontScalePercent,
+                      .DisplayName(FARO_TEXT("Ajustes", "FontScalePercent", "Tamaño del texto"))
+                          .Tooltip(FARO_TEXT("Ajustes", "FontScalePercent.Ayuda", "Tamaño de la letra sobre el de Windows, que ya incluye su ajuste Tamaño del texto.")).Range(MinFontScalePercent, MaxFontScalePercent)) = 100;
         // Grosor del marco de foco en DIP (se multiplica por la escala del monitor).
-        FARO_PROPERTY("Accesibilidad", int32, FocusThickness) = MinFocusThicknessDip;
+        FARO_PROPERTY("Accesibilidad", int32, FocusThickness,
+                      .DisplayName(FARO_TEXT("Ajustes", "FocusThickness", "Grosor del marco de foco"))
+                          .Tooltip(FARO_TEXT("Ajustes", "FocusThickness.Ayuda", "Grosor del marco que rodea el panel activo y el control con el foco, a escala 100 %.")).Range(MinFocusThicknessDip, MaxFocusThicknessDip)) = MinFocusThicknessDip;
         // Señales sonoras de los anuncios (sonidos del sistema).
-        FARO_PROPERTY("Accesibilidad", bool, bUiSounds) = true;
-        FARO_PROPERTY("Accesibilidad", EReduceMotionMode, ReduceMotion) = EReduceMotionMode::FollowSystem;
-        FARO_PROPERTY("Accesibilidad", EEditorColorScheme, ColorScheme) = EEditorColorScheme::System;
+        FARO_PROPERTY("Accesibilidad", bool, bUiSounds,
+                      .DisplayName(FARO_TEXT("Ajustes", "bUiSounds", "Sonidos de interfaz"))
+                          .Tooltip(FARO_TEXT("Ajustes", "bUiSounds.Ayuda", "Señales con los sonidos de Windows para errores, avisos y acciones completadas, también sin lector de pantalla."))) = true;
+        FARO_PROPERTY("Accesibilidad", EReduceMotionMode, ReduceMotion,
+                      .DisplayName(FARO_TEXT("Ajustes", "ReduceMotion", "Reducir animaciones"))
+                          .Tooltip(FARO_TEXT("Ajustes", "ReduceMotion.Ayuda", "Seguir a Windows usa su ajuste Efectos de animación. Afecta a las transiciones del editor y del viewport."))) = EReduceMotionMode::FollowSystem;
+        FARO_PROPERTY("Accesibilidad", EEditorColorScheme, ColorScheme,
+                      .DisplayName(FARO_TEXT("Ajustes", "ColorScheme", "Esquema de colores"))
+                          .Tooltip(FARO_TEXT("Ajustes", "ColorScheme.Ayuda", "Colores de los paneles, listas y diálogos del editor. Del sistema usa los de Windows. Menús, botones y pestañas siguen siempre a Windows. Con el alto contraste de Windows activo mandan sus colores."))) = EEditorColorScheme::System;
 
         // Viewport (04C). El alto contraste de Windows activa siempre al menos los contornos.
-        FARO_PROPERTY("Viewport", EViewportContrastMode, ViewportContrast) = EViewportContrastMode::Off;
-        FARO_PROPERTY("Viewport", EViewportColorVision, ViewportColorVision) = EViewportColorVision::None;
-        FARO_PROPERTY("Viewport", EViewportColorFilter, ViewportColorFilter) = EViewportColorFilter::Simulate;
-        FARO_PROPERTY("Viewport", int32, ViewportLinePixels) = DefaultViewportLinePixels;
-        FARO_PROPERTY("Viewport", bool, bViewportAntiFlicker) = false;
-        FARO_PROPERTY("Viewport", bool, bViewportShadows) = true;
-        FARO_PROPERTY("Viewport", bool, bViewportSkyAndFog) = true;
+        FARO_PROPERTY("Viewport", EViewportContrastMode, ViewportContrast,
+                      .DisplayName(FARO_TEXT("Ajustes", "ViewportContrast", "Alto contraste de la vista 3D"))
+                          .Tooltip(FARO_TEXT("Ajustes", "ViewportContrast.Ayuda", "Contornos dibuja el borde de cada objeto; Siluetas los pinta además de un color liso. El alto contraste de Windows activa siempre al menos los contornos."))) = EViewportContrastMode::Off;
+        FARO_PROPERTY("Viewport", EViewportColorVision, ViewportColorVision,
+                      .DisplayName(FARO_TEXT("Ajustes", "ViewportColorVision", "Daltonismo"))
+                          .Tooltip(FARO_TEXT("Ajustes", "ViewportColorVision.Ayuda", "Qué tipo de visión del color se simula o se corrige en la vista 3D."))) = EViewportColorVision::None;
+        FARO_PROPERTY("Viewport", EViewportColorFilter, ViewportColorFilter,
+                      .DisplayName(FARO_TEXT("Ajustes", "ViewportColorFilter", "Qué hacer con el daltonismo"))
+                          .Tooltip(FARO_TEXT("Ajustes", "ViewportColorFilter.Ayuda", "Simular enseña lo que vería otra persona. Corregir separa los colores que se confunden."))) = EViewportColorFilter::Simulate;
+        FARO_PROPERTY("Viewport", int32, ViewportLinePixels,
+                      .DisplayName(FARO_TEXT("Ajustes", "ViewportLinePixels", "Grosor de los contornos de la vista 3D"))
+                          .Tooltip(FARO_TEXT("Ajustes", "ViewportLinePixels.Ayuda", "Grosor de los contornos y las líneas de la vista 3D, en píxeles de la pantalla.")).Range(MinViewportLinePixels, MaxViewportLinePixels)) = DefaultViewportLinePixels;
+        FARO_PROPERTY("Viewport", bool, bViewportAntiFlicker,
+                      .DisplayName(FARO_TEXT("Ajustes", "bViewportAntiFlicker", "Evitar parpadeos en la vista 3D"))
+                          .Tooltip(FARO_TEXT("Ajustes", "bViewportAntiFlicker.Ayuda", "Los cambios bruscos de brillo se hacen poco a poco."))) = false;
+        FARO_PROPERTY("Viewport", bool, bViewportShadows,
+                      .DisplayName(FARO_TEXT("Ajustes", "bViewportShadows", "Luces y sombras en la vista 3D"))
+                          .Tooltip(FARO_TEXT("Ajustes", "bViewportShadows.Ayuda", "Dibuja la luz y las sombras de la escena. Sin ellas, la vista va más ligera."))) = true;
+        FARO_PROPERTY("Viewport", bool, bViewportSkyAndFog,
+                      .DisplayName(FARO_TEXT("Ajustes", "bViewportSkyAndFog", "Cielo y niebla en la vista 3D"))
+                          .Tooltip(FARO_TEXT("Ajustes", "bViewportSkyAndFog.Ayuda", "Dibuja el cielo y la niebla. Sin ellos, el fondo es liso."))) = true;
         // Contornos de las formas de colisión (09C), que al jugar no se ven.
-        FARO_PROPERTY("Viewport", bool, bViewportCollision) = true;
+        FARO_PROPERTY("Viewport", bool, bViewportCollision,
+                      .DisplayName(FARO_TEXT("Ajustes", "bViewportCollision", "Formas de colisión en la vista 3D"))
+                          .Tooltip(FARO_TEXT("Ajustes", "bViewportCollision.Ayuda", "Dibuja el contorno de las formas de colisión, que al jugar no se ven."))) = true;
         // Edición con teclado (06B).
-        FARO_PROPERTY("Viewport", EViewportTraversalOrder, ViewportTraversal) = EViewportTraversalOrder::Distance;
-        FARO_PROPERTY("Viewport", int32, ViewportMoveStep) = 10;
-        FARO_PROPERTY("Viewport", int32, ViewportRotateStep) = 15;
-        FARO_PROPERTY("Viewport", int32, ViewportScaleStep) = 10;
+        FARO_PROPERTY("Viewport", EViewportTraversalOrder, ViewportTraversal,
+                      .DisplayName(FARO_TEXT("Ajustes", "ViewportTraversal", "Orden de Tab en la vista 3D"))
+                          .Tooltip(FARO_TEXT("Ajustes", "ViewportTraversal.Ayuda", "Con el foco en la vista 3D, Tab y Mayús+Tab recorren los actores: del más cercano a la cámara al más lejano, o por nombre."))) = EViewportTraversalOrder::Distance;
+        FARO_PROPERTY("Viewport", int32, ViewportMoveStep,
+                      .DisplayName(FARO_TEXT("Ajustes", "ViewportMoveStep", "Paso al mover con flechas"))
+                          .Tooltip(FARO_TEXT("Ajustes", "ViewportMoveStep.Ayuda", "Distancia que mueve cada flecha o Re Pág/Av Pág con el gizmo de mover. Con Ctrl, la décima parte."))) = 10;
+        FARO_PROPERTY("Viewport", int32, ViewportRotateStep,
+                      .DisplayName(FARO_TEXT("Ajustes", "ViewportRotateStep", "Paso al girar"))
+                          .Tooltip(FARO_TEXT("Ajustes", "ViewportRotateStep.Ayuda", "Ángulo que gira cada pulsación con el gizmo de rotar. Con Ctrl, la décima parte."))) = 15;
+        FARO_PROPERTY("Viewport", int32, ViewportScaleStep,
+                      .DisplayName(FARO_TEXT("Ajustes", "ViewportScaleStep", "Paso al escalar"))
+                          .Tooltip(FARO_TEXT("Ajustes", "ViewportScaleStep.Ayuda", "Cuánto cambia la escala de un eje en cada pulsación con el gizmo de escalar. Con Ctrl, la décima parte."))) = 10;
         // Sonidos del viewport (06C), opcionales y apagados de serie. Solo suenan si además
         // están activados los sonidos de interfaz; cada uno acompaña a un texto anunciado.
-        FARO_PROPERTY("Viewport", bool, bViewportSnapSound) = false;    // tono al saltar de rejilla
-        FARO_PROPERTY("Viewport", bool, bViewportOverlapSound) = false; // aviso grave de solape
-        FARO_PROPERTY("Viewport", bool, bViewportSpatialSound) = false; // dónde está la selección
+        FARO_PROPERTY("Viewport", bool, bViewportSnapSound,
+                      .DisplayName(FARO_TEXT("Ajustes", "bViewportSnapSound", "Tono al saltar de rejilla"))
+                          .Tooltip(FARO_TEXT("Ajustes", "bViewportSnapSound.Ayuda", "Un tono corto cada vez que el gizmo salta al siguiente paso de la rejilla. Necesita Sonidos de interfaz."))) = false;    // tono al saltar de rejilla
+        FARO_PROPERTY("Viewport", bool, bViewportOverlapSound,
+                      .DisplayName(FARO_TEXT("Ajustes", "bViewportOverlapSound", "Aviso sonoro de solape entre actores"))
+                          .Tooltip(FARO_TEXT("Ajustes", "bViewportOverlapSound.Ayuda", "Un tono grave cuando el actor movido se mete dentro de otro; el solape también se anuncia con texto. Necesita Sonidos de interfaz."))) = false; // aviso grave de solape
+        FARO_PROPERTY("Viewport", bool, bViewportSpatialSound,
+                      .DisplayName(FARO_TEXT("Ajustes", "bViewportSpatialSound", "Sonido espacial de la selección"))
+                          .Tooltip(FARO_TEXT("Ajustes", "bViewportSpatialSound.Ayuda", "Al cambiar la selección suena un tono a la izquierda o a la derecha según dónde esté el actor, más agudo si está por encima de la cámara y más suave si está detrás o lejos. Necesita Sonidos de interfaz."))) = false; // dónde está la selección
 
         // Assets (08A): reimportar solo cuando otro programa cambia un archivo de origen.
-        FARO_PROPERTY("Assets", bool, bAutoReimport) = true;
+        FARO_PROPERTY("Assets", bool, bAutoReimport,
+                      .DisplayName(FARO_TEXT("Ajustes", "bAutoReimport", "Reimportar solo"))
+                          .Tooltip(FARO_TEXT("Ajustes", "bAutoReimport.Ayuda", "Cuando otro programa cambia el archivo del que salió un asset, se vuelve a importar sin preguntar."))) = true;
         // Content Browser (08B): cuadrícula con miniaturas en vez de lista con columnas.
-        FARO_PROPERTY("Assets", bool, bContentGrid) = false;
+        FARO_PROPERTY("Assets", bool, bContentGrid,
+                      .DisplayName(FARO_TEXT("Ajustes", "bContentGrid", "Content Browser en cuadrícula"))
+                          .Tooltip(FARO_TEXT("Ajustes", "bContentGrid.Ayuda", "Enseña los assets en cuadrícula, con miniaturas, en vez de en una lista con columnas."))) = false;
 
         // Lleva los valores a sus límites (un archivo editado a mano puede traer cualquier cosa).
         // Devuelve true si cambió algo.

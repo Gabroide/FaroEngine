@@ -140,7 +140,7 @@ namespace Faro::Editor
         {
             return INFINITE; // al terminar de compilar llega un mensaje
         }
-        if ((Context.IsViewportCapturingInput && Context.IsViewportCapturingInput()) || (Context.History != nullptr && Context.History->IsOpen()))
+        if (PlayView != nullptr || (Context.IsViewportCapturingInput && Context.IsViewportCapturingInput()) || (Context.History != nullptr && Context.History->IsOpen()))
         {
             return BusyRetryMs;
         }
@@ -164,11 +164,7 @@ namespace Faro::Editor
                              .ActivityId = "Faro.Codigo"});
             return;
         }
-        BuildErrors.assign(Result.Errors.begin(), Result.Errors.begin() + static_cast<ptrdiff_t>(std::min(Result.Errors.size(), MaxListedErrors)));
-        for (const Scripting::FBuildDiagnostic& Error : BuildErrors)
-        {
-            FARO_LOG(LogCompilador, Error, "{}", Scripting::DescribeBuildError(Error));
-        }
+        SetBuildErrors(Result.Errors);
         const FString First = ShortenError(Scripting::DescribeBuildError(BuildErrors.front()));
         NotifyWhenReady({.Text = Result.Errors.size() == 1
                                      ? FormatText(FARO_TEXT("Editor", "CodigoFalloUno", "No se ha compilado, hay un error: {}"), First)
@@ -178,6 +174,16 @@ namespace Faro::Editor
                          .Importance = AccessibilityKit::EAnnounceImportance::Essential,
                          .Cue = AccessibilityKit::EAnnounceCue::Error,
                          .ActivityId = "Faro.Codigo"});
+    }
+
+    void FEditorMainWindow::SetBuildErrors(const TArray<Scripting::FBuildDiagnostic>& Errors)
+    {
+        CurrentBuildError = INDEX_NONE;
+        BuildErrors.assign(Errors.begin(), Errors.begin() + static_cast<ptrdiff_t>(std::min(Errors.size(), MaxListedErrors)));
+        for (const Scripting::FBuildDiagnostic& Error : BuildErrors)
+        {
+            FARO_LOG(LogCompilador, Error, "{}", Scripting::DescribeBuildError(Error));
+        }
     }
 
     void FEditorMainWindow::ReloadGameCode()

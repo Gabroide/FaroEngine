@@ -20,7 +20,10 @@ namespace Faro::Scripting
     {
         std::filesystem::path Project; // .vcxproj
         // Ejecutable que cargará la DLL, sin extensión: enlaza contra su Editor.lib.
-        FString Host = "Editor";
+        FString Host = "Editor"; // vacío = el proyecto no es un módulo de juego
+        FString Configuration; // vacía = la de este mismo programa
+        // Dónde se trabaja, y desde dónde se cuentan las rutas de los errores. Vacía = la del .vcxproj.
+        std::filesystem::path Root;
     };
 
     struct FGameBuildResult
@@ -29,6 +32,7 @@ namespace Faro::Scripting
         bool bCancelled = false;
         TArray<FBuildDiagnostic> Errors; // si falla, siempre hay al menos uno
         std::filesystem::path Module; // la DLL
+        std::filesystem::path VisualStudio; // con el que se ha compilado: de él salen las bibliotecas que se distribuyen (14C)
         double Seconds = 0.0;
     };
 
@@ -40,18 +44,21 @@ namespace Faro::Scripting
         FGameModuleBuilder(const FGameModuleBuilder&) = delete;
         FGameModuleBuilder& operator=(const FGameModuleBuilder&) = delete;
 
-        // Siempre en la configuración de este mismo programa. OnFinished se llama DESDE EL HILO: solo
+        // OnFinished se llama DESDE EL HILO: solo
         // debe despertar a la interfaz. Falso si ya hay una compilación en marcha.
         bool Start(const FGameBuildRequest& Request, std::function<void()> OnFinished = {});
         [[nodiscard]] bool IsRunning() const noexcept { return bBusy; }
         // El resultado, una sola vez, cuando termina.
         [[nodiscard]] std::optional<FGameBuildResult> Poll();
         void Cancel();
+        // Proyectos ya terminados de esta compilación. MSBuild no dice cuántos faltan, pero quien lo lanza sí lo sabe.
+        [[nodiscard]] int32 GetFinishedProjects() const noexcept { return FinishedProjects; }
 
     private:
         [[nodiscard]] FGameBuildResult Run(const FGameBuildRequest& Request);
         // Falso si no se pudo lanzar o se canceló.
-        bool RunProcess(const std::wstring& CommandLine, void* Output, uint32& OutExitCode);
+        // OnWait se llama cada poco mientras trabaja.
+        bool RunProcess(const std::wstring& CommandLine, void* Output, uint32& OutExitCode, const std::function<void()>& OnWait = {});
 
         std::thread Worker;
         bool bBusy = false; // solo lo toca la interfaz
@@ -59,5 +66,6 @@ namespace Faro::Scripting
         std::optional<FGameBuildResult> Result;
         void* Job = nullptr; // HANDLE del grupo de procesos en marcha
         std::atomic<bool> bCancel{false};
+        std::atomic<int32> FinishedProjects{0};
     };
 }

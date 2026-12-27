@@ -58,6 +58,13 @@
     <ClCompile Include="Private\Viewport\SceneDescription.cpp" />
     <ClCompile Include="Private\Viewport\CollisionView.cpp" />
     <ClCompile Include="Private\EditorAudio.cpp" />
+    <ClCompile Include="Private\EditorPlay.cpp" />
+    <ClCompile Include="Private\EditorPackage.cpp" />
+    <ClCompile Include="Private\Package\PackageJob.cpp" />
+    <ClCompile Include="Private\Settings\EditorSettings.cpp" />
+    <ClCompile Include="Private\Play\PlaySession.cpp" />
+    <ClCompile Include="Private\Play\PlayView.cpp" />
+    <ClCompile Include="..\Runtime\Private\GameScene.cpp" />
     <ClCompile Include="Private\Sound\SoundCueModel.cpp" />
     <ClCompile Include="Private\Sound\SoundEdit.cpp" />
     <ClCompile Include="Private\Dialogs\SoundCueDialog.cpp" />
@@ -74,7 +81,7 @@
     <ClCompile Include="Private\Panels\EditorPanel.cpp" />
     <ClCompile Include="Private\Preferences\EditorPreferences.cpp" />
     <ClCompile Include="Private\Preferences\EditorTheme.cpp" />
-    <ClCompile Include="Private\Dialogs\PreferencesDialog.cpp" />
+    <ClCompile Include="Private\Dialogs\SettingsDialog.cpp" />
     <ClCompile Include="Private\Panels\ViewportPanel.cpp" />
     <ClCompile Include="Private\Panels\OutlinerPanel.cpp" />
     <ClCompile Include="Private\Dialogs\AssetPickerDialog.cpp" />
@@ -126,6 +133,11 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Private\Viewport\ViewportView.h" />
+    <ClInclude Include="Private\Play\PlaySession.h" />
+    <ClInclude Include="Private\Package\PackageJob.h" />
+    <ClInclude Include="Private\Play\PlayView.h" />
+    <ClInclude Include="Private\Settings\EditorSettings.h" />
+    <ClInclude Include="..\Runtime\Private\GameScene.h" />
     <ClInclude Include="Private\Viewport\Gizmo.h" />
     <ClInclude Include="Private\Viewport\EditorWorld.h" />
     <ClInclude Include="Private\Viewport\KeyboardEdit.h" />
@@ -174,7 +186,7 @@
     <ClInclude Include="Private\Panels\EditorPanel.h" />
     <ClInclude Include="Private\Preferences\EditorPreferences.h" />
     <ClInclude Include="Private\Preferences\EditorTheme.h" />
-    <ClInclude Include="Private\Dialogs\PreferencesDialog.h" />
+    <ClInclude Include="Private\Dialogs\SettingsDialog.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.vcxproj">
