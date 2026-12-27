@@ -78,6 +78,7 @@
 #include "Outliner/OutlinerModel.h"
 #include "Sound/SoundEdit.h"
 #include "Transactions/TransactionHistory.h"
+#include "Viewport/ViewportStyle.h"
 #include "Viewport/CollisionView.h"
 #include "Viewport/EditorWorld.h"
 #include "Viewport/Gizmo.h"
@@ -195,12 +196,6 @@ namespace Faro::Editor
             return RegisterClassExW(&Class) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
         }
 
-        [[nodiscard]] FLinearColor ToLinearColor(COLORREF Color) noexcept
-        {
-            // Swap chain sin sRGB: los valores de 8 bits pasan tal cual (mismo color que GDI).
-            return {GetRValue(Color) / 255.0f, GetGValue(Color) / 255.0f, GetBValue(Color) / 255.0f, 1.0f};
-        }
-
         class FViewportPanel final : public FEditorPanel, public AccessibilityKit::ISceneItemSource
         {
         public:
@@ -315,33 +310,7 @@ namespace Faro::Editor
                 return Viewport.RenderFrame(MakeStyle(), true);
             }
 
-            // Colores del tema + modos visuales de las preferencias. El alto contraste de Windows
-            // activa al menos los contornos aunque el modo propio esté desactivado.
-            [[nodiscard]] Renderer::FSceneStyle MakeStyle() const
-            {
-                Renderer::FSceneStyle Style;
-                Style.Background = ToLinearColor(Theme::GetColor(EThemeColor::Window));
-                Style.Foreground = ToLinearColor(Theme::GetColor(EThemeColor::WindowText));
-                const bool bSystemContrast = FSystemSettings::Get().IsHighContrast();
-                if (const FEditorPreferences* Prefs = Context.Preferences)
-                {
-                    Style.bHighContrast = bSystemContrast || Prefs->ViewportContrast != EViewportContrastMode::Off;
-                    Style.bSilhouettes = Prefs->ViewportContrast == EViewportContrastMode::Silhouettes;
-                    // Píxeles físicos: el grosor elegido se multiplica por la escala del monitor.
-                    Style.LinePixels = static_cast<float>(Prefs->ViewportLinePixels) * Context.DpiScale;
-                    Style.bShadows = Prefs->bViewportShadows;
-                    Style.bSkyAndFog = Prefs->bViewportSkyAndFog;
-                    Style.ColorVision = static_cast<Renderer::EColorVisionDeficiency>(Prefs->ViewportColorVision);
-                    Style.ColorVisionFilter = static_cast<Renderer::EColorVisionFilter>(Prefs->ViewportColorFilter);
-                    Style.bAntiFlicker = Prefs->bViewportAntiFlicker;
-                }
-                else
-                {
-                    Style.bHighContrast = bSystemContrast;
-                    Style.LinePixels = DefaultViewportLinePixels * Context.DpiScale;
-                }
-                return Style;
-            }
+            [[nodiscard]] Renderer::FSceneStyle MakeStyle() const { return MakeViewportStyle(Context); }
 
             void OnRenderResized(uint32 Width, uint32 Height)
             {

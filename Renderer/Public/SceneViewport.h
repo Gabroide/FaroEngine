@@ -23,6 +23,7 @@
 #include "DemoScene.h"
 #include "MeshScene.h"
 #include "OverlayRenderer.h"
+#include "ParticleRenderer.h"
 #include "PickingPass.h"
 #include "PostProcess.h"
 #include "SwapChain.h"
@@ -70,6 +71,9 @@ namespace Faro::Renderer
         // --- Editor (06A) ---------------------------------------------------------------------
         // Tandas a dibujar encima de la escena en cada fotograma (vacío = nada) hasta que se cambien.
         void SetOverlay(TArray<FOverlayBatch> Batches) { OverlayBatches = std::move(Batches); }
+        // Partículas (13C), en el mundo. Solo con malla: usan su cámara. Van antes del post-proceso, así que el filtro
+        // de daltonismo y el anti-parpadeo también las alcanzan.
+        void SetParticles(TArray<FParticleSprite> Sprites) { Particles = std::move(Sprites); }
         // Índices de las instancias de la malla visibles en Rect (píxeles de la vista) con la
         // vista-proyección dada. false si no hay malla o el búfer de selección no está disponible.
         bool PickInstances(const FMatrix44& ViewProjection, FPickRect Rect, TArray<uint32>& OutIndices);
@@ -103,6 +107,8 @@ namespace Faro::Renderer
         FOverlayRenderer Overlay;
         FPickingPass Picking;
         TArray<FOverlayBatch> OverlayBatches;
+        FParticleRenderer ParticleRenderer;
+        TArray<FParticleSprite> Particles;
         FUIRenderer UI;
         FUIDrawList UIList;
         FString MeshError;

@@ -26,6 +26,7 @@ namespace Faro
     class AActor;
     class FAssetRegistry;
     class UClass;
+    class UObject;
     class UWidget;
     struct FSoundPlayback;
 }
@@ -198,6 +199,53 @@ namespace Faro::Editor
         // Máquinas de estados (13B).
         NewAnimation,
         EditAnimation,
+        // Efectos de partículas (13C).
+        NewEffect,
+        EditEffect,
+    };
+
+    // Órdenes del editor de efectos de partículas (13C). Actúan sobre el emisor elegido en el árbol o sobre la vista.
+    enum class EEffectAction : uint8
+    {
+        New,
+        NewFire,
+        NewSparks,
+        Save,
+        Check,
+        AddEmitter,
+        Duplicate,
+        Delete,
+        MoveEarlier,
+        MoveLater,
+        ToggleEnabled,
+        EditDetails,
+        Describe,
+        Undo,
+        Redo,
+        SwitchView,
+        // La vista.
+        DescribePreview,
+        Play,
+        Restart,
+        StepForward,
+        SpeedUp,
+        SpeedDown,
+        ShowReduced,
+        OrbitLeft,
+        OrbitRight,
+        OrbitUp,
+        OrbitDown,
+        ZoomIn,
+        ZoomOut,
+        Frame,
+    };
+
+    // Lo que enseña Detalles: lo último en lo que se ha trabajado.
+    enum class EDetailsSource : uint8
+    {
+        Level,  // los actores seleccionados
+        Widget, // el widget elegido en el panel Interfaz (12C)
+        Effect, // el emisor o el módulo elegido en el panel Efectos (13C)
     };
 
     // Órdenes del editor de máquinas de estados (13B). Actúan sobre lo elegido, lo haya elegido el árbol, el
@@ -487,7 +535,7 @@ namespace Faro::Editor
         std::function<bool()> ConfirmCloseWidget;
         // Detalles enseña el widget elegido desde que se entra en el panel Interfaz hasta que se vuelve al nivel. Sus
         // cambios van entre BeginWidgetEdit y EndWidgetEdit, al historial del diseñador.
-        bool bDetailsShowWidget = false;
+        EDetailsSource DetailsSource = EDetailsSource::Level;
         std::function<UWidget*()> GetDetailsWidget;
         std::function<void(const FString& Label, bool bMerge)> BeginWidgetEdit;
         std::function<void()> EndWidgetEdit;
@@ -500,6 +548,22 @@ namespace Faro::Editor
         std::function<void(const FGuid& Asset)> EditAnimation;
         std::function<void(const FString& Folder)> NewAnimation;
         std::function<bool()> ConfirmCloseAnimation;
+        // --- Efectos de partículas (13C) --------------------------------------------------------------
+        // Las instala el panel Efectos. Detalles edita el emisor elegido igual que un widget: sus cambios van entre
+        // BeginEffectEdit y EndEffectEdit, al historial del efecto.
+        std::function<void(EEffectAction Action)> EffectAction;
+        std::function<bool(EEffectAction Action)> CanEffectAction;
+        std::function<bool(EEffectAction Action)> IsEffectChecked;
+        std::function<FString(EEffectAction Action)> DescribeEffectProblem; // por qué no se puede ahora
+        std::function<FString(bool bRedo)> GetEffectStepLabel;
+        std::function<void(const FGuid& Asset)> EditEffect;
+        std::function<void(const FString& Folder)> NewEffect;
+        std::function<bool()> ConfirmCloseEffect;
+        std::function<UObject*()> GetDetailsEffect;              // nulo si no hay emisor elegido
+        std::function<FName()> GetDetailsEffectFilter;           // la propiedad del módulo elegido; vacío = todas
+        std::function<FString(const UObject&)> GetDetailsEffectName; // cómo se llama un emisor
+        std::function<void(const FString& Label, bool bMerge)> BeginEffectEdit;
+        std::function<void()> EndEffectEdit;
         // Muestra un panel, aunque estuviera oculto o detrás de otra pestaña, y le da el foco.
         std::function<void(EEditorPanelId Panel)> ShowPanel;
         // --- Código del juego (11A) ---------------------------------------------------------------

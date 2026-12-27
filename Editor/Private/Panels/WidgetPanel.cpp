@@ -1900,7 +1900,7 @@ namespace Faro::Editor
                                                                          : Designer.Describe(*Designer.GetSelected()));
                     break;
                 case EDesignAction::EditDetails:
-                    Context.bDetailsShowWidget = true;
+                    Context.DetailsSource = EDetailsSource::Widget;
                     Context.ShowPanel(EEditorPanelId::Details);
                     break;
                 case EDesignAction::BindEvent: BindEvent(); break;
@@ -2536,7 +2536,7 @@ namespace Faro::Editor
             // Falso si no se ha guardado, también si se ha cancelado al pedir el nombre.
             bool Save()
             {
-                if (Context.CommitPendingEdits && Context.bDetailsShowWidget)
+                if (Context.CommitPendingEdits && Context.DetailsSource == EDetailsSource::Widget)
                 {
                     Context.CommitPendingEdits(); // lo escrito en Detalles sin pulsar Intro también se guarda
                 }
@@ -2600,7 +2600,7 @@ namespace Faro::Editor
             // Verdadero si se puede cambiar de interfaz o cerrar el editor sin perder nada que se quiera.
             bool ConfirmDiscard()
             {
-                if (Context.CommitPendingEdits && Context.bDetailsShowWidget)
+                if (Context.CommitPendingEdits && Context.DetailsSource == EDetailsSource::Widget)
                 {
                     Context.CommitPendingEdits(); // lo escrito en Detalles también cuenta
                 }

@@ -57,6 +57,7 @@ namespace Faro::Renderer
         UI.ReleaseTarget();
         PostProcess.Release();
         Overlay.Release();
+        ParticleRenderer.Release();
         Picking.Release();
         MeshScene.Release();
         Scene.Release();
@@ -72,6 +73,7 @@ namespace Faro::Renderer
             PostProcess.Initialize(*Device, *Shaders); // opcional: sin él no hay filtros
             Overlay.Initialize(*Device, *Shaders);     // opcionales: sin ellos no hay gizmos ni selección
             Picking.Initialize(*Device, *Shaders);
+            ParticleRenderer.Initialize(*Device, *Shaders);
             // Con malla, la escena de demostración no hace falta (ni ocupa memoria de GPU).
             if (!MeshScene.HasMesh() || !MeshScene.Initialize(*Device, *Shaders))
             {
@@ -132,6 +134,7 @@ namespace Faro::Renderer
         if (IsShowingMesh())
         {
             MeshScene.Render(Context, Target, Style);
+            ParticleRenderer.Render(Device->GetDevice(), Context, Target, Particles, MeshScene.GetCamera(), Style);
         }
         else
         {

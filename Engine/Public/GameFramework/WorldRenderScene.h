@@ -12,6 +12,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Containers/Array.h"
 #include "Lighting.h"
+#include "ParticleRenderer.h"
 
 namespace Faro
 {
@@ -22,6 +23,7 @@ namespace Faro
     {
         TArray<FStaticMeshRenderItem> Meshes;
         TArray<FSkeletalMeshRenderItem> SkeletalMeshes; // cada una con su pose de este fotograma (13A)
+        TArray<Renderer::FParticleSprite> Particles; // las de todos los efectos, sin ordenar (13C)
         // Parte de los valores por defecto (sol, cielo); las luces del mundo los sustituyen.
         Renderer::FSceneLighting Lighting;
         // ¿Había alguna luz direccional activa? Si no, Lighting.Sun es el sol por defecto.

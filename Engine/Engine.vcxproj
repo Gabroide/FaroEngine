@@ -61,6 +61,8 @@
     <ClInclude Include="Public\Components\SkeletalMeshComponent.h" />
     <ClInclude Include="Public\Components\AnimationComponent.h" />
     <ClInclude Include="Public\Animation\AnimStateMachine.h" />
+    <ClInclude Include="Public\Effects\ParticleSystem.h" />
+    <ClInclude Include="Public\Components\ParticleSystemComponent.h" />
     <ClInclude Include="Public\Components\CameraComponent.h" />
     <ClInclude Include="Public\Components\LightComponent.h" />
     <ClInclude Include="Public\Components\SpringArmComponent.h" />
@@ -114,6 +116,8 @@
     <ClCompile Include="Private\Components\SkeletalMeshComponent.cpp" />
     <ClCompile Include="Private\Components\AnimationComponent.cpp" />
     <ClCompile Include="Private\Animation\AnimStateMachine.cpp" />
+    <ClCompile Include="Private\Effects\ParticleSystem.cpp" />
+    <ClCompile Include="Private\Components\ParticleSystemComponent.cpp" />
     <ClCompile Include="Private\Delegates\DynamicDelegate.cpp" />
     <ClCompile Include="Private\TimerManager.cpp" />
     <ClCompile Include="Private\Assets\Asset.cpp" />

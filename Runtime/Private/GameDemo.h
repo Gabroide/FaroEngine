@@ -11,6 +11,8 @@
 //    o salta según su movimiento, y cada pie suena al apoyarse: de oído se sabe si se avanza y a qué ritmo.
 //  - Obstáculos (09C): al noreste, una escalera, una plataforma y una rampa; al suroeste, una pared; al
 //    sureste, una zona que avisa al entrar y al salir. Las balizas también cierran el paso.
+//  - Efectos (13C): al noroeste, un brasero encendido y un yunque que suelta chispas. Cierran el paso y el sonar los
+//    nombra: que hay fuego no se sabe solo por verlo.
 //  - Sonido (10): cada baliza pita desde su sitio, con un tono propio, y suena una música de fondo suave.
 //  - Un área caminable de 30 × 30 m con borde invisible.
 //
@@ -37,6 +39,7 @@
 #include "Containers/Array.h"
 #include "Delegate.h"
 #include "Math/Vector3.h"
+#include "ParticleRenderer.h"
 #include "String/FaroString.h"
 
 namespace Faro
@@ -48,6 +51,7 @@ namespace Faro
     class ACharacter;
     class USkeletalMeshComponent;
     struct FAnimStateMachine;
+    struct FParticleSystem;
     namespace Renderer
     {
         class FMeshScene;
@@ -77,8 +81,8 @@ namespace Faro
 
         // Una vez por fotograma, después de leer la entrada. Paused: F5 (el mundo no avanza).
         void Tick(double DeltaSeconds, bool bPaused);
-        // Pasa la cámara del personaje y las mallas del mundo a la escena 3D.
-        void UpdateScene(Renderer::FMeshScene& Scene) const;
+        // Pasa la cámara del personaje y las mallas del mundo a la escena 3D. Devuelve las partículas, que dibuja el viewport.
+        [[nodiscard]] TArray<Renderer::FParticleSprite> UpdateScene(Renderer::FMeshScene& Scene) const;
 
         // Prepara en la escena los obstáculos y el personaje animado. Después de Initialize.
         void LoadMeshes(Renderer::FMeshScene& Scene);
@@ -92,6 +96,9 @@ namespace Faro
         bool SetMusic(const FString& Path);
         // Cambia la máquina de estados del personaje (13B). Falso, y el motivo, si no vale para su malla.
         bool SetStateMachine(std::shared_ptr<const FAnimStateMachine> Machine, FString& OutError);
+
+        // Cambia el fuego del brasero por otro efecto (13C).
+        bool SetEffect(std::shared_ptr<const FParticleSystem> Effect);
 
         // Texto del estado. bLive = true (franja y F7): con posición, velocidad y baliza más cercana,
         // que cambian sin parar. false (descripción UIA): solo lo que cambia por eventos (agachado,

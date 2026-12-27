@@ -6,7 +6,7 @@
 // Los atajos se pueden cambiar en Saved/Config/EditorShortcuts.json; Ctrl+F1 los lista todos y
 // F1 explica el elemento con el foco. Ctrl+Mayús+H: historial de anuncios. Ctrl+Coma: preferencias.
 //  - F6 / Mayús+F6: siguiente / anterior panel (barra de herramientas incluida).
-//  - Ctrl+1..9: ir a un panel (lo muestra si estaba oculto). Esc: volver al viewport.
+//  - Ctrl+1..9 y Ctrl+Mayús+1: ir a un panel (lo muestra si estaba oculto). Esc: volver al viewport.
 //  - Ctrl+Tab / Ctrl+Mayús+Tab: siguiente / anterior pestaña de la zona activa.
 //  - Alt+Mayús+flechas: ensanchar/estrechar y alargar/acortar el panel activo.
 //  - Mayús+F10 o tecla Aplicación: menú contextual del control o, si no tiene, del panel.
@@ -69,6 +69,10 @@ namespace Faro::Editor
         void RegisterAnimationCommands();
         void BuildAnimationContextMenu();
         [[nodiscard]] bool IsAnimationActive() const;
+        void RegisterEffectCommands();
+        void BuildEffectContextMenu();
+        // El panel Efectos, o Detalles mientras enseña un emisor suyo.
+        [[nodiscard]] bool IsEffectActive() const;
         void RegisterWidgetCommands();
         void BuildWidgetContextMenu();
         // El panel Interfaz, o Detalles mientras enseña un widget suyo.

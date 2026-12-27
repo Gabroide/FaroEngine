@@ -712,3 +712,11 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Componente** (`UAnimationComponent`): lee el movimiento del personaje y rellena los parámetros `Velocidad`, `VelocidadVertical`, `EnElAire` y `Agachado` si la máquina los tiene. Cada aviso suena y llama al evento del actor con su nombre, que es como llega a los grafos sin que Engine los conozca.
 - **Asset** `EAssetType::AnimStateMachine`: se cocina con los sonidos que usan sus avisos. La malla se guarda por ruta, porque aún no tiene `.fasset`. `Runtime.exe --contenido <carpeta> --animacion </Game/X>`.
 - **Editor**: `FAnimCanvas` (selección, historial, gestos y vista), `AnimTree` (filas) y `FAnimSession` (prueba) son puros y están también en Tests; el panel dibuja, abre diálogos y anuncia.
+
+### Etapa 13C — Partículas por CPU
+- **Datos y ejecución aparte** (`Effects/ParticleSystem.h`, en Engine): `FParticleSystem` (emisores con cuatro módulos) es lo que se guarda y `FParticleSystemInstance` lo que corre, determinista con la misma semilla y los mismos pasos. Juego, vista del editor y pruebas usan la misma.
+- **El límite de destellos está en la simulación** (`FFlashLimiter`), no en el post-proceso: mide la luz del efecto y frena sus subidas. Reiniciar no lo olvida.
+- **Dibujo** (`FParticleRenderer`): los vértices se calculan en la CPU mirando a la cámara y ordenados por distancia. Alfa premultiplicado: normal y aditiva van en el mismo lote, porque la aditiva es la normal sin tapar. Después de la escena y antes del post-proceso; probando la profundidad sin escribirla.
+- **Componente** (`UParticleSystemComponent`): ruta del asset, `StartEffect` y `StopEffect`. `GatherWorldRenderScene` reúne las partículas; el viewport del nivel aún no las dibuja.
+- **Asset** `EAssetType::ParticleSystem`. `Runtime.exe --contenido <carpeta> --efecto </Game/X>`. El fuego y las chispas de ejemplo son código (`MakeFire`, `MakeSparks`).
+- **Editor**: `FEffectModel` (puro, también en Tests) tiene un `UParticleEmitterObject` por emisor, porque Detalles edita objetos. `EDetailsSource` dice si Detalles enseña el nivel, un widget o un emisor. Cambiar un valor no reinicia la vista (`ReplaceSystem`); cambiar la lista de emisores, sí.

@@ -23,7 +23,7 @@ namespace Faro::Editor
             return false;
         }
         return Active == EEditorPanelId::Widget ||
-               (Active == EEditorPanelId::Details && Context.bDetailsShowWidget && Context.GetDetailsWidget && Context.GetDetailsWidget() != nullptr);
+               (Active == EEditorPanelId::Details && Context.DetailsSource == EDetailsSource::Widget && Context.GetDetailsWidget && Context.GetDetailsWidget() != nullptr);
     }
 
     void FEditorMainWindow::RegisterWidgetCommands()

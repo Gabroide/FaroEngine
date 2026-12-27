@@ -100,6 +100,13 @@ lector de pantalla y limitaciones conocidas.
 | Alt+Flechas / Alt+Re Pág, Av Pág | Orbitar alrededor de la selección / acercar o alejar (Ver > Cámara del viewport) | Editor, foco en el viewport |
 | Ctrl+D / Ctrl+G / Ctrl+Mayús+G | Duplicar / agrupar / desagrupar (Actores) | Editor, foco en el viewport |
 | Fin / Mayús+Fin | Alinear con el suelo / ajustar a la superficie de debajo (Actores) | Editor, foco en el viewport |
+| Ctrl+Mayús+1 | Ir al panel Efectos | Editor |
+| F5, Mayús+F5, Alt+Derecha | Poner en marcha o parar la vista, reiniciar y avanzar una décima | Efectos |
+| Alt+Arriba, Alt+Abajo | Velocidad de la vista: 100, 50, 25 o 10 % | Efectos |
+| Ctrl+E, Ctrl+D, Ctrl+H, Ctrl+Re Pág y Av Pág, Supr | Añadir, duplicar, activar o desactivar, ordenar y eliminar emisores | Efectos |
+| Intro, F7, Ctrl+I, Ctrl+Mayús+I, Ctrl+T | Editar en Detalles, comprobar, describir el efecto, decir qué se ve, y cambiar entre árbol y vista | Efectos |
+| Ctrl+Mayús+flechas, Ctrl++, Ctrl+-, Ctrl+Inicio | Girar, acercar, alejar y encuadrar la cámara (en la descripción, Ctrl con flechas o Inicio mueve por el texto) | Efectos |
+| Flechas, Espacio, +, -, Inicio | Lo mismo, con el foco en la vista; con el ratón, arrastrar (Esc lo cancela), rueda y doble clic | Vista de Efectos |
 
 ## Comportamiento por etapa
 (cada etapa añade aquí su sección)
@@ -423,6 +430,7 @@ lector de pantalla y limitaciones conocidas.
 | Grafo | sin atajo | Muestra u oculta el panel Grafo. |
 | Interfaz | sin atajo | Muestra u oculta el panel Interfaz. |
 | Animación | sin atajo | Muestra u oculta el panel Animación. |
+| Efectos | sin atajo | Muestra u oculta el panel Efectos. |
 | Ir a panel: Viewport | Ctrl+1 | Lleva el foco al panel Viewport; si estaba oculto, lo muestra. |
 | Ir a panel: World Outliner | Ctrl+2 | Lleva el foco al panel World Outliner; si estaba oculto, lo muestra. |
 | Ir a panel: Detalles | Ctrl+3 | Lleva el foco al panel Detalles; si estaba oculto, lo muestra. |
@@ -432,6 +440,7 @@ lector de pantalla y limitaciones conocidas.
 | Ir a panel: Grafo | Ctrl+7 | Lleva el foco al panel Grafo; si estaba oculto, lo muestra. |
 | Ir a panel: Interfaz | Ctrl+8 | Lleva el foco al panel Interfaz; si estaba oculto, lo muestra. |
 | Ir a panel: Animación | Ctrl+9 | Lleva el foco al panel Animación; si estaba oculto, lo muestra. |
+| Ir a panel: Efectos | Ctrl+Mayús+1 | Lleva el foco al panel Efectos; si estaba oculto, lo muestra. |
 | Ir a panel: Volver al viewport | Esc | Devuelve el foco al viewport desde cualquier panel. |
 | Mover panel activo a: Izquierda | sin atajo | Mueve el panel activo a la zona Izquierda. |
 | Mover panel activo a: Centro | sin atajo | Mueve el panel activo a la zona Centro. |
@@ -1252,7 +1261,19 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Letra grande o poco sitio**: el estado ocupa hasta tres líneas y los botones menos usados se quitan (siguen en el menú) para que el árbol y el lienzo no se queden sin altura. Al abrir, el lienzo no baja del 75 % del tamaño de letra elegido.
 - **En el juego**: los pasos suenan con el pie en el suelo y ejecutan el evento del grafo que se llame igual; un aviso puede llevar subtítulo. Con «reducir animaciones», los cambios de estado son inmediatos y se paran los estados marcados como adorno.
 
+### Etapa 13C — Partículas
+- **Destellos, siempre**: la luz total de un efecto solo puede subir de golpe una vez cada 0,7 s, diga lo que diga el efecto y sin opción para quitarlo. Está en la simulación, así que vale en el juego, en la vista del editor y al reiniciar deprisa. Comprobar (F7) avisa si las ráfagas pedidas van más seguidas.
+- **Reducir animaciones**: menos partículas, más lentas, sin estelas y con las ráfagas convertidas en un goteo. El efecto no desaparece, porque que algo arde es información. Se cambia en marcha.
+- **Alto contraste**: discos lisos del color del texto con borde del color del fondo; lo transparente se dibuja más pequeño, no más tenue.
+- **Una partícula no suena**: el componente lo dice en su descripción. Si un fuego avisa de algo, hay que añadirle un sonido.
+- **Panel Efectos** (Ctrl+Mayús+1): un árbol nativo con los emisores y sus módulos, la descripción del efecto en un cuadro de solo lectura y la vista. Cada fila se entiende sola («Tamaño. Encogen de 34 a 8 centímetros»). Las propiedades se cambian en Detalles, que enseña solo las del módulo elegido y deshace en el efecto, no en el nivel.
+- **La vista, sin verla**: Ctrl+Mayús+I dice cuántas partículas hay, cuánto ocupan y a qué altura; Alt+Derecha avanza una décima y lo repite. Se para (F5 o Espacio), se reinicia, se ralentiza al 50, 25 o 10 % y se gira con las flechas o arrastrando. No va más rápido de lo normal: el límite de destellos cuenta con el tiempo real.
+- **Con las animaciones reducidas, la vista empieza parada** en un instante con el efecto ya formado. Quien no las reduce puede ver cómo quedará para quien sí (Efectos > Reproducción).
+- **Un botón que no se puede usar no se desactiva**: dice qué falta. Con letra grande quedan los imprescindibles: sin efecto, los de empezar uno; con él, los de editarlo.
+
 ## Limitaciones conocidas
+- Etapa 13C: el viewport del nivel no dibuja los efectos; se ven en su panel y en el juego. Las partículas no chocan con nada. No se ha probado con lectores, en alto contraste ni con las animaciones completas (el equipo de desarrollo las tiene reducidas).
+  Bajas de la revisión: con valor 1 se lee «1 partículas» o «1 segundos».
 - Etapa 13B: no hay vista 3D del personaje en el panel, ni copiar y pegar estados. Durante la prueba solo se oye lo que ocurre, no se ve la pose. No se ha probado con lectores, ni con texto al 200 %.
   Bajas de la revisión: los elementos del lienzo se eligen por UIA pero no se pueden editar desde ahí (falta Invoke); varias transiciones entre los mismos dos estados se llaman igual; el lector puede decir la fila vecina al cambiar un valor de la prueba;
   sin parámetros, «Añadir condición» está desactivado sin decir por qué; el subtítulo de un aviso no se puede traducir; en el juego, F7 solo dice «corriendo» si el clip se llama «Correr».

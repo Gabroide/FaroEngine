@@ -324,6 +324,18 @@ namespace Faro::Editor
             Fill(Image, Unit * 7, Unit * 12, Unit * 9, Unit * 13, Fore);
             return Image;
         }
+        case EAssetType::ParticleSystem:
+        {
+            // Partículas que suben, cada vez más pequeñas.
+            const int32 Unit = std::max(1, Size / 16);
+            Fill(Image, Unit * 6, Unit * 11, Unit * 10, Unit * 15, Fore);
+            Fill(Image, Unit * 3, Unit * 7, Unit * 6, Unit * 10, Fore);
+            Fill(Image, Unit * 10, Unit * 6, Unit * 13, Unit * 9, Fore);
+            Fill(Image, Unit * 7, Unit * 3, Unit * 9, Unit * 5, Fore);
+            Fill(Image, Unit * 4, Unit, Unit * 5, Unit * 2, Fore);
+            Fill(Image, Unit * 12, Unit * 2, Unit * 13, Unit * 3, Fore);
+            return Image;
+        }
         case EAssetType::Unknown: break;
         }
         Frame(Image, 0, 0, Size, Size, 2, Fore);

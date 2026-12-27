@@ -104,17 +104,19 @@ namespace Faro::Editor
                 SinceRefresh += DeltaSeconds;
                 const TArray<AActor*> Selected = Context.GetSelectedActors ? Context.GetSelectedActors() : TArray<AActor*>{};
                 UWidget* const Widget = GetWidget(Selected);
+                UObject* const Effect = GetEffect(); // después de GetWidget, que mira si se ha elegido otra cosa en el nivel
                 const UPanelWidget* const Container = Widget != nullptr ? Widget->GetParent() : nullptr;
                 const UClass* const ContainerClass = Container != nullptr ? &Container->GetClass() : nullptr;
-                const bool bSame = Widget != nullptr ? Widget == Model.GetTarget() && ContainerClass == WidgetContainer
-                                                     : Model.GetTarget() == nullptr && Selected == Model.GetActors();
+                const bool bSame = Widget != nullptr   ? Widget == Model.GetTarget() && ContainerClass == WidgetContainer
+                                   : Effect != nullptr ? Effect == Model.GetTarget() && Context.GetDetailsEffectFilter() == EffectFilter
+                                                       : Model.GetTarget() == nullptr && Selected == Model.GetActors();
                 if (!bSame || !Model.IsCurrent())
                 {
                     Bind(Selected);
                     SinceRefresh = 0.0;
                     return INFINITE;
                 }
-                if ((Selected.empty() && Widget == nullptr) || !IsWindowVisible(Hwnd))
+                if ((Selected.empty() && Widget == nullptr && Effect == nullptr) || !IsWindowVisible(Hwnd))
                 {
                     return INFINITE;
                 }
@@ -431,11 +433,18 @@ namespace Faro::Editor
             {
                 if (const UObject* const Object = Model.GetTarget())
                 {
-                    // Un widget: al historial del diseñador de interfaces, no al del nivel.
-                    Context.BeginWidgetEdit(FormatText(FARO_TEXT("Editor", "HistCambiar", "Cambiar {} de {}"), Row.Name, Object->GetName()),
-                                            !MergeKey.IsEmpty() && Context.bInputRepeat);
+                    // Un widget o un emisor: al historial de su editor, no al del nivel. Lo dice el objeto y no lo que toca
+                    // enseñar ahora: al cambiar de uno a otro se aplica lo que estaba a medio escribir en el anterior.
+                    const bool bWidget = Object->IsA<UWidget>();
+                    const auto& Begin = bWidget ? Context.BeginWidgetEdit : Context.BeginEffectEdit;
+                    const auto& End = bWidget ? Context.EndWidgetEdit : Context.EndEffectEdit;
+                    if (!Begin || !End)
+                    {
+                        return Change();
+                    }
+                    Begin(FormatText(FARO_TEXT("Editor", "HistCambiar", "Cambiar {} de {}"), Row.Name, GetTargetName(*Object)), !MergeKey.IsEmpty() && Context.bInputRepeat);
                     const FDetailsEditResult Result = Change();
-                    Context.EndWidgetEdit();
+                    End();
                     return Result;
                 }
                 const TArray<AActor*> Actors = Model.GetActors();
@@ -452,9 +461,19 @@ namespace Faro::Editor
                 if (Selected != LastSelected)
                 {
                     LastSelected = Selected; // solo se compara, nunca se lee
-                    Context.bDetailsShowWidget = false; // se ha elegido otra cosa en el nivel
+                    Context.DetailsSource = EDetailsSource::Level; // se ha elegido otra cosa en el nivel
                 }
-                return Context.bDetailsShowWidget && Context.GetDetailsWidget ? Context.GetDetailsWidget() : nullptr;
+                return Context.DetailsSource == EDetailsSource::Widget && Context.GetDetailsWidget ? Context.GetDetailsWidget() : nullptr;
+            }
+            // El emisor que toca enseñar (13C), o nulo.
+            [[nodiscard]] UObject* GetEffect() const
+            {
+                return Context.DetailsSource == EDetailsSource::Effect && Context.GetDetailsEffect && Context.GetDetailsEffectFilter ? Context.GetDetailsEffect() : nullptr;
+            }
+            [[nodiscard]] FString GetTargetName(const UObject& Object) const
+            {
+                const FString Name = !Object.IsA<UWidget>() && Context.GetDetailsEffectName ? Context.GetDetailsEffectName(Object) : FString();
+                return Name.IsEmpty() ? FString(Object.GetName().ToString()) : Name;
             }
             [[nodiscard]] bool HasTarget() const { return Model.GetActor() != nullptr || Model.GetTarget() != nullptr; }
 
@@ -489,6 +508,7 @@ namespace Faro::Editor
 
             FDetailsModel Model;
             const UClass* WidgetContainer = nullptr; // de qué clase es el panel del widget: decide sus filas de colocación
+            FName EffectFilter; // la propiedad del módulo que se enseña de un emisor; vacío = todas
             TArray<AActor*> LastSelected;
             // Al recargar el código del juego (11A): dónde estaba el foco cuando se soltó el modelo.
             bool bReleased = false;
@@ -612,7 +632,7 @@ namespace Faro::Editor
         {
             if (const UObject* const Object = Model.GetTarget())
             {
-                return FString::Printf("{} ({})", Object->GetName(), Object->GetClass().GetDisplayName());
+                return FString::Printf("{} ({})", GetTargetName(*Object), Object->GetClass().GetDisplayName());
             }
             const TArray<AActor*> Actors = Model.GetActors();
             if (Actors.empty())
@@ -753,6 +773,12 @@ namespace Faro::Editor
                                     const bool bForCanvas = Field == FName("Anchor") || Field == FName("Alignment") || Field == FName("Position") || Field == FName("Size");
                                     return Container != nullptr && bForCanvas == bCanvas;
                                 });
+            }
+            else if (UObject* const Effect = GetEffect())
+            {
+                // Con un módulo elegido, solo sus propiedades.
+                EffectFilter = Context.GetDetailsEffectFilter();
+                Model.SetObject(Effect, [Only = EffectFilter](const TArray<FPropertyStep>& Path) { return Only == FName() || Path.front().Property->GetName() == Only; });
             }
             else
             {

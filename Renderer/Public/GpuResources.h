@@ -135,6 +135,7 @@ namespace Faro::Renderer
     {
         Opaque,
         Alpha,
+        Premultiplied, // el color ya viene multiplicado por su alfa; con alfa 0, suma luz (partículas)
     };
 
     struct FPipelineStateDesc

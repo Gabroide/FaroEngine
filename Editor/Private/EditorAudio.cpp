@@ -10,6 +10,7 @@
 #include "Assets/AssetPayloads.h"
 #include "Assets/SoundLibrary.h"
 #include "Components/AnimationComponent.h"
+#include "Components/ParticleSystemComponent.h"
 #include "AudioEngine.h"
 #include "Content/ContentModel.h"
 #include "Dialogs/AssetPickerDialog.h"
@@ -89,6 +90,14 @@ namespace Faro::Editor
                 const FAssetInfo* const Info = Assets.FindByReference(Path.View());
                 return LoadAnimStateMachine(Info != nullptr ? Info->Header.Id : FGuid(),
                                             [this](const FGuid& Id, FAsset& Out, FString& Error) { return Assets.Load(Id, Out, Error); }, OutError);
+            });
+        // Y los efectos de partículas (13C).
+        UParticleSystemComponent::SetLoader(
+            [this](const FString& Path, FString& OutError)
+            {
+                const FAssetInfo* const Info = Assets.FindByReference(Path.View());
+                return LoadParticleSystem(Info != nullptr ? Info->Header.Id : FGuid(),
+                                          [this](const FGuid& Id, FAsset& Out, FString& Error) { return Assets.Load(Id, Out, Error); }, OutError);
             });
         FAudioMixSettings Mix;
         LoadMixSettings(FVirtualFileSystem::Get(), Mix); // sin archivo, los valores de serie

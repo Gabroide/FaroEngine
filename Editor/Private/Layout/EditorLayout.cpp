@@ -22,6 +22,7 @@ namespace Faro::Editor
             EDockZone::Center,      // Graph: pestaña junto al Viewport
             EDockZone::Center,      // Widget: igual
             EDockZone::Center,      // Animation: igual
+            EDockZone::Center,      // Effects: igual
         };
 
         float ClampSize(float Value)
@@ -52,9 +53,9 @@ namespace Faro::Editor
             Placement.Panel = static_cast<EEditorPanelId>(Index);
             Placement.Zone = DefaultZones[Index];
             Placement.bVisible = true;
-            // Una pestaña activa por zona: el Historial empieza detrás del Outliner, y el Grafo, la Interfaz y la Animación detrás del viewport.
+            // Una pestaña activa por zona: el Historial empieza detrás del Outliner, y el Grafo, la Interfaz, la Animación y los Efectos detrás del viewport.
             Placement.bSelected = Placement.Panel != EEditorPanelId::History && Placement.Panel != EEditorPanelId::Graph &&
-                                  Placement.Panel != EEditorPanelId::Widget && Placement.Panel != EEditorPanelId::Animation;
+                                  Placement.Panel != EEditorPanelId::Widget && Placement.Panel != EEditorPanelId::Animation && Placement.Panel != EEditorPanelId::Effects;
             Layout.Panels.push_back(Placement);
         }
         return Layout;
@@ -502,6 +503,7 @@ namespace Faro::Editor
         case EEditorPanelId::Graph: return FARO_TEXT("Editor", "PanelGraph", "Grafo");
         case EEditorPanelId::Widget: return FARO_TEXT("Editor", "PanelWidget", "Interfaz");
         case EEditorPanelId::Animation: return FARO_TEXT("Editor", "PanelAnimation", "Animación");
+        case EEditorPanelId::Effects: return FARO_TEXT("Editor", "PanelEffects", "Efectos");
         }
         return FText::AsCultureInvariant("?");
     }

@@ -103,6 +103,9 @@
     <ClCompile Include="Private\Animation\AnimSession.cpp" />
     <ClCompile Include="Private\Dialogs\AnimDialogs.cpp" />
     <ClCompile Include="Private\EditorAnimation.cpp" />
+    <ClCompile Include="Private\EditorEffects.cpp" />
+    <ClCompile Include="Private\Effects\EffectModel.cpp" />
+    <ClCompile Include="Private\Panels\EffectsPanel.cpp" />
     <ClCompile Include="Private\Graph\GraphCanvas.cpp" />
     <ClCompile Include="Private\Graph\GraphCatalog.cpp" />
     <ClCompile Include="Private\Graph\GraphTree.cpp" />
@@ -146,6 +149,8 @@
     <ClInclude Include="Private\Animation\AnimCanvas.h" />
     <ClInclude Include="Private\Animation\AnimTree.h" />
     <ClInclude Include="Private\Animation\AnimSession.h" />
+    <ClInclude Include="Private\Effects\EffectModel.h" />
+    <ClInclude Include="Private\Viewport\ViewportStyle.h" />
     <ClInclude Include="Private\Dialogs\AnimDialogs.h" />
     <ClInclude Include="Private\Dialogs\GraphDialogs.h" />
     <ClInclude Include="Private\EditorContext.h" />

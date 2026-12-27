@@ -57,6 +57,7 @@ namespace Faro::Editor
     std::unique_ptr<FEditorPanel> CreateGraphPanel(FEditorContext& Context);
     std::unique_ptr<FEditorPanel> CreateWidgetPanel(FEditorContext& Context);
     std::unique_ptr<FEditorPanel> CreateAnimationPanel(FEditorContext& Context);
+    std::unique_ptr<FEditorPanel> CreateEffectsPanel(FEditorContext& Context);
 
     std::unique_ptr<FEditorPanel> CreateEditorPanel(EEditorPanelId Id, FEditorContext& Context)
     {
@@ -71,6 +72,7 @@ namespace Faro::Editor
         case EEditorPanelId::Graph: return CreateGraphPanel(Context);
         case EEditorPanelId::Widget: return CreateWidgetPanel(Context);
         case EEditorPanelId::Animation: return CreateAnimationPanel(Context);
+        case EEditorPanelId::Effects: return CreateEffectsPanel(Context);
         }
         return nullptr;
     }

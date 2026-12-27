@@ -13,6 +13,7 @@
 #include "Components/CharacterMovementComponent.h"
 #include "Components/ShapeComponents.h"
 #include "Components/AnimationComponent.h"
+#include "Components/ParticleSystemComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SonarComponent.h"
 #include "Components/SpringArmComponent.h"
@@ -88,6 +89,9 @@ namespace Faro
             return Data;
         }
 
+        constexpr const char* EffectName = "Efecto";
+        constexpr const char* BrazierName = "Brasero";
+
         // Obstáculo: una caja de colisión con el cubo estirado hasta su tamaño. Label es lo que se dice al chocar.
         UBoxComponent* SpawnBox(UWorld& World, FName Name, const FString& Label, const FVector3& Center, const FVector3& Extent,
                                 const FRotator& Rotation = FRotator::Zero)
@@ -109,6 +113,20 @@ namespace Faro
             Mesh->SetMeshPath(CubeMeshKey);
             World.FinishSpawning(Actor);
             return Box;
+        }
+
+        // Un efecto en la cara de arriba de un obstáculo.
+        void AddEffect(UBoxComponent* Box, FParticleSystem Effect)
+        {
+            AActor* const Owner = Box != nullptr ? Box->GetOwner() : nullptr;
+            auto* const Component = Owner != nullptr ? Cast<UParticleSystemComponent>(Owner->AddComponent(UParticleSystemComponent::StaticClass(), EffectName)) : nullptr;
+            if (Component == nullptr)
+            {
+                return;
+            }
+            Component->AttachToComponent(Box);
+            Component->SetRelativeLocation(FVector3(0.0f, 0.0f, Box->BoxExtent.Z));
+            Component->SetParticleSystem(std::make_shared<FParticleSystem>(std::move(Effect)));
         }
 
         constexpr const char* MusicPath = "generado:musica";
@@ -313,6 +331,19 @@ namespace Faro
         return false;
     }
 
+    bool FGameDemo::SetEffect(std::shared_ptr<const FParticleSystem> Effect)
+    {
+        for (AActor* const Actor : World != nullptr ? World->GetAllActors() : TArray<AActor*>{})
+        {
+            if (auto* const Component = Actor->GetName() == FName(BrazierName) ? Actor->FindComponentByClass<UParticleSystemComponent>() : nullptr)
+            {
+                Component->SetParticleSystem(std::move(Effect));
+                return true;
+            }
+        }
+        return false;
+    }
+
     void FGameDemo::BuildObstacles()
     {
         // Noreste: una escalera sube a una plataforma de un metro y una rampa baja por el otro lado.
@@ -330,6 +361,13 @@ namespace Faro
         // Veinte grados: el borde de arriba toca la plataforma y el de abajo, el suelo.
         SpawnBox(*World, "Rampa", FARO_TEXT("GameDemo", "NombreRampa", "rampa").ToString(), FVector3(885.7f, 500.0f, 45.3f),
                  FVector3(146.2f, 100.0f, 5.0f), FRotator(-20.0f, 0.0f, 0.0f));
+        // Noroeste: fuego y chispas, con sitio para pasar entre los dos.
+        AddEffect(SpawnBox(*World, BrazierName, FARO_TEXT("GameDemo", "NombreBrasero", "brasero encendido").ToString(), FVector3(500.0f, -500.0f, 30.0f),
+                           FVector3(30.0f, 30.0f, 30.0f)),
+                  FParticleSystem::MakeFire());
+        AddEffect(SpawnBox(*World, "Yunque", FARO_TEXT("GameDemo", "NombreYunque", "yunque que echa chispas").ToString(), FVector3(500.0f, -760.0f, 40.0f),
+                           FVector3(20.0f, 35.0f, 40.0f)),
+                  FParticleSystem::MakeSparks());
         // Suroeste: una pared.
         SpawnBox(*World, "Pared", FARO_TEXT("GameDemo", "NombrePared", "pared").ToString(), FVector3(-500.0f, -500.0f, 125.0f),
                  FVector3(20.0f, 200.0f, 125.0f));
@@ -539,6 +577,7 @@ namespace Faro
             return;
         }
         // Se lee cada fotograma: el usuario puede cambiar la preferencia del sistema en vivo.
+        UParticleSystemComponent::SetReduceMotion(FSystemSettings::Get().ShouldReduceMotion());
         USkeletalMeshComponent::SetReduceMotion(FSystemSettings::Get().ShouldReduceMotion());
         USpringArmComponent::SetReduceMotion(Accessibility.ShouldReduceCameraMotion(FSystemSettings::Get().ShouldReduceMotion()));
         if (APlayerController* Player = GetPlayer())
@@ -640,14 +679,14 @@ namespace Faro
         }
     }
 
-    void FGameDemo::UpdateScene(Renderer::FMeshScene& Scene) const
+    TArray<Renderer::FParticleSprite> FGameDemo::UpdateScene(Renderer::FMeshScene& Scene) const
     {
         if (World == nullptr)
         {
-            return;
+            return {};
         }
         const APlayerController* Player = GetPlayer();
-        const FWorldRenderScene RenderScene = GatherWorldRenderScene(*World, Player != nullptr ? Player->GetViewCamera() : nullptr);
+        FWorldRenderScene RenderScene = GatherWorldRenderScene(*World, Player != nullptr ? Player->GetViewCamera() : nullptr);
         // La malla que no esté en la escena se dibuja con la de muestra.
         TArray<FMatrix44> Instances;
         TArray<const Renderer::FStaticMesh*> Meshes;
@@ -674,6 +713,7 @@ namespace Faro
         // El suelo de la escena mide doce radios de la malla: se agranda hasta cubrir el área caminable.
         const float GroundHalf = FMath::Max(Scene.GetMesh().GetData().GetBoundsRadius(), 1.0f) * 6.0f;
         Scene.SetGroundScale((WalkableHalfExtent + 500.0f) / GroundHalf);
+        return std::move(RenderScene.Particles);
     }
 
     FString FGameDemo::DescribeNearestBeacon() const

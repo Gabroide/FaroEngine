@@ -393,6 +393,7 @@ namespace Faro
         case EAssetType::Graph: return "Graph";
         case EAssetType::Widget: return "Widget";
         case EAssetType::AnimStateMachine: return "AnimStateMachine";
+        case EAssetType::ParticleSystem: return "ParticleSystem";
         case EAssetType::Unknown: break;
         }
         return "Unknown";
@@ -401,7 +402,8 @@ namespace Faro
     EAssetType ParseAssetType(std::string_view Name) noexcept
     {
         for (const EAssetType Type : {EAssetType::StaticMesh, EAssetType::Material, EAssetType::Texture, EAssetType::Sound,
-                                      EAssetType::SoundCue, EAssetType::Graph, EAssetType::Widget, EAssetType::AnimStateMachine})
+                                      EAssetType::SoundCue, EAssetType::Graph, EAssetType::Widget, EAssetType::AnimStateMachine,
+                                      EAssetType::ParticleSystem})
         {
             if (Name == GetAssetTypeName(Type))
             {

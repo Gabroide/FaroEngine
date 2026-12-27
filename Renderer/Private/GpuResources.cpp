@@ -315,8 +315,8 @@ namespace Faro::Renderer
 
         D3D11_BLEND_DESC BlendDesc = {};
         D3D11_RENDER_TARGET_BLEND_DESC& Target = BlendDesc.RenderTarget[0];
-        Target.BlendEnable = Desc.Blend == EBlendMode::Alpha;
-        Target.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+        Target.BlendEnable = Desc.Blend != EBlendMode::Opaque;
+        Target.SrcBlend = Desc.Blend == EBlendMode::Premultiplied ? D3D11_BLEND_ONE : D3D11_BLEND_SRC_ALPHA;
         Target.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
         Target.BlendOp = D3D11_BLEND_OP_ADD;
         Target.SrcBlendAlpha = D3D11_BLEND_ONE;

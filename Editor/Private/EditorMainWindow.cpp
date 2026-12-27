@@ -159,6 +159,12 @@ namespace Faro::Editor
         // combinado o cancelar la edición del nombre de un elemento de una lista o un árbol.
         bool ShouldLeaveKeyToControl(const FKeyChord& Chord, HWND Window)
         {
+            // En un cuadro de solo lectura se lee: ir por palabras, al principio o al final y seleccionar son del texto.
+            const bool bReading = (Chord.Key >= VK_END && Chord.Key <= VK_DOWN) && (Chord.Modifiers & FKeyChord::Control) != 0 && (Chord.Modifiers & FKeyChord::Alt) == 0;
+            if (bReading && HasClass(Window, L"Edit") && (GetWindowLongPtrW(Window, GWL_STYLE) & ES_READONLY) != 0)
+            {
+                return true;
+            }
             if (Chord.Key != VK_ESCAPE || Chord.Modifiers != 0 || Window == nullptr)
             {
                 return false;
@@ -1288,14 +1294,18 @@ namespace Faro::Editor
         }
         if (bHasActive && bFound)
         {
-            // Detalles enseña lo último en lo que se ha trabajado: el nivel o la interfaz.
+            // Detalles enseña lo último en lo que se ha trabajado: el nivel, la interfaz o el efecto.
             if (Active == EEditorPanelId::Widget)
             {
-                Context.bDetailsShowWidget = true;
+                Context.DetailsSource = EDetailsSource::Widget;
+            }
+            else if (Active == EEditorPanelId::Effects)
+            {
+                Context.DetailsSource = EDetailsSource::Effect;
             }
             else if (Active == EEditorPanelId::Viewport || Active == EEditorPanelId::Outliner)
             {
-                Context.bDetailsShowWidget = false;
+                Context.DetailsSource = EDetailsSource::Level;
             }
             const FString Text = FormatText(FARO_TEXT("Editor", "PanelActivo", "Panel activo: {}"), GetPanelDisplayName(Active));
             SendMessageW(StatusBar, SB_SETTEXTW, 1, reinterpret_cast<LPARAM>(Text.ToWide().c_str()));
@@ -1457,6 +1467,7 @@ namespace Faro::Editor
                    : Owner->GetId() == EEditorPanelId::Graph ? "Graph"
                    : Owner->GetId() == EEditorPanelId::Widget ? "Widget"
                    : Owner->GetId() == EEditorPanelId::Animation ? "Animation"
+                   : Owner->GetId() == EEditorPanelId::Effects ? "Effects"
                                                                : "Panel";
             if (bKeyboard)
             {
@@ -1465,7 +1476,7 @@ namespace Faro::Editor
                 Screen = {Rect.left + Context.Px(8.0f), Rect.top + Context.Px(8.0f)};
             }
         }
-        // Viewport, Detalles, Historial, World Outliner, Content Browser, Grafo, Interfaz y Animación tienen su propio menú (sus órdenes y, al final, las del panel).
+        // Viewport, Detalles, Historial, World Outliner, Content Browser, Grafo, Interfaz, Animación y Efectos tienen su propio menú (sus órdenes y, al final, las del panel).
         ShowPopupMenu(Menu, Screen);
     }
 
@@ -1567,7 +1578,7 @@ namespace Faro::Editor
             return 0;
         case WM_CLOSE:
             if ((Context.ConfirmCloseGraph && !Context.ConfirmCloseGraph()) || (Context.ConfirmCloseWidget && !Context.ConfirmCloseWidget()) ||
-                (Context.ConfirmCloseAnimation && !Context.ConfirmCloseAnimation()))
+                (Context.ConfirmCloseAnimation && !Context.ConfirmCloseAnimation()) || (Context.ConfirmCloseEffect && !Context.ConfirmCloseEffect()))
             {
                 return 0; // se ha elegido seguir editando
             }

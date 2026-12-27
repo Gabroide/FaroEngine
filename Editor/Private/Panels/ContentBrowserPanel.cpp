@@ -65,7 +65,7 @@ namespace Faro::Editor
 
         // Orden del filtro de tipo. Unknown = todos.
         constexpr EAssetType FilterTypes[] = {EAssetType::Unknown, EAssetType::StaticMesh, EAssetType::Material, EAssetType::Texture, EAssetType::Sound,
-                                               EAssetType::SoundCue, EAssetType::Graph, EAssetType::Widget, EAssetType::AnimStateMachine};
+                                               EAssetType::SoundCue, EAssetType::Graph, EAssetType::Widget, EAssetType::AnimStateMachine, EAssetType::ParticleSystem};
 
         [[nodiscard]] FText GetFilterName(EAssetType Type)
         {
@@ -79,6 +79,7 @@ namespace Faro::Editor
             case EAssetType::Graph: return FARO_TEXT("Editor", "ContFiltroGrafos", "Grafos");
             case EAssetType::Widget: return FARO_TEXT("Editor", "ContFiltroInterfaces", "Interfaces");
             case EAssetType::AnimStateMachine: return FARO_TEXT("Editor", "ContFiltroAnimaciones", "Máquinas de estados");
+            case EAssetType::ParticleSystem: return FARO_TEXT("Editor", "ContFiltroEfectos", "Efectos de partículas");
             case EAssetType::Unknown: break;
             }
             return FARO_TEXT("Editor", "ContFiltroTodos", "Todos los tipos");
@@ -1790,6 +1791,12 @@ namespace Faro::Editor
                 return Main != nullptr && Main->Type == EAssetType::AnimStateMachine ? Main : nullptr;
             }
 
+            [[nodiscard]] const FContentItem* GetMainEffect() const
+            {
+                const FContentItem* const Main = GetMainAsset();
+                return Main != nullptr && Main->Type == EAssetType::ParticleSystem ? Main : nullptr;
+            }
+
             [[nodiscard]] bool CanAct(EContentAction Action) const
             {
                 if (Context.Assets == nullptr || bDragging || (Context.History != nullptr && Context.History->IsOpen()))
@@ -1824,6 +1831,8 @@ namespace Faro::Editor
                 case EContentAction::EditWidget: return GetMainWidget() != nullptr && Context.EditWidget;
                 case EContentAction::NewAnimation: return Place.Kind == EContentPlace::Folder && Context.NewAnimation;
                 case EContentAction::EditAnimation: return GetMainAnimation() != nullptr && Context.EditAnimation;
+                case EContentAction::NewEffect: return Place.Kind == EContentPlace::Folder && Context.NewEffect;
+                case EContentAction::EditEffect: return GetMainEffect() != nullptr && Context.EditEffect;
                 case EContentAction::Search:
                 case EContentAction::ToggleGrid: return true;
                 case EContentAction::SelectAll: return !Items.empty();
@@ -1872,6 +1881,8 @@ namespace Faro::Editor
                 case EContentAction::EditWidget: Context.EditWidget(FGuid(GetMainWidget()->Id)); break;
                 case EContentAction::NewAnimation: Context.NewAnimation(FString(Place.Path)); break;
                 case EContentAction::EditAnimation: Context.EditAnimation(FGuid(GetMainAnimation()->Id)); break;
+                case EContentAction::NewEffect: Context.NewEffect(FString(Place.Path)); break;
+                case EContentAction::EditEffect: Context.EditEffect(FGuid(GetMainEffect()->Id)); break;
                 case EContentAction::FindReferences:
                 {
                     const FContentItem Asset = *GetMainAsset();
@@ -1965,6 +1976,10 @@ namespace Faro::Editor
                 else if (CanAct(EContentAction::EditAnimation))
                 {
                     OnAction(EContentAction::EditAnimation);
+                }
+                else if (CanAct(EContentAction::EditEffect))
+                {
+                    OnAction(EContentAction::EditEffect);
                 }
                 else if (CanAct(EContentAction::PreviewSound))
                 {

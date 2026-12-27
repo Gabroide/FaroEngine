@@ -25,6 +25,8 @@
 //
 // Etapa 13B: con --contenido, --animacion </Game/Ruta> mueve al personaje con una máquina de estados hecha en
 // el panel Animación del editor.
+// Etapa 13C: con --contenido, --efecto </Game/Ruta> cambia el fuego del brasero por un efecto hecho en el panel
+// Efectos del editor.
 // Etapa 12A: Escape o Start abren un menú hecho con los widgets del motor (MenuDemo.h), que pausa el juego.
 // Mientras está abierto, la escena ocupa toda la ventana y la franja de estado no se dibuja.
 // Etapa 12B: el menú está en el árbol UI Automation de la ventana, y un narrador integrado (GameSpeech.h) lee en voz
@@ -43,6 +45,7 @@
 #include "Assets/AssetMesh.h"
 #include "Assets/SoundLibrary.h"
 #include "Components/AnimationComponent.h"
+#include "Components/ParticleSystemComponent.h"
 #include "AudioEngine.h"
 #include "EngineLoop.h"
 #include "GameDemo.h"
@@ -255,12 +258,12 @@ namespace
                                           ? FARO_TEXT("Runtime", "EscenaJuego",
                                                       "Escena 3D: nivel de prueba en tercera persona. El personaje es una persona con camisa naranja; "
                                                       "hay cuatro balizas, faros, a 10 metros en los puntos cardinales. Entre ellas, una escalera con "
-                                                      "plataforma y rampa al noreste, una pared al suroeste y una zona de descanso al sureste.")
+                                                      "plataforma y rampa al noreste, una pared al suroeste, un brasero encendido y un yunque que echa chispas al noroeste, y una zona de descanso al sureste.")
                                                 .ToString()
                                           : FARO_TEXT("Runtime", "EscenaJuegoFaro",
                                                       "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño, sin animar; "
                                                       "hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales. Entre ellas, una escalera con "
-                                                      "plataforma y rampa al noreste, una pared al suroeste y una zona de descanso al sureste.")
+                                                      "plataforma y rampa al noreste, una pared al suroeste, un brasero encendido y un yunque que echa chispas al noroeste, y una zona de descanso al sureste.")
                                                 .ToString(),
                                       bPaused ? FARO_TEXT("Runtime", "JuegoEnPausaSufijo", " Juego en pausa.").ToString() : FString(),
                                       Game->BuildStatusText(bIncludeFps))
@@ -409,6 +412,7 @@ namespace
         FString MeshPath;
         FString MusicPath;
         FString AnimationPath;
+        FString EffectPath;
         int Count = 0;
         LPWSTR* const Args = CommandLineToArgvW(GetCommandLineW(), &Count);
         for (int Index = 1; Args != nullptr && Index + 1 < Count; ++Index)
@@ -424,6 +428,10 @@ namespace
             else if (lstrcmpiW(Args[Index], L"--animacion") == 0)
             {
                 AnimationPath = FString::FromWide(Args[++Index]);
+            }
+            else if (lstrcmpiW(Args[Index], L"--efecto") == 0)
+            {
+                EffectPath = FString::FromWide(Args[++Index]);
             }
             else if (lstrcmpiW(Args[Index], L"--musica") == 0)
             {
@@ -469,11 +477,31 @@ namespace
                 return FormatText(FARO_TEXT("Runtime", "CocinadoSinAnimacion", "La máquina de estados {} no se puede usar. {}"), AnimationPath, Error);
             }
         }
+        const auto LoadEffect = [Loader](const FString& Path, FString& OutError)
+        {
+            const FCookedAssets::FEntry* const Found = Assets.FindByPath(Path.View());
+            return LoadParticleSystem(Found != nullptr ? Found->Id : FGuid(), Loader, OutError);
+        };
+        UParticleSystemComponent::SetLoader(LoadEffect);
+        if (!EffectPath.IsEmpty())
+        {
+            std::shared_ptr<const FParticleSystem> Effect = LoadEffect(EffectPath, Error);
+            if (Effect == nullptr || !Game.SetEffect(std::move(Effect)))
+            {
+                return FormatText(FARO_TEXT("Runtime", "CocinadoSinEfecto", "El efecto {} no se puede usar. {}"), EffectPath, Error);
+            }
+        }
         const FCookedAssets::FEntry* Entry = MeshPath.IsEmpty() ? nullptr : Assets.FindByPath(MeshPath.View());
         if (MeshPath.IsEmpty())
         {
             const auto First = std::ranges::find(Assets.GetEntries(), EAssetType::StaticMesh, &FCookedAssets::FEntry::Type);
             Entry = First != Assets.GetEntries().end() ? &*First : nullptr;
+        }
+        if (Entry == nullptr && MeshPath.IsEmpty() && !EffectPath.IsEmpty())
+        {
+            bOutSuccess = true; // solo se quería ver el efecto: que no haya mallas no es un fallo
+            return FormatText(FARO_TEXT("Runtime", "CocinadoSoloEfecto", "Contenido cocinado: {} assets. El brasero usa el efecto {}."), Assets.GetEntries().size(),
+                              EffectPath);
         }
         if (Entry == nullptr || Entry->Type != EAssetType::StaticMesh)
         {
@@ -764,7 +792,7 @@ int main()
         Menu.Tick(Delta);
         Speech.Tick(Delta);
         Audio::FAudioEngine::Get().Update(static_cast<float>(Delta)); // tras el mundo, que ya ha movido al oyente
-        Game.UpdateScene(SceneViewport.GetMeshScene());
+        SceneViewport.SetParticles(Game.UpdateScene(SceneViewport.GetMeshScene()));
         SceneViewport.Tick(Delta, !FSystemSettings::Get().ShouldReduceMotion() && !Panel.IsPaused());
         Shaders.PollHotReload();
     });

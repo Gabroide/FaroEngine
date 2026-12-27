@@ -3,6 +3,7 @@
 
 #include "Components/CameraComponent.h"
 #include "Components/LightComponent.h"
+#include "Components/ParticleSystemComponent.h"
 #include "GameFramework/World.h"
 
 namespace Faro
@@ -40,6 +41,13 @@ namespace Faro
                     if (Skeletal->ShouldRender())
                     {
                         Scene.SkeletalMeshes.push_back(Skeletal->MakeRenderItem());
+                    }
+                }
+                else if (const auto* Effect = Cast<const UParticleSystemComponent>(Component))
+                {
+                    if (Effect->ShouldRender())
+                    {
+                        Effect->GetInstance().AppendSprites(Scene.Particles);
                     }
                 }
                 else if (const auto* Light = Cast<const ULightComponent>(Component))
