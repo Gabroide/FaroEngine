@@ -34,6 +34,13 @@ namespace Faro::AccessibilityKit
         FString TypeName; // "actor con malla estática" (tipo de control localizado)
         FString HelpText; // "3 metros delante y 1 a la izquierda. En X 150, Y 0, Z 0 centímetros."
         bool bSelected = false;
+        // Sitio entre los suyos ("clave 2 de 4") y nivel, si la escena tiene grupos. 0 = el orden general, sin niveles.
+        int32 Position = 0;
+        int32 SetSize = 0;
+        int32 Level = 0;
+        bool bCanInvoke = false; // se puede abrir o editar (InvokeSceneItem)
+        bool bCanToggle = false; // se activa y desactiva (ToggleSceneItem)
+        bool bToggled = false;
         // Rectángulo en coordenadas de PANTALLA (píxeles físicos). Sin rectángulo (detrás de la
         // cámara o fuera de la vista) el objeto se marca como fuera de pantalla.
         bool bOnScreen = false;
@@ -78,6 +85,9 @@ namespace Faro::AccessibilityKit
             return -1;
         }
         virtual void SelectSceneItem(uint64 Id, ESceneSelectOp Op) = 0;
+        // Las pide un lector, que espera la respuesta: si van a abrir un diálogo, hay que dejarlo para después.
+        virtual void InvokeSceneItem(uint64 /*Id*/) {}
+        virtual void ToggleSceneItem(uint64 /*Id*/) {}
         // Si las teclas recorren los objetos, el lector (y su línea braille) debe seguir al actual y no
         // quedarse en la ventana. Verdadero: los objetos pueden tener el foco UIA.
         [[nodiscard]] virtual bool CanSceneItemsHaveFocus() { return false; }

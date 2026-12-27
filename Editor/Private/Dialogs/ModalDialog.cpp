@@ -52,7 +52,13 @@ namespace Faro::Editor
 
         EnableWindow(Owner, FALSE);
         ShowWindow(Window, SW_SHOW);
-        SetFocus(GetNextDlgTabItem(Window, nullptr, FALSE));
+        const HWND First = GetNextDlgTabItem(Window, nullptr, FALSE);
+        SetFocus(First);
+        // Como al llegar con Tab: el valor, elegido entero, para que escribir lo sustituya.
+        if ((SendMessageW(First, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL) != 0)
+        {
+            SendMessageW(First, EM_SETSEL, 0, -1);
+        }
         ScrollToFocus();
 
         HWND LastFocus = nullptr;

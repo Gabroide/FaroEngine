@@ -61,6 +61,10 @@
     <ClCompile Include="..\Editor\Private\Animation\AnimSession.cpp" />
     <ClCompile Include="..\Editor\Private\Effects\EffectModel.cpp" />
     <ClCompile Include="Private\EffectModelTests.cpp" />
+    <ClCompile Include="..\Editor\Private\Sequencer\SequenceTimeline.cpp" />
+    <ClCompile Include="..\Editor\Private\Sequencer\SequencePreview.cpp" />
+    <ClCompile Include="Private\SequenceTimelineTests.cpp" />
+    <ClCompile Include="Private\LevelSequenceTests.cpp" />
     <ClCompile Include="Private\GraphTreeTests.cpp" />
     <ClCompile Include="Private\GraphTextTests.cpp" />
     <ClCompile Include="Private\WidgetDesignerTests.cpp" />

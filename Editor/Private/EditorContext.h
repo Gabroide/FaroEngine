@@ -12,6 +12,7 @@
 #include <optional>
 
 #include "Announcer.h"
+#include "Camera.h"
 #include "Containers/Array.h"
 #include "Delegate.h"
 #include "Guid.h"
@@ -202,6 +203,59 @@ namespace Faro::Editor
         // Efectos de partículas (13C).
         NewEffect,
         EditEffect,
+        // Cinemáticas (13D).
+        NewSequence,
+        EditSequence,
+    };
+
+    // Órdenes del Secuenciador (13D). Actúan sobre la pista elegida y el cursor de tiempo; la clave es la que haya ahí.
+    enum class ESequenceAction : uint8
+    {
+        New,
+        Save,
+        Check,
+        SetDuration,
+        AddTrack,
+        EditTrack,
+        DeleteTrack,
+        ToggleTrack,
+        TrackEarlier,
+        TrackLater,
+        AddCamera, // crea en el nivel una cámara donde está la vista
+        AddKey,
+        CaptureKey, // con la posición que tiene ahora el actor en el nivel
+        EditKey,
+        DeleteKey,
+        DuplicateKey,
+        KeyBack, // un fotograma; las largas, un segundo
+        KeyForward,
+        KeyBackLong,
+        KeyForwardLong,
+        Describe,
+        DescribeAll,
+        Undo,
+        Redo,
+        // Recorrerla sin ratón.
+        PreviousKey,
+        NextKey,
+        FirstKey,
+        LastKey,
+        PreviousTrack,
+        NextTrack,
+        CursorBack,
+        CursorForward,
+        CursorBackLong,
+        CursorForwardLong,
+        CursorStart,
+        CursorEnd,
+        GoToTime,
+        // Verla.
+        Play,
+        PlayFromStart,
+        TogglePreview,
+        Frame,
+        ZoomIn,
+        ZoomOut,
     };
 
     // Órdenes del editor de efectos de partículas (13C). Actúan sobre el emisor elegido en el árbol o sobre la vista.
@@ -564,6 +618,24 @@ namespace Faro::Editor
         std::function<FString(const UObject&)> GetDetailsEffectName; // cómo se llama un emisor
         std::function<void(const FString& Label, bool bMerge)> BeginEffectEdit;
         std::function<void()> EndEffectEdit;
+        // --- Cinemáticas (13D) --------------------------------------------------------------------------
+        // Las instala el panel Secuenciador.
+        std::function<void(ESequenceAction Action)> SequenceAction;
+        std::function<bool(ESequenceAction Action)> CanSequenceAction;
+        std::function<bool(ESequenceAction Action)> IsSequenceChecked;
+        std::function<FString(ESequenceAction Action)> DescribeSequenceProblem; // por qué no se puede ahora
+        std::function<FString(bool bRedo)> GetSequenceStepLabel;
+        std::function<void(const FGuid& Asset)> EditSequence;
+        std::function<void(const FString& Folder)> NewSequence;
+        std::function<bool()> ConfirmCloseSequence;
+        // Vista previa: mientras dura, los actores están prestados (FSequencePreview). Todo el que vaya a cambiar el nivel
+        // la termina antes; del historial ya se encarga el viewport.
+        std::function<void()> EndSequencePreview;
+        std::optional<Renderer::FCamera> SequenceCamera; // desde dónde dibuja el viewport; vacío = su cámara
+        // Las instala el viewport: volver a dibujar los actores donde estén, y crear una cámara en el punto de vista actual
+        // (devuelve cómo se llama, o vacío si no se ha podido).
+        std::function<void()> RefreshSequencePreview;
+        std::function<FString()> AddCameraAtView;
         // Muestra un panel, aunque estuviera oculto o detrás de otra pestaña, y le da el foco.
         std::function<void(EEditorPanelId Panel)> ShowPanel;
         // --- Código del juego (11A) ---------------------------------------------------------------

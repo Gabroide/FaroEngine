@@ -212,7 +212,8 @@ namespace Faro::Renderer
     {
         // Con vista externa la sombra se centra en el foco (el jugador): un nivel entero no cabe
         // en un solo mapa de sombras con detalle suficiente (sin cascadas, ver deuda de 04C).
-        const FVector3 Center = bExternalView              ? ExternalFocus
+        // Sin radio, la vista externa no manda sobre la sombra: el editor enseña así un nivel entero desde otra cámara (13D).
+        const FVector3 Center = bExternalView && ExternalFocusRadius > 0.0f ? ExternalFocus
                                 : ShadowFocusRadius > 0.0f ? ShadowFocusCenter
                                                            : Mesh.GetData().GetBoundsCenter();
         return MakeDirectionalShadowMatrix(Lighting.Sun.Direction, Center, GetShadowRadius());

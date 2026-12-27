@@ -27,6 +27,8 @@
 // el panel Animación del editor.
 // Etapa 13C: con --contenido, --efecto </Game/Ruta> cambia el fuego del brasero por un efecto hecho en el panel
 // Efectos del editor.
+// Etapa 13D: --cinematica muestra enseña una cinemática de ejemplo; con --contenido, --cinematica </Game/Ruta> reproduce una
+// hecha en el Secuenciador, con los actores de este nivel que se llamen como los suyos.
 // Etapa 12A: Escape o Start abren un menú hecho con los widgets del motor (MenuDemo.h), que pausa el juego.
 // Mientras está abierto, la escena ocupa toda la ventana y la franja de estado no se dibuja.
 // Etapa 12B: el menú está en el árbol UI Automation de la ventana, y un narrador integrado (GameSpeech.h) lee en voz
@@ -46,6 +48,7 @@
 #include "Assets/SoundLibrary.h"
 #include "Components/AnimationComponent.h"
 #include "Components/ParticleSystemComponent.h"
+#include "Components/SequenceComponent.h"
 #include "AudioEngine.h"
 #include "EngineLoop.h"
 #include "GameDemo.h"
@@ -413,6 +416,7 @@ namespace
         FString MusicPath;
         FString AnimationPath;
         FString EffectPath;
+        FString CinematicPath;
         int Count = 0;
         LPWSTR* const Args = CommandLineToArgvW(GetCommandLineW(), &Count);
         for (int Index = 1; Args != nullptr && Index + 1 < Count; ++Index)
@@ -433,6 +437,10 @@ namespace
             {
                 EffectPath = FString::FromWide(Args[++Index]);
             }
+            else if (lstrcmpiW(Args[Index], L"--cinematica") == 0)
+            {
+                CinematicPath = FString::FromWide(Args[++Index]);
+            }
             else if (lstrcmpiW(Args[Index], L"--musica") == 0)
             {
                 MusicPath = FString::FromWide(Args[++Index]);
@@ -440,9 +448,15 @@ namespace
         }
         LocalFree(Args);
         bOutSuccess = false;
+        const bool bSample = CinematicPath == "muestra";
+        if (bSample && Game.PlayCinematic(nullptr) && Directory.empty())
+        {
+            bOutSuccess = true;
+            return FARO_TEXT("Runtime", "CinematicaEjemplo", "Empieza una cinemática de ejemplo. La acción Saltar la omite.").ToString();
+        }
         if (Directory.empty())
         {
-            return FString();
+            return CinematicPath.IsEmpty() ? FString() : FARO_TEXT("Runtime", "CinematicaSinContenido", "Para ver esa cinemática hace falta también --contenido.").ToString();
         }
         // Los sonidos se cargan cuando hacen falta: el contenido tiene que seguir abierto toda la partida.
         static FCookedAssets Assets;
@@ -491,6 +505,20 @@ namespace
                 return FormatText(FARO_TEXT("Runtime", "CocinadoSinEfecto", "El efecto {} no se puede usar. {}"), EffectPath, Error);
             }
         }
+        const auto LoadSequence = [Loader](const FString& Path, FString& OutError)
+        {
+            const FCookedAssets::FEntry* const Found = Assets.FindByPath(Path.View());
+            return LoadLevelSequence(Found != nullptr ? Found->Id : FGuid(), Loader, OutError);
+        };
+        USequenceComponent::SetLoader(LoadSequence);
+        if (!CinematicPath.IsEmpty() && !bSample)
+        {
+            std::shared_ptr<const FLevelSequence> Sequence = LoadSequence(CinematicPath, Error);
+            if (Sequence == nullptr || !Game.PlayCinematic(std::move(Sequence)))
+            {
+                return FormatText(FARO_TEXT("Runtime", "CocinadoSinCinematica", "La cinemática {} no se puede usar. {}"), CinematicPath, Error);
+            }
+        }
         const FCookedAssets::FEntry* Entry = MeshPath.IsEmpty() ? nullptr : Assets.FindByPath(MeshPath.View());
         if (MeshPath.IsEmpty())
         {
@@ -502,6 +530,12 @@ namespace
             bOutSuccess = true; // solo se quería ver el efecto: que no haya mallas no es un fallo
             return FormatText(FARO_TEXT("Runtime", "CocinadoSoloEfecto", "Contenido cocinado: {} assets. El brasero usa el efecto {}."), Assets.GetEntries().size(),
                               EffectPath);
+        }
+        if (Entry == nullptr && MeshPath.IsEmpty() && !CinematicPath.IsEmpty())
+        {
+            bOutSuccess = true; // igual: solo se quería ver la cinemática
+            return FormatText(FARO_TEXT("Runtime", "CocinadoSoloCinematica", "Contenido cocinado: {} assets. Empieza la cinemática {}. La acción Saltar la omite."),
+                              Assets.GetEntries().size(), CinematicPath);
         }
         if (Entry == nullptr || Entry->Type != EAssetType::StaticMesh)
         {

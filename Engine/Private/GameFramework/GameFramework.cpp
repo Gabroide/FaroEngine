@@ -151,8 +151,25 @@ namespace Faro
         OnViewCentered.Broadcast();
     }
 
+    void APlayerController::SetCinematicCamera(UCameraComponent* Camera)
+    {
+        if (Camera == nullptr && GetCinematicCamera() != nullptr)
+        {
+            // La pulsación que omite la cinemática no debe además hacer saltar al personaje.
+            bJumpWasActive = true;
+            bCenterWasActive = true;
+        }
+        CinematicCamera = Camera;
+    }
+
+    UCameraComponent* APlayerController::GetCinematicCamera() const { return CinematicCamera.Get(); }
+
     UCameraComponent* APlayerController::GetViewCamera() const
     {
+        if (UCameraComponent* const Cinematic = CinematicCamera.Get())
+        {
+            return Cinematic;
+        }
         const APawn* MyPawn = GetPawn();
         if (MyPawn == nullptr)
         {
@@ -177,7 +194,7 @@ namespace Faro
     void APlayerController::Tick(float DeltaSeconds)
     {
         Super::Tick(DeltaSeconds);
-        if (bInputEnabled && InputMapper != nullptr)
+        if (bInputEnabled && InputMapper != nullptr && GetCinematicCamera() == nullptr)
         {
             ProcessPlayerInput(DeltaSeconds);
         }

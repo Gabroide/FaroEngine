@@ -49,7 +49,9 @@ namespace Faro
     class UWorld;
     class APlayerController;
     class ACharacter;
+    class USequenceComponent;
     class USkeletalMeshComponent;
+    struct FLevelSequence;
     struct FAnimStateMachine;
     struct FParticleSystem;
     namespace Renderer
@@ -100,6 +102,10 @@ namespace Faro
         // Cambia el fuego del brasero por otro efecto (13C).
         bool SetEffect(std::shared_ptr<const FParticleSystem> Effect);
 
+        // Una cinemática (13D), que empieza en el siguiente fotograma. Nula: la de ejemplo. Sus pistas encuentran los actores de
+        // este nivel por su nombre interno (Brasero, Plataforma, CameraActor_1, CameraActor_2...). Falso si no hay nivel.
+        bool PlayCinematic(std::shared_ptr<const FLevelSequence> Sequence);
+
         // Texto del estado. bLive = true (franja y F7): con posición, velocidad y baliza más cercana,
         // que cambian sin parar. false (descripción UIA): solo lo que cambia por eventos (agachado,
         // junto a una baliza), para que la descripción nunca quede desfasada ni cambie continuamente.
@@ -124,6 +130,7 @@ namespace Faro
         TMulticastDelegate<> OnStatusChanged;
 
     private:
+        [[nodiscard]] USequenceComponent* GetCinematic() const;
         struct FBeacon
         {
             FString Name;
@@ -135,6 +142,7 @@ namespace Faro
         void BuildLevel();
         void BuildObstacles();
         void BuildMusic();
+        void BuildCinematic();
         void BindCharacterEvents();
         void CheckBeaconProximity();
         void ApplyAimAssist(float DeltaSeconds);
@@ -159,6 +167,7 @@ namespace Faro
         double LastProximityWarning = -100.0;
         double LastWallWarning = -100.0;
         bool bInRestArea = false;
+        bool bCinematicPending = false;
         FString LastMessage;
     };
 }

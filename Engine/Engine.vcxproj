@@ -62,6 +62,9 @@
     <ClInclude Include="Public\Components\AnimationComponent.h" />
     <ClInclude Include="Public\Animation\AnimStateMachine.h" />
     <ClInclude Include="Public\Effects\ParticleSystem.h" />
+    <ClInclude Include="Public\Cinematics\LevelSequence.h" />
+    <ClInclude Include="Public\GameFramework\CameraActor.h" />
+    <ClInclude Include="Public\Components\SequenceComponent.h" />
     <ClInclude Include="Public\Components\ParticleSystemComponent.h" />
     <ClInclude Include="Public\Components\CameraComponent.h" />
     <ClInclude Include="Public\Components\LightComponent.h" />
@@ -117,6 +120,9 @@
     <ClCompile Include="Private\Components\AnimationComponent.cpp" />
     <ClCompile Include="Private\Animation\AnimStateMachine.cpp" />
     <ClCompile Include="Private\Effects\ParticleSystem.cpp" />
+    <ClCompile Include="Private\Cinematics\LevelSequence.cpp" />
+    <ClCompile Include="Private\GameFramework\CameraActor.cpp" />
+    <ClCompile Include="Private\Components\SequenceComponent.cpp" />
     <ClCompile Include="Private\Components\ParticleSystemComponent.cpp" />
     <ClCompile Include="Private\Delegates\DynamicDelegate.cpp" />
     <ClCompile Include="Private\TimerManager.cpp" />

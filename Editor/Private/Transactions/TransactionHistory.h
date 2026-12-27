@@ -51,6 +51,10 @@ namespace Faro::Editor
         FTransactionHistory(const FTransactionHistory&) = delete;
         FTransactionHistory& operator=(const FTransactionHistory&) = delete;
 
+        // Se llama antes de fotografiar o cambiar el nivel, para que quien tenga algo prestado lo devuelva: la vista previa de
+        // una cinemática mueve los actores (13D), y sin esto su posición pasaría por un cambio.
+        void SetBeforeAccess(std::function<void()> Function) { BeforeAccess = std::move(Function); }
+
         // --- Registrar -------------------------------------------------------------------------
         // MergeKey: con una clave no vacía, si el último cambio tiene la misma se AMPLÍA en vez de
         // añadir otro. Lo usan las teclas mantenidas: una flecha pulsada dos segundos es un paso.
@@ -129,7 +133,16 @@ namespace Faro::Editor
         // Falso si alguna de sus clases ya no existe.
         static bool RemapClasses(FTransaction& Transaction, const FClassRemap& Remap);
 
+        void PrepareAccess() const
+        {
+            if (BeforeAccess)
+            {
+                BeforeAccess();
+            }
+        }
+
         FEditorWorld& World;
+        std::function<void()> BeforeAccess;
         TArray<FTransaction> Transactions;
         int32 Position = 0;
         FTransaction Open;

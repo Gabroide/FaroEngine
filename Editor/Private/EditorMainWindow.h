@@ -73,6 +73,9 @@ namespace Faro::Editor
         void BuildEffectContextMenu();
         // El panel Efectos, o Detalles mientras enseña un emisor suyo.
         [[nodiscard]] bool IsEffectActive() const;
+        void RegisterSequencerCommands();
+        void BuildSequencerContextMenu();
+        [[nodiscard]] bool IsSequencerActive() const;
         void RegisterWidgetCommands();
         void BuildWidgetContextMenu();
         // El panel Interfaz, o Detalles mientras enseña un widget suyo.

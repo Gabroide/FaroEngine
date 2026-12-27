@@ -41,9 +41,10 @@ namespace Faro
         Widget, // una interfaz de juego (UI/WidgetAsset.h)
         AnimStateMachine, // qué animación suena y cuándo (Animation/AnimStateMachine.h)
         ParticleSystem, // un efecto (Effects/ParticleSystem.h)
+        LevelSequence, // una cinemática (Cinematics/LevelSequence.h)
     };
     // El último: al añadir un tipo hay que ponerlo aquí.
-    inline constexpr EAssetType LastAssetType = EAssetType::ParticleSystem;
+    inline constexpr EAssetType LastAssetType = EAssetType::LevelSequence;
 
     // Nombre estable que se escribe en el JSON ("StaticMesh"). El nombre visible lo traduce el editor.
     [[nodiscard]] const char* GetAssetTypeName(EAssetType Type) noexcept;

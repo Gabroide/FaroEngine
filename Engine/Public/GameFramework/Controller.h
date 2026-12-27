@@ -21,8 +21,10 @@
 // funciona sin hacer nada, porque ya se refleja en el estado activo de la acción.
 #pragma once
 
+#include "Components/CameraComponent.h"
 #include "Delegate.h"
 #include "GameFramework/Actor.h"
+#include "Object/WeakObjectPtr.h"
 #include "PropertyUnits.h"
 
 namespace Faro
@@ -31,7 +33,6 @@ namespace Faro
     class APlayerState;
     class AHUD;
     class FInputMapper;
-    class UCameraComponent;
 
     class AController : public AActor
     {
@@ -134,8 +135,11 @@ namespace Faro
         [[nodiscard]] AHUD* GetHUD() const noexcept { return HUD; }
         void SetHUD(AHUD* InHUD) noexcept { HUD = InHUD; }
 
-        // Cámara desde la que ve este jugador: la primera cámara activa de su pawn (o nullptr).
+        // Cámara desde la que ve este jugador: la de la cinemática si la hay; si no, la primera activa de su pawn (o nullptr).
         [[nodiscard]] UCameraComponent* GetViewCamera() const;
+        // La pone una cinemática (13D); nullptr para devolver la vista. Mientras esté, la entrada no mueve al pawn.
+        void SetCinematicCamera(UCameraComponent* Camera);
+        [[nodiscard]] UCameraComponent* GetCinematicCamera() const;
 
         // Se emite al centrar la vista (para anunciarlo).
         TMulticastDelegate<> OnViewCentered;
@@ -151,6 +155,7 @@ namespace Faro
     private:
         const FInputMapper* InputMapper = nullptr;
         AHUD* HUD = nullptr;
+        TWeakObjectPtr<UCameraComponent> CinematicCamera;
         bool bInputEnabled = true;
         bool bJumpWasActive = false;
         bool bCrouchWasActive = false;

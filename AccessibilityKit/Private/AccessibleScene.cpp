@@ -336,7 +336,7 @@ namespace Faro::AccessibilityKit
         std::wstring LocalizedType;
     };
 
-    class FItemProvider final : public IRawElementProviderSimple, public IRawElementProviderFragment, public ISelectionItemProvider
+    class FItemProvider final : public IRawElementProviderSimple, public IRawElementProviderFragment, public ISelectionItemProvider, public IInvokeProvider, public IToggleProvider
     {
     public:
         FItemProvider(FSceneProvider* InRoot, uint64 InId) : Root(InRoot), Id(InId) { Root->AddRef(); }
@@ -366,6 +366,14 @@ namespace Faro::AccessibilityKit
             else if (Riid == __uuidof(ISelectionItemProvider))
             {
                 *Object = static_cast<ISelectionItemProvider*>(this);
+            }
+            else if (Riid == __uuidof(IInvokeProvider))
+            {
+                *Object = static_cast<IInvokeProvider*>(this);
+            }
+            else if (Riid == __uuidof(IToggleProvider))
+            {
+                *Object = static_cast<IToggleProvider*>(this);
             }
             else
             {
@@ -409,6 +417,17 @@ namespace Faro::AccessibilityKit
             if (Pattern == UIA_SelectionItemPatternId)
             {
                 *Provider = static_cast<ISelectionItemProvider*>(this);
+                AddRef();
+            }
+            FSceneItemInfo Info;
+            if (Pattern == UIA_InvokePatternId && Read(Info) && Info.bCanInvoke)
+            {
+                *Provider = static_cast<IInvokeProvider*>(this);
+                AddRef();
+            }
+            else if (Pattern == UIA_TogglePatternId && Read(Info) && Info.bCanToggle)
+            {
+                *Provider = static_cast<IToggleProvider*>(this);
                 AddRef();
             }
             return S_OK;
@@ -464,8 +483,19 @@ namespace Faro::AccessibilityKit
             case UIA_SelectionItemIsSelectedPropertyId:
                 SetBool(Value, Info.bSelected);
                 break;
+            case UIA_LevelPropertyId:
+                if (Info.Level > 0)
+                {
+                    SetInt(Value, Info.Level);
+                }
+                break;
             case UIA_PositionInSetPropertyId:
             {
+                if (Info.Position > 0)
+                {
+                    SetInt(Value, Info.Position);
+                    break;
+                }
                 const int32 Index = Root->IndexOf(Id);
                 if (Index >= 0)
                 {
@@ -474,7 +504,11 @@ namespace Faro::AccessibilityKit
                 break;
             }
             case UIA_SizeOfSetPropertyId:
-                if (ISceneItemSource* Items = Root->GetSource())
+                if (Info.SetSize > 0)
+                {
+                    SetInt(Value, Info.SetSize);
+                }
+                else if (ISceneItemSource* Items = Root->GetSource())
                 {
                     SetInt(Value, Items->GetSceneItemCount());
                 }
@@ -631,6 +665,44 @@ namespace Faro::AccessibilityKit
             }
             *Result = static_cast<IRawElementProviderSimple*>(Root);
             Root->AddRef();
+            return S_OK;
+        }
+
+        // IInvokeProvider, IToggleProvider
+        HRESULT STDMETHODCALLTYPE Invoke() override
+        {
+            FSceneItemInfo Info;
+            if (!Read(Info))
+            {
+                return UIA_E_ELEMENTNOTAVAILABLE;
+            }
+            Root->GetSource()->InvokeSceneItem(Id);
+            return S_OK;
+        }
+
+        HRESULT STDMETHODCALLTYPE Toggle() override
+        {
+            FSceneItemInfo Info;
+            if (!Read(Info))
+            {
+                return UIA_E_ELEMENTNOTAVAILABLE;
+            }
+            Root->GetSource()->ToggleSceneItem(Id);
+            return S_OK;
+        }
+
+        HRESULT STDMETHODCALLTYPE get_ToggleState(ToggleState* Result) override
+        {
+            if (Result == nullptr)
+            {
+                return E_INVALIDARG;
+            }
+            FSceneItemInfo Info;
+            if (!Read(Info))
+            {
+                return UIA_E_ELEMENTNOTAVAILABLE;
+            }
+            *Result = Info.bToggled ? ToggleState_On : ToggleState_Off;
             return S_OK;
         }
 

@@ -394,6 +394,7 @@ namespace Faro
         case EAssetType::Widget: return "Widget";
         case EAssetType::AnimStateMachine: return "AnimStateMachine";
         case EAssetType::ParticleSystem: return "ParticleSystem";
+        case EAssetType::LevelSequence: return "LevelSequence";
         case EAssetType::Unknown: break;
         }
         return "Unknown";
@@ -403,7 +404,7 @@ namespace Faro
     {
         for (const EAssetType Type : {EAssetType::StaticMesh, EAssetType::Material, EAssetType::Texture, EAssetType::Sound,
                                       EAssetType::SoundCue, EAssetType::Graph, EAssetType::Widget, EAssetType::AnimStateMachine,
-                                      EAssetType::ParticleSystem})
+                                      EAssetType::ParticleSystem, EAssetType::LevelSequence})
         {
             if (Name == GetAssetTypeName(Type))
             {

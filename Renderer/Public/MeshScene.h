@@ -95,7 +95,7 @@ namespace Faro::Renderer
 
         // --- Mundo de juego (05C, ver la cabecera) -------------------------------------------------
         // Focus: punto que sigue la vista (el jugador). FocusRadius: radio, en cm, que debe cubrir la
-        // sombra alrededor del foco.
+        // sombra alrededor del foco; 0 = la misma sombra que sin vista externa.
         void SetExternalView(const FCamera& InCamera, const FVector3& Focus, float FocusRadius) noexcept;
         void ClearExternalView() noexcept { bExternalView = false; }
         [[nodiscard]] bool HasExternalView() const noexcept { return bExternalView; }

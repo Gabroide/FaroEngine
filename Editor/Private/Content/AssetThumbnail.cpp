@@ -324,6 +324,18 @@ namespace Faro::Editor
             Fill(Image, Unit * 7, Unit * 12, Unit * 9, Unit * 13, Fore);
             return Image;
         }
+        case EAssetType::LevelSequence:
+        {
+            // Una línea de tiempo: dos pistas con claves y el cursor.
+            const int32 Unit = std::max(1, Size / 16);
+            Fill(Image, Unit, Unit * 5, Unit * 15, Unit * 6, Fore);
+            Fill(Image, Unit, Unit * 11, Unit * 15, Unit * 12, Fore);
+            Fill(Image, Unit * 2, Unit * 4, Unit * 5, Unit * 7, Fore);
+            Fill(Image, Unit * 11, Unit * 4, Unit * 14, Unit * 7, Fore);
+            Fill(Image, Unit * 5, Unit * 10, Unit * 8, Unit * 13, Fore);
+            Fill(Image, Unit * 8, Unit, Unit * 9, Unit * 15, Fore);
+            return Image;
+        }
         case EAssetType::ParticleSystem:
         {
             // Partículas que suben, cada vez más pequeñas.

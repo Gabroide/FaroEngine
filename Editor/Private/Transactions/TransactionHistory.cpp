@@ -24,6 +24,7 @@ namespace Faro::Editor
     {
         if (Depth++ == 0)
         {
+            PrepareAccess();
             Open = FTransaction{};
             Open.Label = std::move(Label);
             Open.MergeKey = std::move(MergeKey);
@@ -162,6 +163,7 @@ namespace Faro::Editor
         {
             return false;
         }
+        PrepareAccess();
         while (Position > NewPosition)
         {
             --Position;
@@ -219,6 +221,7 @@ namespace Faro::Editor
                                               const std::function<FClassRemap(const TArray<const UClass*>& Needed)>& Swap, bool& bOutCleared)
     {
         check(!IsOpen());
+        PrepareAccess();
         // La misma fotografía que haría una transacción que los borrara, y para rehacerlos, deshacerla.
         Open = FTransaction{};
         Open.Before = CaptureScene();

@@ -332,7 +332,7 @@ lector de pantalla y limitaciones conocidas.
 |---|---|---|
 | Nuevo nivel | Ctrl+N | Crea un nivel vacío. |
 | Abrir nivel | Ctrl+O | Abre un nivel guardado. |
-| Guardar | Ctrl+S | Guarda el grafo, la interfaz o la máquina de estados si estás en su panel; si no, el nivel actual. |
+| Guardar | Ctrl+S | Guarda el grafo, la interfaz, la máquina de estados, el efecto o la cinemática si estás en su panel; si no, el nivel actual. |
 | Importar | Ctrl+Mayús+O | Crea assets a partir de mallas glTF y OBJ, imágenes PNG, JPG, TGA y DDS, y sonidos WAV y OGG. |
 | Reimportar | Ctrl+Mayús+U | Elige un asset y vuelve a leer su archivo de origen con las mismas opciones. |
 | Reimportar modificados | Ctrl+Mayús+J | Vuelve a importar todos los assets cuyo archivo de origen ha cambiado. |
@@ -407,6 +407,10 @@ lector de pantalla y limitaciones conocidas.
 | Content Browser: Abrir la interfaz | sin atajo | Abre la interfaz elegida en el panel Interfaz. Es lo mismo que Intro. |
 | Content Browser: Máquina de estados nueva | sin atajo | Empieza una máquina de estados de animación que se guardará en la carpeta que se está viendo. |
 | Content Browser: Abrir la máquina de estados | sin atajo | Abre la máquina de estados elegida en el panel Animación. Es lo mismo que Intro. |
+| Content Browser: Efecto de partículas nuevo | sin atajo | Empieza un efecto de partículas que se guardará en la carpeta que se está viendo. |
+| Content Browser: Abrir el efecto de partículas | sin atajo | Abre el efecto elegido en el panel Efectos. Es lo mismo que Intro. |
+| Content Browser: Cinemática nueva | sin atajo | Empieza una cinemática que se guardará en la carpeta que se está viendo. |
+| Content Browser: Abrir la cinemática | sin atajo | Abre la cinemática elegida en el panel Secuenciador. Es lo mismo que Intro. |
 | Content Browser: Quitar de la colección | sin atajo | Saca lo elegido de la colección que se está viendo, sin borrarlo. |
 | Content Browser: Eliminar la colección | sin atajo | Elimina la colección que se está viendo. Sus recursos siguen en su sitio. |
 | Content Browser: Buscar recursos | Ctrl+F | Lleva el foco al cuadro de búsqueda del Content Browser. |
@@ -431,6 +435,7 @@ lector de pantalla y limitaciones conocidas.
 | Interfaz | sin atajo | Muestra u oculta el panel Interfaz. |
 | Animación | sin atajo | Muestra u oculta el panel Animación. |
 | Efectos | sin atajo | Muestra u oculta el panel Efectos. |
+| Secuenciador | sin atajo | Muestra u oculta el panel Secuenciador. |
 | Ir a panel: Viewport | Ctrl+1 | Lleva el foco al panel Viewport; si estaba oculto, lo muestra. |
 | Ir a panel: World Outliner | Ctrl+2 | Lleva el foco al panel World Outliner; si estaba oculto, lo muestra. |
 | Ir a panel: Detalles | Ctrl+3 | Lleva el foco al panel Detalles; si estaba oculto, lo muestra. |
@@ -441,6 +446,7 @@ lector de pantalla y limitaciones conocidas.
 | Ir a panel: Interfaz | Ctrl+8 | Lleva el foco al panel Interfaz; si estaba oculto, lo muestra. |
 | Ir a panel: Animación | Ctrl+9 | Lleva el foco al panel Animación; si estaba oculto, lo muestra. |
 | Ir a panel: Efectos | Ctrl+Mayús+1 | Lleva el foco al panel Efectos; si estaba oculto, lo muestra. |
+| Ir a panel: Secuenciador | Ctrl+Mayús+2 | Lleva el foco al panel Secuenciador; si estaba oculto, lo muestra. |
 | Ir a panel: Volver al viewport | Esc | Devuelve el foco al viewport desde cualquier panel. |
 | Mover panel activo a: Izquierda | sin atajo | Mueve el panel activo a la zona Izquierda. |
 | Mover panel activo a: Centro | sin atajo | Mueve el panel activo a la zona Centro. |
@@ -705,6 +711,85 @@ lector de pantalla y limitaciones conocidas.
 | Zoom y vista: Desplazar a la derecha | Ctrl+Mayús+Flecha derecha | Desplaza la vista sin mover los estados. |
 | Zoom y vista: Desplazar hacia arriba | Ctrl+Mayús+Flecha arriba | Desplaza la vista sin mover los estados. |
 | Zoom y vista: Desplazar hacia abajo | Ctrl+Mayús+Flecha abajo | Desplaza la vista sin mover los estados. |
+
+##### Efectos
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Nuevo efecto | sin atajo | Empieza un efecto con un emisor sencillo. |
+| Nuevo a partir del fuego | sin atajo | Empieza con el fuego de ejemplo: llamas y humo. |
+| Nuevo a partir de las chispas | sin atajo | Empieza con las chispas de ejemplo: ráfagas que caen con su estela. |
+| Guardar el efecto | sin atajo | Guarda el efecto abierto como recurso. En su panel, también con Ctrl+S. |
+| Comprobar | F7 | Dice qué hará que el efecto no se vea o no sea como se ha escrito. También está en su descripción. |
+| Añadir emisor | Ctrl+E | Añade otra fuente de partículas, detrás del emisor elegido. |
+| Duplicar el emisor | Ctrl+D | Hace una copia del emisor elegido. |
+| Eliminar el emisor | Supr (lo resuelve Windows) | Elimina el emisor elegido. |
+| Activar o desactivar el emisor | Ctrl+H | Un emisor desactivado no suelta partículas, pero no se pierde. |
+| Mover el emisor hacia arriba | Ctrl+Re Pág | Cambia el orden de los emisores en la lista. |
+| Mover el emisor hacia abajo | Ctrl+Av Pág | Cambia el orden de los emisores en la lista. |
+| Editar las propiedades | Intro (lo resuelve Windows) | Lleva al panel Detalles, con las propiedades del emisor o del módulo elegido. Es lo mismo que un doble clic. |
+| Describir lo elegido | Ctrl+I | Cuenta con palabras el efecto, el emisor o el módulo elegido. |
+| Decir qué se ve | Ctrl+Mayús+I | Dice cuántas partículas hay ahora en la vista, cuánto ocupan y si está en marcha. |
+| Cambiar entre árbol y vista | Ctrl+T | Pasa del árbol de emisores a la vista del efecto y al revés. |
+| Reproducción: Reproducir | F5 | Pone en marcha la vista, o la para. En la vista, también con Espacio. |
+| Reproducción: Reiniciar | Mayús+F5 | Vuelve al principio del efecto. |
+| Reproducción: Avanzar un paso | Alt+Flecha derecha | Para la vista, la adelanta una décima de segundo y dice qué se ve. |
+| Reproducción: Más rápido | Alt+Flecha arriba | Cambia la velocidad de la vista: 10, 25, 50 o 100 %. El efecto no cambia. |
+| Reproducción: Más lento | Alt+Flecha abajo | Cambia la velocidad de la vista: 10, 25, 50 o 100 %. El efecto no cambia. |
+| Reproducción: Ver con animaciones reducidas | sin atajo | Enseña el efecto como lo verá quien juegue con las animaciones reducidas. |
+| Vista y cámara: Ver entero | Ctrl+Inicio | Coloca la cámara de frente, a la distancia justa para ver todo el efecto. |
+| Vista y cámara: Acercar | Ctrl+Más | Acerca o aleja la cámara. En la vista, también con más, menos o la rueda. |
+| Vista y cámara: Alejar | Ctrl+Menos | Acerca o aleja la cámara. En la vista, también con más, menos o la rueda. |
+| Vista y cámara: Girar a la izquierda | Ctrl+Mayús+Flecha izquierda | Gira la cámara alrededor del efecto. En la vista, también con las flechas o arrastrando. |
+| Vista y cámara: Girar a la derecha | Ctrl+Mayús+Flecha derecha | Gira la cámara alrededor del efecto. En la vista, también con las flechas o arrastrando. |
+| Vista y cámara: Subir la cámara | Ctrl+Mayús+Flecha arriba | Gira la cámara alrededor del efecto. En la vista, también con las flechas o arrastrando. |
+| Vista y cámara: Bajar la cámara | Ctrl+Mayús+Flecha abajo | Gira la cámara alrededor del efecto. En la vista, también con las flechas o arrastrando. |
+
+##### Cinemática
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Nueva cinemática | sin atajo | Empieza una cinemática vacía de cinco segundos. |
+| Guardar la cinemática | sin atajo | Guarda la cinemática abierta como recurso. En su panel, también con Ctrl+S. |
+| Comprobar | F7 | Busca actores que faltan, cortes demasiado seguidos, que parpadean, y lo que solo se ve o solo se oye. |
+| Duración | sin atajo | Cambia lo que dura la cinemática. |
+| Crear cámara en la vista actual | sin atajo | Pone en el nivel una cámara que ve lo mismo que ahora el Viewport, para usarla en los cortes. |
+| Pistas: Añadir pista | Ctrl+E | Añade una pista de transformación, cámara, sonido o eventos. |
+| Pistas: Cambiar el actor | F2 | Elige otro actor para la pista elegida. Es lo mismo que un doble clic en su nombre. |
+| Pistas: Eliminar la pista | Ctrl+Supr | Elimina la pista elegida con todas sus claves. |
+| Pistas: Pista activada | Ctrl+M | Una pista desactivada no hace nada, pero no se pierde. |
+| Pistas: Mover hacia arriba | Ctrl+Re Pág | Cambia el orden de las pistas en la lista. |
+| Pistas: Mover hacia abajo | Ctrl+Av Pág | Cambia el orden de las pistas en la lista. |
+| Claves: Añadir clave | Ctrl+K | Añade una clave a la pista elegida en el momento del cursor. Es lo mismo que un doble clic en un sitio vacío. |
+| Claves: Clave con la posición actual | Ctrl+J | Guarda en el momento del cursor cómo está ahora el actor en el nivel. Si ya hay una clave, la cambia. |
+| Claves: Editar la clave | Intro (lo resuelve Windows) | Abre los datos de la clave del cursor. Es lo mismo que un doble clic en ella. |
+| Claves: Duplicar la clave | Ctrl+D | Hace una copia un segundo después, o en el primer sitio libre. |
+| Claves: Eliminar la clave | Supr (lo resuelve Windows) | Elimina la clave del cursor. |
+| Claves: Un fotograma antes | Ctrl+Flecha izquierda | Cambia de momento la clave del cursor. Si el sitio está ocupado, pasa por encima. Es lo mismo que arrastrarla. |
+| Claves: Un fotograma después | Ctrl+Flecha derecha | Cambia de momento la clave del cursor. Si el sitio está ocupado, pasa por encima. Es lo mismo que arrastrarla. |
+| Claves: Un segundo antes | Ctrl+Mayús+Flecha izquierda | Cambia de momento la clave del cursor. Si el sitio está ocupado, pasa por encima. Es lo mismo que arrastrarla. |
+| Claves: Un segundo después | Ctrl+Mayús+Flecha derecha | Cambia de momento la clave del cursor. Si el sitio está ocupado, pasa por encima. Es lo mismo que arrastrarla. |
+| Ir a: Clave anterior | Flecha izquierda (lo resuelve Windows) | Va a la clave anterior de la pista. |
+| Ir a: Clave siguiente | Flecha derecha (lo resuelve Windows) | Va a la clave siguiente de la pista. |
+| Ir a: Primera clave | Inicio (lo resuelve Windows) | Va a la primera clave de la pista. |
+| Ir a: Última clave | Fin (lo resuelve Windows) | Va a la última clave de la pista. |
+| Ir a: Pista anterior | Flecha arriba (lo resuelve Windows) | Elige la pista de encima, sin mover el cursor. |
+| Ir a: Pista siguiente | Flecha abajo (lo resuelve Windows) | Elige la pista de debajo, sin mover el cursor. |
+| Ir a: Un fotograma atrás | Alt+Flecha izquierda | Mueve el cursor de tiempo, haya o no una clave. Es lo mismo que arrastrarlo en la regla. |
+| Ir a: Un fotograma adelante | Alt+Flecha derecha | Mueve el cursor de tiempo, haya o no una clave. Es lo mismo que arrastrarlo en la regla. |
+| Ir a: Un segundo atrás | Re Pág (lo resuelve Windows) | Mueve el cursor de tiempo, haya o no una clave. Es lo mismo que arrastrarlo en la regla. |
+| Ir a: Un segundo adelante | Av Pág (lo resuelve Windows) | Mueve el cursor de tiempo, haya o no una clave. Es lo mismo que arrastrarlo en la regla. |
+| Ir a: Principio | Ctrl+Inicio | Lleva el cursor al principio. |
+| Ir a: Final | Ctrl+Fin | Lleva el cursor al final. |
+| Ir a: Ir a un momento | Ctrl+G | Pide un tiempo en segundos y lleva allí el cursor. |
+| Reproducir y ver: Reproducir | F5 | La reproduce en el Viewport desde el cursor, o la detiene. En la línea de tiempo, también con Espacio. |
+| Reproducir y ver: Reproducir desde el principio | Mayús+F5 | La reproduce entera en el Viewport. |
+| Reproducir y ver: Vista previa en el Viewport | Ctrl+T | Mientras el foco está en el Secuenciador, el Viewport enseña el momento del cursor. Al salir, los actores vuelven a su sitio. |
+| Reproducir y ver: Ver entera | Ctrl+0 | Ajusta la línea de tiempo para que quepa todo. |
+| Reproducir y ver: Acercar | Ctrl+Más | Acerca o aleja la línea de tiempo alrededor del cursor. Con el ratón, la rueda. |
+| Reproducir y ver: Alejar | Ctrl+Menos | Acerca o aleja la línea de tiempo alrededor del cursor. Con el ratón, la rueda. |
+| Reproducir y ver: Decir dónde estoy | Ctrl+I | Dice el momento del cursor, la pista y la clave que haya. |
+| Reproducir y ver: Contar la cinemática | Ctrl+Mayús+I | Abre un texto con todo lo que pasa, en el orden en que pasa. |
 
 ##### Herramientas
 
@@ -1271,7 +1356,22 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Con las animaciones reducidas, la vista empieza parada** en un instante con el efecto ya formado. Quien no las reduce puede ver cómo quedará para quien sí (Efectos > Reproducción).
 - **Un botón que no se puede usar no se desactiva**: dice qué falta. Con letra grande quedan los imprescindibles: sin efecto, los de empezar uno; con él, los de editarlo.
 
+### Etapa 13D — Secuenciador
+- **Panel Secuenciador** (Ctrl+Mayús+2): una línea de tiempo con pistas de transformación, cámara, sonido y eventos. Arriba y abajo cambian de pista; izquierda y derecha van de clave en clave, e Inicio y Fin a la primera y la última; Alt+flechas mueven el cursor un fotograma, y Re Pág y Av Pág, un segundo.
+- **Cada parada dice lo mismo en el mismo orden**: tiempo, qué hace la clave, cuál es y de qué pista («4 segundos: posición X 400, Y 150, Z 200. Clave 2 de 2 de Transformación de Cámara 1»). Sin clave, también se dice. Ctrl+Mayús+I abre la cinemática contada en orden, como texto.
+- **Paridad**: arrastrar una clave = Ctrl+flechas; arrastrar el cursor = Alt+flechas o Ctrl+G; doble clic = Intro (edita, o añade si no hay clave); la rueda = Ctrl+Más y Ctrl+Menos, y sobre los nombres recorre las pistas. Todo está también en el menú Cinemática y en el contextual.
+- **Sin colocar nada a ojo**: Ctrl+J guarda la posición que tiene el actor en el nivel, y «Crear cámara en la vista actual» pone una que ve lo mismo que el Viewport.
+- **Vista previa en el Viewport** mientras el foco está en el panel (Ctrl+T la quita). Al salir, los actores vuelven a su sitio y el historial del nivel no cambia. Al reproducir se dicen los cortes, los subtítulos y los eventos, que en el editor no se ejecutan.
+- **Comprobar** (F7) avisa de más de tres cortes o saltos de cámara por segundo (parpadean), cortes sin descripción y sonidos sin subtítulo.
+- **En el juego**: cada corte dice su descripción y cada sonido enseña su subtítulo. La acción Saltar la omite. Se avisa al tomar la vista y al devolverla, con cualquier verbosidad. Con «reducir animaciones», las cámaras no se deslizan: saltan de clave en clave, una vez por segundo como mucho; los demás actores sí se mueven, porque es lo que se cuenta.
+- **Con las órdenes del lector**: pistas y claves dicen su sitio entre las suyas y su nivel; se pueden activar (editan) y las pistas, conmutar.
+- **Claves sin depender del color**: son rombos, y la del cursor lleva además un recuadro.
+
 ## Limitaciones conocidas
+- Etapa 13D: no se ha probado con lectores, en alto contraste ni con las animaciones completas. En el juego, una descripción larga puede juntarse con la siguiente.
+  Bajas de la revisión: antes de tomar la vista, Saltar hace saltar; reproducir se detiene sin decirlo al cambiar de panel o dar otra orden; un doble clic en una fila a medias
+  puede caer en la de al lado; los sonidos se leen con su ruta entera; si falta el sonido o quien lo emite, el juego no enseña su subtítulo; el cursor de tiempo no es un elemento
+  UIA con valor (se dice al moverlo); el estado del panel se corta con letra grande.
 - Etapa 13C: el viewport del nivel no dibuja los efectos; se ven en su panel y en el juego. Las partículas no chocan con nada. No se ha probado con lectores, en alto contraste ni con las animaciones completas (el equipo de desarrollo las tiene reducidas).
   Bajas de la revisión: con valor 1 se lee «1 partículas» o «1 segundos».
 - Etapa 13B: no hay vista 3D del personaje en el panel, ni copiar y pegar estados. Durante la prueba solo se oye lo que ocurre, no se ve la pose. No se ha probado con lectores, ni con texto al 200 %.

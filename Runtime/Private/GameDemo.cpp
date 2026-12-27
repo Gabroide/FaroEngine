@@ -14,10 +14,12 @@
 #include "Components/ShapeComponents.h"
 #include "Components/AnimationComponent.h"
 #include "Components/ParticleSystemComponent.h"
+#include "Components/SequenceComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SonarComponent.h"
 #include "Components/SpringArmComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "GameFramework/CameraActor.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/GameModeBase.h"
@@ -127,6 +129,56 @@ namespace Faro
             Component->AttachToComponent(Box);
             Component->SetRelativeLocation(FVector3(0.0f, 0.0f, Box->BoxExtent.Z));
             Component->SetParticleSystem(std::make_shared<FParticleSystem>(std::move(Effect)));
+        }
+
+        constexpr const char* CinematicCameras[] = {"CameraActor_1", "CameraActor_2"}; // como las llama el editor
+
+        // Ocho segundos y dos planos: del brasero a la plataforma. Cada plano dice lo que enseña.
+        std::shared_ptr<const FLevelSequence> MakeSampleSequence()
+        {
+            auto Sequence = std::make_shared<FLevelSequence>();
+            Sequence->Duration = 8 * SequenceFramesPerSecond;
+            int32 LastId = 0;
+            const auto AddTrack = [&](ESequenceTrackType Type, const char* Actor) -> FSequenceTrack&
+            {
+                FSequenceTrack Track;
+                Track.Id = ++LastId;
+                Track.Type = Type;
+                Track.Actor = FString(Actor);
+                return Sequence->Tracks.emplace_back(std::move(Track));
+            };
+            const auto AddKey = [&](FSequenceTrack& Track, int32 Second) -> FSequenceKey&
+            {
+                FSequenceKey Key;
+                Key.Id = ++LastId;
+                Key.Frame = Second * SequenceFramesPerSecond;
+                return Track.Keys.emplace_back(std::move(Key));
+            };
+            const auto AddMove = [&](const char* Camera, int32 From, const FVector3& Start, const FRotator& StartLook, const FVector3& End, const FRotator& EndLook)
+            {
+                FSequenceTrack& Track = AddTrack(ESequenceTrackType::Transform, Camera);
+                FSequenceKey& First = AddKey(Track, From);
+                First.Location = Start;
+                First.Rotation = StartLook;
+                FSequenceKey& Last = AddKey(Track, From + 4);
+                Last.Location = End;
+                Last.Rotation = EndLook;
+            };
+            AddMove(CinematicCameras[0], 0, FVector3(-100.0f, -900.0f, 300.0f), FRotator(-18.4f, 33.7f, 0.0f), FVector3(150.0f, -750.0f, 200.0f), FRotator(-18.0f, 35.5f, 0.0f));
+            AddMove(CinematicCameras[1], 4, FVector3(200.0f, 100.0f, 260.0f), FRotator(-15.8f, 45.0f, 0.0f), FVector3(350.0f, 50.0f, 180.0f), FRotator(-8.9f, 61.0f, 0.0f));
+
+            FSequenceTrack& Cuts = AddTrack(ESequenceTrackType::Camera, "");
+            FSequenceKey& Fire = AddKey(Cuts, 0);
+            Fire.Camera = FString(CinematicCameras[0]);
+            Fire.Description = FARO_TEXT("GameDemo", "CinematicaFuego", "La cámara se acerca despacio a un brasero encendido.").ToString();
+            FSequenceKey& Platform = AddKey(Cuts, 4);
+            Platform.Camera = FString(CinematicCameras[1]);
+            Platform.Description = FARO_TEXT("GameDemo", "CinematicaPlataforma", "Al otro lado, unos peldaños suben a una plataforma vacía.").ToString();
+
+            FSequenceKey& Step = AddKey(AddTrack(ESequenceTrackType::Audio, ""), 7);
+            Step.Sound = FString("generado:paso");
+            Step.Subtitle = FARO_TEXT("GameDemo", "CinematicaPaso", "una pisada").ToString();
+            return Sequence;
         }
 
         constexpr const char* MusicPath = "generado:musica";
@@ -301,6 +353,7 @@ namespace Faro
         }
         BuildObstacles();
         BuildMusic();
+        BuildCinematic();
     }
 
     void FGameDemo::BuildMusic()
@@ -342,6 +395,38 @@ namespace Faro
             }
         }
         return false;
+    }
+
+    void FGameDemo::BuildCinematic()
+    {
+        for (const char* const Name : CinematicCameras)
+        {
+            World->SpawnActor<ACameraActor>(FVector3(0.0f, 0.0f, 200.0f), FRotator::Zero, {.Name = Name});
+        }
+        AActor* const Owner = World->FindActor(FName(CinematicCameras[0]));
+        auto* const Cinematic = Owner != nullptr ? Cast<USequenceComponent>(Owner->AddComponent(USequenceComponent::StaticClass())) : nullptr;
+        if (Cinematic != nullptr)
+        {
+            Cinematic->bRestoreActors = true;
+        }
+    }
+
+    USequenceComponent* FGameDemo::GetCinematic() const
+    {
+        const AActor* const Owner = World != nullptr ? World->FindActor(FName(CinematicCameras[0])) : nullptr;
+        return Owner != nullptr ? Owner->FindComponentByClass<USequenceComponent>() : nullptr;
+    }
+
+    bool FGameDemo::PlayCinematic(std::shared_ptr<const FLevelSequence> Sequence)
+    {
+        USequenceComponent* const Cinematic = GetCinematic();
+        if (Cinematic == nullptr)
+        {
+            return false;
+        }
+        Cinematic->SetSequence(Sequence != nullptr ? std::move(Sequence) : MakeSampleSequence());
+        bCinematicPending = true;
+        return true;
     }
 
     void FGameDemo::BuildObstacles()
@@ -580,6 +665,7 @@ namespace Faro
         UParticleSystemComponent::SetReduceMotion(FSystemSettings::Get().ShouldReduceMotion());
         USkeletalMeshComponent::SetReduceMotion(FSystemSettings::Get().ShouldReduceMotion());
         USpringArmComponent::SetReduceMotion(Accessibility.ShouldReduceCameraMotion(FSystemSettings::Get().ShouldReduceMotion()));
+        USequenceComponent::SetReduceMotion(Accessibility.ShouldReduceCameraMotion(FSystemSettings::Get().ShouldReduceMotion()));
         if (APlayerController* Player = GetPlayer())
         {
             Player->SetInputEnabled(!bPaused && !Input->IsCapturing());
@@ -587,6 +673,10 @@ namespace Faro
         if (bPaused)
         {
             return;
+        }
+        if (std::exchange(bCinematicPending, false))
+        {
+            GetCinematic()->PlaySequence();
         }
         // GameTime sigue en tiempo real: espacia avisos hablados, y la voz no va más despacio.
         const float WorldDelta = static_cast<float>(DeltaSeconds) * Accessibility.GameSpeed;
@@ -707,7 +797,10 @@ namespace Faro
         if (RenderScene.bHasCamera)
         {
             const ACharacter* Character = GetCharacter();
-            const FVector3 Focus = Character != nullptr ? Character->GetActorLocation() : FVector3::Zero;
+            const bool bCinematic = Player != nullptr && Player->GetCinematicCamera() != nullptr;
+            // En una cinemática, la sombra acompaña a lo que enseña la cámara y no al personaje.
+            const FVector3 Focus = bCinematic ? RenderScene.Camera.Position + RenderScene.Camera.GetForward() * 400.0f
+                                   : Character != nullptr ? Character->GetActorLocation() : FVector3::Zero;
             Scene.SetExternalView(RenderScene.Camera, Focus, ShadowFocusRadius);
         }
         // El suelo de la escena mide doce radios de la malla: se agranda hasta cubrir el área caminable.

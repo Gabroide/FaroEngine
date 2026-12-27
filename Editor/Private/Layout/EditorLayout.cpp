@@ -23,6 +23,7 @@ namespace Faro::Editor
             EDockZone::Center,      // Widget: igual
             EDockZone::Center,      // Animation: igual
             EDockZone::Center,      // Effects: igual
+            EDockZone::Bottom,      // Sequencer: abajo, para ver a la vez el viewport con su vista previa
         };
 
         float ClampSize(float Value)
@@ -53,9 +54,10 @@ namespace Faro::Editor
             Placement.Panel = static_cast<EEditorPanelId>(Index);
             Placement.Zone = DefaultZones[Index];
             Placement.bVisible = true;
-            // Una pestaña activa por zona: el Historial empieza detrás del Outliner, y el Grafo, la Interfaz, la Animación y los Efectos detrás del viewport.
+            // Una pestaña activa por zona: el Historial empieza detrás del Outliner, y el Grafo, la Interfaz, la Animación y los Efectos detrás del viewport, y el Secuenciador detrás del Content Browser.
             Placement.bSelected = Placement.Panel != EEditorPanelId::History && Placement.Panel != EEditorPanelId::Graph &&
-                                  Placement.Panel != EEditorPanelId::Widget && Placement.Panel != EEditorPanelId::Animation && Placement.Panel != EEditorPanelId::Effects;
+                                  Placement.Panel != EEditorPanelId::Widget && Placement.Panel != EEditorPanelId::Animation && Placement.Panel != EEditorPanelId::Effects &&
+                                  Placement.Panel != EEditorPanelId::Sequencer;
             Layout.Panels.push_back(Placement);
         }
         return Layout;
@@ -504,6 +506,7 @@ namespace Faro::Editor
         case EEditorPanelId::Widget: return FARO_TEXT("Editor", "PanelWidget", "Interfaz");
         case EEditorPanelId::Animation: return FARO_TEXT("Editor", "PanelAnimation", "Animación");
         case EEditorPanelId::Effects: return FARO_TEXT("Editor", "PanelEffects", "Efectos");
+        case EEditorPanelId::Sequencer: return FARO_TEXT("Editor", "PanelSequencer", "Secuenciador");
         }
         return FText::AsCultureInvariant("?");
     }

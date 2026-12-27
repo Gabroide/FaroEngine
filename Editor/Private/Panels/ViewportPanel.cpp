@@ -61,10 +61,12 @@
 #include "AudioEngine.h"
 #include "Components/ActorComponent.h"
 #include "Components/AudioComponent.h"
+#include "Components/CameraComponent.h"
 #include "Components/SonarComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Content/ContentModel.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/CameraActor.h"
 #include "Dialogs/AssetPickerDialog.h"
 #include "Dialogs/FindActorDialog.h"
 #include "Dialogs/TransformDialog.h"
@@ -222,6 +224,8 @@ namespace Faro::Editor
                 Context.History = nullptr;
                 Context.GoToHistory = nullptr;
                 Context.PlaceActorOfClass = nullptr;
+                Context.RefreshSequencePreview = nullptr;
+                Context.AddCameraAtView = nullptr;
                 Context.OnGameCodeReloaded.Remove(GameReloadedHandle);
                 // La raíz UIA deja de preguntar a este panel antes de que desaparezcan los actores.
                 if (Surface != nullptr && IsWindow(Surface))
@@ -306,6 +310,16 @@ namespace Faro::Editor
                     SettleUntil = std::chrono::steady_clock::now() + std::chrono::seconds(10);
                 }
                 bNeedsFrame = false;
+                // Durante la vista previa de una cinemática, desde la cámara de su corte (13D). El foco, a la distancia de la órbita.
+                Renderer::FMeshScene& Scene = Viewport.GetMeshScene();
+                if (Context.SequenceCamera)
+                {
+                    Scene.SetExternalView(*Context.SequenceCamera, Context.SequenceCamera->Position + Context.SequenceCamera->GetForward() * Scene.GetOrbit().Distance, 0.0f);
+                }
+                else
+                {
+                    Scene.ClearExternalView();
+                }
                 BuildOverlay();
                 return Viewport.RenderFrame(MakeStyle(), true);
             }
@@ -433,6 +447,23 @@ namespace Faro::Editor
                 Context.GoToHistory = [this](int32 Position) { GoToHistory(Position); };
                 Context.PlaceAsset = [this](const FGuid& Asset, std::optional<POINT> Screen) { PlaceAsset(Asset, Screen); };
                 Context.PlaceActorOfClass = [this](const UClass& Class) { PlaceActorOfClass(Class); };
+                // Cinemáticas (13D): sus actores prestados se dibujan donde estén, y se devuelven antes de cualquier cambio.
+                Context.RefreshSequencePreview = [this]
+                {
+                    if (HasWorld())
+                    {
+                        SyncScene();
+                    }
+                };
+                Context.AddCameraAtView = [this] { return AddCameraAtView(); };
+                History.SetBeforeAccess(
+                    [this]
+                    {
+                        if (Context.EndSequencePreview)
+                        {
+                            Context.EndSequencePreview();
+                        }
+                    });
                 // Los actores del juego son otros objetos con los mismos nombres (11A).
                 GameReloadedHandle = Context.OnGameCodeReloaded.Add([this] {
                     if (HasWorld())
@@ -670,6 +701,10 @@ namespace Faro::Editor
                 FViewportView View;
                 View.Camera = Scene.GetCamera();
                 Scene.GetOrbit().Apply(View.Camera);
+                if (Context.SequenceCamera)
+                {
+                    View.Camera = *Context.SequenceCamera; // un corte de la cinemática
+                }
                 View.Width = static_cast<float>(std::max<uint32>(Viewport.GetWidth(), 1));
                 View.Height = static_cast<float>(std::max<uint32>(Viewport.GetHeight(), 1));
                 return View;
@@ -771,6 +806,40 @@ namespace Faro::Editor
                                              .ActivityId = "Faro.Assets"});
                 }
                 return nullptr;
+            }
+
+            // Una cámara de cinemática que ve lo mismo que ahora la vista (13D). Devuelve cómo se llama; vacío si no se ha podido.
+            FString AddCameraAtView()
+            {
+                if (!HasWorld() || MouseOp != EMouseOp::None)
+                {
+                    return {};
+                }
+                ACameraActor* Actor = nullptr;
+                {
+                    const FScopedTransaction Transaction(&History, FString(), {});
+                    const Renderer::FCamera View = MakeView().Camera;
+                    Actor = Cast<ACameraActor>(EditorWorld.SpawnClassActor(ACameraActor::StaticClass(), View.Position));
+                    if (Actor != nullptr)
+                    {
+                        Actor->SetActorTransform(FTransform(FRotator(View.Pitch, View.Yaw, 0.0f), View.Position));
+                        Actor->GetCamera()->FieldOfView = View.FieldOfViewY;
+                        // «Cámara 2» y no «CameraActor_2»: es lo que se lee al elegirla en un corte.
+                        const std::string Name = Actor->GetName().ToString().ToStdString();
+                        Actor->ActorLabel = FormatText(FARO_TEXT("Cinematica", "CamaraNombre", "Cámara {}"), Name.substr(Name.rfind('_') + 1));
+                        EditorWorld.GetSelection().Set({Actor});
+                        TraversalActor = Actor;
+                        History.SetLabel(MakeChangeLabel(FARO_TEXT("Editor", "HistCrear", "Crear {}"), {Actor}));
+                    }
+                }
+                if (Actor == nullptr)
+                {
+                    return {};
+                }
+                SyncScene();
+                HoverAxis = EGizmoAxis::None;
+                UpdateDescription();
+                return Actor->GetActorLabel();
             }
 
             // Un actor de una clase del juego (11A), en el centro de la vista.
@@ -964,7 +1033,8 @@ namespace Faro::Editor
             void BuildOverlay()
             {
                 TArray<Renderer::FOverlayBatch> Batches;
-                if (HasWorld())
+                // Desde la cámara de una cinemática no se edita: se ve lo que verá quien juegue, sin contornos ni asas.
+                if (HasWorld() && !Context.SequenceCamera)
                 {
                     const FViewportView View = MakeView();
                     const FGizmoSettings Settings = ScaledGizmo();
@@ -1003,8 +1073,15 @@ namespace Faro::Editor
                             }
                         }
                     }
+                    // Una cámara recién creada está justo donde mira la vista: desde dentro, su contorno solo taparía la imagen.
+                    const auto IsInside = [&View](const AActor& Actor)
+                    { return Actor.IsA(ACameraActor::StaticClass()) && FVector3::Distance(Actor.GetActorLocation(), View.Camera.Position) < 100.0f; };
                     for (const AActor* Actor : Selection.Get())
                     {
+                        if (IsInside(*Actor))
+                        {
+                            continue;
+                        }
                         // El principal, con el doble de grosor: se distingue por la forma, no por el color.
                         const bool bPrimary = Actor == Selection.GetPrimary();
                         FVector3 Corners[8];
@@ -1013,7 +1090,7 @@ namespace Faro::Editor
                                       WorldBatch.Triangles);
                     }
                     // Sin gizmo si hay algo bloqueado: no se ofrece un asa que no va a mover nada.
-                    if (const AActor* Primary = Selection.GetPrimary(); Primary != nullptr && !IsAnyLocked(Selection.Get()))
+                    if (const AActor* Primary = Selection.GetPrimary(); Primary != nullptr && !IsInside(*Primary) && !IsAnyLocked(Selection.Get()))
                     {
                         const EGizmoAxis Highlight = Drag.IsActive() ? Drag.GetAxis() : HoverAxis;
                         BuildGizmoGeometry(Settings, View, Primary->GetActorTransform(), Highlight, Colors, WorldBatch.Triangles);
