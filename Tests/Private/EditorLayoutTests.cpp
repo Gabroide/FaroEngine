@@ -82,6 +82,7 @@ FARO_TEST(EditorLayout, CenterEmptyGivesSpaceToRight)
     Layout.SetPanelVisible(EEditorPanelId::Viewport, false);
     Layout.SetPanelVisible(EEditorPanelId::Graph, false); // comparte zona con el viewport (11C)
     Layout.SetPanelVisible(EEditorPanelId::Widget, false); // y la Interfaz (12C)
+    Layout.SetPanelVisible(EEditorPanelId::Animation, false); // y la Animación (13B)
     const FLayoutGeometry G = Layout.ComputeGeometry(Client, 1.0f);
     const FLayoutRect& R = G.Zones[Zone(EDockZone::Right)];
     FARO_EXPECT(R.X + R.Width == Client.Width && R.Width > 340);

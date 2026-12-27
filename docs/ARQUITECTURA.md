@@ -703,3 +703,12 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Componente** (`USkeletalMeshComponent`): `PlayBlend` mezcla dos clips en la misma fase, no en el mismo segundo; la transición parte de la pose congelada, así que se puede interrumpir sin saltos. Quién suena lo decide el juego; la máquina de estados queda para otra etapa.
 - **Sin `.fasset`**: la malla se lee del glTF con `FSkeletalMeshLibrary`, que la comparte entre componentes. No se cocina ni aparece en el Content Browser, y el viewport del editor no la dibuja.
 - **Respaldo en el Runtime**: `CanDrawSkinned` se consulta antes de quitar la malla anterior; si el personaje no se puede cargar o dibujar, sigue el faro y se anuncia. El HUD dice la palabra que pone el juego (`SetMovingText`), no el nombre del clip: así es traducible y no contradice al estado.
+
+### Etapa 13B — Animación: máquina de estados y avisos
+- **Datos y ejecución aparte** (`Animation/AnimStateMachine.h`, en Engine, sin malla ni GPU): `FAnimStateMachine` es lo que se guarda y `FAnimStateMachineInstance` lo que corre. El juego, la prueba del editor y las pruebas automáticas usan la misma instancia.
+- **Transiciones en orden**: gana la primera que se cumple y todas sus condiciones van a la vez; un «o» son dos transiciones. Así se puede contar con palabras. Los umbrales de ida y vuelta del ejemplo son distintos (10 y 5, 400 y 370) para que no parpadee en el límite.
+- **Mezcla 1D**: un estado con varias muestras mezcla las dos vecinas del parámetro con `PlayBlend`, en la misma fase. «El ritmo sigue al parámetro» ajusta la velocidad para que los pies no patinen.
+- **Avisos por fase, no por segundo**: `CrossesAnimPhase` los detecta aunque el clip dé la vuelta en el mismo fotograma, y cada uno sale una sola vez por ciclo. Al mezclar solo cuentan los del clip que más pesa: si no, cada paso sonaría dos veces.
+- **Componente** (`UAnimationComponent`): lee el movimiento del personaje y rellena los parámetros `Velocidad`, `VelocidadVertical`, `EnElAire` y `Agachado` si la máquina los tiene. Cada aviso suena y llama al evento del actor con su nombre, que es como llega a los grafos sin que Engine los conozca.
+- **Asset** `EAssetType::AnimStateMachine`: se cocina con los sonidos que usan sus avisos. La malla se guarda por ruta, porque aún no tiene `.fasset`. `Runtime.exe --contenido <carpeta> --animacion </Game/X>`.
+- **Editor**: `FAnimCanvas` (selección, historial, gestos y vista), `AnimTree` (filas) y `FAnimSession` (prueba) son puros y están también en Tests; el panel dibuja, abre diálogos y anuncia.

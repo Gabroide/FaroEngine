@@ -97,6 +97,12 @@
     <ClCompile Include="Private\Panels\OutputLogPanel.cpp" />
     <ClCompile Include="Private\Panels\GraphPanel.cpp" />
     <ClCompile Include="Private\Panels\WidgetPanel.cpp" />
+    <ClCompile Include="Private\Panels\AnimationPanel.cpp" />
+    <ClCompile Include="Private\Animation\AnimCanvas.cpp" />
+    <ClCompile Include="Private\Animation\AnimTree.cpp" />
+    <ClCompile Include="Private\Animation\AnimSession.cpp" />
+    <ClCompile Include="Private\Dialogs\AnimDialogs.cpp" />
+    <ClCompile Include="Private\EditorAnimation.cpp" />
     <ClCompile Include="Private\Graph\GraphCanvas.cpp" />
     <ClCompile Include="Private\Graph\GraphCatalog.cpp" />
     <ClCompile Include="Private\Graph\GraphTree.cpp" />
@@ -137,6 +143,10 @@
     <ClInclude Include="Private\Graph\GraphTree.h" />
     <ClInclude Include="Private\Graph\GraphSession.h" />
     <ClInclude Include="Private\Widgets\WidgetDesigner.h" />
+    <ClInclude Include="Private\Animation\AnimCanvas.h" />
+    <ClInclude Include="Private\Animation\AnimTree.h" />
+    <ClInclude Include="Private\Animation\AnimSession.h" />
+    <ClInclude Include="Private\Dialogs\AnimDialogs.h" />
     <ClInclude Include="Private\Dialogs\GraphDialogs.h" />
     <ClInclude Include="Private\EditorContext.h" />
     <ClInclude Include="Private\EditorMainWindow.h" />

@@ -187,7 +187,7 @@ FARO_TEST(Animation, SampleCharacterImports)
 {
     const FSkeletalMeshData Data = LoadCharacter(L"Personaje.gltf");
     FARO_EXPECT(Data.Skeleton.Bones.size() == 17);
-    FARO_EXPECT(Data.Clips.size() == 3);
+    FARO_EXPECT(Data.Clips.size() == 4);
     FARO_EXPECT(Data.FindClip("Reposo") != nullptr && Data.FindClip("Andar") != nullptr && Data.FindClip("Correr") != nullptr);
     FARO_EXPECT_NEAR(Data.Mesh.BoundsMax.Z, 180.0f, 1.0f);
     FARO_EXPECT_NEAR(Data.Mesh.BoundsMin.Z, 0.0f, 0.5f);
@@ -330,7 +330,7 @@ FARO_TEST(Animation, ComponentPlaysBlendsAndTransitions)
     USkeletalMeshComponent& Body = *Test.Body;
     FARO_EXPECT(Body.GetMeshData() != nullptr);
     FARO_EXPECT(Body.GetClipName().View() == "Reposo");
-    FARO_EXPECT(Body.GetClipNames().size() == 3);
+    FARO_EXPECT(Body.GetClipNames().size() == 4);
     Test.World->Tick(0.3f);
     FARO_EXPECT_NEAR(Body.GetPhase(), 0.1f, 1e-3f); // dura 3 segundos
 

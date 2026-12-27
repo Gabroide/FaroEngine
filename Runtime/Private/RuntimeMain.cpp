@@ -22,6 +22,9 @@
 // las balizas: la de --malla </Game/Ruta> o, si no se dice, la primera.
 // Etapa 10: balizas que suenan, música y volúmenes con F9, + y − (VolumeControl.h). Con --contenido,
 // --musica </Game/Ruta> pone de fondo un sonido o un Sound Cue cocinado.
+//
+// Etapa 13B: con --contenido, --animacion </Game/Ruta> mueve al personaje con una máquina de estados hecha en
+// el panel Animación del editor.
 // Etapa 12A: Escape o Start abren un menú hecho con los widgets del motor (MenuDemo.h), que pausa el juego.
 // Mientras está abierto, la escena ocupa toda la ventana y la franja de estado no se dibuja.
 // Etapa 12B: el menú está en el árbol UI Automation de la ventana, y un narrador integrado (GameSpeech.h) lee en voz
@@ -39,6 +42,7 @@
 #include "Assets/AssetCooker.h"
 #include "Assets/AssetMesh.h"
 #include "Assets/SoundLibrary.h"
+#include "Components/AnimationComponent.h"
 #include "AudioEngine.h"
 #include "EngineLoop.h"
 #include "GameDemo.h"
@@ -404,6 +408,7 @@ namespace
         std::filesystem::path Directory;
         FString MeshPath;
         FString MusicPath;
+        FString AnimationPath;
         int Count = 0;
         LPWSTR* const Args = CommandLineToArgvW(GetCommandLineW(), &Count);
         for (int Index = 1; Args != nullptr && Index + 1 < Count; ++Index)
@@ -415,6 +420,10 @@ namespace
             else if (lstrcmpiW(Args[Index], L"--malla") == 0)
             {
                 MeshPath = FString::FromWide(Args[++Index]);
+            }
+            else if (lstrcmpiW(Args[Index], L"--animacion") == 0)
+            {
+                AnimationPath = FString::FromWide(Args[++Index]);
             }
             else if (lstrcmpiW(Args[Index], L"--musica") == 0)
             {
@@ -445,6 +454,20 @@ namespace
         if (!MusicPath.IsEmpty() && !Game.SetMusic(MusicPath))
         {
             return FormatText(FARO_TEXT("Runtime", "CocinadoSinMusica", "El contenido cocinado no tiene el sonido {}, o no se puede leer."), MusicPath);
+        }
+        const auto LoadMachine = [Loader](const FString& Path, FString& OutError) -> std::shared_ptr<const FAnimStateMachine>
+        {
+            const FCookedAssets::FEntry* const Found = Assets.FindByPath(Path.View());
+            return LoadAnimStateMachine(Found != nullptr ? Found->Id : FGuid(), Loader, OutError);
+        };
+        UAnimationComponent::SetLoader(LoadMachine);
+        if (!AnimationPath.IsEmpty())
+        {
+            std::shared_ptr<const FAnimStateMachine> Machine = LoadMachine(AnimationPath, Error);
+            if (Machine == nullptr || !Game.SetStateMachine(std::move(Machine), Error))
+            {
+                return FormatText(FARO_TEXT("Runtime", "CocinadoSinAnimacion", "La máquina de estados {} no se puede usar. {}"), AnimationPath, Error);
+            }
         }
         const FCookedAssets::FEntry* Entry = MeshPath.IsEmpty() ? nullptr : Assets.FindByPath(MeshPath.View());
         if (MeshPath.IsEmpty())

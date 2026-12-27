@@ -12,6 +12,7 @@
 #include "Components/CameraComponent.h"
 #include "Components/CharacterMovementComponent.h"
 #include "Components/ShapeComponents.h"
+#include "Components/AnimationComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SonarComponent.h"
 #include "Components/SpringArmComponent.h"
@@ -51,12 +52,6 @@ namespace Faro
         // El personaje y sus clips (tools/generar_personaje_gltf.py). Las velocidades, en cm/s, son aquellas a
         // las que los pies de cada clip no patinan.
         constexpr const char* CharacterMeshPath = "Meshes/Personaje.gltf";
-        constexpr const char* IdleClip = "Reposo";
-        constexpr const char* WalkClip = "Andar";
-        constexpr const char* RunClip = "Correr";
-        constexpr float WalkClipSpeed = 150.0f;
-        constexpr float RunClipSpeed = 420.0f;
-        constexpr float MinMovingSpeed = 10.0f;
 
         Renderer::FMeshData MakeCubeMesh()
         {
@@ -117,6 +112,28 @@ namespace Faro
         }
 
         constexpr const char* MusicPath = "generado:musica";
+        constexpr const char* StepPath = "generado:paso";
+
+        // Un golpe sordo y corto: el talón (grave) y el roce de la suela (ruido).
+        Audio::FSoundData MakeStep()
+        {
+            constexpr uint32 SampleRate = 22050;
+            Audio::FSoundData Data;
+            Data.SampleRate = SampleRate;
+            Data.ChannelCount = 1;
+            uint32 Noise = 12345;
+            double Filtered = 0.0;
+            for (uint32 Frame = 0; Frame < SampleRate / 8; ++Frame)
+            {
+                const double Time = static_cast<double>(Frame) / SampleRate;
+                Noise = Noise * 1664525u + 1013904223u;
+                Filtered += (static_cast<double>(Noise >> 16) / 32768.0 - 1.0 - Filtered) * 0.25;
+                const double Attack = std::min(Time / 0.003, 1.0);
+                const double Value = std::sin(6.28318530717959 * 95.0 * Time) * std::exp(-Time * 45.0) * 0.7 + Filtered * std::exp(-Time * 60.0) * 0.5;
+                Data.Samples.push_back(static_cast<int16>(std::clamp(Value * Attack, -1.0, 1.0) * 24000.0));
+            }
+            return Data;
+        }
 
         // Ocho segundos de acordes suaves que enlazan consigo mismos. Hecha por código: el repositorio no
         // guarda música de nadie, y así el nivel suena sin importar nada.
@@ -367,11 +384,17 @@ namespace Faro
         {
             return false;
         }
-        for (const char* const Clip : {IdleClip, WalkClip, RunClip})
+        TArray<FString> ClipNames;
+        for (const Renderer::FAnimationClip& Clip : Data->Clips)
         {
-            if (Data->FindClip(Clip) == nullptr)
+            ClipNames.push_back(Clip.Name);
+        }
+        const auto Machine = std::make_shared<const FAnimStateMachine>(FAnimStateMachine::MakeCharacterSample(StepPath));
+        for (const FAnimProblem& Problem : CheckAnimStateMachine(*Machine, ClipNames))
+        {
+            if (Problem.bError)
             {
-                OutError = FormatText(FARO_TEXT("Assets", "ClipNoExiste", "La malla {} no tiene la animación «{}»."), CharacterMeshPath, Clip);
+                OutError = Problem.Message;
                 return false;
             }
         }
@@ -395,7 +418,14 @@ namespace Faro
         Character->UpdateBodyHeight();
         Body->MeshPath = CharacterMeshPath;
         Body->SetMesh(Data);
-        Body->PlayClip(IdleClip, 0.0f);
+        FSoundLibrary::Get().AddGenerated(StepPath, MakeStep());
+        // De qué animación toca se ocupa la máquina de estados, a partir del movimiento del personaje.
+        auto* const Animation = Cast<UAnimationComponent>(Character->AddComponent(UAnimationComponent::StaticClass(), "Animacion"));
+        if (Animation == nullptr)
+        {
+            return false;
+        }
+        Animation->SetStateMachine(Machine);
         return true;
     }
 
@@ -405,34 +435,37 @@ namespace Faro
         return Character != nullptr ? Character->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
     }
 
-    void FGameDemo::UpdateAnimation()
+    void FGameDemo::UpdateStatusFromAnimation()
     {
-        USkeletalMeshComponent* const Body = GetBody();
-        if (Body == nullptr)
+        const USkeletalMeshComponent* const Body = GetBody();
+        AHUD* const Hud = Body != nullptr ? GetPlayer()->GetHUD() : nullptr;
+        if (Hud != nullptr)
         {
-            return;
+            // Lo que se ve y lo que dice F7 tienen que coincidir, y en el idioma del jugador.
+            Hud->SetMovingText(Body->GetClipName().View() == "Correr" ? FARO_TEXT("GameDemo", "Corriendo", "corriendo").ToString() : FString());
         }
+    }
+
+    bool FGameDemo::SetStateMachine(std::shared_ptr<const FAnimStateMachine> Machine, FString& OutError)
+    {
         const ACharacter* const Character = GetCharacter();
-        const FVector3 Velocity = Character->GetVelocity();
-        const float Speed = std::sqrt(Velocity.X * Velocity.X + Velocity.Y * Velocity.Y);
-        if (Speed < MinMovingSpeed || Character->IsFalling())
+        auto* const Animation = Character != nullptr ? Character->FindComponentByClass<UAnimationComponent>() : nullptr;
+        const USkeletalMeshComponent* const Body = GetBody();
+        if (Animation == nullptr || Body == nullptr)
         {
-            Body->PlayClip(IdleClip);
-            Body->PlayRate = 1.0f;
-            // Respirar es un adorno: es lo primero que sobra para quien pide menos movimiento.
-            Body->SetPaused(USkeletalMeshComponent::ShouldReduceMotion());
-            return;
+            OutError = FARO_TEXT("GameDemo", "SinCuerpo", "El personaje no está animado.").ToString();
+            return false;
         }
-        const float Weight = FMath::Clamp((Speed - WalkClipSpeed) / (RunClipSpeed - WalkClipSpeed), 0.0f, 1.0f);
-        Body->PlayBlend(WalkClip, RunClip, Weight);
-        // Lo que se ve y lo que dice F7 tienen que coincidir, y en el idioma del jugador.
-        if (AHUD* const Hud = GetPlayer()->GetHUD())
+        for (const FAnimProblem& Problem : CheckAnimStateMachine(*Machine, Body->GetClipNames()))
         {
-            Hud->SetMovingText(Weight > 0.5f ? FARO_TEXT("GameDemo", "Corriendo", "corriendo").ToString() : FString());
+            if (Problem.bError)
+            {
+                OutError = Problem.Message;
+                return false;
+            }
         }
-        // El paso se acelera o se frena con el personaje, para que los pies no patinen.
-        Body->PlayRate = FMath::Clamp(Speed / FMath::Lerp(WalkClipSpeed, RunClipSpeed, Weight), 0.3f, 2.0f);
-        Body->SetPaused(false);
+        Animation->SetStateMachine(std::move(Machine));
+        return true;
     }
 
     void FGameDemo::SetBeaconMesh(const FString& Key, float Bottom)
@@ -520,7 +553,7 @@ namespace Faro
         const float WorldDelta = static_cast<float>(DeltaSeconds) * Accessibility.GameSpeed;
         ApplyAimAssist(WorldDelta);
         World->Tick(WorldDelta);
-        UpdateAnimation();
+        UpdateStatusFromAnimation();
         GameTime += DeltaSeconds;
         CheckBeaconProximity();
     }

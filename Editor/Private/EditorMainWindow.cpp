@@ -1456,6 +1456,7 @@ namespace Faro::Editor
                    : Owner->GetId() == EEditorPanelId::ContentBrowser ? "ContentBrowser"
                    : Owner->GetId() == EEditorPanelId::Graph ? "Graph"
                    : Owner->GetId() == EEditorPanelId::Widget ? "Widget"
+                   : Owner->GetId() == EEditorPanelId::Animation ? "Animation"
                                                                : "Panel";
             if (bKeyboard)
             {
@@ -1464,7 +1465,7 @@ namespace Faro::Editor
                 Screen = {Rect.left + Context.Px(8.0f), Rect.top + Context.Px(8.0f)};
             }
         }
-        // Viewport, Detalles, Historial, World Outliner, Content Browser, Grafo e Interfaz tienen su propio menú (sus órdenes y, al final, las del panel).
+        // Viewport, Detalles, Historial, World Outliner, Content Browser, Grafo, Interfaz y Animación tienen su propio menú (sus órdenes y, al final, las del panel).
         ShowPopupMenu(Menu, Screen);
     }
 
@@ -1565,7 +1566,8 @@ namespace Faro::Editor
             }
             return 0;
         case WM_CLOSE:
-            if ((Context.ConfirmCloseGraph && !Context.ConfirmCloseGraph()) || (Context.ConfirmCloseWidget && !Context.ConfirmCloseWidget()))
+            if ((Context.ConfirmCloseGraph && !Context.ConfirmCloseGraph()) || (Context.ConfirmCloseWidget && !Context.ConfirmCloseWidget()) ||
+                (Context.ConfirmCloseAnimation && !Context.ConfirmCloseAnimation()))
             {
                 return 0; // se ha elegido seguir editando
             }

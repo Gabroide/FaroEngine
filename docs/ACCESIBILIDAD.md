@@ -43,12 +43,17 @@ lector de pantalla y limitaciones conocidas.
 | F9 / F10 | Poner o quitar un punto de ruptura / dar un paso (Grafo > Probar y depurar). Sin una pausa, F10 abre la barra de menús | Editor, panel Grafo |
 | Ctrl+flechas / Ctrl+Mayús+flechas / Ctrl+Inicio, Más, Menos y 0 | Mover lo elegido / desplazar la vista / encuadrar, acercar, alejar y tamaño normal (Grafo) | Editor, panel Grafo |
 | F7 / Ctrl+K / Ctrl+Mayús+V / Ctrl+I | Comprobar el grafo / comentario / variable nueva / describir lo elegido (Grafo) | Editor, panel Grafo |
+| Ctrl+E / Ctrl+J / Ctrl+M | Añadir un estado / una transición / un aviso, como un paso (Animación) | Editor, panel Animación |
+| Izquierda y derecha / arriba y abajo / Intro / Supr | Estado anterior y siguiente / transiciones que salen de él / editar / eliminar (Animación > Recorrer) | Editor, lienzo de Animación |
+| Ctrl+Re Pág / Ctrl+Av Pág / Ctrl+flechas | Mirar antes o después la transición elegida / mover el estado (Animación) | Editor, panel Animación |
+| Ctrl+T / F7 / Ctrl+I | Cambiar entre árbol y lienzo / comprobar / describir lo elegido (Animación) | Editor, panel Animación |
+| F5 / Mayús+F5 / Alt+arriba y abajo | Probar / detener la prueba / subir o bajar el valor elegido; en la lista de valores, también derecha e izquierda (Animación > Prueba) | Editor, panel Animación |
 | Mayús+F10 / tecla Aplicación / clic derecho | Menú contextual del panel o pestaña (mover, ocultar, tamaño, paleta) | Editor, sobre una pestaña o un panel |
 | Ctrl+Mayús+P | Paleta de comandos (Herramientas > Paleta) | Editor |
 | Ctrl+F7 | Comprobar la accesibilidad del proyecto (Herramientas) | Editor |
 | Ctrl+Alt+F11 | Compilar el código C++ del juego y recargarlo sin cerrar el editor (Código) | Editor |
 | F8 / Mayús+F8 | Error de compilación siguiente / anterior en el Output Log (Código) | Editor |
-| Ctrl+1 … Ctrl+7 | Ir al Viewport, World Outliner, Detalles, Content Browser, Output Log, Historial o Grafo (Ver > Ir al panel) | Editor |
+| Ctrl+1 … Ctrl+9 | Ir al Viewport, World Outliner, Detalles, Content Browser, Output Log, Historial, Grafo, Interfaz o Animación (Ver > Ir al panel) | Editor |
 | Esc | Volver al viewport (salvo lista desplegada o edición de etiqueta) | Editor |
 | F1 | Ayuda del control o panel con el foco (Ayuda > Ayuda del elemento con el foco); también en Preferencias | Editor |
 | Ctrl+F1 | Lista de atajos generada del registro y avisos del archivo de atajos (Ayuda > Atajos) | Editor |
@@ -320,7 +325,7 @@ lector de pantalla y limitaciones conocidas.
 |---|---|---|
 | Nuevo nivel | Ctrl+N | Crea un nivel vacío. |
 | Abrir nivel | Ctrl+O | Abre un nivel guardado. |
-| Guardar | Ctrl+S | Guarda el grafo o la interfaz si estás en su panel; si no, el nivel actual. |
+| Guardar | Ctrl+S | Guarda el grafo, la interfaz o la máquina de estados si estás en su panel; si no, el nivel actual. |
 | Importar | Ctrl+Mayús+O | Crea assets a partir de mallas glTF y OBJ, imágenes PNG, JPG, TGA y DDS, y sonidos WAV y OGG. |
 | Reimportar | Ctrl+Mayús+U | Elige un asset y vuelve a leer su archivo de origen con las mismas opciones. |
 | Reimportar modificados | Ctrl+Mayús+J | Vuelve a importar todos los assets cuyo archivo de origen ha cambiado. |
@@ -393,6 +398,8 @@ lector de pantalla y limitaciones conocidas.
 | Content Browser: Abrir el grafo | sin atajo | Abre el grafo elegido en el panel Grafo. Es lo mismo que Intro. |
 | Content Browser: Interfaz nueva | sin atajo | Empieza una interfaz de juego que se guardará en la carpeta que se está viendo. |
 | Content Browser: Abrir la interfaz | sin atajo | Abre la interfaz elegida en el panel Interfaz. Es lo mismo que Intro. |
+| Content Browser: Máquina de estados nueva | sin atajo | Empieza una máquina de estados de animación que se guardará en la carpeta que se está viendo. |
+| Content Browser: Abrir la máquina de estados | sin atajo | Abre la máquina de estados elegida en el panel Animación. Es lo mismo que Intro. |
 | Content Browser: Quitar de la colección | sin atajo | Saca lo elegido de la colección que se está viendo, sin borrarlo. |
 | Content Browser: Eliminar la colección | sin atajo | Elimina la colección que se está viendo. Sus recursos siguen en su sitio. |
 | Content Browser: Buscar recursos | Ctrl+F | Lleva el foco al cuadro de búsqueda del Content Browser. |
@@ -415,6 +422,7 @@ lector de pantalla y limitaciones conocidas.
 | Historial | sin atajo | Muestra u oculta el panel Historial. |
 | Grafo | sin atajo | Muestra u oculta el panel Grafo. |
 | Interfaz | sin atajo | Muestra u oculta el panel Interfaz. |
+| Animación | sin atajo | Muestra u oculta el panel Animación. |
 | Ir a panel: Viewport | Ctrl+1 | Lleva el foco al panel Viewport; si estaba oculto, lo muestra. |
 | Ir a panel: World Outliner | Ctrl+2 | Lleva el foco al panel World Outliner; si estaba oculto, lo muestra. |
 | Ir a panel: Detalles | Ctrl+3 | Lleva el foco al panel Detalles; si estaba oculto, lo muestra. |
@@ -423,6 +431,7 @@ lector de pantalla y limitaciones conocidas.
 | Ir a panel: Historial | Ctrl+6 | Lleva el foco al panel Historial; si estaba oculto, lo muestra. |
 | Ir a panel: Grafo | Ctrl+7 | Lleva el foco al panel Grafo; si estaba oculto, lo muestra. |
 | Ir a panel: Interfaz | Ctrl+8 | Lleva el foco al panel Interfaz; si estaba oculto, lo muestra. |
+| Ir a panel: Animación | Ctrl+9 | Lleva el foco al panel Animación; si estaba oculto, lo muestra. |
 | Ir a panel: Volver al viewport | Esc | Devuelve el foco al viewport desde cualquier panel. |
 | Mover panel activo a: Izquierda | sin atajo | Mueve el panel activo a la zona Izquierda. |
 | Mover panel activo a: Centro | sin atajo | Mueve el panel activo a la zona Centro. |
@@ -645,6 +654,48 @@ lector de pantalla y limitaciones conocidas.
 | Vista: Pantalla de 1280 × 720 | sin atajo | Elige la pantalla de juego que se imita, para ver cómo queda la interfaz en ella. |
 | Vista: Pantalla de 1920 × 1080 | sin atajo | Elige la pantalla de juego que se imita, para ver cómo queda la interfaz en ella. |
 | Vista: Pantalla de 1024 × 768 | sin atajo | Elige la pantalla de juego que se imita, para ver cómo queda la interfaz en ella. |
+
+##### Animación
+
+| Orden | Atajo | Descripción |
+|---|---|---|
+| Nueva máquina de estados | sin atajo | Empieza una máquina de estados vacía, con los parámetros del movimiento. |
+| Nueva a partir del ejemplo | sin atajo | Empieza con una máquina que ya funciona para el personaje de ejemplo: Reposo, Andar, Correr y Saltar. |
+| Guardar la máquina de estados | sin atajo | Guarda la máquina de estados abierta como recurso. En su panel, también con Ctrl+S. |
+| Comprobar | F7 | Busca clips y parámetros que faltan y estados a los que no se llega, y los enseña en una lista. |
+| Añadir estado | Ctrl+E | Crea un estado: su nombre y el clip que reproduce, o varios mezclados. |
+| Añadir transición | Ctrl+J | Crea una transición desde el estado elegido. Es lo mismo que arrastrar desde su conector a otro estado. |
+| Añadir aviso | Ctrl+M | Crea un aviso en un momento de un clip, como un paso: suena y ejecuta el evento del grafo que se llame igual. |
+| Añadir parámetro | sin atajo | Crea un número o un sí o no que el juego puede cambiar y las condiciones pueden mirar. |
+| Elegir la malla con esqueleto | sin atajo | Elige el modelo del que salen los clips que se ofrecen en las listas. |
+| Editar lo elegido | Intro (lo resuelve Windows) | Abre los datos del estado, la transición, el aviso o el parámetro elegidos. Es lo mismo que un doble clic. |
+| Eliminar | Supr (lo resuelve Windows) | Elimina lo elegido. Un estado se lleva sus transiciones. |
+| Empezar por este estado | sin atajo | Hace que el estado elegido sea el inicial. |
+| Mirar antes esta transición | Ctrl+Re Pág | Las transiciones de un estado se miran en orden y gana la primera que se cumple. Cambia un puesto la elegida. |
+| Mirar después esta transición | Ctrl+Av Pág | Las transiciones de un estado se miran en orden y gana la primera que se cumple. Cambia un puesto la elegida. |
+| Describir lo elegido | Ctrl+I | Dice todo sobre lo elegido, con los estados a los que pasa y desde los que se llega. |
+| Prueba: Probar | F5 | Pone en marcha la máquina sin tocar el nivel. Se cambian los valores a mano, se oyen los avisos y se dice cada cambio de estado. |
+| Prueba: Detener la prueba | Mayús+F5 | Termina la prueba. |
+| Prueba: Subir el valor | Alt+Flecha arriba | En la prueba, sube un paso el valor elegido en la lista, o lo pone en sí. En la lista, también con la flecha derecha. |
+| Prueba: Bajar el valor | Alt+Flecha abajo | En la prueba, baja un paso el valor elegido en la lista, o lo pone en no. En la lista, también con la flecha izquierda. |
+| Prueba: Escribir el valor | sin atajo | En la prueba, pide el valor elegido en la lista; un sí o no lo cambia sin preguntar. |
+| Recorrer: Estado siguiente | Flecha derecha (lo resuelve Windows) | Va al estado siguiente o, en una transición, a su destino. |
+| Recorrer: Estado anterior | Flecha izquierda (lo resuelve Windows) | Va al estado anterior o, en una transición, a su origen. |
+| Recorrer: Transición siguiente | Flecha abajo (lo resuelve Windows) | Va a la transición siguiente de las que salen del estado. |
+| Recorrer: Transición anterior | Flecha arriba (lo resuelve Windows) | Va a la transición anterior o, desde la primera, vuelve al estado. |
+| Recorrer: Cambiar entre árbol y lienzo | Ctrl+T | Pasa del árbol de la máquina al lienzo y al revés. Lo elegido es lo mismo en los dos. |
+| Ajustar el sitio del estado: A la izquierda | Ctrl+Flecha izquierda | Mueve un paso el estado elegido en el lienzo. Es lo mismo que arrastrarlo, y no cambia lo que hace. |
+| Ajustar el sitio del estado: A la derecha | Ctrl+Flecha derecha | Mueve un paso el estado elegido en el lienzo. Es lo mismo que arrastrarlo, y no cambia lo que hace. |
+| Ajustar el sitio del estado: Hacia arriba | Ctrl+Flecha arriba | Mueve un paso el estado elegido en el lienzo. Es lo mismo que arrastrarlo, y no cambia lo que hace. |
+| Ajustar el sitio del estado: Hacia abajo | Ctrl+Flecha abajo | Mueve un paso el estado elegido en el lienzo. Es lo mismo que arrastrarlo, y no cambia lo que hace. |
+| Zoom y vista: Ver entera | Ctrl+Inicio | Ajusta la vista para que se vean todos los estados. |
+| Zoom y vista: Acercar | Ctrl+Más | Agranda lo que se ve en el lienzo. |
+| Zoom y vista: Alejar | Ctrl+Menos | Hace más pequeño lo que se ve, para que quepa más. |
+| Zoom y vista: Tamaño normal | Ctrl+0 | Vuelve al 100 %, con la letra al tamaño elegido en Preferencias. |
+| Zoom y vista: Desplazar a la izquierda | Ctrl+Mayús+Flecha izquierda | Desplaza la vista sin mover los estados. |
+| Zoom y vista: Desplazar a la derecha | Ctrl+Mayús+Flecha derecha | Desplaza la vista sin mover los estados. |
+| Zoom y vista: Desplazar hacia arriba | Ctrl+Mayús+Flecha arriba | Desplaza la vista sin mover los estados. |
+| Zoom y vista: Desplazar hacia abajo | Ctrl+Mayús+Flecha abajo | Desplaza la vista sin mover los estados. |
 
 ##### Herramientas
 
@@ -1190,7 +1241,21 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Alto contraste**: el contorno y la silueta siguen la pose. El personaje se distingue de las balizas por la forma. Con los colores normales, una visera clara indica hacia dónde mira.
 - **Para otros juegos**: `AHUD::SetMovingText` cambia la palabra «andando», `USkeletalMeshComponent::DescribeAnimation` da el nombre del clip tal como está en el archivo (sin traducir), y `SetPaused` permite parar los que solo son adorno.
 
+### Etapa 13B — Animación: máquina de estados y avisos
+- **Dos vistas, una selección**: en el panel Animación (Ctrl+9), un árbol nativo (malla, estados con sus transiciones debajo, parámetros y avisos) y un lienzo enseñan lo mismo. Ctrl+T cambia entre ellos, y tras un diálogo el foco vuelve al que se usaba.
+- **Todo con palabras**: cada estado dice qué reproduce, a cuáles pasa y desde cuáles se llega; cada transición, sus condiciones, su fundido y su prioridad («De Reposo a Andar, si Velocidad es mayor que 10… Prioridad 2 de 2»). En UIA, cada estado y transición del lienzo es un elemento con nombre, tipo, sitio y ese texto.
+- **Solo con teclado**: Ctrl+E, Ctrl+J y Ctrl+M añaden; Intro edita; Ctrl+Re Pág y Ctrl+Av Pág cambian la prioridad y dicen el puesto. **Solo con ratón**: botones, doble clic, menú contextual; una transición se crea con dos clics (la flecha de la esquina de un estado y el otro estado) o arrastrando. Esc lo cancela.
+- **Diálogos** con controles nativos y etiquetas: los datos que no valen no cierran el diálogo, dicen por qué y llevan el foco al campo.
+- **Comprobar** (F7): lista los clips y parámetros que faltan y los estados a los que no se llega. En el lienzo llevan un «!» y en el árbol, «con problemas». Al arreglarlos se dice cuántos quedan.
+- **Probar** (F5): una lista con los parámetros; al cambiarlos se dice el valor y, si cambia el estado, cuál es ahora y por qué, en una sola frase. Los avisos suenan y quedan escritos con su cuenta y su subtítulo, pero no se dicen: serían dos por segundo. Si la máquina cambia de estado sin parar, se dice una vez. Mientras se prueba, el ratón elige pero no mueve. El estado en marcha lleva un segundo marco y la palabra «En marcha».
+- **Un botón que no se puede usar no se desactiva**: al pulsarlo dice qué falta.
+- **Letra grande o poco sitio**: el estado ocupa hasta tres líneas y los botones menos usados se quitan (siguen en el menú) para que el árbol y el lienzo no se queden sin altura. Al abrir, el lienzo no baja del 75 % del tamaño de letra elegido.
+- **En el juego**: los pasos suenan con el pie en el suelo y ejecutan el evento del grafo que se llame igual; un aviso puede llevar subtítulo. Con «reducir animaciones», los cambios de estado son inmediatos y se paran los estados marcados como adorno.
+
 ## Limitaciones conocidas
+- Etapa 13B: no hay vista 3D del personaje en el panel, ni copiar y pegar estados. Durante la prueba solo se oye lo que ocurre, no se ve la pose. No se ha probado con lectores, ni con texto al 200 %.
+  Bajas de la revisión: los elementos del lienzo se eligen por UIA pero no se pueden editar desde ahí (falta Invoke); varias transiciones entre los mismos dos estados se llaman igual; el lector puede decir la fila vecina al cambiar un valor de la prueba;
+  sin parámetros, «Añadir condición» está desactivado sin decir por qué; el subtítulo de un aviso no se puede traducir; en el juego, F7 solo dice «corriendo» si el clip se llama «Correr».
 - Etapa 13A: agacharse aún aplasta el cuerpo, y en el aire se usa el clip de reposo: no hay otros para eso. La opción del juego «Movimiento de la cámara» no detiene la respiración, solo la de Windows. En alto contraste la visera no se distingue de la cara, así que cuesta ver hacia dónde mira. En Detalles, una malla o una animación que no existen solo dan un aviso en el registro. No se ha probado con lectores.
 - Etapa 12D: no se puede elegir la voz del narrador, ni la zona muerta de las palancas. Los nombres de las acciones se quedan en el idioma del arranque. El juego de muestra no tiene voces grabadas.
   El validador mira lo guardado en disco (y no avisa si hay cambios sin guardar) y no ve lo que se crea por código. No se ha probado con lectores ni con mando.

@@ -27,6 +27,7 @@ namespace Faro::Editor
             case EAssetType::SoundCue: return FormatText(FARO_TEXT("Editor", "ContNombreCue", "El Sound Cue {}"), Info.GetName());
             case EAssetType::Graph: return FormatText(FARO_TEXT("Editor", "ContNombreGrafo", "El grafo {}"), Info.GetName());
             case EAssetType::Widget: return FormatText(FARO_TEXT("Editor", "ContNombreInterfaz", "La interfaz {}"), Info.GetName());
+            case EAssetType::AnimStateMachine: return FormatText(FARO_TEXT("Editor", "ContNombreAnimacion", "La máquina de estados {}"), Info.GetName());
             case EAssetType::Unknown: break;
             }
             return Info.GetName();
@@ -179,6 +180,7 @@ namespace Faro::Editor
         case EAssetType::SoundCue: return FARO_TEXT("Editor", "ContTipoCue", "Sound Cue");
         case EAssetType::Graph: return FARO_TEXT("Editor", "ContTipoGrafo", "Grafo");
         case EAssetType::Widget: return FARO_TEXT("Editor", "ContTipoInterfaz", "Interfaz");
+        case EAssetType::AnimStateMachine: return FARO_TEXT("Editor", "ContTipoAnimacion", "Máquina de estados");
         case EAssetType::Unknown: break;
         }
         return FARO_TEXT("Editor", "ContTipoDesconocido", "Desconocido");

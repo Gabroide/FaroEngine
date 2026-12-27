@@ -214,10 +214,26 @@ def idle(phase):
     return out, 0.004 * breath
 
 
+def jump(phase):
+    """No es un ciclo: se encoge, se estira al subir y recoge las piernas. Se queda así hasta tocar el suelo."""
+    crouch = max(0.0, 1.0 - phase / 0.25)
+    tuck = min(max((phase - 0.35) / 0.65, 0.0), 1.0)
+    tuck = tuck * tuck * (3 - 2 * tuck)
+    out = {"Columna": quat(X, 14 * crouch + 5 * tuck), "Pecho": quat(X, 4 * tuck), "Cabeza": quat(X, -10 * crouch - 6 * tuck)}
+    for side, sign, bend in (("Izq", 1.0, 1.0), ("Der", -1.0, 0.55)):
+        out[f"Muslo_{side}"] = quat(X, -35 * crouch - 48 * bend * tuck)
+        out[f"Pierna_{side}"] = quat(X, 65 * crouch + 70 * bend * tuck)
+        out[f"Pie_{side}"] = quat(X, -28 * crouch + 22 * tuck)
+        out[f"Brazo_{side}"] = mul(quat(Z, sign * (6 + 26 * tuck)), quat(X, 35 * crouch - 45 * tuck))
+        out[f"Antebrazo_{side}"] = quat(X, -20 - 30 * tuck)
+    return out, -0.10 * crouch
+
+
 CLIPS = [
     ("Reposo", 3.0, idle),
     ("Andar", 1.0, gait(swing=24, knee_base=4, knee=48, arm=20, elbow=14, lean=2, twist=4, sink=0.035, bob=0.022)),
     ("Correr", 0.64, gait(swing=40, knee_base=16, knee=80, arm=38, elbow=80, lean=9, twist=7, sink=0.06, bob=0.035)),
+    ("Saltar", 0.45, jump),
 ]
 
 

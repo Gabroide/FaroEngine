@@ -7,7 +7,8 @@
 //  - Cuatro balizas (faros de 2,75 m) a 10 m en los puntos cardinales: Norte (+X), Este (+Y),
 //    Sur (−X) y Oeste (−Y). El personaje mide 1,8 m: se distingue por la forma,
 //    el tamaño y porque se mueve, no solo por el color.
-//  - El personaje (13A) es una malla con esqueleto que anda, corre o espera según su velocidad.
+//  - El personaje (13A) es una malla con esqueleto. Una máquina de estados (13B) elige si espera, anda, corre
+//    o salta según su movimiento, y cada pie suena al apoyarse: de oído se sabe si se avanza y a qué ritmo.
 //  - Obstáculos (09C): al noreste, una escalera, una plataforma y una rampa; al suroeste, una pared; al
 //    sureste, una zona que avisa al entrar y al salir. Las balizas también cierran el paso.
 //  - Sonido (10): cada baliza pita desde su sitio, con un tono propio, y suena una música de fondo suave.
@@ -30,6 +31,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 
 #include "Accessibility/GameAccessibilitySettings.h"
 #include "Containers/Array.h"
@@ -45,6 +47,7 @@ namespace Faro
     class APlayerController;
     class ACharacter;
     class USkeletalMeshComponent;
+    struct FAnimStateMachine;
     namespace Renderer
     {
         class FMeshScene;
@@ -87,6 +90,8 @@ namespace Faro
         void SetBeaconMesh(const FString& Key, float Bottom);
         // Cambia la música de fondo por un sonido o un Sound Cue del contenido cocinado. false si no se puede.
         bool SetMusic(const FString& Path);
+        // Cambia la máquina de estados del personaje (13B). Falso, y el motivo, si no vale para su malla.
+        bool SetStateMachine(std::shared_ptr<const FAnimStateMachine> Machine, FString& OutError);
 
         // Texto del estado. bLive = true (franja y F7): con posición, velocidad y baliza más cercana,
         // que cambian sin parar. false (descripción UIA): solo lo que cambia por eventos (agachado,
@@ -127,8 +132,8 @@ namespace Faro
         void CheckBeaconProximity();
         void ApplyAimAssist(float DeltaSeconds);
         bool BuildCharacterMesh(Renderer::FMeshScene& Scene, FString& OutError);
-        // Elige y mezcla los clips según lo que el personaje acaba de hacer.
-        void UpdateAnimation();
+        // La animación la elige UAnimationComponent; aquí solo se pasa a palabras.
+        void UpdateStatusFromAnimation();
         [[nodiscard]] USkeletalMeshComponent* GetBody() const; // nulo si su malla no se pudo leer
         void Announce(const FString& Message, ECue Cue = ECue::None, const char* Group = "Faro.Juego");
         [[nodiscard]] ACharacter* GetCharacter() const;

@@ -15,6 +15,7 @@
 #include <memory>
 
 #include "Components/SceneComponent.h"
+#include "Delegate.h"
 #include "Math/Matrix44.h"
 #include "PropertyUnits.h"
 #include "SkeletalMesh.h"
@@ -64,6 +65,12 @@ namespace Faro
         bool PlayClip(std::string_view ClipName, float TransitionSeconds = 0.2f, bool bLoop = true);
         // Weight: 0 = solo A, 1 = solo B. Con la misma pareja, solo cambia el peso.
         bool PlayBlend(std::string_view NameA, std::string_view NameB, float Weight, float TransitionSeconds = 0.2f);
+        // Para una máquina de estados (13B). StartBlend empieza siempre de nuevo, aunque sea lo que ya sonaba;
+        // NameB vacío = un solo clip; bKeepPhase sigue en la fase en la que iba lo anterior.
+        // UpdateBlend cambia los clips y el peso de lo que suena sin fundido ni tocar la fase: es el paso de una
+        // pareja a la vecina en un blend space, que comparten el clip que en ese momento pesa casi todo.
+        bool StartBlend(std::string_view NameA, std::string_view NameB, float Weight, float TransitionSeconds, bool bLoop, bool bKeepPhase);
+        bool UpdateBlend(std::string_view NameA, std::string_view NameB, float Weight);
         void SetPaused(bool bInPaused) noexcept { bPaused = bInPaused; }
         [[nodiscard]] bool IsPaused() const noexcept { return bPaused; }
 
@@ -79,6 +86,10 @@ namespace Faro
 
         // Avanza y calcula la pose. La llama el tick.
         void Advance(float DeltaSeconds);
+
+        // Tras avanzar: fase de antes, fase de después (más de 1 si el bucle ha dado la vuelta) y si hay bucle.
+        // Sirve para saber por qué instantes del clip se ha pasado (Animation/AnimStateMachine.h).
+        TMulticastDelegate<float, float, bool> OnPhaseAdvanced;
 
         // Preferencia de todo el proceso, como la del brazo de cámara.
         static void SetReduceMotion(bool bReduce) noexcept;

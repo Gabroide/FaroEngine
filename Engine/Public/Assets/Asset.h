@@ -39,9 +39,10 @@ namespace Faro
         SoundCue,
         Graph,
         Widget, // una interfaz de juego (UI/WidgetAsset.h)
+        AnimStateMachine, // qué animación suena y cuándo (Animation/AnimStateMachine.h)
     };
     // El último: al añadir un tipo hay que ponerlo aquí.
-    inline constexpr EAssetType LastAssetType = EAssetType::Widget;
+    inline constexpr EAssetType LastAssetType = EAssetType::AnimStateMachine;
 
     // Nombre estable que se escribe en el JSON ("StaticMesh"). El nombre visible lo traduce el editor.
     [[nodiscard]] const char* GetAssetTypeName(EAssetType Type) noexcept;

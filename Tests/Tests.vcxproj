@@ -56,6 +56,9 @@
     <ClCompile Include="..\Editor\Private\Graph\GraphCatalog.cpp" />
     <ClCompile Include="..\Editor\Private\Graph\GraphTree.cpp" />
     <ClCompile Include="..\Editor\Private\Graph\GraphSession.cpp" />
+    <ClCompile Include="..\Editor\Private\Animation\AnimCanvas.cpp" />
+    <ClCompile Include="..\Editor\Private\Animation\AnimTree.cpp" />
+    <ClCompile Include="..\Editor\Private\Animation\AnimSession.cpp" />
     <ClCompile Include="Private\GraphTreeTests.cpp" />
     <ClCompile Include="Private\GraphTextTests.cpp" />
     <ClCompile Include="Private\WidgetDesignerTests.cpp" />
@@ -99,6 +102,8 @@
     <ClCompile Include="Private\MemoryTests.cpp" />
     <ClCompile Include="Private\MeshTests.cpp" />
     <ClCompile Include="Private\AnimationTests.cpp" />
+    <ClCompile Include="Private\AnimStateMachineTests.cpp" />
+    <ClCompile Include="Private\AnimCanvasTests.cpp" />
     <ClCompile Include="Private\AssetTests.cpp" />
     <ClCompile Include="Private\LightingTests.cpp" />
     <ClCompile Include="Private\ObjectTests.cpp" />

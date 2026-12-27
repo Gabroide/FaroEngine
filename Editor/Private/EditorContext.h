@@ -195,6 +195,57 @@ namespace Faro::Editor
         // Interfaces (12C).
         NewWidget,
         EditWidget,
+        // Máquinas de estados (13B).
+        NewAnimation,
+        EditAnimation,
+    };
+
+    // Órdenes del editor de máquinas de estados (13B). Actúan sobre lo elegido, lo haya elegido el árbol, el
+    // lienzo o la lista de problemas.
+    enum class EAnimAction : uint8
+    {
+        New,
+        NewSample,
+        Save,
+        Check,
+        AddState,
+        AddTransition,
+        AddNotify,
+        AddParameter,
+        ChooseMesh,
+        Edit,
+        Delete,
+        SetEntry,
+        PriorityEarlier,
+        PriorityLater,
+        Describe,
+        Undo,
+        Redo,
+        // Recorrerla sin ratón.
+        NextState,
+        PreviousState,
+        NextTransition,
+        PreviousTransition,
+        SwitchView,
+        // Prueba.
+        Test,
+        TestStop,
+        ValueUp,
+        ValueDown,
+        ValueEdit,
+        // Colocar y mirar.
+        MoveLeft,
+        MoveRight,
+        MoveUp,
+        MoveDown,
+        Frame,
+        ZoomIn,
+        ZoomOut,
+        ZoomReset,
+        PanLeft,
+        PanRight,
+        PanUp,
+        PanDown,
     };
 
     // Órdenes del editor de grafos (11C). Actúan sobre lo elegido en el grafo abierto, lo haya elegido el
@@ -440,6 +491,15 @@ namespace Faro::Editor
         std::function<UWidget*()> GetDetailsWidget;
         std::function<void(const FString& Label, bool bMerge)> BeginWidgetEdit;
         std::function<void()> EndWidgetEdit;
+        // --- Máquinas de estados (13B) ----------------------------------------------------------------
+        // Las instala el panel Animación.
+        std::function<void(EAnimAction Action)> AnimAction;
+        std::function<bool(EAnimAction Action)> CanAnimAction;
+        std::function<FString(EAnimAction Action)> DescribeAnimProblem; // por qué no se puede ahora
+        std::function<FString(bool bRedo)> GetAnimStepLabel;
+        std::function<void(const FGuid& Asset)> EditAnimation;
+        std::function<void(const FString& Folder)> NewAnimation;
+        std::function<bool()> ConfirmCloseAnimation;
         // Muestra un panel, aunque estuviera oculto o detrás de otra pestaña, y le da el foco.
         std::function<void(EEditorPanelId Panel)> ShowPanel;
         // --- Código del juego (11A) ---------------------------------------------------------------

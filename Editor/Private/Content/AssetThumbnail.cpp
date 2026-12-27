@@ -312,6 +312,18 @@ namespace Faro::Editor
             Fill(Image, Unit * 4, Unit * 10, Unit * 12, Unit * 12, Fore);
             return Image;
         }
+        case EAssetType::AnimStateMachine:
+        {
+            // Tres estados en triángulo, unidos.
+            const int32 Unit = std::max(1, Size / 16);
+            Fill(Image, Unit * 5, Unit, Unit * 11, Unit * 5, Fore);
+            Frame(Image, Unit, Unit * 10, Unit * 7, Unit * 15, Unit, Fore);
+            Frame(Image, Unit * 9, Unit * 10, Unit * 15, Unit * 15, Unit, Fore);
+            Fill(Image, Unit * 5, Unit * 5, Unit * 6, Unit * 10, Fore);
+            Fill(Image, Unit * 10, Unit * 5, Unit * 11, Unit * 10, Fore);
+            Fill(Image, Unit * 7, Unit * 12, Unit * 9, Unit * 13, Fore);
+            return Image;
+        }
         case EAssetType::Unknown: break;
         }
         Frame(Image, 0, 0, Size, Size, 2, Fore);

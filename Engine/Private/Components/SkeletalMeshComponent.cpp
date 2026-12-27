@@ -141,6 +141,33 @@ namespace Faro
         return true;
     }
 
+    bool USkeletalMeshComponent::StartBlend(std::string_view NameA, std::string_view NameB, float Weight, float TransitionSeconds, bool bLoop,
+                                            bool bKeepPhase)
+    {
+        const int32 A = FindClip(NameA);
+        const int32 B = NameB.empty() ? -1 : FindClip(NameB);
+        if (A < 0 || (B < 0 && !NameB.empty()))
+        {
+            return false;
+        }
+        StartLayer({.A = A, .B = B, .Weight = FMath::Clamp(Weight, 0.0f, 1.0f), .Phase = bKeepPhase ? Current.Phase : 0.0f, .bLoop = bLoop}, TransitionSeconds);
+        return true;
+    }
+
+    bool USkeletalMeshComponent::UpdateBlend(std::string_view NameA, std::string_view NameB, float Weight)
+    {
+        const int32 A = FindClip(NameA);
+        const int32 B = NameB.empty() ? -1 : FindClip(NameB);
+        if (A < 0 || (B < 0 && !NameB.empty()))
+        {
+            return false;
+        }
+        Current.A = A;
+        Current.B = B;
+        Current.Weight = FMath::Clamp(Weight, 0.0f, 1.0f);
+        return true;
+    }
+
     void USkeletalMeshComponent::StartLayer(const FLayer& Layer, float TransitionSeconds)
     {
         Current = Layer;
@@ -157,12 +184,20 @@ namespace Faro
         const Renderer::FAnimationClip* const A = GetClip(Current.A);
         const Renderer::FAnimationClip* const B = GetClip(Current.B);
         const float Duration = A == nullptr ? 0.0f : B == nullptr ? A->Duration : FMath::Lerp(A->Duration, B->Duration, Current.Weight);
+        const float StartPhase = Current.Phase;
+        float EndPhase = StartPhase;
         if (!bPaused && Duration > 0.0f)
         {
             const float Phase = Current.Phase + DeltaSeconds * FMath::Max(PlayRate, 0.0f) / Duration;
             Current.Phase = Current.bLoop ? Phase - std::floor(Phase) : FMath::Min(Phase, 1.0f);
+            EndPhase = Phase;
         }
         EvaluatePose();
+        // Lo último: quien escucha puede cambiar lo que suena.
+        if (EndPhase > StartPhase)
+        {
+            OnPhaseAdvanced.Broadcast(StartPhase, EndPhase, Current.bLoop);
+        }
     }
 
     void USkeletalMeshComponent::EvaluatePose()
