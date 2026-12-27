@@ -693,3 +693,13 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Teclas de menú fijas** detrás de las del jugador (`ApplyInterfaceBindings`): ningún remapeo deja un dispositivo sin elegir ni volver.
 - **Subtítulos**: `ShowSubtitle` solo conoce un enganche, como `AnnounceToPlayer`. La dirección se calcula al dibujar, no al llegar: el jugador gira mientras se leen. No se anuncian al lector: la voz ya se oye.
 - **Validador** (`ProjectValidator`, en Engine): sin interfaz, para que lo usen igual el editor, los scripts y las pruebas. Un fondo translúcido se mide en el peor caso, porque detrás puede haber cualquier cosa. Error = deja fuera a alguien; aviso = hay que mirarlo.
+
+### Etapa 13A — Animación: mallas con esqueleto
+- **Datos sin GPU** (`Skeleton.h`, `AnimationClip.h`, `SkeletalMesh.h`, en Renderer): poses de transformaciones locales, mezcla hueso a hueso con Slerp y paleta `InverseBind · Global`. La geometría es una `FMeshData` con la lista `Skin`, así que `FStaticMesh` y los materiales sirven tal cual.
+- **Paleta ≠ huesos**: cada entrada es una pareja de hueso y matriz de unión (máximo 256). Los antepasados de las articulaciones y los nodos con malla rígida también son huesos: un «Armature» escalado o un sombrero funcionan sin casos aparte.
+- **Ejes**: la conversión de glTF es una reflexión; en un giro, el eje se convierte como un punto y además se invierte. Las curvas cúbicas se convierten en claves lineales a 60 por segundo al importar.
+- **Skinning en el shader de vértices**: `MeshPBRSkinned` y `ShadowDepthSkinned` solo definen `FARO_SKINNED` e incluyen el shader de siempre (`Skinning.hlsli`, `b3`, segundo búfer de vértices). Sombra, contorno y alto contraste salen de la misma pose.
+- **Retarget** (`RetargetClip`): copia el giro respecto al reposo medido en ejes del modelo, porque los ejes de cada hueso cambian de un programa a otro. Solo se desplaza hasta la cadera, escalado por su altura. Informa de los huesos sin pareja.
+- **Componente** (`USkeletalMeshComponent`): `PlayBlend` mezcla dos clips en la misma fase, no en el mismo segundo; la transición parte de la pose congelada, así que se puede interrumpir sin saltos. Quién suena lo decide el juego; la máquina de estados queda para otra etapa.
+- **Sin `.fasset`**: la malla se lee del glTF con `FSkeletalMeshLibrary`, que la comparte entre componentes. No se cocina ni aparece en el Content Browser, y el viewport del editor no la dibuja.
+- **Respaldo en el Runtime**: `CanDrawSkinned` se consulta antes de quitar la malla anterior; si el personaje no se puede cargar o dibujar, sigue el faro y se anuncia. El HUD dice la palabra que pone el juego (`SetMovingText`), no el nombre del clip: así es traducible y no contradice al estado.

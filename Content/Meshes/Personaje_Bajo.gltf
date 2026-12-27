@@ -1,0 +1,821 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "FaroEngine tools/generar_personaje_gltf.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Personaje_Bajo",
+   "nodes": [
+    0,
+    17
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "mixamorig:raiz",
+   "translation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "children": [
+    1
+   ]
+  },
+  {
+   "name": "mixamorig:caderas",
+   "translation": [
+    0.0,
+    0.57,
+    0.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "children": [
+    2,
+    8,
+    14
+   ]
+  },
+  {
+   "name": "mixamorig:columna",
+   "translation": [
+    0.0,
+    0.12750000000000006,
+    0.0
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "children": [
+    3
+   ]
+  },
+  {
+   "name": "mixamorig:pecho",
+   "translation": [
+    0.0,
+    0.15300000000000002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.7071067811865476,
+    0.0,
+    0.7071067811865476
+   ],
+   "children": [
+    4,
+    5,
+    11
+   ]
+  },
+  {
+   "name": "mixamorig:cabeza",
+   "translation": [
+    0.0,
+    0.204,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    -0.7071067811865476,
+    0.0,
+    0.7071067811865476
+   ]
+  },
+  {
+   "name": "mixamorig:brazo-izq",
+   "translation": [
+    0.0,
+    0.1189999999999999,
+    0.23100000000000007
+   ],
+   "rotation": [
+    -0.5000000000000001,
+    -0.5000000000000001,
+    0.5000000000000001,
+    0.5000000000000001
+   ],
+   "children": [
+    6
+   ]
+  },
+  {
+   "name": "mixamorig:antebrazo-izq",
+   "translation": [
+    -0.2295000000000001,
+    -0.022000000000000033,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0000000000000002
+   ],
+   "children": [
+    7
+   ]
+  },
+  {
+   "name": "mixamorig:mano-izq",
+   "translation": [
+    -0.19999999999999984,
+    -0.010999999999999968,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0000000000000002
+   ]
+  },
+  {
+   "name": "mixamorig:muslo-izq",
+   "translation": [
+    0.11000000000000001,
+    -0.017999999999999905,
+    0.0
+   ],
+   "rotation": [
+    1.0,
+    0.0,
+    0.0,
+    6.123233995736766e-17
+   ],
+   "children": [
+    9
+   ]
+  },
+  {
+   "name": "mixamorig:pierna-izq",
+   "translation": [
+    0.0,
+    0.25200000000000006,
+    3.0861099338513306e-17
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "children": [
+    10
+   ]
+  },
+  {
+   "name": "mixamorig:pie-izq",
+   "translation": [
+    0.0,
+    0.246,
+    3.012631125902489e-17
+   ],
+   "rotation": [
+    -1.0,
+    0.0,
+    0.0,
+    6.123233995736766e-17
+   ]
+  },
+  {
+   "name": "mixamorig:brazo-der",
+   "translation": [
+    0.0,
+    0.1189999999999999,
+    -0.23100000000000007
+   ],
+   "rotation": [
+    0.5000000000000001,
+    -0.5000000000000001,
+    -0.5000000000000001,
+    0.5000000000000001
+   ],
+   "children": [
+    12
+   ]
+  },
+  {
+   "name": "mixamorig:antebrazo-der",
+   "translation": [
+    0.2295000000000001,
+    -0.022000000000000033,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0000000000000002
+   ],
+   "children": [
+    13
+   ]
+  },
+  {
+   "name": "mixamorig:mano-der",
+   "translation": [
+    0.19999999999999984,
+    -0.010999999999999968,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0000000000000002
+   ]
+  },
+  {
+   "name": "mixamorig:muslo-der",
+   "translation": [
+    -0.11000000000000001,
+    -0.017999999999999905,
+    0.0
+   ],
+   "rotation": [
+    1.0,
+    0.0,
+    0.0,
+    6.123233995736766e-17
+   ],
+   "children": [
+    15
+   ]
+  },
+  {
+   "name": "mixamorig:pierna-der",
+   "translation": [
+    0.0,
+    0.25200000000000006,
+    3.0861099338513306e-17
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "children": [
+    16
+   ]
+  },
+  {
+   "name": "mixamorig:pie-der",
+   "translation": [
+    0.0,
+    0.246,
+    3.012631125902489e-17
+   ],
+   "rotation": [
+    -1.0,
+    0.0,
+    0.0,
+    6.123233995736766e-17
+   ]
+  },
+  {
+   "name": "Personaje_Bajo",
+   "mesh": 0,
+   "skin": 0
+  }
+ ],
+ "skins": [
+  {
+   "joints": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "skeleton": 0,
+   "inverseBindMatrices": 25
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Personaje_Bajo",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "JOINTS_0": 2,
+      "WEIGHTS_0": 3
+     },
+     "material": 0,
+     "indices": 4
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "JOINTS_0": 7,
+      "WEIGHTS_0": 8
+     },
+     "material": 1,
+     "indices": 9
+    },
+    {
+     "attributes": {
+      "POSITION": 10,
+      "NORMAL": 11,
+      "JOINTS_0": 12,
+      "WEIGHTS_0": 13
+     },
+     "material": 2,
+     "indices": 14
+    },
+    {
+     "attributes": {
+      "POSITION": 15,
+      "NORMAL": 16,
+      "JOINTS_0": 17,
+      "WEIGHTS_0": 18
+     },
+     "material": 3,
+     "indices": 19
+    },
+    {
+     "attributes": {
+      "POSITION": 20,
+      "NORMAL": 21,
+      "JOINTS_0": 22,
+      "WEIGHTS_0": 23
+     },
+     "material": 4,
+     "indices": 24
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "Piel",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.8,
+     0.58,
+     0.44,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.8
+   }
+  },
+  {
+   "name": "Camisa",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.85,
+     0.36,
+     0.1,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.8
+   }
+  },
+  {
+   "name": "Pantalon",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.12,
+     0.18,
+     0.34,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.8
+   }
+  },
+  {
+   "name": "Zapatos",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.06,
+     0.06,
+     0.07,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.8
+   }
+  },
+  {
+   "name": "Visor",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.92,
+     0.92,
+     0.86,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.8
+   }
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "Personaje_Bajo.bin",
+   "byteLength": 124540
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 8664,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 8664,
+   "byteLength": 8664,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 17328,
+   "byteLength": 2888,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 20216,
+   "byteLength": 11552,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 31768,
+   "byteLength": 5904,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 37672,
+   "byteLength": 7956,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 45628,
+   "byteLength": 7956,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 53584,
+   "byteLength": 2652,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 56236,
+   "byteLength": 10608,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 66844,
+   "byteLength": 6048,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 72892,
+   "byteLength": 7332,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 80224,
+   "byteLength": 7332,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 87556,
+   "byteLength": 2444,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 90000,
+   "byteLength": 9776,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 99776,
+   "byteLength": 5472,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 105248,
+   "byteLength": 2760,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 108008,
+   "byteLength": 2760,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 110768,
+   "byteLength": 920,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 111688,
+   "byteLength": 3680,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 115368,
+   "byteLength": 2016,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 117384,
+   "byteLength": 1380,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 118764,
+   "byteLength": 1380,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 120144,
+   "byteLength": 460,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 120604,
+   "byteLength": 1840,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 122444,
+   "byteLength": 1008,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 123452,
+   "byteLength": 1088
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 722,
+   "type": "VEC3",
+   "min": [
+    -0.29919999837875366,
+    0.453000009059906,
+    -0.11500000208616257
+   ],
+   "max": [
+    0.29919999837875366,
+    1.2925000190734863,
+    0.11500000208616257
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 722,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5121,
+   "count": 722,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 722,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 2952,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 663,
+   "type": "VEC3",
+   "min": [
+    -0.30469998717308044,
+    0.612500011920929,
+    -0.11999999731779099
+   ],
+   "max": [
+    0.30469998717308044,
+    1.0290000438690186,
+    0.11999999731779099
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 663,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5121,
+   "count": 663,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 663,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 3024,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 611,
+   "type": "VEC3",
+   "min": [
+    -0.19470000267028809,
+    0.04800000041723251,
+    -0.11500000208616257
+   ],
+   "max": [
+    0.19470000267028809,
+    0.612500011920929,
+    0.11500000208616257
+   ]
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5126,
+   "count": 611,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 12,
+   "componentType": 5121,
+   "count": 611,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 13,
+   "componentType": 5126,
+   "count": 611,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 14,
+   "componentType": 5123,
+   "count": 2736,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 15,
+   "componentType": 5126,
+   "count": 230,
+   "type": "VEC3",
+   "min": [
+    -0.1671999990940094,
+    0.0,
+    -0.07999999821186066
+   ],
+   "max": [
+    0.1671999990940094,
+    0.05999999865889549,
+    0.18000000715255737
+   ]
+  },
+  {
+   "bufferView": 16,
+   "componentType": 5126,
+   "count": 230,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 17,
+   "componentType": 5121,
+   "count": 230,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 18,
+   "componentType": 5126,
+   "count": 230,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 19,
+   "componentType": 5123,
+   "count": 1008,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 20,
+   "componentType": 5126,
+   "count": 115,
+   "type": "VEC3",
+   "min": [
+    -0.08250000327825546,
+    1.1734999418258667,
+    0.03999999910593033
+   ],
+   "max": [
+    0.08250000327825546,
+    1.2244999408721924,
+    0.12999999523162842
+   ]
+  },
+  {
+   "bufferView": 21,
+   "componentType": 5126,
+   "count": 115,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 22,
+   "componentType": 5121,
+   "count": 115,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 23,
+   "componentType": 5126,
+   "count": 115,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 24,
+   "componentType": 5123,
+   "count": 504,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 25,
+   "componentType": 5126,
+   "count": 17,
+   "type": "MAT4"
+  }
+ ]
+}

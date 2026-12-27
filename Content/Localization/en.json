@@ -39,7 +39,8 @@
     "Contenido": "Content",
     "Aspecto": "Appearance",
     "Valor": "Value",
-    "Comportamiento": "Behavior"
+    "Comportamiento": "Behavior",
+    "Animación": "Animation"
   },
   "Reflexion": {
     "TipoBool": "yes or no",
@@ -2170,7 +2171,17 @@
     "SonidoSinOrigen": "no content is open.",
     "NoEsSonido": "the asset is neither a sound nor a Sound Cue.",
     "SonidoNoExiste": "the sound {} does not exist.",
-    "CueVacio": "the Sound Cue has no sounds."
+    "CueVacio": "the Sound Cue has no sounds.",
+    "HuesoPadre": "The bone “{}” has an invalid parent.",
+    "SinHuesos": "The mesh has no bones.",
+    "ClipDanado": "The animation “{}” has invalid keys.",
+    "ClipNoExiste": "The mesh {} does not have the animation “{}”.",
+    "SinPiel": "The file has no mesh with a skeleton.",
+    "PielSinPesos": "A skinned mesh does not say which bones move its vertices.",
+    "PielHueso": "A vertex follows a bone that does not exist.",
+    "PielIncompleta": "The skin of the mesh does not cover all its vertices.",
+    "PielMatrices": "The bind matrices of the skin cannot be read.",
+    "DemasiadosHuesos": "The mesh uses more than {} bones, the maximum supported."
   },
   "Renderer": {
     "ShaderRecargado": "Shader {0} reloaded.",
@@ -2206,7 +2217,7 @@
     "JuegoEnPausa": "Game and animation paused.",
     "JuegoReanudado": "Game and animation resumed.",
     "MenuPausarJuego": "&Pause or resume the game\tF5",
-    "EscenaJuego": "3D scene: third-person test level. The character is a small lighthouse; there are four beacons, large lighthouses, 10 meters away at the cardinal points. Between them, stairs with a platform and a ramp to the northeast, a wall to the southwest and a rest area to the southeast.",
+    "EscenaJuego": "3D scene: third-person test level. The character is a person in an orange shirt; there are four beacons, lighthouses, 10 meters away at the cardinal points. Between them, stairs with a platform and a ramp to the northeast, a wall to the southwest and a rest area to the southeast.",
     "CocinadoFallo": "Could not open the cooked content. {}",
     "CocinadoSinMallas": "The cooked content has no meshes.",
     "CocinadoSinMalla": "The cooked content does not have the mesh {}.",
@@ -2221,7 +2232,9 @@
     "VolumenNoGuardado": "The volumes could not be saved to disk.",
     "VolumenGeneral": "Master volume",
     "VolumenGeneralCallado": "The master volume is silent.",
-    "MenuAbierto": "Pause menu open. F7: read the menu. Escape: close it."
+    "MenuAbierto": "Pause menu open. F7: read the menu. Escape: close it.",
+    "EscenaJuegoFaro": "3D scene: third-person test level. The character is a small lighthouse, not animated; there are four beacons, large lighthouses, 10 meters away at the cardinal points. Between them, stairs with a platform and a ramp to the northeast, a wall to the southwest and a rest area to the southeast.",
+    "PersonajeSinAnimar": "The animated character could not be loaded. It is shown as a small lighthouse, and the game plays the same."
   },
   "Actor": {
     "Location.Tooltip": "Position in centimeters.",
@@ -2329,7 +2342,9 @@
     "UProgressBar": "progress bar",
     "UProgressBar.Description": "Shows progress, with a bar and with text.",
     "USubtitleBox": "subtitles",
-    "USubtitleBox.Description": "Shows in writing what is heard."
+    "USubtitleBox.Description": "Shows in writing what is heard.",
+    "USkeletalMeshComponent": "skeletal mesh",
+    "USkeletalMeshComponent.Description": "Draws a 3D model that moves with animations, such as a person or an animal."
   },
   "Componente": {
     "BodyType.Tooltip": "Static does not move, kinematic is moved by the game and dynamic is moved by physics.",
@@ -2377,7 +2392,12 @@
     "LightType.Spot": "spot",
     "Attach.KeepRelative": "keep the relative position",
     "Attach.KeepWorld": "keep the world position",
-    "Attach.SnapToTarget": "snap to the attachment point"
+    "Attach.SnapToTarget": "snap to the attachment point",
+    "SkeletalMeshPath.Tooltip": "glTF file with a skeleton, for example Meshes/Personaje.gltf.",
+    "AnimationName.Tooltip": "Clip played at the start. Empty: the rest pose.",
+    "PlayRate.Tooltip": "Playback speed: 1 is normal and 2 is twice as fast.",
+    "SinAnimacion": "No animation.",
+    "AnimacionActual": "Animation: {}."
   },
   "Etiquetas": {
     "TagName.Tooltip": "Full name of the tag, with dots between levels.",
@@ -2486,7 +2506,8 @@
     "EstadoZona": " In the rest area.",
     "NombreMusica": "music",
     "SubtituloBaliza": "beep",
-    "SubtituloNarrador": "Narrator"
+    "SubtituloNarrador": "Narrator",
+    "Corriendo": "running"
   },
   "AActor": {
     "AnnounceToPlayer": "Announce to player",
@@ -3156,5 +3177,11 @@
     "MuestraSonido": "creak",
     "Deshacer": "Undo the reset",
     "DeshacerAyuda": "The options go back to how they were before the reset."
+  },
+  "USkeletalMeshComponent": {
+    "MeshPath": "Mesh",
+    "AnimationName": "Initial animation",
+    "PlayRate": "Playback speed",
+    "bCastShadow": "Casts shadow"
   }
 }

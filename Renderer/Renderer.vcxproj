@@ -53,6 +53,10 @@
     <ClInclude Include="Public\SceneViewport.h" />
     <ClInclude Include="Public\TextureData.h" />
     <ClInclude Include="Public\MeshData.h" />
+    <ClInclude Include="Public\Skeleton.h" />
+    <ClInclude Include="Public\AnimationClip.h" />
+    <ClInclude Include="Public\SkeletalMesh.h" />
+    <ClInclude Include="Private\GltfImport.h" />
     <ClInclude Include="Public\Material.h" />
     <ClInclude Include="Public\Camera.h" />
     <ClInclude Include="Public\StaticMesh.h" />
@@ -66,6 +70,9 @@
     <ClInclude Include="Public\UIRenderer.h" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\Content\Shaders\Skinning.hlsli" />
+  </ItemGroup>
+  <ItemGroup>
     <ClCompile Include="Private\RendererModule.cpp" />
     <ClCompile Include="Private\RenderDevice.cpp" />
     <ClCompile Include="Private\GpuResources.cpp" />
@@ -76,6 +83,9 @@
     <ClCompile Include="Private\TextureData.cpp" />
     <ClCompile Include="Private\MeshData.cpp" />
     <ClCompile Include="Private\MeshImport.cpp" />
+    <ClCompile Include="Private\Skeleton.cpp" />
+    <ClCompile Include="Private\AnimationClip.cpp" />
+    <ClCompile Include="Private\SkeletalMeshImport.cpp" />
     <ClCompile Include="Private\Material.cpp" />
     <ClCompile Include="Private\Camera.cpp" />
     <ClCompile Include="Private\StaticMesh.cpp" />
@@ -121,7 +131,31 @@ fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.
       <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
       <BuildInParallel>true</BuildInParallel>
     </CustomBuild>
+    <CustomBuild Include="..\Content\Shaders\MeshPBRSkinned.hlsl">
+      <!-- Si cambia lo que incluye, también hay que recompilarlo. -->
+      <AdditionalInputs>..\Content\Shaders\MeshPBR.hlsl;..\Content\Shaders\Skinning.hlsli</AdditionalInputs>
+      <FileType>Document</FileType>
+      <Message>fxc %(Filename).hlsl</Message>
+      <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"
+fxc.exe $(FaroFxcFlags) /T vs_5_0 /E VSMain /Fo "$(FaroShaderDir)%(Filename)_VS.cso" "%(FullPath)" || exit /b 1
+fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.cso" "%(FullPath)" || exit /b 1</Command>
+      <Outputs>$(FaroShaderDir)%(Filename)_VS.cso;$(FaroShaderDir)%(Filename)_PS.cso</Outputs>
+      <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
+      <BuildInParallel>true</BuildInParallel>
+    </CustomBuild>
     <CustomBuild Include="..\Content\Shaders\ShadowDepth.hlsl">
+      <FileType>Document</FileType>
+      <Message>fxc %(Filename).hlsl</Message>
+      <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"
+fxc.exe $(FaroFxcFlags) /T vs_5_0 /E VSMain /Fo "$(FaroShaderDir)%(Filename)_VS.cso" "%(FullPath)" || exit /b 1
+fxc.exe $(FaroFxcFlags) /T ps_5_0 /E PSMain /Fo "$(FaroShaderDir)%(Filename)_PS.cso" "%(FullPath)" || exit /b 1</Command>
+      <Outputs>$(FaroShaderDir)%(Filename)_VS.cso;$(FaroShaderDir)%(Filename)_PS.cso</Outputs>
+      <!-- Se ejecuta antes de compilar C++: los .cso existen aunque la biblioteca no cambie. -->
+      <BuildInParallel>true</BuildInParallel>
+    </CustomBuild>
+    <CustomBuild Include="..\Content\Shaders\ShadowDepthSkinned.hlsl">
+      <!-- Si cambia lo que incluye, también hay que recompilarlo. -->
+      <AdditionalInputs>..\Content\Shaders\ShadowDepth.hlsl;..\Content\Shaders\Skinning.hlsli</AdditionalInputs>
       <FileType>Document</FileType>
       <Message>fxc %(Filename).hlsl</Message>
       <Command>if not exist "$(FaroShaderDir)" mkdir "$(FaroShaderDir)"

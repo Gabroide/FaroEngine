@@ -35,6 +35,15 @@
 
 namespace Faro::Renderer
 {
+    // Una copia de una malla con esqueleto, en una pose (13A).
+    struct FSkinnedInstance
+    {
+        const FStaticMesh* Mesh = nullptr; // de AddMesh, con piel
+        FMatrix44 World;
+        TArray<FMatrix44> SkinMatrices; // FSkeletalMeshData::ComputeSkinMatrices
+        bool bCastShadow = true;
+    };
+
     class FMeshScene
     {
     public:
@@ -97,6 +106,12 @@ namespace Faro::Renderer
             Instances = std::move(InInstances);
             InstanceMeshes = std::move(Meshes);
         }
+        // ¿Se verá esta malla como FSkinnedInstance? No, si falta su shader, su piel o no está en la GPU. Hay que
+        // preguntarlo antes de quitar lo que sustituye: una copia que no se puede dibujar es invisible.
+        [[nodiscard]] bool CanDrawSkinned(const FStaticMesh* Skinned) const noexcept;
+        // Se dibujan además de las anteriores, con su pose, su sombra y su contorno de alto contraste.
+        void SetSkinnedInstances(TArray<FSkinnedInstance> InInstances) { SkinnedInstances = std::move(InInstances); }
+        [[nodiscard]] const TArray<FSkinnedInstance>& GetSkinnedInstances() const noexcept { return SkinnedInstances; }
         [[nodiscard]] const FStaticMesh& GetInstanceMesh(size_t Index) const noexcept
         {
             const FStaticMesh* const Own = Index < InstanceMeshes.size() ? InstanceMeshes[Index] : nullptr;
@@ -125,7 +140,16 @@ namespace Faro::Renderer
 
     private:
         [[nodiscard]] float GetShadowRadius() const noexcept;
-        void RenderShadow(ID3D11DeviceContext* Context, const TArray<FMatrix44>& Worlds, const FMatrix44& ShadowMatrix);
+        // Una malla que hay que dibujar en este fotograma. Skin nulo = malla estática.
+        struct FDrawItem
+        {
+            const FStaticMesh* Mesh = nullptr;
+            const FMatrix44* World = nullptr;
+            const FSkinnedInstance* Skin = nullptr;
+        };
+        void RenderShadow(ID3D11DeviceContext* Context, const TArray<FDrawItem>& Items, const FMatrix44& ShadowMatrix);
+        // Fija los búferes de la malla, la variante del shader que le toca y, si tiene, su pose.
+        void BindDrawItem(ID3D11DeviceContext* Context, const FDrawItem& Item, const FShaderProgram& Static, const FShaderProgram* Skinned);
         void RenderSky(ID3D11DeviceContext* Context, float Aspect);
         static void BindMeshBuffers(ID3D11DeviceContext* Context, const FStaticMesh& Drawn);
 
@@ -146,6 +170,9 @@ namespace Faro::Renderer
         FGpuBuffer GroundIndices;
         FShaderProgram* ShadowProgram = nullptr; // de la biblioteca de shaders
         FShaderProgram* SkyProgram = nullptr;
+        FShaderProgram* SkinnedProgram = nullptr;
+        FShaderProgram* SkinnedShadowProgram = nullptr;
+        FGpuBuffer BoneConstants;
         FShadowMap ShadowMap;
         FSceneLighting Lighting;
         FOrbitCamera Orbit;
@@ -157,6 +184,7 @@ namespace Faro::Renderer
         float ExternalFocusRadius = 0.0f;
         TArray<FMatrix44> Instances;
         TArray<const FStaticMesh*> InstanceMeshes;
+        TArray<FSkinnedInstance> SkinnedInstances;
         std::map<std::string, std::unique_ptr<FStaticMesh>> ExtraMeshes;
         ID3D11Device* GpuDevice = nullptr; // nulo mientras no hay recursos de GPU
         bool bInstancesOnly = false;

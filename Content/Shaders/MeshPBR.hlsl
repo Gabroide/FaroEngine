@@ -74,12 +74,20 @@ cbuffer FLightingConstants : register(b2)
 
 static const float Pi = 3.14159265f;
 
+#ifdef FARO_SKINNED
+#include "Skinning.hlsli"
+#endif
+
 struct FVertexInput
 {
     float3 Position : POSITION;
     float3 Normal : NORMAL;
     float4 Tangent : TANGENT;
     float2 UV : TEXCOORD0;
+#ifdef FARO_SKINNED
+    uint4 Joints : BLENDINDICES;
+    float4 Weights : BLENDWEIGHT;
+#endif
 };
 
 struct FPixelInput
@@ -94,6 +102,13 @@ struct FPixelInput
 FPixelInput VSMain(FVertexInput Input)
 {
     FPixelInput Output;
+#ifdef FARO_SKINNED
+    // Primero la pose y después todo lo demás: el contorno se infla con la normal ya girada.
+    const float4x4 Skin = GetSkinMatrix(Input.Joints, Input.Weights);
+    Input.Position = mul(float4(Input.Position, 1.0f), Skin).xyz;
+    Input.Normal = mul(float4(Input.Normal, 0.0f), Skin).xyz;
+    Input.Tangent.xyz = mul(float4(Input.Tangent.xyz, 0.0f), Skin).xyz;
+#endif
     float3 Position = Input.Position + Input.Normal * OutlineWidth;
     Output.Position = mul(float4(Position, 1.0f), WorldViewProj);
     Output.WorldPosition = mul(float4(Input.Position, 1.0f), World).xyz;

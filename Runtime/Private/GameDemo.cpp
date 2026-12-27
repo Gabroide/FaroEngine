@@ -6,11 +6,13 @@
 
 #include "Accessibility/GameAnnouncer.h"
 #include "UI/Subtitles.h"
+#include "Assets/SkeletalMeshLibrary.h"
 #include "Assets/SoundLibrary.h"
 #include "Components/AudioComponent.h"
 #include "Components/CameraComponent.h"
 #include "Components/CharacterMovementComponent.h"
 #include "Components/ShapeComponents.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SonarComponent.h"
 #include "Components/SpringArmComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -45,6 +47,16 @@ namespace Faro
 
         // Clave en la escena de un cubo de un metro: cada obstáculo es ese cubo estirado.
         constexpr const char* CubeMeshKey = "Demo/Cubo";
+
+        // El personaje y sus clips (tools/generar_personaje_gltf.py). Las velocidades, en cm/s, son aquellas a
+        // las que los pies de cada clip no patinan.
+        constexpr const char* CharacterMeshPath = "Meshes/Personaje.gltf";
+        constexpr const char* IdleClip = "Reposo";
+        constexpr const char* WalkClip = "Andar";
+        constexpr const char* RunClip = "Correr";
+        constexpr float WalkClipSpeed = 150.0f;
+        constexpr float RunClipSpeed = 420.0f;
+        constexpr float MinMovingSpeed = 10.0f;
 
         Renderer::FMeshData MakeCubeMesh()
         {
@@ -340,6 +352,87 @@ namespace Faro
         {
             FARO_LOG(LogGameDemo, Error, "Los obstáculos se verán con la malla de muestra. {}", Error);
         }
+        if (!BuildCharacterMesh(Scene, Error))
+        {
+            FARO_LOG(LogGameDemo, Error, "El personaje se verá como un faro, sin animar. {}", Error);
+        }
+    }
+
+    bool FGameDemo::BuildCharacterMesh(Renderer::FMeshScene& Scene, FString& OutError)
+    {
+        // Primero se comprueba todo, y solo al final se quita el faro: si algo falla, se sigue viendo un personaje.
+        ACharacter* const Character = GetCharacter();
+        const auto Data = Character != nullptr ? FSkeletalMeshLibrary::Get().Load(CharacterMeshPath, OutError) : nullptr;
+        if (Data == nullptr || Data->Mesh.BoundsMax.Z <= 0.0f)
+        {
+            return false;
+        }
+        for (const char* const Clip : {IdleClip, WalkClip, RunClip})
+        {
+            if (Data->FindClip(Clip) == nullptr)
+            {
+                OutError = FormatText(FARO_TEXT("Assets", "ClipNoExiste", "La malla {} no tiene la animación «{}»."), CharacterMeshPath, Clip);
+                return false;
+            }
+        }
+        // Una copia: la escena se queda con la geometría y la biblioteca, con el esqueleto y los clips.
+        const Renderer::FStaticMesh* const Drawn = Scene.AddMesh(CharacterMeshPath, Renderer::FMeshData(Data->Mesh), OutError);
+        if (!Scene.CanDrawSkinned(Drawn))
+        {
+            Scene.RemoveMesh(CharacterMeshPath);
+            return false;
+        }
+        auto* const Body = Cast<USkeletalMeshComponent>(Character->AddComponent(USkeletalMeshComponent::StaticClass(), "Cuerpo"));
+        if (Body == nullptr)
+        {
+            return false;
+        }
+        // Cuelga de la malla estática, ya sin nada que dibujar, para heredar la escala que ACharacter calcula
+        // según la altura y el agachado.
+        Body->AttachToComponent(Character->GetMesh());
+        Character->GetMesh()->SetMeshPath(FString());
+        Character->MeshNativeHeight = Data->Mesh.BoundsMax.Z;
+        Character->UpdateBodyHeight();
+        Body->MeshPath = CharacterMeshPath;
+        Body->SetMesh(Data);
+        Body->PlayClip(IdleClip, 0.0f);
+        return true;
+    }
+
+    USkeletalMeshComponent* FGameDemo::GetBody() const
+    {
+        const ACharacter* const Character = GetCharacter();
+        return Character != nullptr ? Character->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
+    }
+
+    void FGameDemo::UpdateAnimation()
+    {
+        USkeletalMeshComponent* const Body = GetBody();
+        if (Body == nullptr)
+        {
+            return;
+        }
+        const ACharacter* const Character = GetCharacter();
+        const FVector3 Velocity = Character->GetVelocity();
+        const float Speed = std::sqrt(Velocity.X * Velocity.X + Velocity.Y * Velocity.Y);
+        if (Speed < MinMovingSpeed || Character->IsFalling())
+        {
+            Body->PlayClip(IdleClip);
+            Body->PlayRate = 1.0f;
+            // Respirar es un adorno: es lo primero que sobra para quien pide menos movimiento.
+            Body->SetPaused(USkeletalMeshComponent::ShouldReduceMotion());
+            return;
+        }
+        const float Weight = FMath::Clamp((Speed - WalkClipSpeed) / (RunClipSpeed - WalkClipSpeed), 0.0f, 1.0f);
+        Body->PlayBlend(WalkClip, RunClip, Weight);
+        // Lo que se ve y lo que dice F7 tienen que coincidir, y en el idioma del jugador.
+        if (AHUD* const Hud = GetPlayer()->GetHUD())
+        {
+            Hud->SetMovingText(Weight > 0.5f ? FARO_TEXT("GameDemo", "Corriendo", "corriendo").ToString() : FString());
+        }
+        // El paso se acelera o se frena con el personaje, para que los pies no patinen.
+        Body->PlayRate = FMath::Clamp(Speed / FMath::Lerp(WalkClipSpeed, RunClipSpeed, Weight), 0.3f, 2.0f);
+        Body->SetPaused(false);
     }
 
     void FGameDemo::SetBeaconMesh(const FString& Key, float Bottom)
@@ -413,6 +506,7 @@ namespace Faro
             return;
         }
         // Se lee cada fotograma: el usuario puede cambiar la preferencia del sistema en vivo.
+        USkeletalMeshComponent::SetReduceMotion(FSystemSettings::Get().ShouldReduceMotion());
         USpringArmComponent::SetReduceMotion(Accessibility.ShouldReduceCameraMotion(FSystemSettings::Get().ShouldReduceMotion()));
         if (APlayerController* Player = GetPlayer())
         {
@@ -426,6 +520,7 @@ namespace Faro
         const float WorldDelta = static_cast<float>(DeltaSeconds) * Accessibility.GameSpeed;
         ApplyAimAssist(WorldDelta);
         World->Tick(WorldDelta);
+        UpdateAnimation();
         GameTime += DeltaSeconds;
         CheckBeaconProximity();
     }
@@ -531,6 +626,12 @@ namespace Faro
             Meshes.push_back(Scene.FindMesh(Item.MeshPath.ToStdString()));
         }
         Scene.SetInstances(std::move(Instances), std::move(Meshes));
+        TArray<Renderer::FSkinnedInstance> Skinned;
+        for (const FSkeletalMeshRenderItem& Item : RenderScene.SkeletalMeshes)
+        {
+            Skinned.push_back({Scene.FindMesh(Item.MeshPath.ToStdString()), Item.WorldMatrix, Item.SkinMatrices, Item.bCastShadow});
+        }
+        Scene.SetSkinnedInstances(std::move(Skinned));
         if (RenderScene.bHasCamera)
         {
             const ACharacter* Character = GetCharacter();

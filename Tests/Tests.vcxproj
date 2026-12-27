@@ -98,6 +98,7 @@
     <ClCompile Include="Private\MathTests.cpp" />
     <ClCompile Include="Private\MemoryTests.cpp" />
     <ClCompile Include="Private\MeshTests.cpp" />
+    <ClCompile Include="Private\AnimationTests.cpp" />
     <ClCompile Include="Private\AssetTests.cpp" />
     <ClCompile Include="Private\LightingTests.cpp" />
     <ClCompile Include="Private\ObjectTests.cpp" />

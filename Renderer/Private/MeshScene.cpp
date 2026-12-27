@@ -118,6 +118,12 @@ namespace Faro::Renderer
         return It != ExtraMeshes.end() ? It->second.get() : nullptr;
     }
 
+    bool FMeshScene::CanDrawSkinned(const FStaticMesh* Skinned) const noexcept
+    {
+        return SkinnedProgram != nullptr && SkinnedProgram->IsValid() && Skinned != nullptr && Skinned->IsGpuReady() &&
+               Skinned->GetSkinBuffer().IsValid();
+    }
+
     void FMeshScene::RemoveMesh(const std::string& Key)
     {
         const auto It = ExtraMeshes.find(Key);
@@ -126,6 +132,7 @@ namespace Faro::Renderer
             // Hasta el siguiente SetInstances, esas copias se dibujan con la malla principal.
             std::replace(InstanceMeshes.begin(), InstanceMeshes.end(), static_cast<const FStaticMesh*>(It->second.get()),
                          static_cast<const FStaticMesh*>(nullptr));
+            std::erase_if(SkinnedInstances, [&](const FSkinnedInstance& Instance) { return Instance.Mesh == It->second.get(); });
             ExtraMeshes.erase(It);
         }
     }
@@ -269,6 +276,23 @@ namespace Faro::Renderer
             ShadowMap.Release();
         }
 
+        // Mallas con esqueleto (opcional): sin sus shaders, los personajes no se ven, pero el nivel sí.
+        const auto LoadSkinned = [&Shaders](const char* Name) {
+            FShaderProgramDesc Desc;
+            Desc.Name = FString(Name);
+            Desc.Layout = FMaterial::GetVertexLayout();
+            Desc.Layout.push_back({"BLENDINDICES", 0, DXGI_FORMAT_R8G8B8A8_UINT, 1, offsetof(FSkinVertex, Joint), D3D11_INPUT_PER_VERTEX_DATA, 0});
+            Desc.Layout.push_back({"BLENDWEIGHT", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, offsetof(FSkinVertex, Weight), D3D11_INPUT_PER_VERTEX_DATA, 0});
+            return Shaders.Load(Desc);
+        };
+        SkinnedProgram = LoadSkinned("MeshPBRSkinned");
+        SkinnedShadowProgram = LoadSkinned("ShadowDepthSkinned");
+        if (SkinnedProgram == nullptr || !BoneConstants.Create(D3D, EBufferUsage::Constant, sizeof(FMatrix44) * MaxSkinJoints, nullptr))
+        {
+            FARO_LOG(LogRenderer, Warning, "Las mallas con esqueleto no se dibujarán: falta MeshPBRSkinned.hlsl compilado.");
+            SkinnedProgram = nullptr;
+        }
+
         // Cielo (opcional).
         FShaderProgramDesc SkyDesc;
         SkyDesc.Name = FString("Sky");
@@ -319,6 +343,7 @@ namespace Faro::Renderer
         LightingConstants.Release();
         ShadowConstants.Release();
         SkyConstants.Release();
+        BoneConstants.Release();
         GroundVertices.Release();
         GroundIndices.Release();
         Sampler.Release();
@@ -330,6 +355,8 @@ namespace Faro::Renderer
         ShadowMap.Release();
         ShadowProgram = nullptr;
         SkyProgram = nullptr;
+        SkinnedProgram = nullptr;
+        SkinnedShadowProgram = nullptr;
     }
 
     void FMeshScene::Tick(double DeltaSeconds, bool bAnimate)
@@ -359,26 +386,48 @@ namespace Faro::Renderer
         Context->IASetIndexBuffer(Drawn.GetIndexBuffer().Get(), DXGI_FORMAT_R32_UINT, 0);
     }
 
-    void FMeshScene::RenderShadow(ID3D11DeviceContext* Context, const TArray<FMatrix44>& Worlds, const FMatrix44& ShadowMatrix)
+    void FMeshScene::BindDrawItem(ID3D11DeviceContext* Context, const FDrawItem& Item, const FShaderProgram& Static, const FShaderProgram* Skinned)
+    {
+        BindMeshBuffers(Context, *Item.Mesh);
+        if (Item.Skin == nullptr)
+        {
+            Static.Bind(Context);
+            return;
+        }
+        Skinned->Bind(Context);
+        ID3D11Buffer* const Vertices[] = {Item.Mesh->GetSkinBuffer().Get()};
+        const UINT Stride = sizeof(FSkinVertex);
+        const UINT Offset = 0;
+        Context->IASetVertexBuffers(1, 1, Vertices, &Stride, &Offset);
+        const size_t Count = FMath::Min(Item.Skin->SkinMatrices.size(), static_cast<size_t>(MaxSkinJoints));
+        BoneConstants.Update(Context, Item.Skin->SkinMatrices.data(), static_cast<uint32>(Count * sizeof(FMatrix44)));
+        ID3D11Buffer* const Buffers[] = {BoneConstants.Get()};
+        Context->VSSetConstantBuffers(3, 1, Buffers);
+    }
+
+    void FMeshScene::RenderShadow(ID3D11DeviceContext* Context, const TArray<FDrawItem>& Items, const FMatrix44& ShadowMatrix)
     {
         if (!ShadowProgram->IsValid())
         {
             return;
         }
         ShadowMap.BeginRender(Context);
-        ShadowProgram->Bind(Context);
         ShadowState.Bind(Context);
         ID3D11Buffer* Buffers[] = {ShadowConstants.Get()};
         Context->VSSetConstantBuffers(0, 1, Buffers);
         Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        for (size_t Index = 0; Index < Worlds.size(); ++Index)
+        const bool bSkinnedShadows = SkinnedShadowProgram != nullptr && SkinnedShadowProgram->IsValid();
+        for (const FDrawItem& Item : Items)
         {
-            const FStaticMesh& Drawn = GetInstanceMesh(Index);
-            BindMeshBuffers(Context, Drawn);
+            if (Item.Skin != nullptr && (!bSkinnedShadows || !Item.Skin->bCastShadow))
+            {
+                continue;
+            }
+            BindDrawItem(Context, Item, *ShadowProgram, SkinnedShadowProgram);
             FShadowConstants Data;
-            Data.WorldLightViewProj = Worlds[Index] * ShadowMatrix;
+            Data.WorldLightViewProj = *Item.World * ShadowMatrix;
             ShadowConstants.Update(Context, &Data, sizeof(Data));
-            Context->DrawIndexed(static_cast<UINT>(Drawn.GetData().Indices.size()), 0, 0);
+            Context->DrawIndexed(static_cast<UINT>(Item.Mesh->GetData().Indices.size()), 0, 0);
         }
     }
 
@@ -428,8 +477,21 @@ namespace Faro::Renderer
         const float Aspect = static_cast<float>(Target.GetWidth()) / static_cast<float>(Target.GetHeight());
         // Una matriz por copia de la malla (sin instancias: la de la plataforma giratoria).
         // Con el modo de instancias (editor, 06A) una lista vacía es un nivel vacío: no se dibuja malla.
-        const TArray<FMatrix44> Worlds = (Instances.empty() && !bInstancesOnly) ? TArray<FMatrix44>{GetWorldMatrix()} : Instances;
+        const TArray<FMatrix44> Worlds = (Instances.empty() && SkinnedInstances.empty() && !bInstancesOnly) ? TArray<FMatrix44>{GetWorldMatrix()} : Instances;
         const FMatrix44 World = Worlds.empty() ? FMatrix44::Identity : Worlds.front();
+        TArray<FDrawItem> Items;
+        Items.reserve(Worlds.size() + SkinnedInstances.size());
+        for (size_t Index = 0; Index < Worlds.size(); ++Index)
+        {
+            Items.push_back({&GetInstanceMesh(Index), &Worlds[Index], nullptr});
+        }
+        for (const FSkinnedInstance& Instance : SkinnedInstances)
+        {
+            if (CanDrawSkinned(Instance.Mesh) && !Instance.SkinMatrices.empty())
+            {
+                Items.push_back({Instance.Mesh, &Instance.World, &Instance});
+            }
+        }
         const FMatrix44 ViewProjection = Camera.GetViewProjection(Aspect);
         const bool bLit = !Style.bHighContrast;
         const bool bShadows = bLit && Style.bShadows && Lighting.Sun.bCastShadows && HasShadows();
@@ -438,7 +500,7 @@ namespace Faro::Renderer
         // 1. Sombra (cambia el destino de dibujo: después se vuelve a fijar el de la escena).
         if (bShadows)
         {
-            RenderShadow(Context, Worlds, ShadowMatrix);
+            RenderShadow(Context, Items, ShadowMatrix);
         }
         Target.Bind(Context);
 
@@ -505,11 +567,11 @@ namespace Faro::Renderer
                                             : 2.0f * FocusDistance * FMath::Tan(FMath::DegreesToRadians(Camera.FieldOfViewY) * 0.5f);
             Object.OutlineWidth = FMath::Max(Style.LinePixels, 1.0f) * VisibleHeight / static_cast<float>(Target.GetHeight());
             OutlineState.Bind(Context);
-            for (size_t Index = 0; Index < Worlds.size(); ++Index)
+            for (const FDrawItem& Item : Items)
             {
-                const FMatrix44& InstanceWorld = Worlds[Index];
-                const FStaticMesh& Drawn = GetInstanceMesh(Index);
-                BindMeshBuffers(Context, Drawn);
+                const FMatrix44& InstanceWorld = *Item.World;
+                const FStaticMesh& Drawn = *Item.Mesh;
+                BindDrawItem(Context, Item, *Program, SkinnedProgram);
                 Object.WorldViewProj = InstanceWorld * ViewProjection;
                 Object.World = InstanceWorld;
                 ObjectConstants.Update(Context, &Object, sizeof(Object));
@@ -546,11 +608,11 @@ namespace Faro::Renderer
         Object.OutlineWidth = 0.0f;
         SolidState.Bind(Context);
 
-        for (size_t Index = 0; Index < Worlds.size(); ++Index)
+        for (const FDrawItem& Item : Items)
         {
-            const FMatrix44& InstanceWorld = Worlds[Index];
-            const FStaticMesh& Drawn = GetInstanceMesh(Index);
-            BindMeshBuffers(Context, Drawn);
+            const FMatrix44& InstanceWorld = *Item.World;
+            const FStaticMesh& Drawn = *Item.Mesh;
+            BindDrawItem(Context, Item, *Program, SkinnedProgram);
             Object.WorldViewProj = InstanceWorld * ViewProjection;
             Object.World = InstanceWorld;
             ObjectConstants.Update(Context, &Object, sizeof(Object));

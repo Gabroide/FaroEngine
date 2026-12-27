@@ -9,9 +9,7 @@
 #include <sstream>
 #include <tuple>
 
-#include <cgltf/cgltf.h>
-
-#include "MeshData.h"
+#include "GltfImport.h"
 #include "RendererModule.h"
 #include "String/Text.h"
 
@@ -131,152 +129,54 @@ namespace Faro::Renderer
             ReadGltfImage(Options, Source.emissive_texture, BaseDir, Out.EmissiveTexture);
         }
 
-        struct FGltfContext
+        // Los cuatro huesos de un vértice, ya como entradas de la paleta y con pesos que suman 1.
+        bool ReadSkinVertex(Gltf::FContext& Context, const cgltf_accessor* Joints, const cgltf_accessor* Weights, cgltf_size Index,
+                            FSkinVertex& Out)
         {
-            const cgltf_data* Data = nullptr;
-            FMeshData* Out = nullptr;
-            float Scale = 1.0f;
-            FString Error;
-        };
-
-        // Añade una primitiva (triángulos) con la matriz de mundo del nodo (glTF: por columnas).
-        bool AppendPrimitive(FGltfContext& Context, const cgltf_primitive& Primitive, const float (&M)[16])
-        {
-            if (Primitive.type != cgltf_primitive_type_triangles)
+            if (Context.SkinJoints == nullptr)
             {
-                return true; // puntos y líneas no son superficies: se ignoran sin error
-            }
-            if (Primitive.has_draco_mesh_compression)
-            {
-                Context.Error = FARO_TEXT("Assets", "MallaDraco", "La malla usa compresión Draco, que no se admite.").ToString();
-                return false;
-            }
-            const cgltf_accessor* Positions = nullptr;
-            const cgltf_accessor* Normals = nullptr;
-            const cgltf_accessor* Tangents = nullptr;
-            const cgltf_accessor* TexCoords = nullptr;
-            for (cgltf_size Index = 0; Index < Primitive.attributes_count; ++Index)
-            {
-                const cgltf_attribute& Attribute = Primitive.attributes[Index];
-                switch (Attribute.type)
-                {
-                case cgltf_attribute_type_position:
-                    Positions = Attribute.data;
-                    break;
-                case cgltf_attribute_type_normal:
-                    Normals = Attribute.data;
-                    break;
-                case cgltf_attribute_type_tangent:
-                    Tangents = Attribute.data;
-                    break;
-                case cgltf_attribute_type_texcoord:
-                    if (Attribute.index == 0)
-                    {
-                        TexCoords = Attribute.data;
-                    }
-                    break;
-                default:
-                    break;
-                }
-            }
-            if (Positions == nullptr || Positions->count == 0)
-            {
+                Out.Joint[0] = Context.RigidJoint;
+                Out.Weight[0] = 1.0f;
                 return true;
             }
-            FMeshData& Out = *Context.Out;
-            const uint32 FirstVertex = static_cast<uint32>(Out.Vertices.size());
-            const uint32 FirstIndex = static_cast<uint32>(Out.Indices.size());
-
-            // Matriz de normales = inversa traspuesta de la parte 3×3 = cofactores / determinante.
-            // Así una escala no uniforme no "tumba" las normales. El signo del determinante se
-            // conserva: si el nodo refleja la malla, la normal debe seguir apuntando hacia fuera.
-            const float A = M[0], B = M[4], C = M[8], D = M[1], E = M[5], F = M[9], G = M[2], H = M[6], I = M[10];
-            const float Cof[9] = {E * I - F * H, -(D * I - F * G), D * H - E * G, -(B * I - C * H), A * I - C * G,
-                                  -(A * H - B * G), B * F - C * E, -(A * F - C * D), A * E - B * D};
-            const float Det = A * Cof[0] + B * Cof[1] + C * Cof[2];
-            const float NormalSign = Det < 0.0f ? -1.0f : 1.0f;
-
-            for (cgltf_size Index = 0; Index < Positions->count; ++Index)
+            cgltf_uint Raw[4] = {};
+            float Weight[4] = {};
+            if (Joints == nullptr || Weights == nullptr || !cgltf_accessor_read_uint(Joints, Index, Raw, 4) ||
+                !cgltf_accessor_read_float(Weights, Index, Weight, 4))
             {
-                FMeshVertex Vertex = {};
-                float P[3] = {};
-                cgltf_accessor_read_float(Positions, Index, P, 3);
-                const float WX = M[0] * P[0] + M[4] * P[1] + M[8] * P[2] + M[12];
-                const float WY = M[1] * P[0] + M[5] * P[1] + M[9] * P[2] + M[13];
-                const float WZ = M[2] * P[0] + M[6] * P[1] + M[10] * P[2] + M[14];
-                StorePosition(Vertex, ConvertRightHandedYUp(WX, WY, WZ) * Context.Scale);
-                if (Normals != nullptr)
-                {
-                    float N[3] = {};
-                    cgltf_accessor_read_float(Normals, Index, N, 3);
-                    const float NX = (Cof[0] * N[0] + Cof[3] * N[1] + Cof[6] * N[2]) * NormalSign;
-                    const float NY = (Cof[1] * N[0] + Cof[4] * N[1] + Cof[7] * N[2]) * NormalSign;
-                    const float NZ = (Cof[2] * N[0] + Cof[5] * N[1] + Cof[8] * N[2]) * NormalSign;
-                    StoreNormal(Vertex, ConvertRightHandedYUp(NX, NY, NZ).GetSafeNormal());
-                }
-                if (Tangents != nullptr)
-                {
-                    float T[4] = {0, 0, 0, 1};
-                    cgltf_accessor_read_float(Tangents, Index, T, 4);
-                    const FVector3 Tangent =
-                        ConvertRightHandedYUp(M[0] * T[0] + M[4] * T[1] + M[8] * T[2], M[1] * T[0] + M[5] * T[1] + M[9] * T[2],
-                                              M[2] * T[0] + M[6] * T[1] + M[10] * T[2])
-                            .GetSafeNormal();
-                    Vertex.Tangent[0] = Tangent.X;
-                    Vertex.Tangent[1] = Tangent.Y;
-                    Vertex.Tangent[2] = Tangent.Z;
-                    // La conversión de ejes es una reflexión: invierte el sentido de N × T (MeshData.h).
-                    Vertex.Tangent[3] = (T[3] < 0.0f ? -1.0f : 1.0f) * -NormalSign;
-                }
-                if (TexCoords != nullptr)
-                {
-                    // glTF y Direct3D comparten el origen de UV (arriba a la izquierda): sin cambios.
-                    cgltf_accessor_read_float(TexCoords, Index, Vertex.UV, 2);
-                }
-                Out.Vertices.push_back(Vertex);
+                Context.Error = FARO_TEXT("Assets", "PielSinPesos", "Una malla con piel no dice qué huesos mueven sus vértices.").ToString();
+                return false;
             }
-
-            const cgltf_size IndexCount = Primitive.indices != nullptr ? Primitive.indices->count : Positions->count;
-            for (cgltf_size Tri = 0; Tri + 2 < IndexCount; Tri += 3)
+            float Total = 0.0f;
+            for (int K = 0; K < 4; ++K)
             {
-                uint32 Corner[3];
-                for (int K = 0; K < 3; ++K)
+                // Un peso negativo o que no es un número deformaría la malla sin remedio: cuenta como cero.
+                Weight[K] = std::isfinite(Weight[K]) && Weight[K] > 0.0f ? Weight[K] : 0.0f;
+                Total += Weight[K];
+            }
+            if (!(Total > 0.0f) || !std::isfinite(Total))
+            {
+                Weight[0] = Total = 1.0f;
+                Weight[1] = Weight[2] = Weight[3] = 0.0f;
+            }
+            for (int K = 0; K < 4; ++K)
+            {
+                if (Weight[K] <= 0.0f)
                 {
-                    const cgltf_size Raw = Primitive.indices != nullptr ? cgltf_accessor_read_index(Primitive.indices, Tri + K) : Tri + K;
-                    if (Raw >= Positions->count)
-                    {
-                        Context.Error = FARO_TEXT("Assets", "MallaIndice", "Un índice de la malla está fuera de rango.").ToString();
-                        return false;
-                    }
-                    Corner[K] = FirstVertex + static_cast<uint32>(Raw);
+                    continue; // el índice de un hueso sin peso puede ser cualquier cosa
                 }
-                // glTF: con determinante positivo los triángulos del archivo son antihorarios y con
-                // negativo horarios, de modo que en el mundo (tras la matriz del nodo) siempre son
-                // antihorarios. El motor quiere horarios (ver MeshData.h): se invierte siempre.
-                std::swap(Corner[1], Corner[2]);
-                Out.Indices.insert(Out.Indices.end(), {Corner[0], Corner[1], Corner[2]});
-            }
-
-            if (Normals == nullptr)
-            {
-                Out.ComputeNormals(FirstVertex);
-            }
-            if (Tangents == nullptr)
-            {
-                Out.ComputeTangents(FirstVertex);
-            }
-            FMeshSection Section;
-            Section.FirstIndex = FirstIndex;
-            Section.IndexCount = static_cast<uint32>(Out.Indices.size()) - FirstIndex;
-            Section.MaterialIndex = Primitive.material != nullptr ? static_cast<int32>(Primitive.material - Context.Data->materials) : -1;
-            if (Section.IndexCount > 0)
-            {
-                Out.Sections.push_back(Section);
+                if (Raw[K] >= Context.SkinJoints->size())
+                {
+                    Context.Error = FARO_TEXT("Assets", "PielHueso", "Un vértice sigue a un hueso que no existe.").ToString();
+                    return false;
+                }
+                Out.Joint[K] = (*Context.SkinJoints)[Raw[K]];
+                Out.Weight[K] = Weight[K] / Total;
             }
             return true;
         }
 
-        bool AppendNode(FGltfContext& Context, const cgltf_node& Node, int Depth)
+        bool AppendNode(Gltf::FContext& Context, const cgltf_node& Node, int Depth)
         {
             if (Depth > 64)
             {
@@ -289,7 +189,7 @@ namespace Faro::Renderer
                 cgltf_node_transform_world(&Node, M);
                 for (cgltf_size Index = 0; Index < Node.mesh->primitives_count; ++Index)
                 {
-                    if (!AppendPrimitive(Context, Node.mesh->primitives[Index], M))
+                    if (!Gltf::AppendPrimitive(Context, Node.mesh->primitives[Index], M))
                     {
                         return false;
                     }
@@ -461,25 +361,23 @@ namespace Faro::Renderer
         }
     }
 
-    bool ImportGltf(const std::filesystem::path& Path, FMeshData& Out, FString& OutError, const FMeshImportOptions& Options)
+    bool Gltf::Open(const std::filesystem::path& Path, FFile& Out, FString& OutError)
     {
-        Out = {};
-        cgltf_options GltfOptions = {};
-        cgltf_data* Data = nullptr;
         const std::string PathUtf8 = PathToString(Path).ToStdString();
         // cgltf abre los archivos con fopen, que en Windows no entiende UTF-8 en la ruta. Leemos
         // nosotros el archivo (ruta UTF-16) y le pasamos los bytes; los búferes externos los
         // resuelve cgltf relativos al .gltf (rutas ASCII en la práctica).
-        std::string Bytes;
-        if (!ReadTextFile(Path, Bytes))
+        if (!ReadTextFile(Path, Out.Bytes))
         {
             OutError = FormatText(FARO_TEXT("Assets", "MallaNoEsta", "No se encuentra la malla «{}»."), PathToString(Path));
             return false;
         }
-        cgltf_result Result = cgltf_parse(&GltfOptions, Bytes.data(), Bytes.size(), &Data);
+        cgltf_data* Data = nullptr;
+        cgltf_result Result = cgltf_parse(&Out.Options, Out.Bytes.data(), Out.Bytes.size(), &Data);
+        Out.Data.reset(Data);
         if (Result == cgltf_result_success)
         {
-            Result = cgltf_load_buffers(&GltfOptions, Data, PathUtf8.c_str());
+            Result = cgltf_load_buffers(&Out.Options, Data, PathUtf8.c_str());
         }
         if (Result == cgltf_result_success)
         {
@@ -488,20 +386,194 @@ namespace Faro::Renderer
         if (Result != cgltf_result_success)
         {
             OutError = FString::Printf("«{}»: {}.", PathToString(Path.filename()), DescribeGltfResult(Result));
-            cgltf_free(Data);
             return false;
         }
+        return true;
+    }
 
-        Out.Name = FString(Path.stem().u8string());
-        const std::filesystem::path BaseDir = Path.parent_path();
-        for (cgltf_size Index = 0; Index < Data->materials_count; ++Index)
+    void Gltf::ReadMaterials(const FFile& File, const std::filesystem::path& BaseDir, TArray<FMeshMaterialDesc>& Out)
+    {
+        for (cgltf_size Index = 0; Index < File.Data->materials_count; ++Index)
         {
             FMeshMaterialDesc Desc;
-            ReadGltfMaterial(GltfOptions, Data->materials[Index], BaseDir, Desc);
-            Out.Materials.push_back(std::move(Desc));
+            ReadGltfMaterial(File.Options, File.Data->materials[Index], BaseDir, Desc);
+            Out.push_back(std::move(Desc));
+        }
+    }
+
+    bool Gltf::AppendPrimitive(FContext& Context, const cgltf_primitive& Primitive, const float (&M)[16])
+    {
+        if (Primitive.type != cgltf_primitive_type_triangles)
+        {
+            return true; // puntos y líneas no son superficies: se ignoran sin error
+        }
+        if (Primitive.has_draco_mesh_compression)
+        {
+            Context.Error = FARO_TEXT("Assets", "MallaDraco", "La malla usa compresión Draco, que no se admite.").ToString();
+            return false;
+        }
+        const cgltf_accessor* Positions = nullptr;
+        const cgltf_accessor* Normals = nullptr;
+        const cgltf_accessor* Tangents = nullptr;
+        const cgltf_accessor* TexCoords = nullptr;
+        const cgltf_accessor* Joints = nullptr;
+        const cgltf_accessor* Weights = nullptr;
+        for (cgltf_size Index = 0; Index < Primitive.attributes_count; ++Index)
+        {
+            const cgltf_attribute& Attribute = Primitive.attributes[Index];
+            switch (Attribute.type)
+            {
+            case cgltf_attribute_type_position:
+                Positions = Attribute.data;
+                break;
+            case cgltf_attribute_type_normal:
+                Normals = Attribute.data;
+                break;
+            case cgltf_attribute_type_tangent:
+                Tangents = Attribute.data;
+                break;
+            case cgltf_attribute_type_texcoord:
+                if (Attribute.index == 0)
+                {
+                    TexCoords = Attribute.data;
+                }
+                break;
+            case cgltf_attribute_type_joints:
+                if (Attribute.index == 0)
+                {
+                    Joints = Attribute.data;
+                }
+                break;
+            case cgltf_attribute_type_weights:
+                if (Attribute.index == 0)
+                {
+                    Weights = Attribute.data;
+                }
+                break;
+            default:
+                break;
+            }
+        }
+        if (Positions == nullptr || Positions->count == 0)
+        {
+            return true;
+        }
+        FMeshData& Out = *Context.Out;
+        const uint32 FirstVertex = static_cast<uint32>(Out.Vertices.size());
+        const uint32 FirstIndex = static_cast<uint32>(Out.Indices.size());
+
+        // Matriz de normales = inversa traspuesta de la parte 3×3 = cofactores / determinante.
+        // Así una escala no uniforme no "tumba" las normales. El signo del determinante se
+        // conserva: si el nodo refleja la malla, la normal debe seguir apuntando hacia fuera.
+        const float A = M[0], B = M[4], C = M[8], D = M[1], E = M[5], F = M[9], G = M[2], H = M[6], I = M[10];
+        const float Cof[9] = {E * I - F * H, -(D * I - F * G), D * H - E * G, -(B * I - C * H), A * I - C * G,
+                              -(A * H - B * G), B * F - C * E, -(A * F - C * D), A * E - B * D};
+        const float Det = A * Cof[0] + B * Cof[1] + C * Cof[2];
+        const float NormalSign = Det < 0.0f ? -1.0f : 1.0f;
+
+        for (cgltf_size Index = 0; Index < Positions->count; ++Index)
+        {
+            FMeshVertex Vertex = {};
+            float P[3] = {};
+            cgltf_accessor_read_float(Positions, Index, P, 3);
+            const float WX = M[0] * P[0] + M[4] * P[1] + M[8] * P[2] + M[12];
+            const float WY = M[1] * P[0] + M[5] * P[1] + M[9] * P[2] + M[13];
+            const float WZ = M[2] * P[0] + M[6] * P[1] + M[10] * P[2] + M[14];
+            StorePosition(Vertex, ConvertRightHandedYUp(WX, WY, WZ) * Context.Scale);
+            if (Normals != nullptr)
+            {
+                float N[3] = {};
+                cgltf_accessor_read_float(Normals, Index, N, 3);
+                const float NX = (Cof[0] * N[0] + Cof[3] * N[1] + Cof[6] * N[2]) * NormalSign;
+                const float NY = (Cof[1] * N[0] + Cof[4] * N[1] + Cof[7] * N[2]) * NormalSign;
+                const float NZ = (Cof[2] * N[0] + Cof[5] * N[1] + Cof[8] * N[2]) * NormalSign;
+                StoreNormal(Vertex, ConvertRightHandedYUp(NX, NY, NZ).GetSafeNormal());
+            }
+            if (Tangents != nullptr)
+            {
+                float T[4] = {0, 0, 0, 1};
+                cgltf_accessor_read_float(Tangents, Index, T, 4);
+                const FVector3 Tangent =
+                    ConvertRightHandedYUp(M[0] * T[0] + M[4] * T[1] + M[8] * T[2], M[1] * T[0] + M[5] * T[1] + M[9] * T[2],
+                                          M[2] * T[0] + M[6] * T[1] + M[10] * T[2])
+                        .GetSafeNormal();
+                Vertex.Tangent[0] = Tangent.X;
+                Vertex.Tangent[1] = Tangent.Y;
+                Vertex.Tangent[2] = Tangent.Z;
+                // La conversión de ejes es una reflexión: invierte el sentido de N × T (MeshData.h).
+                Vertex.Tangent[3] = (T[3] < 0.0f ? -1.0f : 1.0f) * -NormalSign;
+            }
+            if (TexCoords != nullptr)
+            {
+                // glTF y Direct3D comparten el origen de UV (arriba a la izquierda): sin cambios.
+                cgltf_accessor_read_float(TexCoords, Index, Vertex.UV, 2);
+            }
+            Out.Vertices.push_back(Vertex);
+            if (Context.bSkinned)
+            {
+                FSkinVertex Skin;
+                if (!ReadSkinVertex(Context, Joints, Weights, Index, Skin))
+                {
+                    return false;
+                }
+                Out.Skin.push_back(Skin);
+            }
         }
 
-        FGltfContext Context;
+        const cgltf_size IndexCount = Primitive.indices != nullptr ? Primitive.indices->count : Positions->count;
+        for (cgltf_size Tri = 0; Tri + 2 < IndexCount; Tri += 3)
+        {
+            uint32 Corner[3];
+            for (int K = 0; K < 3; ++K)
+            {
+                const cgltf_size Raw = Primitive.indices != nullptr ? cgltf_accessor_read_index(Primitive.indices, Tri + K) : Tri + K;
+                if (Raw >= Positions->count)
+                {
+                    Context.Error = FARO_TEXT("Assets", "MallaIndice", "Un índice de la malla está fuera de rango.").ToString();
+                    return false;
+                }
+                Corner[K] = FirstVertex + static_cast<uint32>(Raw);
+            }
+            // glTF: con determinante positivo los triángulos del archivo son antihorarios y con
+            // negativo horarios, de modo que en el mundo (tras la matriz del nodo) siempre son
+            // antihorarios. El motor quiere horarios (ver MeshData.h): se invierte siempre.
+            std::swap(Corner[1], Corner[2]);
+            Out.Indices.insert(Out.Indices.end(), {Corner[0], Corner[1], Corner[2]});
+        }
+
+        if (Normals == nullptr)
+        {
+            Out.ComputeNormals(FirstVertex);
+        }
+        if (Tangents == nullptr)
+        {
+            Out.ComputeTangents(FirstVertex);
+        }
+        FMeshSection Section;
+        Section.FirstIndex = FirstIndex;
+        Section.IndexCount = static_cast<uint32>(Out.Indices.size()) - FirstIndex;
+        Section.MaterialIndex = Primitive.material != nullptr ? static_cast<int32>(Primitive.material - Context.Data->materials) : -1;
+        if (Section.IndexCount > 0)
+        {
+            Out.Sections.push_back(Section);
+        }
+        return true;
+    }
+
+    bool ImportGltf(const std::filesystem::path& Path, FMeshData& Out, FString& OutError, const FMeshImportOptions& Options)
+    {
+        Out = {};
+        Gltf::FFile File;
+        if (!Gltf::Open(Path, File, OutError))
+        {
+            return false;
+        }
+        const cgltf_data* const Data = File.Data.get();
+
+        Out.Name = FString(Path.stem().u8string());
+        Gltf::ReadMaterials(File, Path.parent_path(), Out.Materials);
+
+        Gltf::FContext Context;
         Context.Data = Data;
         Context.Out = &Out;
         Context.Scale = Options.UnitScale;
@@ -522,11 +594,10 @@ namespace Faro::Renderer
             {
                 for (cgltf_size Index = 0; Index < Data->meshes[Mesh].primitives_count && bOk; ++Index)
                 {
-                    bOk = AppendPrimitive(Context, Data->meshes[Mesh].primitives[Index], Identity);
+                    bOk = Gltf::AppendPrimitive(Context, Data->meshes[Mesh].primitives[Index], Identity);
                 }
             }
         }
-        cgltf_free(Data);
         if (!bOk)
         {
             OutError = FString::Printf("«{}»: {}", PathToString(Path.filename()), Context.Error);

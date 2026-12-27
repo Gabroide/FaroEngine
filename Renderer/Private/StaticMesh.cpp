@@ -122,7 +122,9 @@ namespace Faro::Renderer
         bool bOk = VertexBuffer.Create(Device, EBufferUsage::Vertex, static_cast<uint32>(Data.Vertices.size() * sizeof(FMeshVertex)),
                                        Data.Vertices.data(), sizeof(FMeshVertex)) &&
                    IndexBuffer.Create(Device, EBufferUsage::Index, static_cast<uint32>(Data.Indices.size() * sizeof(uint32)),
-                                      Data.Indices.data(), sizeof(uint32));
+                                      Data.Indices.data(), sizeof(uint32)) &&
+                   (Data.Skin.empty() || SkinBuffer.Create(Device, EBufferUsage::Vertex, static_cast<uint32>(Data.Skin.size() * sizeof(FSkinVertex)),
+                                                           Data.Skin.data(), sizeof(FSkinVertex)));
         for (const auto& Entry : Textures)
         {
             // Una textura que la GPU rechaza (p. ej. BC de tamaño no múltiplo de 4) se queda sin
@@ -148,6 +150,7 @@ namespace Faro::Renderer
     {
         VertexBuffer.Release();
         IndexBuffer.Release();
+        SkinBuffer.Release();
         for (const auto& Entry : Textures)
         {
             Entry->Gpu.Release();

@@ -58,6 +58,7 @@
     <ClInclude Include="Public\Components\PrimitiveComponent.h" />
     <ClInclude Include="Public\Components\ShapeComponents.h" />
     <ClInclude Include="Public\Components\StaticMeshComponent.h" />
+    <ClInclude Include="Public\Components\SkeletalMeshComponent.h" />
     <ClInclude Include="Public\Components\CameraComponent.h" />
     <ClInclude Include="Public\Components\LightComponent.h" />
     <ClInclude Include="Public\Components\SpringArmComponent.h" />
@@ -70,6 +71,7 @@
     <ClInclude Include="Public\Assets\AssetCooker.h" />
     <ClInclude Include="Public\Assets\AssetMesh.h" />
     <ClInclude Include="Public\Assets\SoundLibrary.h" />
+    <ClInclude Include="Public\Assets\SkeletalMeshLibrary.h" />
     <ClInclude Include="Public\Components\AudioComponent.h" />
     <ClInclude Include="Public\GameplayTags\GameplayTags.h" />
     <ClInclude Include="Public\GameFramework\Pawn.h" />
@@ -107,6 +109,7 @@
     <ClCompile Include="Private\Components\SceneComponent.cpp" />
     <ClCompile Include="Private\Components\PhysicsComponents.cpp" />
     <ClCompile Include="Private\Components\RenderComponents.cpp" />
+    <ClCompile Include="Private\Components\SkeletalMeshComponent.cpp" />
     <ClCompile Include="Private\Delegates\DynamicDelegate.cpp" />
     <ClCompile Include="Private\TimerManager.cpp" />
     <ClCompile Include="Private\Assets\Asset.cpp" />
@@ -116,6 +119,7 @@
     <ClCompile Include="Private\Assets\AssetCooker.cpp" />
     <ClCompile Include="Private\Assets\AssetMesh.cpp" />
     <ClCompile Include="Private\Assets\SoundLibrary.cpp" />
+    <ClCompile Include="Private\Assets\SkeletalMeshLibrary.cpp" />
     <ClCompile Include="Private\Components\AudioComponent.cpp" />
     <ClCompile Include="Private\GameplayTags\GameplayTags.cpp" />
     <ClCompile Include="Private\GameFramework\GameFramework.cpp" />

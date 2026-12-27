@@ -247,11 +247,17 @@ namespace
                 !bSceneAvailable ? FARO_TEXT("Runtime", "EscenaNoDisponible", "Escena 3D: no disponible, Direct3D 11 no arrancó.").ToString()
                 : Game != nullptr && bShowingMesh
                     ? FString::Printf("{}{}\n{}",
-                                      FARO_TEXT("Runtime", "EscenaJuego",
-                                                "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño; "
-                                                "hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales. Entre ellas, una escalera con "
-                                                "plataforma y rampa al noreste, una pared al suroeste y una zona de descanso al sureste.")
-                                          .ToString(),
+                                      Game->HasAnimatedBody()
+                                          ? FARO_TEXT("Runtime", "EscenaJuego",
+                                                      "Escena 3D: nivel de prueba en tercera persona. El personaje es una persona con camisa naranja; "
+                                                      "hay cuatro balizas, faros, a 10 metros en los puntos cardinales. Entre ellas, una escalera con "
+                                                      "plataforma y rampa al noreste, una pared al suroeste y una zona de descanso al sureste.")
+                                                .ToString()
+                                          : FARO_TEXT("Runtime", "EscenaJuegoFaro",
+                                                      "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño, sin animar; "
+                                                      "hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales. Entre ellas, una escalera con "
+                                                      "plataforma y rampa al noreste, una pared al suroeste y una zona de descanso al sureste.")
+                                                .ToString(),
                                       bPaused ? FARO_TEXT("Runtime", "JuegoEnPausaSufijo", " Juego en pausa.").ToString() : FString(),
                                       Game->BuildStatusText(bIncludeFps))
                 : bShowingMesh
@@ -665,7 +671,15 @@ int main()
         }))
     {
         Panel.SetGame(&Game);
-        FGameDemo::LoadMeshes(SceneViewport.GetMeshScene());
+        Game.LoadMeshes(SceneViewport.GetMeshScene());
+        if (!Game.HasAnimatedBody())
+        {
+            const FString Text = FARO_TEXT("Runtime", "PersonajeSinAnimar",
+                                           "No se ha podido cargar el personaje animado. Se ve como un faro pequeño, y se juega igual.").ToString();
+            AccessibilityKit::PlayCue(AccessibilityKit::EAnnounceCue::Error);
+            Panel.SetNotice(Text);
+            Speech.Announce(Text, AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Personaje");
+        }
         bool bCooked = false;
         if (const FString Text = UseCookedContent(SceneViewport.GetMeshScene(), Game, bCooked); !Text.IsEmpty())
         {

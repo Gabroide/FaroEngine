@@ -1182,7 +1182,16 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   ratón o mando, con direcciones que faltan o con teclas reservadas. Cada problema dice dónde, qué y cómo se arregla. Una excepción hay que justificarla en `Content/Config/Controles.json`, y sale en el informe.
 - **Colores propios** en textos y paneles: con alto contraste se usan los de Windows.
 
+### Etapa 13A — Animación: mallas con esqueleto
+- **Sin atajos nuevos.** El personaje del Runtime anda, corre o espera según su velocidad. F7, LB y la franja de estado dicen «quieto», «andando» o «corriendo», lo mismo que se ve. No se anuncia cada cambio: al moverse sería un aviso continuo.
+- **Si el personaje no se puede cargar o dibujar**, sigue siendo un faro pequeño. Se anuncia con la señal de error, queda escrito en la ventana y la descripción de la escena lo dice.
+- **Reducir animaciones** (de Windows): el personaje no respira cuando está quieto y los cambios de clip son inmediatos. Andar y correr se siguen viendo, porque dicen que el personaje se mueve.
+- **Pausa** (F5, Esc o Start): detiene también la animación.
+- **Alto contraste**: el contorno y la silueta siguen la pose. El personaje se distingue de las balizas por la forma. Con los colores normales, una visera clara indica hacia dónde mira.
+- **Para otros juegos**: `AHUD::SetMovingText` cambia la palabra «andando», `USkeletalMeshComponent::DescribeAnimation` da el nombre del clip tal como está en el archivo (sin traducir), y `SetPaused` permite parar los que solo son adorno.
+
 ## Limitaciones conocidas
+- Etapa 13A: agacharse aún aplasta el cuerpo, y en el aire se usa el clip de reposo: no hay otros para eso. La opción del juego «Movimiento de la cámara» no detiene la respiración, solo la de Windows. En alto contraste la visera no se distingue de la cara, así que cuesta ver hacia dónde mira. En Detalles, una malla o una animación que no existen solo dan un aviso en el registro. No se ha probado con lectores.
 - Etapa 12D: no se puede elegir la voz del narrador, ni la zona muerta de las palancas. Los nombres de las acciones se quedan en el idioma del arranque. El juego de muestra no tiene voces grabadas.
   El validador mira lo guardado en disco (y no avisa si hay cambios sin guardar) y no ve lo que se crea por código. No se ha probado con lectores ni con mando.
   Bajas de la revisión: en alto contraste, la página Subtítulos no explica por qué el fondo está desactivado; los botones de tecla no dicen que sirven para cambiarla; el tamaño de la interfaz no agranda la franja de estado;

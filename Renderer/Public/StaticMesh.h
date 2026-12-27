@@ -41,6 +41,8 @@ namespace Faro::Renderer
 
         [[nodiscard]] const FMeshData& GetData() const noexcept { return Data; }
         [[nodiscard]] const FGpuBuffer& GetVertexBuffer() const noexcept { return VertexBuffer; }
+        // Huesos y pesos (13A). Vacío en una malla sin piel.
+        [[nodiscard]] const FGpuBuffer& GetSkinBuffer() const noexcept { return SkinBuffer; }
         [[nodiscard]] const FGpuBuffer& GetIndexBuffer() const noexcept { return IndexBuffer; }
         [[nodiscard]] uint32 GetTextureCount() const noexcept { return static_cast<uint32>(Textures.size()); }
         [[nodiscard]] const FTexture2D* GetTexture(uint32 Index) const noexcept
@@ -73,5 +75,6 @@ namespace Faro::Renderer
         TArray<FString> Warnings;
         FGpuBuffer VertexBuffer;
         FGpuBuffer IndexBuffer;
+        FGpuBuffer SkinBuffer;
     };
 }

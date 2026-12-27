@@ -39,7 +39,8 @@
     "Contenido": "Contenido",
     "Aspecto": "Aspecto",
     "Valor": "Valor",
-    "Comportamiento": "Comportamiento"
+    "Comportamiento": "Comportamiento",
+    "Animación": "Animación"
   },
   "Reflexion": {
     "TipoBool": "sí o no",
@@ -2170,7 +2171,17 @@
     "SonidoSinOrigen": "no hay ningún contenido abierto.",
     "NoEsSonido": "el asset no es un sonido ni un Sound Cue.",
     "SonidoNoExiste": "no existe el sonido {}.",
-    "CueVacio": "el Sound Cue no tiene ningún sonido."
+    "CueVacio": "el Sound Cue no tiene ningún sonido.",
+    "HuesoPadre": "El hueso «{}» tiene un padre que no es válido.",
+    "SinHuesos": "La malla no tiene huesos.",
+    "ClipDanado": "La animación «{}» tiene claves que no son válidas.",
+    "ClipNoExiste": "La malla {} no tiene la animación «{}».",
+    "SinPiel": "El archivo no tiene ninguna malla con esqueleto.",
+    "PielSinPesos": "Una malla con piel no dice qué huesos mueven sus vértices.",
+    "PielHueso": "Un vértice sigue a un hueso que no existe.",
+    "PielIncompleta": "La piel de la malla no cubre todos sus vértices.",
+    "PielMatrices": "Las matrices de unión de la piel no se pueden leer.",
+    "DemasiadosHuesos": "La malla usa más de {} huesos, el máximo que se admite."
   },
   "Renderer": {
     "ShaderRecargado": "Shader {0} recargado.",
@@ -2206,7 +2217,7 @@
     "JuegoEnPausa": "Juego y animación en pausa.",
     "JuegoReanudado": "Juego y animación reanudados.",
     "MenuPausarJuego": "&Pausar o reanudar el juego\tF5",
-    "EscenaJuego": "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño; hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales. Entre ellas, una escalera con plataforma y rampa al noreste, una pared al suroeste y una zona de descanso al sureste.",
+    "EscenaJuego": "Escena 3D: nivel de prueba en tercera persona. El personaje es una persona con camisa naranja; hay cuatro balizas, faros, a 10 metros en los puntos cardinales. Entre ellas, una escalera con plataforma y rampa al noreste, una pared al suroeste y una zona de descanso al sureste.",
     "CocinadoFallo": "No se ha podido abrir el contenido cocinado. {}",
     "CocinadoSinMallas": "El contenido cocinado no tiene ninguna malla.",
     "CocinadoSinMalla": "El contenido cocinado no tiene la malla {}.",
@@ -2221,7 +2232,9 @@
     "VolumenNoGuardado": "Los volúmenes no se han podido guardar en el disco.",
     "VolumenGeneral": "Volumen general",
     "VolumenGeneralCallado": "El volumen general está en silencio.",
-    "MenuAbierto": "Menú de pausa abierto. F7: leer el menú. Escape: cerrarlo."
+    "MenuAbierto": "Menú de pausa abierto. F7: leer el menú. Escape: cerrarlo.",
+    "EscenaJuegoFaro": "Escena 3D: nivel de prueba en tercera persona. El personaje es un faro pequeño, sin animar; hay cuatro balizas, faros grandes, a 10 metros en los puntos cardinales. Entre ellas, una escalera con plataforma y rampa al noreste, una pared al suroeste y una zona de descanso al sureste.",
+    "PersonajeSinAnimar": "No se ha podido cargar el personaje animado. Se ve como un faro pequeño, y se juega igual."
   },
   "Actor": {
     "Location.Tooltip": "Posición en centímetros.",
@@ -2329,7 +2342,9 @@
     "UProgressBar": "barra de progreso",
     "UProgressBar.Description": "Muestra cuánto se ha avanzado, con una barra y con texto.",
     "USubtitleBox": "subtítulos",
-    "USubtitleBox.Description": "Muestra por escrito lo que se oye."
+    "USubtitleBox.Description": "Muestra por escrito lo que se oye.",
+    "USkeletalMeshComponent": "malla con esqueleto",
+    "USkeletalMeshComponent.Description": "Dibuja un modelo 3D que se mueve con animaciones, como una persona o un animal."
   },
   "Componente": {
     "BodyType.Tooltip": "Estático no se mueve, cinemático lo mueve el juego y dinámico lo mueve la física.",
@@ -2377,7 +2392,12 @@
     "LightType.Spot": "foco",
     "Attach.KeepRelative": "conservar la posición relativa",
     "Attach.KeepWorld": "conservar la posición en el mundo",
-    "Attach.SnapToTarget": "colocar en el punto de enganche"
+    "Attach.SnapToTarget": "colocar en el punto de enganche",
+    "SkeletalMeshPath.Tooltip": "Archivo glTF con esqueleto, por ejemplo Meshes/Personaje.gltf.",
+    "AnimationName.Tooltip": "Clip que suena al empezar. Vacío: la pose de reposo.",
+    "PlayRate.Tooltip": "Velocidad de reproducción: 1 es la normal y 2, el doble.",
+    "SinAnimacion": "Sin animación.",
+    "AnimacionActual": "Animación: {}."
   },
   "Etiquetas": {
     "TagName.Tooltip": "Nombre completo de la etiqueta, con puntos entre niveles.",
@@ -2486,7 +2506,8 @@
     "EstadoZona": " En la zona de descanso.",
     "NombreMusica": "música",
     "SubtituloBaliza": "pitido",
-    "SubtituloNarrador": "Narrador"
+    "SubtituloNarrador": "Narrador",
+    "Corriendo": "corriendo"
   },
   "AActor": {
     "AnnounceToPlayer": "Anunciar al jugador",
@@ -3156,5 +3177,11 @@
     "MuestraSonido": "crujido",
     "Deshacer": "Deshacer el restablecimiento",
     "DeshacerAyuda": "Las opciones vuelven a estar como antes de restablecerlas."
+  },
+  "USkeletalMeshComponent": {
+    "MeshPath": "Malla",
+    "AnimationName": "Animación inicial",
+    "PlayRate": "Velocidad de reproducción",
+    "bCastShadow": "Proyecta sombra"
   }
 }

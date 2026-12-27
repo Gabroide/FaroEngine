@@ -5,8 +5,9 @@
 // El nivel se construye en código (todavía no hay editor de niveles):
 //  - Un APlayerStart en el origen mirando al norte (+X).
 //  - Cuatro balizas (faros de 2,75 m) a 10 m en los puntos cardinales: Norte (+X), Este (+Y),
-//    Sur (−X) y Oeste (−Y). El personaje es un faro más pequeño (1,8 m): se distingue por la forma,
+//    Sur (−X) y Oeste (−Y). El personaje mide 1,8 m: se distingue por la forma,
 //    el tamaño y porque se mueve, no solo por el color.
+//  - El personaje (13A) es una malla con esqueleto que anda, corre o espera según su velocidad.
 //  - Obstáculos (09C): al noreste, una escalera, una plataforma y una rampa; al suroeste, una pared; al
 //    sureste, una zona que avisa al entrar y al salir. Las balizas también cierran el paso.
 //  - Sonido (10): cada baliza pita desde su sitio, con un tono propio, y suena una música de fondo suave.
@@ -43,6 +44,7 @@ namespace Faro
     class UWorld;
     class APlayerController;
     class ACharacter;
+    class USkeletalMeshComponent;
     namespace Renderer
     {
         class FMeshScene;
@@ -75,8 +77,11 @@ namespace Faro
         // Pasa la cámara del personaje y las mallas del mundo a la escena 3D.
         void UpdateScene(Renderer::FMeshScene& Scene) const;
 
-        // Prepara en la escena las mallas que el nivel no saca de un archivo.
-        static void LoadMeshes(Renderer::FMeshScene& Scene);
+        // Prepara en la escena los obstáculos y el personaje animado. Después de Initialize.
+        void LoadMeshes(Renderer::FMeshScene& Scene);
+        // false = no se pudo cargar o dibujar, y el personaje sigue siendo un faro pequeño. Hay que decirlo: quien
+        // no ve la pantalla no tiene otra forma de saberlo.
+        [[nodiscard]] bool HasAnimatedBody() const { return GetBody() != nullptr; }
         // Malla de las balizas (08B): Key es la clave con la que está en la escena y Bottom, la Z más baja de
         // la malla, para que se apoyen en el suelo.
         void SetBeaconMesh(const FString& Key, float Bottom);
@@ -121,6 +126,10 @@ namespace Faro
         void BindCharacterEvents();
         void CheckBeaconProximity();
         void ApplyAimAssist(float DeltaSeconds);
+        bool BuildCharacterMesh(Renderer::FMeshScene& Scene, FString& OutError);
+        // Elige y mezcla los clips según lo que el personaje acaba de hacer.
+        void UpdateAnimation();
+        [[nodiscard]] USkeletalMeshComponent* GetBody() const; // nulo si su malla no se pudo leer
         void Announce(const FString& Message, ECue Cue = ECue::None, const char* Group = "Faro.Juego");
         [[nodiscard]] ACharacter* GetCharacter() const;
         [[nodiscard]] APlayerController* GetPlayer() const;

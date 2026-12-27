@@ -117,6 +117,19 @@ FARO_TEST(GameFramework, GameModeCreatesPlayerStateHudAndPawn)
     FARO_EXPECT(Actors != nullptr && Actors->Num() == 1);
 }
 
+FARO_TEST(GameFramework, HudSaysHowTheCharacterMoves)
+{
+    FGameFixture Game;
+    AHUD* const Hud = Game.World->GetFirstPlayerController()->GetHUD();
+    const auto State = [Hud] { return Hud->BuildLines()[0]; };
+    Hud->SetMovingText("corriendo");
+    FARO_EXPECT(State().Contains("quieto")); // solo vale en movimiento
+    Game.Walk(FVector3::Forward, 0.2f);
+    FARO_EXPECT(State().Contains("corriendo") && !State().Contains("andando"));
+    Hud->SetMovingText(FString());
+    FARO_EXPECT(State().Contains("andando"));
+}
+
 FARO_TEST(GameFramework, WorldWithoutGameModeHasNoPlayer)
 {
     const int32 Baseline = FUObjectArray::Get().GetNumLiveObjects();

@@ -530,6 +530,7 @@ namespace Faro
         {
             State = Character->IsFalling()    ? FARO_TEXT("HUD", "EnElAire", "en el aire").ToString()
                     : Character->IsCrouched() ? FARO_TEXT("HUD", "Agachado", "agachado").ToString()
+                    : Speed > 1.0f && !MovingText.IsEmpty() ? MovingText
                     : Speed > 1.0f            ? FARO_TEXT("HUD", "Andando", "andando").ToString()
                                               : FARO_TEXT("HUD", "Quieto", "quieto").ToString();
         }

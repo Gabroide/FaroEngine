@@ -139,6 +139,11 @@ namespace Faro::Renderer
             OutError = FARO_TEXT("Assets", "MallaMultiplo", "El número de índices no es múltiplo de 3.").ToString();
             return false;
         }
+        if (!Skin.empty() && Skin.size() != Vertices.size())
+        {
+            OutError = FARO_TEXT("Assets", "PielIncompleta", "La piel de la malla no cubre todos sus vértices.").ToString();
+            return false;
+        }
         for (const uint32 Index : Indices)
         {
             if (Index >= Vertices.size())

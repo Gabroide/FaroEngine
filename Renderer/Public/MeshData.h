@@ -39,6 +39,18 @@ namespace Faro::Renderer
     };
     static_assert(sizeof(FMeshVertex) == 48, "FMeshVertex debe medir 48 bytes (formato de MeshPBR.hlsl).");
 
+    // Máximo de matrices de una malla con esqueleto: las que caben en el búfer de Skinning.hlsli, y las que
+    // se pueden numerar con un byte por hueso.
+    inline constexpr uint32 MaxSkinJoints = 256;
+
+    // Los huesos que mueven un vértice (13A). Va en un búfer aparte: las mallas estáticas no lo pagan.
+    struct FSkinVertex
+    {
+        uint8 Joint[4] = {};
+        float Weight[4] = {}; // suman 1
+    };
+    static_assert(sizeof(FSkinVertex) == 20, "FSkinVertex debe medir 20 bytes (formato de Skinning.hlsli).");
+
     struct FMeshSection
     {
         uint32 FirstIndex = 0;
@@ -76,6 +88,7 @@ namespace Faro::Renderer
     {
         FString Name;
         TArray<FMeshVertex> Vertices;
+        TArray<FSkinVertex> Skin; // vacía (malla estática) o tantos como Vertices
         TArray<uint32> Indices;
         TArray<FMeshSection> Sections;
         TArray<FMeshMaterialDesc> Materials;

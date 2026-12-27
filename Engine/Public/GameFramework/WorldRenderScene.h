@@ -8,6 +8,7 @@
 #pragma once
 
 #include "Camera.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/Array.h"
 #include "Lighting.h"
@@ -20,6 +21,7 @@ namespace Faro
     struct FWorldRenderScene
     {
         TArray<FStaticMeshRenderItem> Meshes;
+        TArray<FSkeletalMeshRenderItem> SkeletalMeshes; // cada una con su pose de este fotograma (13A)
         // Parte de los valores por defecto (sol, cielo); las luces del mundo los sustituyen.
         Renderer::FSceneLighting Lighting;
         // ¿Había alguna luz direccional activa? Si no, Lighting.Sun es el sol por defecto.

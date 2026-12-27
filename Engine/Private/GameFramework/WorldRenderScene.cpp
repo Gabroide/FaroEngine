@@ -35,6 +35,13 @@ namespace Faro
                         Scene.Meshes.push_back(Mesh->MakeRenderItem());
                     }
                 }
+                else if (const auto* Skeletal = Cast<const USkeletalMeshComponent>(Component))
+                {
+                    if (Skeletal->ShouldRender())
+                    {
+                        Scene.SkeletalMeshes.push_back(Skeletal->MakeRenderItem());
+                    }
+                }
                 else if (const auto* Light = Cast<const ULightComponent>(Component))
                 {
                     Light->ApplyToLighting(Scene.Lighting, Scene.bHasSunFromWorld);

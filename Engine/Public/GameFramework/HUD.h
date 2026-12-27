@@ -28,6 +28,10 @@ namespace Faro
         [[nodiscard]] APlayerController* GetOwningPlayerController() const noexcept { return OwningPlayer; }
         void SetOwningPlayerController(APlayerController* InPlayer) noexcept { OwningPlayer = InPlayer; }
 
+        // Palabra que sustituye a «andando» mientras el personaje se mueve por el suelo, por ejemplo «corriendo».
+        // Vacía = «andando». Ya traducida: la pone el juego, que es quien sabe qué animación se ve.
+        void SetMovingText(FString Text) { MovingText = std::move(Text); }
+
         // Líneas de texto del HUD, en orden de importancia (la primera es la que se anuncia si
         // se pide "leer estado"). Vacía si bShowHUD es falso. Virtual para que cada juego añada lo suyo.
         [[nodiscard]] virtual TArray<FString> BuildLines() const;
@@ -36,5 +40,6 @@ namespace Faro
 
     private:
         APlayerController* OwningPlayer = nullptr;
+        FString MovingText;
     };
 }
