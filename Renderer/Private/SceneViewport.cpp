@@ -54,6 +54,7 @@ namespace Faro::Renderer
 
     void FSceneViewport::OnDeviceLost()
     {
+        GpuProfiler.Release();
         UI.ReleaseTarget();
         PostProcess.Release();
         Overlay.Release();
@@ -70,6 +71,7 @@ namespace Faro::Renderer
         const float Angle = Scene.GetAngleRadians();
         if (SwapChain.Create(*Device, Hwnd, PendingWidth, PendingHeight))
         {
+            GpuProfiler.Initialize(Device->GetDevice()); // opcional: sin él no hay tiempos de GPU
             PostProcess.Initialize(*Device, *Shaders); // opcional: sin él no hay filtros
             Overlay.Initialize(*Device, *Shaders);     // opcionales: sin ellos no hay gizmos ni selección
             Picking.Initialize(*Device, *Shaders);
@@ -89,7 +91,7 @@ namespace Faro::Renderer
         PendingHeight = Height;
         if (Device != nullptr && Width > 0 && Height > 0)
         {
-            UI.ReleaseTarget(); // sin post-proceso apunta al búfer de la swap chain, y eso impide redimensionarla
+            UI.ReleaseTarget(true); // sin post-proceso apunta al búfer de la swap chain, y eso impide redimensionarla
             SwapChain.Resize(*Device, Width, Height);
         }
     }
@@ -123,7 +125,9 @@ namespace Faro::Renderer
                 return EPresentResult::Failed;
             }
         }
+        FARO_PROFILE_SCOPE(EProfileTrack::Render);
         ID3D11DeviceContext* Context = Device->GetContext();
+        GpuProfiler.Begin(Context);
         const FRenderTarget& Output = SwapChain.GetTarget();
         // Con post-proceso, la escena va a la textura intermedia; sin él, directa a la swap chain.
         const FRenderTarget* SceneTarget =
@@ -133,12 +137,15 @@ namespace Faro::Renderer
         Target.Clear(Context, Style.Background);
         if (IsShowingMesh())
         {
-            MeshScene.Render(Context, Target, Style);
+            MeshScene.Render(Context, Target, Style, &GpuProfiler);
+            GpuProfiler.Mark(Context, EProfileTrack::GpuScene);
             ParticleRenderer.Render(Device->GetDevice(), Context, Target, Particles, MeshScene.GetCamera(), Style);
+            GpuProfiler.Mark(Context, EProfileTrack::GpuParticles);
         }
         else
         {
             Scene.Render(Context, Target, Style);
+            GpuProfiler.Mark(Context, EProfileTrack::GpuScene);
         }
         if (!OverlayBatches.empty())
         {
@@ -147,15 +154,19 @@ namespace Faro::Renderer
             {
                 Overlay.Render(Device->GetDevice(), Context, Batch);
             }
+            GpuProfiler.Mark(Context, EProfileTrack::GpuOverlay);
         }
         if (!UIList.IsEmpty())
         {
             UI.Render(Target, UIList);
+            GpuProfiler.Mark(Context, EProfileTrack::GpuUI);
         }
         if (SceneTarget != nullptr)
         {
             PostProcess.Apply(Device->GetDevice(), Context, Output, Style);
+            GpuProfiler.Mark(Context, EProfileTrack::GpuPostProcess);
         }
+        GpuProfiler.End(Context);
         // Intervalo entre presentaciones: con sincronía vertical, el ritmo real de la pantalla.
         // Si pasa más de medio segundo (el editor estaba quieto), no cuenta: no es un fotograma lento.
         const auto Now = std::chrono::steady_clock::now();

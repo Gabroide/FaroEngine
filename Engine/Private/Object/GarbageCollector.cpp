@@ -1,6 +1,7 @@
 // GarbageCollector.cpp — FUObjectArray, FReferenceCollector y FGarbageCollector (ver GarbageCollector.h).
 #include "Object/GarbageCollector.h"
 
+#include "Profiler.h"
 #include "Assert.h"
 #include "PlatformTime.h"
 
@@ -142,8 +143,20 @@ namespace Faro
         return GIsCollecting;
     }
 
+    void FGarbageCollector::CollectPeriodically(float DeltaSeconds)
+    {
+        static float Elapsed = 0.0f; // de todo el programa, como los objetos
+        Elapsed += DeltaSeconds;
+        if (Elapsed >= PeriodSeconds)
+        {
+            Elapsed = 0.0f;
+            Collect();
+        }
+    }
+
     FGarbageCollectionStats FGarbageCollector::Collect()
     {
+        FARO_PROFILE_SCOPE(EProfileTrack::GarbageCollection);
         checkf(!GIsCollecting, "Recolección de basura reentrante.");
         GIsCollecting = true;
         const double StartSeconds = FPlatformTime::Seconds();

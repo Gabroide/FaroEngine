@@ -108,6 +108,7 @@ namespace Faro::Editor
         }
         else
         {
+            FGarbageCollector::CollectPeriodically(RealSeconds);
             Simulated->Tick(RealSeconds * GameSpeed);
         }
     }

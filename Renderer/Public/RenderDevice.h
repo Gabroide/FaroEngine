@@ -66,6 +66,10 @@ namespace Faro::Renderer
 
         // Pasa al registro los avisos y errores acumulados por la capa de depuración.
         void FlushDebugMessages();
+        // Cuántos ha habido desde el principio, sumando los dispositivos perdidos. Y los objetos que quedaban vivos al
+        // cerrar (-1 si no hay capa de depuración). Los dos siguen valiendo después de Shutdown.
+        [[nodiscard]] int32 GetDebugProblemCount() const noexcept { return DebugProblemCount; }
+        [[nodiscard]] int32 GetLeakedObjectCount() const noexcept { return LeakedObjectCount; }
         // Número de objetos D3D creados por nosotros que siguen vivos (sin contar el dispositivo y
         // su contexto). -1 si no hay capa de depuración. Con bLog, cada uno se escribe en el registro.
         int32 ReportLiveObjects(bool bLog);
@@ -86,5 +90,7 @@ namespace Faro::Renderer
         FString AdapterName;
         bool bWarp = false;
         uint32 Generation = 0;
+        int32 DebugProblemCount = 0;
+        int32 LeakedObjectCount = -1;
     };
 }

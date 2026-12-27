@@ -39,6 +39,7 @@ namespace Faro
         [[nodiscard]] const FInputMapper& GetMapper() const noexcept { return Mapper; }
         [[nodiscard]] FInputMapper& GetMapper() noexcept { return Mapper; } // para el menú de opciones
         [[nodiscard]] const FInputConfig& GetConfig() const noexcept { return Config; }
+        [[nodiscard]] FInputState& GetState() noexcept { return Device.GetState(); } // para la sesión automática (15A)
         // Mientras se espera la tecla nueva del remapeo el juego no debe recibir entrada.
         [[nodiscard]] bool IsCapturing() const noexcept { return Remapping.IsActive(); }
         void StartCapture(const FRemapTarget& Target);
@@ -62,6 +63,8 @@ namespace Faro
         TMulticastDelegate<> OnBindingsChanged; // una tecla nueva, o todas restablecidas
         TMulticastDelegate<> OnReadStatusRequested;
         TMulticastDelegate<> OnSilenceRequested; // LT: callar al narrador; en el teclado, Ctrl
+        TMulticastDelegate<> OnSaveRequested; // 15A
+        TMulticastDelegate<> OnLoadRequested;
         TMulticastDelegate<> OnSonarRequested; // cruceta arriba; en el teclado, F8
 
         // Se emite cuando cambia el conjunto de acciones activas.

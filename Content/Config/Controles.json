@@ -21,6 +21,8 @@
     {"Name": "LeerEstado", "DisplayName": {"Namespace": "Controles", "Key": "LeerEstado", "Source": "Leer el estado"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "LeerEstadoMotivo", "Source": "En el teclado es F7, y con el ratón está en el menú de la ventana."}},
     {"Name": "CallarNarrador", "DisplayName": {"Namespace": "Controles", "Key": "CallarNarrador", "Source": "Callar al narrador"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "CallarNarradorMotivo", "Source": "En el teclado es Control, como en los lectores de pantalla, y con el ratón está en el menú de la ventana."}},
     {"Name": "Sonar", "DisplayName": {"Namespace": "Controles", "Key": "Sonar", "Source": "Sonar"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "SonarMotivo", "Source": "En el teclado es F8, y con el ratón está en el menú de la ventana."}},
+    {"Name": "GuardarPartida", "DisplayName": {"Namespace": "Controles", "Key": "GuardarPartida", "Source": "Guardar la partida"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "GuardarPartidaMotivo", "Source": "Con el ratón está en el menú del juego y en el de la ventana."}},
+    {"Name": "CargarPartida", "DisplayName": {"Namespace": "Controles", "Key": "CargarPartida", "Source": "Cargar la partida"}, "Type": "Digital", "Exception": {"Namespace": "Controles", "Key": "CargarPartidaMotivo", "Source": "Con el ratón está en el menú del juego y en el de la ventana."}},
     {"Name": "UIArriba", "DisplayName": {"Namespace": "Controles", "Key": "UIArriba", "Source": "Arriba"}, "Type": "Digital"},
     {"Name": "UIAbajo", "DisplayName": {"Namespace": "Controles", "Key": "UIAbajo", "Source": "Abajo"}, "Type": "Digital"},
     {"Name": "UIIzquierda", "DisplayName": {"Namespace": "Controles", "Key": "UIIzquierda", "Source": "Izquierda"}, "Type": "Digital"},
@@ -82,6 +84,10 @@
         {"Action": "AbrirMenu", "Key": "Gamepad_Start", "bRemappable": false},
         {"Action": "LeerEstado", "Key": "Gamepad_LeftShoulder"},
         {"Action": "Sonar", "Key": "Gamepad_DPad_Up"},
+        {"Action": "GuardarPartida", "Key": "G"},
+        {"Action": "GuardarPartida", "Key": "Gamepad_DPad_Down"},
+        {"Action": "CargarPartida", "Key": "L", "Trigger": "DoubleTap"},
+        {"Action": "CargarPartida", "Key": "Gamepad_DPad_Left", "Trigger": "DoubleTap"},
         {"Action": "CallarNarrador", "Key": "Gamepad_LeftTrigger", "Modifiers": {"DeadZone": 0.5}}
       ]
     },

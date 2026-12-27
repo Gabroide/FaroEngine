@@ -11,6 +11,7 @@
 #include "InputDemo.h"
 #include "Log.h"
 #include "Project/ProjectPackager.h"
+#include "SaveGame/SaveGame.h"
 
 FARO_DEFINE_LOG_CATEGORY(LogProyecto, Log);
 
@@ -38,6 +39,7 @@ namespace Faro
             return false;
         }
         SetLoaders();
+        MountSaves();
         FString Detail;
         if (!Game.Start(Project.StartLevel.View(), Input->GetMapper(), [this](const FString& Message, ECue Cue, const char* Group) { Announce(Message, Cue, Group); },
                         Detail))
@@ -55,6 +57,14 @@ namespace Faro
     FString FProjectRuntime::DescribeDamagedPackage()
     {
         return FARO_TEXT("Proyecto", "PaqueteDanado", "Al juego le faltan archivos, o están dañados. Vuelve a copiar su carpeta entera.").ToString();
+    }
+
+    // Un juego empaquetado guarda en el perfil de quien juega (/Saved ya está ahí); desde el editor, en la carpeta del proyecto.
+    void FProjectRuntime::MountSaves() const
+    {
+        FVirtualFileSystem& Files = FVirtualFileSystem::Get();
+        const std::optional<std::filesystem::path> Player = bPackaged ? Files.Resolve("/Saved/Partidas") : std::nullopt;
+        Files.Mount(SaveGameFolder, Player.value_or(File.parent_path() / L"Saved" / L"Partidas"));
     }
 
     bool FProjectRuntime::OpenAssets()

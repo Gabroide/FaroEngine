@@ -1,6 +1,7 @@
 // SwapChain.cpp — implementación de la cadena de intercambio (ver SwapChain.h).
 #include "SwapChain.h"
 
+#include "Profiler.h"
 #include <algorithm>
 
 #include "RendererModule.h"
@@ -82,6 +83,7 @@ namespace Faro::Renderer
 
     EPresentResult FSwapChain::Present(bool bVSync)
     {
+        FARO_PROFILE_SCOPE(EProfileTrack::Present);
         if (SwapChain == nullptr)
         {
             return EPresentResult::Failed;

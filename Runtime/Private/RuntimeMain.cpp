@@ -57,6 +57,7 @@
 #include "AudioEngine.h"
 #include "EngineLoop.h"
 #include "GameDemo.h"
+#include "AutoSession.h"
 #include "ProjectRuntime.h"
 #include "InputDemo.h"
 #include "GameSpeech.h"
@@ -65,6 +66,7 @@
 #include "FileSystem/VirtualFileSystem.h"
 #include "Log.h"
 #include "Paths.h"
+#include "Profiler.h"
 #include "Project/ProjectPackager.h"
 #include "String/TextLocalization.h"
 #include "SystemSettings.h"
@@ -131,6 +133,7 @@ namespace
 
         // Nivel de prueba (05C): si está, la escena lo describe y su estado entra en el texto.
         void SetGame(const FRuntimeGame* InGame) noexcept { Game = InGame; }
+        [[nodiscard]] bool HasGame() const noexcept { return Game != nullptr; }
         void SetMenuOpen(bool bInMenuOpen) noexcept { bMenuOpen = bInMenuOpen; }
         // ¿Cae en la franja de estado? Con el menú abierto no hay franja.
         [[nodiscard]] bool IsInBand(int32 Y) const noexcept { return !bMenuOpen && LastBandTop >= 0 && Y >= LastBandTop; }
@@ -636,11 +639,17 @@ int main()
 
     FTextLocalization::LoadCulturesFromDirectory(FPaths::FindEngineContentDir() / L"Localization");
 
+    FAutoSession Session; // --sesion (15A); sin ella no hace nada
     FWindow Window;
     FWindowDesc Desc;
+    Desc.bActivate = !Session.IsActive();
     Desc.Title = "Faro Runtime";
     // Sin --proyecto, el juego que lo acompañe; si no hay ninguno, el nivel de prueba de siempre.
     std::filesystem::path ProjectFile = GetProjectArgument();
+    if (ProjectFile.empty())
+    {
+        ProjectFile = Session.GetTemplateProject();
+    }
     bool bPackaged = false;
     if (ProjectFile.empty())
     {
@@ -648,7 +657,10 @@ int main()
         if (!ProjectFile.empty())
         {
             bPackaged = true;
-            MountPlayerFolder(ProjectFile);
+            if (!Session.IsActive())
+            {
+                MountPlayerFolder(ProjectFile);
+            }
         }
     }
     if (FProjectFile Settings; !ProjectFile.empty())
@@ -659,7 +671,7 @@ int main()
             Desc.Title = Settings.Name;
             Desc.Width = Settings.WindowWidth;
             Desc.Height = Settings.WindowHeight;
-            Desc.bStartFullscreen = Settings.bStartFullscreen;
+            Desc.bStartFullscreen = Settings.bStartFullscreen && !Session.IsActive();
         }
     }
     if (!Window.Create(Desc))
@@ -918,6 +930,8 @@ int main()
         // LB y cruceta arriba del mando: las mismas funciones que F7 y F8.
         Input.OnReadStatusRequested.Add([&Game] { Game.AnnounceStatus(); });
         Input.OnSonarRequested.Add([&Game] { Game.AnnounceSonar(); });
+        Input.OnSaveRequested.Add([&Game] { Game.SaveGame(); });
+        Input.OnLoadRequested.Add([&Game] { Game.LoadGame(); });
     }
     else
     {
@@ -935,6 +949,7 @@ int main()
         Input.OnMenuRequested.Add([&TogglePause] { TogglePause(); }); // sin menú, al menos se puede pausar
     }
     // La entrada se lee al principio del fotograma, antes de la lógica del juego.
+    Loop.OnPreTick.Add([&Session](double) { Session.Tick(); }); // hace de jugador: antes de leer la entrada
     Loop.OnPreTick.Add([&Input](double) { Input.Tick(); });
     UpdateTitle(Window, Accessible, Input);
     RefreshDescription();
@@ -963,9 +978,13 @@ int main()
     });
     // Primero la franja (coloca la ventana de la escena) y después la escena.
     auto RenderAll = [&](double Alpha) {
-        Panel.Render(Alpha);
+        {
+            FARO_PROFILE_SCOPE(EProfileTrack::UI);
+            Panel.Render(Alpha);
+        }
         if (bSceneAvailable)
         {
+            FARO_PROFILE_SCOPE(EProfileTrack::UI); // lo de la escena lo miden sus propios ámbitos
             // Aquí y no en el tick: Panel.Render acaba de fijar el tamaño de la vista.
             Menu.UpdateView(SceneViewport, FSystemSettings::Get().GetAccessibility());
             Accessible.Sync(); // con los widgets ya colocados: el lector recibe los rectángulos buenos
@@ -1003,7 +1022,13 @@ int main()
                                 AccessibilityKit::EAnnouncePriority::MostRecent, "Faro.Sistema");
         });
 
-    const uint64 Frames = Loop.Run();
+    if (Session.IsActive() && Panel.HasGame())
+    {
+        Speech.GetNarrator().SetMode(AccessibilityKit::ENarratorMode::Off);
+        Session.Begin({.Window = &Window, .Input = &Input.GetState(), .Game = &Game, .Menu = &Menu, .Device = &RenderDevice});
+    }
+    // Si el juego no ha arrancado no hay nada que probar: Finish lo cuenta como fallo.
+    const uint64 Frames = Session.IsActive() && !Panel.HasGame() ? 0 : Loop.Run();
     FARO_LOG(LogRuntime, Log, "Runtime cerrado tras {} fotogramas.", Frames);
     // Criterio de 04C (60 FPS con luz y sombra): media de los últimos fotogramas de la escena.
     if (SceneViewport.GetAverageFramesPerSecond() > 0.0)
@@ -1023,6 +1048,7 @@ int main()
     Audio::FAudioEngine::Get().Shutdown();
     Input.Shutdown();
     Window.SetMessageHook(nullptr);
+    const int ExitCode = Session.Finish(RenderDevice.GetDebugProblemCount(), RenderDevice.GetLeakedObjectCount());
     FLog::RemoveSink(ConsoleSink);
-    return 0;
+    return ExitCode;
 }

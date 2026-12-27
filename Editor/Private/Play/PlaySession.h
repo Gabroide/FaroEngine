@@ -62,6 +62,10 @@ namespace Faro::Editor
         [[nodiscard]] FString DescribeState() const;
         // F7: al jugar, lo mismo que en el juego; al simular, qué se ha movido y cuánto.
         [[nodiscard]] FString DescribeStatus() const;
+        // Partidas (15A): en su propia ranura, para no pisar la de quien juega el proyecto fuera del editor. Falso al simular.
+        static constexpr const char* SaveSlot = "editor";
+        bool SaveGame() { return Mode == EPlayMode::Play && Game.SaveToSlot(SaveSlot); }
+        bool LoadGame() { return Mode == EPlayMode::Play && Game.LoadFromSlot(SaveSlot); }
         // F8. Al simular, dónde está cada actor.
         [[nodiscard]] FString DescribeSurroundings() const;
         // Al simular: qué actor con malla está más cerca de un punto, y a cuánto.

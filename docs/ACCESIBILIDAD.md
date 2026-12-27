@@ -26,6 +26,8 @@ lector de pantalla y limitaciones conocidas.
 | Inicio, Fin, Re Pág, Av Pág / palanca derecha | Primera y última opción, y desplazar el menú | Runtime, menú de pausa |
 | F7 / LB | Leer el estado del personaje: posición, estado y baliza más cercana (también en el menú de sistema). Con el menú de pausa abierto, leer el menú | Runtime (nivel 05C) |
 | F8 / cruceta arriba | Sonar: qué hay alrededor del personaje y a qué distancia (también en el menú de sistema) | Runtime (nivel 05C) |
+| G / cruceta abajo | Guardar la partida (también en el menú de pausa y en el de sistema) | Runtime, proyectos, y Editor, partida |
+| L / cruceta izquierda, dos toques | Cargar la partida; con dos toques, para no volver atrás sin querer (también en los dos menús) | Runtime, proyectos, y Editor, partida |
 | F6 / Mayús+F6 | Panel siguiente / anterior (incluye la barra de herramientas; también en Ver) | Editor |
 | Ctrl+Tab / Ctrl+Mayús+Tab | Pestaña siguiente / anterior de la zona activa (también en Ver) | Editor |
 | Alt+Mayús+Flechas | Ensanchar, estrechar, alargar o acortar el panel activo (Ver > Tamaño del panel activo) | Editor |
@@ -104,6 +106,10 @@ lector de pantalla y limitaciones conocidas.
 | Ctrl+D / Ctrl+G / Ctrl+Mayús+G | Duplicar / agrupar / desagrupar (Actores) | Editor, foco en el viewport |
 | Fin / Mayús+Fin | Alinear con el suelo / ajustar a la superficie de debajo (Actores) | Editor, foco en el viewport |
 | Ctrl+Mayús+1 | Ir al panel Efectos | Editor |
+| Ctrl+Mayús+3 | Ir al panel Rendimiento | Editor |
+| F5 / Ctrl+I | Poner al día las cifras y leer el resumen / leer el resumen (Herramientas > Rendimiento) | Rendimiento |
+| Ctrl+E / Mayús+F5 / Ctrl+Mayús+I | Pausar las medidas / empezar de cero / copiar el informe | Rendimiento |
+| Flechas, Inicio, Fin / clic | Recorrer los 24 tramos de la gráfica | Gráfica de Rendimiento |
 | F5, Mayús+F5, Alt+Derecha | Poner en marcha o parar la vista, reiniciar y avanzar una décima | Efectos |
 | Alt+Arriba, Alt+Abajo | Velocidad de la vista: 100, 50, 25 o 10 % | Efectos |
 | Ctrl+E, Ctrl+D, Ctrl+H, Ctrl+Re Pág y Av Pág, Supr | Añadir, duplicar, activar o desactivar, ordenar y eliminar emisores | Efectos |
@@ -440,6 +446,7 @@ lector de pantalla y limitaciones conocidas.
 | Animación | sin atajo | Muestra u oculta el panel Animación. |
 | Efectos | sin atajo | Muestra u oculta el panel Efectos. |
 | Secuenciador | sin atajo | Muestra u oculta el panel Secuenciador. |
+| Rendimiento | sin atajo | Muestra u oculta el panel Rendimiento. |
 | Ir a panel: Viewport | Ctrl+1 | Lleva el foco al panel Viewport; si estaba oculto, lo muestra. |
 | Ir a panel: World Outliner | Ctrl+2 | Lleva el foco al panel World Outliner; si estaba oculto, lo muestra. |
 | Ir a panel: Detalles | Ctrl+3 | Lleva el foco al panel Detalles; si estaba oculto, lo muestra. |
@@ -451,6 +458,7 @@ lector de pantalla y limitaciones conocidas.
 | Ir a panel: Animación | Ctrl+9 | Lleva el foco al panel Animación; si estaba oculto, lo muestra. |
 | Ir a panel: Efectos | Ctrl+Mayús+1 | Lleva el foco al panel Efectos; si estaba oculto, lo muestra. |
 | Ir a panel: Secuenciador | Ctrl+Mayús+2 | Lleva el foco al panel Secuenciador; si estaba oculto, lo muestra. |
+| Ir a panel: Rendimiento | Ctrl+Mayús+3 | Lleva el foco al panel Rendimiento; si estaba oculto, lo muestra. |
 | Ir a panel: Volver al viewport | Esc | Devuelve el foco al viewport desde cualquier panel. |
 | Mover panel activo a: Izquierda | sin atajo | Mueve el panel activo a la zona Izquierda. |
 | Mover panel activo a: Centro | sin atajo | Mueve el panel activo a la zona Centro. |
@@ -560,6 +568,8 @@ lector de pantalla y limitaciones conocidas.
 | Leer los alrededores | F8 | Dice qué hay alrededor del personaje. Al simular, a qué altura está cada actor. |
 | Centrar la vista | sin atajo | Pone la cámara del jugador recta, mirando hacia delante. |
 | Mirar con el ratón | sin atajo | Elige si mover el ratón gira la vista del jugador. También se puede girar con las flechas. |
+| Guardar la partida | sin atajo (G en el juego) | Guarda por dónde va la partida de prueba. No cambia el nivel. |
+| Cargar la partida | sin atajo (L, dos toques, en el juego) | Vuelve a la última partida de prueba guardada en este proyecto. |
 | Jugar el proyecto | Ctrl+Alt+F5 | Abre el juego en su propia ventana, con el nivel guardado. Si hay cambios sin guardar, pregunta antes. |
 | Empaquetar el juego | Ctrl+Alt+Mayús+F5 | Crea una carpeta con el juego terminado, que funciona en otro equipo sin instalar nada. Pide dónde dejarla y trabaja en segundo plano. |
 | Leer el progreso del empaquetado | Ctrl+Alt+Mayús+F7 | Dice qué se está haciendo y qué porcentaje lleva. |
@@ -1420,7 +1430,20 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **`LEEME.html`**: una página con idioma, encabezados, listas y una tabla de controles por contexto (acción, teclado, ratón y mando) con cabeceras de fila y columna. No fija colores, así que respeta el tema y el alto contraste, y ninguna celda está vacía.
 - **El juego empaquetado** se abre sin ventana de consola: lo primero que dice el lector es el nombre del juego. Si faltan archivos, el motivo está en la ventana y en F7. Un clic en la franja de texto de abajo abre el menú de la ventana, también a pantalla completa, donde antes no había salida con solo el ratón; Alt+Espacio también funciona ahí.
 
+### Etapa 15A — Perfilador y partidas guardadas
+- **Panel Rendimiento (Ctrl+Mayús+3)**: qué tarda cada sistema en la CPU y en la GPU. Lo mismo, de tres maneras: un resumen en frases («Llega a 60 fotogramas por segundo, con algún tirón»), una tabla nativa y una gráfica.
+- **Las cifras se quedan quietas mientras se recorren.** Con el foco en el resumen, la tabla o la gráfica no cambia nada debajo del lector; F5 las pone al día y lee el resumen. Ningún dato nuevo se anuncia solo.
+- **La tabla** se ordena con la cabecera o con Herramientas > Rendimiento, y el orden se dice. Cada columna lleva su unidad.
+- **Con poca altura o letra grande** el panel Rendimiento se desplaza (barra y rueda) y el control con el foco queda siempre a la vista.
+- **Vistas propias** (viewport, lienzos, línea de tiempo y gráfica): declaran por UIA que aceptan el foco, así un lector puede llevarlo a ellas.
+- **La gráfica** es un control propio con 24 elementos UIA: cada tramo dice sus milisegundos y si pasa del objetivo. CPU y GPU se distinguen por la trama (llena o rayada), no solo por el color; el objetivo es una línea de trazos.
+- **Copiar el informe** deja texto con tabuladores, para leerlo con calma o pegarlo en una hoja de cálculo.
+- **Guardar y cargar la partida** en los juegos: teclado, mando, menú de pausa y menú de la ventana. Siempre se dice el resultado, y si no se puede, por qué («Espera a tener los pies en el suelo»). Al cargar se dice dónde se está y qué toca. Cargar pide elegirlo dos veces seguidas, porque se pierde lo jugado. Un archivo dañado, de otro juego o de un nivel cambiado se explica con palabras y la partida sigue como estaba.
+- **`Runtime.exe --sesion`** (para quien desarrolla) no toma el foco ni suena, para no estorbar a un lector en marcha.
+
 ## Limitaciones conocidas
+- Etapa 15A: una sola partida guardada por juego, y guardar otra vez la sustituye sin preguntar. No se guarda lo que se haya empujado. El panel mide el editor y lo que se juega en él, no un juego en su propia ventana. No se ha probado con lectores.
+  Bajas de la revisión: con el panel estrecho, un tramo de la gráfica mide menos de 24 px (con el teclado o el lector se llega igual); guardar y cargar desde el editor no tienen atajo.
 - Etapa 14C: no se ha probado con lectores ni en otro equipo. «Cancelar el empaquetado» no tiene atajo. Cerrar el editor cancela el empaquetado sin preguntar. Al responder que no se guarden los cambios, se empaqueta lo del disco sin recordarlo. Si alguien copia solo el `.exe`, sin su carpeta, se abre el nivel de prueba del motor.
 - Etapa 14B: no se ha probado con lectores, en alto contraste ni con texto al 200 %. Solo una partida a la vez, y el código C++ no se recarga mientras se juega. Los ajustes ya no tienen letra de acceso propia: se llega con el buscador o con Tab.
   Bajas de la revisión: una lista cuyo valor ya no existe (una letra desinstalada, un nivel borrado) se queda vacía sin decir por qué; F7 y F8 con el teclado se escriben en la barra de estado del editor y no en la franja; la ventana aparte usa el tamaño de letra del monitor del editor;

@@ -16,6 +16,7 @@
 #include "FileSystem/VirtualFileSystem.h"
 #include "Preferences/EditorTheme.h"
 #include "PlatformTime.h"
+#include "Profiler.h"
 #include "Transactions/TransactionHistory.h"
 #include "Serialization/Serialization.h"
 #include "SystemSettings.h"
@@ -1215,6 +1216,7 @@ namespace Faro::Editor
 
     DWORD FEditorMainWindow::Tick()
     {
+        const FProfileFrameScope ProfileFrame;
         const double Now = FPlatformTime::Seconds();
         // Tras una espera larga (ventana minimizada, menú abierto) no se da un salto de golpe.
         const double Delta = LastTickSeconds > 0.0 ? std::min(Now - LastTickSeconds, 0.1) : 0.0;
@@ -1489,6 +1491,7 @@ namespace Faro::Editor
                    : Owner->GetId() == EEditorPanelId::Animation ? "Animation"
                    : Owner->GetId() == EEditorPanelId::Effects ? "Effects"
                    : Owner->GetId() == EEditorPanelId::Sequencer ? "Sequencer"
+                   : Owner->GetId() == EEditorPanelId::Performance ? "Performance"
                                                                : "Panel";
             if (bKeyboard)
             {

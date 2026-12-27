@@ -120,6 +120,11 @@ namespace Faro
         // recolección ni durante el tick del mundo (lo comprueba quien la invoca).
         static FGarbageCollectionStats Collect();
 
+        // Lo mismo, cada PeriodSeconds: lo llama el juego en cada fotograma, antes de avanzar el mundo. Sin esto, lo que se
+        // destruye durante una partida larga no se libera hasta cerrarla.
+        static constexpr float PeriodSeconds = 30.0f;
+        static void CollectPeriodically(float DeltaSeconds);
+
         // Libera TODOS los objetos, raíces incluidas (al cerrar el programa y en las pruebas).
         static int32 DestroyAllObjects();
 

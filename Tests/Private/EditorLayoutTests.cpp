@@ -71,6 +71,7 @@ FARO_TEST(EditorLayout, EmptyZoneCollapses)
     // Sin fila inferior, la superior ocupa todo el alto.
     Layout.SetPanelVisible(EEditorPanelId::ContentBrowser, false);
     Layout.SetPanelVisible(EEditorPanelId::Sequencer, false); // comparte zona con el Content Browser (13D)
+    Layout.SetPanelVisible(EEditorPanelId::Performance, false); // y el Rendimiento (15A)
     Layout.SetPanelVisible(EEditorPanelId::OutputLog, false);
     const FLayoutGeometry G2 = Layout.ComputeGeometry(Client, 1.0f);
     FARO_EXPECT(!G2.Splitters[Split(ESplitterId::TopBottom)].bVisible);

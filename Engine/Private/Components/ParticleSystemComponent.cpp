@@ -1,6 +1,7 @@
 // ParticleSystemComponent.cpp — ver ParticleSystemComponent.h.
 #include "Components/ParticleSystemComponent.h"
 
+#include "Profiler.h"
 #include "GameFramework/World.h"
 
 namespace Faro
@@ -65,6 +66,7 @@ namespace Faro
 
     void UParticleSystemComponent::TickComponent(float DeltaSeconds)
     {
+        FARO_PROFILE_SCOPE(EProfileTrack::Particles);
         Super::TickComponent(DeltaSeconds);
         Instance.Update(DeltaSeconds, GetComponentTransform(), bReduceParticleMotion);
     }

@@ -62,8 +62,12 @@
     <ClCompile Include="..\Editor\Private\Effects\EffectModel.cpp" />
     <ClCompile Include="Private\EffectModelTests.cpp" />
     <ClCompile Include="..\Editor\Private\Sequencer\SequenceTimeline.cpp" />
+    <ClCompile Include="..\Editor\Private\Profiling\ProfilerModel.cpp" />
     <ClCompile Include="..\Editor\Private\Sequencer\SequencePreview.cpp" />
     <ClCompile Include="Private\SequenceTimelineTests.cpp" />
+    <ClCompile Include="Private\ProfilerTests.cpp" />
+    <ClCompile Include="Private\SaveGameTests.cpp" />
+    <ClCompile Include="Private\StabilityTests.cpp" />
     <ClCompile Include="Private\LevelSequenceTests.cpp" />
     <ClCompile Include="Private\ProjectTests.cpp" />
     <ClCompile Include="Private\GraphTreeTests.cpp" />

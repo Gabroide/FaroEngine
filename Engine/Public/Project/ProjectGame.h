@@ -71,6 +71,15 @@ namespace Faro
         [[nodiscard]] const FString& GetIntroText() const noexcept { return IntroText; }
         [[nodiscard]] const FString& GetLastMessage() const noexcept { return LastMessage; }
 
+        // --- Guardar y cargar (15A) -----------------------------------------------------------------
+        // La única ranura de los juegos de las plantillas.
+        static constexpr const char* QuickSlot = "rapida";
+        // Los dos dicen el resultado, también si no se puede y por qué. Se guardan las balizas alcanzadas, el sitio y
+        // hacia dónde se mira; no lo que se haya empujado.
+        bool SaveToSlot(std::string_view Slot = QuickSlot);
+        bool LoadFromSlot(std::string_view Slot = QuickSlot);
+        [[nodiscard]] double GetPlayedSeconds() const noexcept { return Time; }
+
         // Cuando cambia lo que dice BuildStatusText(false).
         TMulticastDelegate<> OnStatusChanged;
 
@@ -92,6 +101,7 @@ namespace Faro
         void CheckFall();
         void CheckGoals();
         [[nodiscard]] FString DescribeNextGoal() const; // «meta, a la derecha, a 5 metros»
+        [[nodiscard]] FString RestoreFrom(const class UProjectSaveGame& Save); // vacío si ha ido bien
         void Say(const FString& Message, EGameCue Cue, const char* Group);
 
         UWorld* World = nullptr;

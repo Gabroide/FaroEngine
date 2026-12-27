@@ -188,6 +188,28 @@ namespace Faro
             Instructions = AddOption(std::type_identity<UTextBlock>(), "Instrucciones");
         }
 
+        if (Game->CanSaveGame())
+        {
+            auto* const Save = AddOption(std::type_identity<UButton>(), "GuardarPartida");
+            Save->Label = FARO_TEXT("Partida", "BotonGuardar", "Guardar la partida");
+            // También escrito en el menú: tapa la franja donde sale el último aviso.
+            Save->OnClicked.Add(
+                [this]
+                {
+                    Game->SaveGame();
+                    ShowMessage(Game->GetLastMessage());
+                });
+            auto* const Load = AddOption(std::type_identity<UButton>(), "CargarPartida");
+            Load->Label = FARO_TEXT("Partida", "BotonCargar", "Cargar la partida");
+            Load->AccessibleDescription = FARO_TEXT("Partida", "BotonCargarAyuda", "Vuelve a donde se guardó y se pierde lo hecho después.");
+            Load->OnClicked.Add(
+                [this]
+                {
+                    Game->LoadGameFromMenu();
+                    ShowMessage(Game->GetLastMessage());
+                });
+        }
+
         OptionsButton = AddOption(std::type_identity<UButton>(), "AbrirOpciones");
         OptionsButton->Label = FARO_TEXT("MenuDemo", "Opciones", "Opciones");
         OptionsButton->AccessibleDescription = FARO_TEXT("MenuDemo", "OpcionesAyuda", "Subtítulos, visión, juego, controles y narrador.");

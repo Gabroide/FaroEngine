@@ -67,6 +67,7 @@
     <ClCompile Include="Private\MenuDemo.cpp" />
     <ClCompile Include="Private\WidgetAccessibility.cpp" />
     <ClCompile Include="Private\GameSpeech.cpp" />
+    <ClCompile Include="Private\AutoSession.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Private\InputDemo.h" />
@@ -78,6 +79,7 @@
     <ClInclude Include="Private\MenuDemo.h" />
     <ClInclude Include="Private\WidgetAccessibility.h" />
     <ClInclude Include="Private\GameSpeech.h" />
+    <ClInclude Include="Private\AutoSession.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.vcxproj">

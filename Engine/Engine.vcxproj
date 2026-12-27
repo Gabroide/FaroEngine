@@ -67,6 +67,8 @@
     <ClInclude Include="Public\Project\ProjectFile.h" />
     <ClInclude Include="Public\Project\ProjectTemplates.h" />
     <ClInclude Include="Public\Project\ProjectGame.h" />
+    <ClInclude Include="Public\Project\ProjectSaveGame.h" />
+    <ClInclude Include="Public\SaveGame\SaveGame.h" />
     <ClInclude Include="Public\Project\ProjectPackager.h" />
     <ClInclude Include="Public\GameFramework\CameraActor.h" />
     <ClInclude Include="Public\Components\SequenceComponent.h" />
@@ -130,6 +132,7 @@
     <ClCompile Include="Private\Project\ProjectFile.cpp" />
     <ClCompile Include="Private\Project\ProjectTemplates.cpp" />
     <ClCompile Include="Private\Project\ProjectGame.cpp" />
+    <ClCompile Include="Private\SaveGame\SaveGame.cpp" />
     <ClCompile Include="Private\Project\ProjectPackager.cpp" />
     <ClCompile Include="Private\GameFramework\CameraActor.cpp" />
     <ClCompile Include="Private\Components\SequenceComponent.cpp" />

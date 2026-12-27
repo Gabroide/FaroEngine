@@ -81,6 +81,8 @@ namespace Faro
         OnAction("LeerEstado", [this] { OnReadStatusRequested.Broadcast(); });
         OnAction("CallarNarrador", [this] { OnSilenceRequested.Broadcast(); });
         OnAction("Sonar", [this] { OnSonarRequested.Broadcast(); });
+        OnAction("GuardarPartida", [this] { OnSaveRequested.Broadcast(); });
+        OnAction("CargarPartida", [this] { OnLoadRequested.Broadcast(); });
 
         // Las mismas órdenes en el menú de la ventana: accesibles solo con el ratón.
         Window.AddSystemMenuCommand("Remapear &Saltar, o cancelar\tF2", [this] { IsCapturing() ? CancelCapture() : StartCapture(JumpTarget); });

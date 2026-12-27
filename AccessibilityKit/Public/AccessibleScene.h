@@ -91,6 +91,8 @@ namespace Faro::AccessibilityKit
         // Si las teclas recorren los objetos, el lector (y su línea braille) debe seguir al actual y no
         // quedarse en la ventana. Verdadero: los objetos pueden tener el foco UIA.
         [[nodiscard]] virtual bool CanSceneItemsHaveFocus() { return false; }
+        // ¿Se pueden elegir varios a la vez?
+        [[nodiscard]] virtual bool CanSelectManySceneItems() { return true; }
         // El objeto actual, o 0. Solo cuenta mientras la ventana tiene el foco del teclado.
         [[nodiscard]] virtual uint64 GetFocusedSceneItem() { return 0; }
     };

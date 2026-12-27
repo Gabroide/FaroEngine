@@ -1,6 +1,7 @@
 // World.cpp — UWorld: niveles, actores y tick (ver World.h). Guardar/cargar en LevelSerialization.cpp.
 #include "GameFramework/World.h"
 
+#include "Profiler.h"
 #include <algorithm>
 
 #include "Assert.h"
@@ -128,6 +129,7 @@ namespace Faro
         }
         checkf(!bIsTicking, "UWorld::Tick reentrante.");
         checkf(!FGarbageCollector::IsCollecting(), "Tick del mundo durante una recolección.");
+        FARO_PROFILE_SCOPE(EProfileTrack::Gameplay);
         bIsTicking = true;
         ++FrameNumber;
 
@@ -213,6 +215,7 @@ namespace Faro
 
     void UWorld::SimulatePhysics(float DeltaSeconds)
     {
+        FARO_PROFILE_SCOPE(EProfileTrack::Physics);
         PhysicsWorld->Simulate(DeltaSeconds);
 
         // Copias: mover un componente o atender un evento puede crear y destruir otros. La memoria de los

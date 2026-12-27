@@ -31,6 +31,7 @@ namespace Faro
         int32 Height = 720;
         bool bResizable = true;
         bool bStartFullscreen = false;
+        bool bActivate = true; // falso: aparece sin quitarle el foco a nadie
     };
 
     class FWindow

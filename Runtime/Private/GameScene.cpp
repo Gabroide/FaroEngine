@@ -1,6 +1,7 @@
 // GameScene.cpp — ver GameScene.h.
 #include "GameScene.h"
 
+#include "Profiler.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -143,6 +144,7 @@ namespace Faro
 
     TArray<Renderer::FParticleSprite> FGameScene::UpdateScene(Renderer::FMeshScene& Scene) const
     {
+        FARO_PROFILE_SCOPE(EProfileTrack::Render);
         UWorld* const World = GetWorld();
         if (World == nullptr)
         {

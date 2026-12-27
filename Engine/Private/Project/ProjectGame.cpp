@@ -17,10 +17,13 @@
 #include "Input/InputMapping.h"
 #include "Json/Json.h"
 #include "Object/GarbageCollector.h"
+#include "Project/ProjectSaveGame.h"
 #include "UI/Subtitles.h"
 
 namespace Faro
 {
+    FARO_IMPLEMENT_CLASS(UProjectSaveGame);
+
     namespace
     {
         constexpr double WallWarningInterval = 2.0; // s
@@ -31,6 +34,7 @@ namespace Faro
         // Un aviso corta a los de su grupo: girar o agacharse justo al llegar no debe tapar cuál es la baliza siguiente.
         constexpr const char* GoalGroup = "Faro.Meta";
         constexpr const char* OrientationGroup = "Faro.Orientacion";
+        constexpr const char* SaveGroup = "Faro.Partida";
 
         float YawTo(const FVector3& From, const FVector3& To) { return FMath::RadiansToDegrees(std::atan2(To.Y - From.Y, To.X - From.X)); }
         float FlatDistance(const FVector3& From, const FVector3& To) { return std::hypot(To.X - From.X, To.Y - From.Y); }
@@ -210,6 +214,7 @@ namespace Faro
             }
             OnStatusChanged.Broadcast();
         }
+        FGarbageCollector::CollectPeriodically(RealSeconds);
         const float DeltaSeconds = RealSeconds * Accessibility.GameSpeed;
         ApplyAimAssist(DeltaSeconds);
         CheckEdges();
@@ -415,6 +420,133 @@ namespace Faro
         // De lado solo hay dos direcciones que cuenten; las demás hablarían del vacío que hay ante la cámara.
         return USonarComponent::DescribeScan(View == EGameView::SideScroller ? TArray<FSonarHit>{Sonar->Ping(90.0f, 0.0f), Sonar->Ping(-90.0f, 0.0f)}
                                                                             : Sonar->Scan(GetPlayer()->GetControlRotation().Yaw));
+    }
+
+    bool FProjectGame::SaveToSlot(std::string_view Slot)
+    {
+        const ACharacter* const Character = GetCharacter();
+        if (Character == nullptr)
+        {
+            return false;
+        }
+        FString Problem;
+        if (Character->IsFalling())
+        {
+            // Al cargarla se empezaría cayendo, quizá en un foso.
+            Problem = FARO_TEXT("Partida", "EnElAire", "Espera a tener los pies en el suelo.").ToString();
+        }
+        else if (Character->IsCrouched())
+        {
+            // Al cargar se aparece de pie: en un túnel bajo quedaría encajado.
+            Problem = FARO_TEXT("Partida", "Agachado", "Ponte de pie primero.").ToString();
+        }
+        else
+        {
+            auto* const Save = NewObject<UProjectSaveGame>();
+            for (const FGoal& Goal : Goals)
+            {
+                Save->GoalLabels.push_back(Goal.Label);
+            }
+            Save->ReachedGoals = NextGoal;
+            Save->Location = Character->GetActorLocation();
+            Save->Checkpoint = Checkpoint;
+            Save->Yaw = GetPlayer()->GetControlRotation().Yaw;
+            Save->Pitch = GetPlayer()->GetControlRotation().Pitch;
+            Save->PlayedSeconds = static_cast<float>(Time);
+            if (const auto* const Side = Cast<ASideScrollerController>(GetPlayer()))
+            {
+                Save->Facing = Side->GetFacing();
+            }
+            if (SaveGameToSlot(*Save, Slot, Problem))
+            {
+                Say(Goals.empty() ? FARO_TEXT("Partida", "Guardada", "Partida guardada.").ToString()
+                                  : FormatText(FARO_TEXT("Partida", "GuardadaBalizas", "Partida guardada, con {} de {} balizas."), NextGoal, GetGoalCount()),
+                    EGameCue::Success, SaveGroup);
+                return true;
+            }
+        }
+        Say(FormatText(FARO_TEXT("Partida", "NoGuardada", "No se ha guardado la partida. {}"), Problem), EGameCue::Warning, SaveGroup);
+        return false;
+    }
+
+    bool FProjectGame::LoadFromSlot(std::string_view Slot)
+    {
+        if (GetCharacter() == nullptr)
+        {
+            return false;
+        }
+        FString Problem;
+        const UProjectSaveGame* const Save = LoadGameFromSlot<UProjectSaveGame>(Slot, Problem);
+        if (Save != nullptr)
+        {
+            Problem = RestoreFrom(*Save);
+        }
+        if (Save == nullptr || !Problem.IsEmpty())
+        {
+            Say(FormatText(FARO_TEXT("Partida", "NoCargada", "No se ha cargado la partida; sigues donde estabas. {}"), Problem), EGameCue::Warning, SaveGroup);
+            return false;
+        }
+        // Se ha cambiado de sitio de golpe: hay que decir dónde se está y qué toca.
+        const FString Loaded = FARO_TEXT("Partida", "Cargada", "Partida cargada.").ToString();
+        Say(FString::Printf("{} {}", Loaded, Goals.empty() ? DescribeSurroundings()
+                                             : IsComplete() ? FARO_TEXT("Proyecto", "Completado", "Nivel completado.").ToString()
+                                                            : FString::Printf("{} {}", FormatText(FARO_TEXT("Proyecto", "Progreso", "Balizas: {} de {}."), NextGoal, GetGoalCount()),
+                                                                              FormatText(FARO_TEXT("Proyecto", "Siguiente", "Siguiente: {}."), DescribeNextGoal()))),
+            EGameCue::Success, SaveGroup);
+        OnStatusChanged.Broadcast();
+        return true;
+    }
+
+    // Se comprueba todo antes de tocar nada: una partida que no vale deja el juego como estaba.
+    FString FProjectGame::RestoreFrom(const UProjectSaveGame& Save)
+    {
+        if (!std::ranges::equal(Save.GoalLabels, Goals, {}, {}, &FGoal::Label))
+        {
+            return FARO_TEXT("Partida", "NivelCambiado", "El nivel ha cambiado desde que se guardó.").ToString();
+        }
+        const auto IsPlace = [](const FVector3& Place)
+        {
+            constexpr float Limit = 1.0e6f; // 10 km: más allá, el archivo está mal
+            return std::abs(Place.X) < Limit && std::abs(Place.Y) < Limit && std::abs(Place.Z) < Limit; // falso también con NaN
+        };
+        if (Save.ReachedGoals < 0 || Save.ReachedGoals > GetGoalCount() || !IsPlace(Save.Location) || !IsPlace(Save.Checkpoint) || !std::isfinite(Save.Yaw) ||
+            !std::isfinite(Save.Pitch) || !(Save.PlayedSeconds >= 0.0f))
+        {
+            return FARO_TEXT("Partida", "Danada", "La partida guardada está dañada y no se puede leer.").ToString();
+        }
+        const auto GetBeacon = [this]() -> UAudioBeaconComponent*
+        {
+            AGoalPoint* const Point = NextGoal < GetGoalCount() ? Goals[static_cast<size_t>(NextGoal)].Actor.Get() : nullptr;
+            return Point != nullptr ? Point->GetBeacon() : nullptr;
+        };
+        if (UAudioBeaconComponent* const Beacon = GetBeacon())
+        {
+            Beacon->Stop();
+        }
+        NextGoal = Save.ReachedGoals;
+        if (UAudioBeaconComponent* const Beacon = GetBeacon())
+        {
+            Beacon->Play();
+        }
+        Checkpoint = Save.Checkpoint;
+        Time = Save.PlayedSeconds;
+        LastWallWarning = Time - 100.0;
+        WarnedEdge = 0;
+        bPushingEdge = false;
+
+        ACharacter* const Character = GetCharacter();
+        Character->GetCharacterMovement()->StopMovementImmediately();
+        Character->SetActorLocation(Save.Location);
+        FRotator Rotation = GetPlayer()->GetControlRotation();
+        Rotation.Yaw = Save.Yaw;
+        Rotation.Pitch = Save.Pitch;
+        GetPlayer()->SetControlRotation(Rotation);
+        if (auto* const Side = Cast<ASideScrollerController>(GetPlayer()))
+        {
+            Side->SetFacing(Save.Facing);
+        }
+        Character->GetCameraBoom()->ResetLag();
+        return {};
     }
 
     void FProjectGame::Say(const FString& Message, EGameCue Cue, const char* Group)

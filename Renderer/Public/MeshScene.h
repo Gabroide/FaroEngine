@@ -64,7 +64,8 @@ namespace Faro::Renderer
         [[nodiscard]] bool HasShadows() const noexcept { return ShadowMap.IsValid() && ShadowProgram != nullptr; }
 
         void Tick(double DeltaSeconds, bool bAnimate);
-        void Render(ID3D11DeviceContext* Context, const FRenderTarget& Target, const FSceneStyle& Style);
+        // Gpu (15A): si se da, separa en sus medidas las sombras del resto de la escena.
+        void Render(ID3D11DeviceContext* Context, const FRenderTarget& Target, const FSceneStyle& Style, class FGpuProfiler* Gpu = nullptr);
 
         // Cámara.
         [[nodiscard]] FOrbitCamera& GetOrbit() noexcept { return Orbit; }

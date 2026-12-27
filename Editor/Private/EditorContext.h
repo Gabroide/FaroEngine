@@ -259,6 +259,19 @@ namespace Faro::Editor
         ZoomOut,
     };
 
+    // Órdenes del panel Rendimiento (15A).
+    enum class EProfilerAction : uint8
+    {
+        Refresh,
+        Describe,
+        Pause,
+        Reset,
+        Copy,
+        SortSystem,
+        SortAverage,
+        SortMaximum,
+    };
+
     // Órdenes del editor de efectos de partículas (13C). Actúan sobre el emisor elegido en el árbol o sobre la vista.
     enum class EEffectAction : uint8
     {
@@ -642,6 +655,9 @@ namespace Faro::Editor
         // (devuelve cómo se llama, o vacío si no se ha podido).
         std::function<void()> RefreshSequencePreview;
         std::function<FString()> AddCameraAtView;
+        // --- Rendimiento (15A) ---------------------------------------------------------------------------
+        std::function<void(EProfilerAction Action)> ProfilerAction;
+        std::function<bool(EProfilerAction Action)> IsProfilerChecked;
         // --- Jugar en el editor (14B) ------------------------------------------------------------------
         // Las instala el viewport. Mientras se juega, el nivel queda en espera: ni World ni History, para que nada lo
         // toque. HoldLevel entrega una copia; HostPlayView mete la vista de juego en el sitio de la de edición.

@@ -10,6 +10,7 @@
 #include "GameFramework/World.h"
 #include "InputDemo.h"
 #include "Log.h"
+#include "PlatformTime.h"
 #include "String/Text.h"
 #include "SystemSettings.h"
 #include "Window.h"
@@ -27,6 +28,31 @@ namespace Faro
         Window.AddSystemMenuCommand(FARO_TEXT("GameDemo", "MenuCentrarCamara", "C&entrar la cámara\tR").ToString(), [this] { CenterView(); });
         Window.AddSystemMenuCommand(FARO_TEXT("GameDemo", "MenuMirarRaton", "Mirar con el ratón (act&ivar o desactivar)").ToString(),
                                     [this] { ToggleMouseLook(); });
+        if (CanSaveGame())
+        {
+            Window.AddSystemMenuCommand(FARO_TEXT("Partida", "MenuGuardar", "Guar&dar la partida\tG").ToString(), [this] { SaveGame(); });
+            Window.AddSystemMenuCommand(FARO_TEXT("Partida", "MenuCargar", "Ca&rgar la partida\tL, dos toques").ToString(), [this] { LoadGameFromMenu(); });
+        }
+    }
+
+    void FRuntimeGame::LoadGameFromMenu()
+    {
+        constexpr double AnswerSeconds = 60.0; // de sobra para oírlo y pensarlo; si pasan, solo se vuelve a preguntar
+        const double Now = FPlatformTime::Seconds();
+        if (Now - std::exchange(LoadAskedAt, Now) <= AnswerSeconds)
+        {
+            LoadAskedAt = -1.0e9;
+            LoadGame();
+            return;
+        }
+        Announce(FARO_TEXT("Partida", "ConfirmarCarga", "Se volverá a la partida guardada y se perderá lo hecho después. Elige otra vez Cargar la partida para hacerlo.").ToString(),
+                 ECue::Warning, "Faro.Partida");
+    }
+
+    bool FRuntimeGame::SaveGame()
+    {
+        Announce(FARO_TEXT("Partida", "NivelDePrueba", "El nivel de prueba no se guarda. Los proyectos sí.").ToString(), ECue::Warning, "Faro.Partida");
+        return false;
     }
 
     bool FRuntimeGame::BeginTick(bool bPaused)

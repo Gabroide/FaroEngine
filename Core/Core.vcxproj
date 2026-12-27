@@ -45,6 +45,7 @@
     <ClInclude Include="Public\LinearAllocator.h" />
     <ClInclude Include="Public\Log.h" />
     <ClInclude Include="Public\Memory.h" />
+    <ClInclude Include="Public\Profiler.h" />
     <ClInclude Include="Public\PoolAllocator.h" />
     <ClInclude Include="Public\Math\MathUtility.h" />
     <ClInclude Include="Public\Math\Vector2.h" />
@@ -88,6 +89,7 @@
     <ClCompile Include="Private\LinearAllocator.cpp" />
     <ClCompile Include="Private\Log.cpp" />
     <ClCompile Include="Private\Memory.cpp" />
+    <ClCompile Include="Private\Profiler.cpp" />
     <ClCompile Include="Private\Math\Rotator.cpp" />
     <ClCompile Include="Private\Math\Quat.cpp" />
     <ClCompile Include="Private\Math\Matrix44.cpp" />

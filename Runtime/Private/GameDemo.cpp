@@ -554,6 +554,7 @@ namespace Faro
         {
             GetCinematic()->PlaySequence();
         }
+        FGarbageCollector::CollectPeriodically(static_cast<float>(DeltaSeconds));
         // GameTime sigue en tiempo real: espacia avisos hablados, y la voz no va más despacio.
         const float WorldDelta = static_cast<float>(DeltaSeconds) * Accessibility.GameSpeed;
         ApplyAimAssist(WorldDelta);

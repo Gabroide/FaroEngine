@@ -59,6 +59,7 @@ namespace Faro::Editor
     std::unique_ptr<FEditorPanel> CreateAnimationPanel(FEditorContext& Context);
     std::unique_ptr<FEditorPanel> CreateEffectsPanel(FEditorContext& Context);
     std::unique_ptr<FEditorPanel> CreateSequencerPanel(FEditorContext& Context);
+    std::unique_ptr<FEditorPanel> CreateProfilerPanel(FEditorContext& Context);
 
     std::unique_ptr<FEditorPanel> CreateEditorPanel(EEditorPanelId Id, FEditorContext& Context)
     {
@@ -75,6 +76,7 @@ namespace Faro::Editor
         case EEditorPanelId::Animation: return CreateAnimationPanel(Context);
         case EEditorPanelId::Effects: return CreateEffectsPanel(Context);
         case EEditorPanelId::Sequencer: return CreateSequencerPanel(Context);
+        case EEditorPanelId::Performance: return CreateProfilerPanel(Context);
         }
         return nullptr;
     }

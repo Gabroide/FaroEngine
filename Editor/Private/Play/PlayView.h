@@ -68,6 +68,9 @@ namespace Faro::Editor
         [[nodiscard]] bool WantsKey(UINT Key, bool bAlt) const;
         void SetControl(bool bInControl);
         void SetPaused(bool bPaused);
+        // Dicen ellas el resultado. Falso al simular, o si no se ha podido.
+        bool SaveGame() { return Session.SaveGame(); }
+        bool LoadGame() { return Session.LoadGame(); }
         void ToggleMouseLook();
         void CenterView();
         [[nodiscard]] bool IsMouseLookEnabled() const;

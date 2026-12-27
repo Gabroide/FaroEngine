@@ -7,6 +7,8 @@
 #include <windows.h>
 
 #include "Object/GarbageCollector.h"
+#include "FileSystem/VirtualFileSystem.h"
+#include "SaveGame/SaveGame.h"
 
 namespace Faro::Editor
 {
@@ -74,6 +76,22 @@ namespace Faro::Editor
              .CanExecute = IsPlaying,
              .IsChecked = [this] { return PlayView != nullptr && PlayView->GetSession().HasControl(); },
              .DisabledText = NotPlaying});
+        Commands.AddMenuSeparator("Juego");
+        // Sin atajo propio: con el teclado en el juego, las teclas son las del juego (G y L, dos toques, de serie).
+        const auto CanSave = [this] { return PlayView != nullptr && PlayView->GetSession().GetMode() == EPlayMode::Play; };
+        const FText NotSaving = FARO_TEXT("Partida", "SoloJugando", "Solo se puede mientras se juega el nivel, no al simular.");
+        Add({.Id = "Juego.Guardar",
+             .Label = FARO_TEXT("Partida", "MenuEditorGuardar", "&Guardar la partida"),
+             .Description = FARO_TEXT("Partida", "DescGuardar", "Guarda por dónde va la partida de prueba. No cambia el nivel."),
+             .Execute = [this] { PlayView->SaveGame(); },
+             .CanExecute = CanSave,
+             .DisabledText = NotSaving});
+        Add({.Id = "Juego.Cargar",
+             .Label = FARO_TEXT("Partida", "MenuEditorCargar", "Cargar la &partida"),
+             .Description = FARO_TEXT("Partida", "DescCargar", "Vuelve a la última partida de prueba guardada en este proyecto."),
+             .Execute = [this] { PlayView->LoadGame(); },
+             .CanExecute = CanSave,
+             .DisabledText = NotSaving});
         Commands.AddMenuSeparator("Juego");
         const auto Say = [this](const FString& Text)
         {
@@ -149,6 +167,8 @@ namespace Faro::Editor
             ApplyLayout();
             GoToPanel(EEditorPanelId::Viewport);
         }
+        // Con los proyectos, y no con el editor: cada uno tiene las suyas.
+        FVirtualFileSystem::Get().Mount(SaveGameFolder, Project.GetContentDir().parent_path() / L"Saved" / L"Partidas");
         FPlayViewDesc Desc;
         Desc.Mode = Mode;
         Desc.Level = std::move(Held.Level);
@@ -157,7 +177,7 @@ namespace Faro::Editor
         Desc.Editor = Hwnd;
         Desc.WindowSize = {Project.WindowWidth, Project.WindowHeight};
         Desc.Camera = Held.Camera;
-        for (const char* const Id : {"Juego.Pausar", "Juego.Control", "Juego.Estado", "Juego.Alrededores", "Juego.CentrarVista", "Juego.MirarRaton", "Juego.Detener"})
+        for (const char* const Id : {"Juego.Pausar", "Juego.Guardar", "Juego.Cargar", "Juego.Control", "Juego.Estado", "Juego.Alrededores", "Juego.CentrarVista", "Juego.MirarRaton", "Juego.Detener"})
         {
             Desc.MenuCommands.emplace_back(FName(Id), FString::FromWide(MakeMenuText(Commands.FindIndex(FName(Id)))));
         }

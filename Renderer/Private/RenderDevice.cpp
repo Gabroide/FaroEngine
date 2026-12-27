@@ -43,6 +43,7 @@ namespace Faro::Renderer
         }
         // En depuración, lo que quede vivo aquí es una fuga de quien usó el dispositivo.
         const int32 Live = ReportLiveObjects(true);
+        LeakedObjectCount = Live;
         if (Live > 0)
         {
             FARO_LOG(LogRenderer, Warning, "Al cerrar el dispositivo quedan {} objetos de Direct3D vivos: hay una fuga.", Live);
@@ -190,9 +191,11 @@ namespace Faro::Renderer
             {
             case D3D11_MESSAGE_SEVERITY_CORRUPTION:
             case D3D11_MESSAGE_SEVERITY_ERROR:
+                ++DebugProblemCount;
                 FARO_LOG(LogRenderer, Error, "Direct3D: {}", Message->pDescription);
                 break;
             case D3D11_MESSAGE_SEVERITY_WARNING:
+                ++DebugProblemCount;
                 FARO_LOG(LogRenderer, Warning, "Direct3D: {}", Message->pDescription);
                 break;
             default:

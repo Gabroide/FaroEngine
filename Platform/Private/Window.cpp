@@ -126,7 +126,7 @@ namespace Faro
                      SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 
         AddSystemMenuItems();
-        ShowWindow(Hwnd, SW_SHOW);
+        ShowWindow(Hwnd, Desc.bActivate ? SW_SHOW : SW_SHOWNOACTIVATE);
         UpdateClientSize();
 
         if (Desc.bStartFullscreen)

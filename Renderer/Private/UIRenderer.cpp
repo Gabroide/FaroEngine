@@ -1,7 +1,8 @@
 // UIRenderer.cpp — implementación del dibujo 2D de la interfaz (ver UIRenderer.h).
 #include "UIRenderer.h"
 
-#include <d2d1.h>
+#include "Profiler.h"
+#include <d2d1_1.h>
 #include <d2d1helper.h>
 #include <dwrite.h>
 #include <dxgi.h>
@@ -138,6 +139,8 @@ namespace Faro::Renderer
         std::unordered_map<std::string, TComPtr<IDWriteTextLayout>> Layouts;
 
         TComPtr<ID2D1Factory> Factory;
+        TComPtr<ID2D1DeviceContext> DeviceContext; // el mismo que Target si se dibuja en una textura
+        const ID3D11Device* FactoryDevice = nullptr; // con el que se usa; solo para comparar
         TComPtr<ID2D1RenderTarget> Target;
         TComPtr<ID2D1HwndRenderTarget> WindowTarget; // el mismo que Target si se dibuja en una ventana
         TComPtr<ID2D1SolidColorBrush> Brush;
@@ -181,6 +184,40 @@ namespace Faro::Renderer
             return Layouts.emplace(std::move(Key), std::move(Layout)).first->second.Get();
         }
 
+        // Lo que no depende del tamaño: vale mientras viva el dispositivo.
+        HRESULT CreateContext(ID3D11Device& Device)
+        {
+            TComPtr<ID2D1Factory1> NewFactory;
+            TComPtr<IDXGIDevice> Dxgi;
+            TComPtr<ID2D1Device> Drawing;
+            HRESULT Result = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, NewFactory.ReleaseAndGetAddressOf());
+            if (SUCCEEDED(Result))
+            {
+                Result = Device.QueryInterface(IID_PPV_ARGS(&Dxgi));
+            }
+            if (SUCCEEDED(Result))
+            {
+                Result = NewFactory->CreateDevice(Dxgi.Get(), &Drawing);
+            }
+            if (SUCCEEDED(Result))
+            {
+                Result = Drawing->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &DeviceContext);
+            }
+            if (FAILED(Result))
+            {
+                return Result;
+            }
+            Factory = NewFactory;
+            FactoryDevice = &Device;
+            DeviceContext->SetDpi(96.0f, 96.0f);
+            // ClearType necesita un fondo opaco conocido y sobre una escena 3D deja halos de color.
+            DeviceContext->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+            const D2D1_STROKE_STYLE_PROPERTIES Stroke = D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT,
+                                                                                    D2D1_LINE_JOIN_MITER, 10.0f, D2D1_DASH_STYLE_DASH);
+            Result = DeviceContext->CreateSolidColorBrush(D2D1::ColorF(0), &Brush);
+            return SUCCEEDED(Result) ? Factory->CreateStrokeStyle(Stroke, nullptr, 0, &Dashes) : Result;
+        }
+
         bool PrepareTarget(ID3D11Texture2D* Texture)
         {
             if (Texture == nullptr)
@@ -191,29 +228,24 @@ namespace Faro::Renderer
             {
                 return true;
             }
-            Release();
+            TComPtr<ID3D11Device> Device;
+            Texture->GetDevice(&Device);
+            // Al cambiar de tamaño solo cambia la textura: el contexto de Direct2D es siempre el mismo. Crear un destino nuevo cada
+            // vez (CreateDxgiSurfaceRenderTarget) crea también su propio dispositivo, y el controlador gráfico no devuelve todo lo
+            // que gasta en ellos: en una sesión larga se acumula.
+            Release(FactoryDevice == Device.Get());
+            HRESULT Result = DeviceContext != nullptr ? S_OK : CreateContext(*Device.Get());
             TComPtr<IDXGISurface> Surface;
-            const D2D1_RENDER_TARGET_PROPERTIES Properties = D2D1::RenderTargetProperties(
-                D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), 96.0f, 96.0f);
-            HRESULT Result = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, Factory.ReleaseAndGetAddressOf());
             if (SUCCEEDED(Result))
             {
                 Result = Texture->QueryInterface(IID_PPV_ARGS(&Surface));
             }
+            TComPtr<ID2D1Bitmap1> Bitmap;
             if (SUCCEEDED(Result))
             {
-                Result = Factory->CreateDxgiSurfaceRenderTarget(Surface.Get(), &Properties, &Target);
-            }
-            if (SUCCEEDED(Result))
-            {
-                Result = Target->CreateSolidColorBrush(D2D1::ColorF(0), &Brush);
-            }
-            if (SUCCEEDED(Result))
-            {
-                const D2D1_STROKE_STYLE_PROPERTIES Stroke =
-                    D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT, D2D1_LINE_JOIN_MITER, 10.0f,
-                                                D2D1_DASH_STYLE_DASH);
-                Result = Factory->CreateStrokeStyle(Stroke, nullptr, 0, &Dashes);
+                const D2D1_BITMAP_PROPERTIES1 Properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+                                                                                   D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), 96.0f, 96.0f);
+                Result = DeviceContext->CreateBitmapFromDxgiSurface(Surface.Get(), &Properties, &Bitmap);
             }
             if (FAILED(Result))
             {
@@ -226,8 +258,8 @@ namespace Faro::Renderer
                 Release();
                 return false;
             }
-            // ClearType necesita un fondo opaco conocido y sobre una escena 3D deja halos de color.
-            Target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+            DeviceContext->SetTarget(Bitmap.Get()); // lo retiene él, hasta el siguiente
+            Target = DeviceContext;
             TargetTexture = Texture;
             return true;
         }
@@ -283,15 +315,26 @@ namespace Faro::Renderer
             return true;
         }
 
-        void Release() noexcept
+        // bKeepContext: solo suelta lo que depende de la textura. Si el dispositivo se pierde o se cierra, hay que soltarlo todo.
+        void Release(bool bKeepContext = false) noexcept
         {
+            TargetTexture = nullptr;
+            if (DeviceContext != nullptr)
+            {
+                DeviceContext->SetTarget(nullptr);
+            }
+            if (bKeepContext)
+            {
+                return;
+            }
             WindowTarget.Reset();
             Images.clear();
             Dashes.Reset();
             Brush.Reset();
             Target.Reset();
+            DeviceContext.Reset();
             Factory.Reset(); // Direct2D guarda en ella su propio dispositivo sobre el de Direct3D
-            TargetTexture = nullptr;
+            FactoryDevice = nullptr;
         }
 
         ID2D1Bitmap* GetBitmap(const std::shared_ptr<const FTextureData>& Image)
@@ -401,6 +444,7 @@ namespace Faro::Renderer
 
     bool FUIRenderer::Render(const FRenderTarget& Target, const FUIDrawList& List)
     {
+        FARO_PROFILE_SCOPE(EProfileTrack::UI);
         if (List.IsEmpty())
         {
             return true;
@@ -421,8 +465,8 @@ namespace Faro::Renderer
         return Impl->Draw(List, &Background);
     }
 
-    void FUIRenderer::ReleaseTarget() noexcept
+    void FUIRenderer::ReleaseTarget(bool bSameDevice) noexcept
     {
-        Impl->Release();
+        Impl->Release(bSameDevice);
     }
 }

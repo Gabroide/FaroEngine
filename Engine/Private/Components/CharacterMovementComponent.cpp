@@ -1,6 +1,7 @@
 // CharacterMovementComponent.cpp — movimiento con barridos de la cápsula (ver la cabecera para el modelo).
 #include "Components/CharacterMovementComponent.h"
 
+#include "Profiler.h"
 #include <cmath>
 
 #include "Components/ShapeComponents.h"
@@ -385,6 +386,7 @@ namespace Faro
 
     void UCharacterMovementComponent::TickComponent(float DeltaSeconds)
     {
+        FARO_PROFILE_SCOPE(EProfileTrack::Physics);
         Super::TickComponent(DeltaSeconds);
         auto* Pawn = Cast<APawn>(GetOwner());
         if (Pawn == nullptr || MovementMode == EMovementMode::None || DeltaSeconds <= 0.0f)

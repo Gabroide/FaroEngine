@@ -59,6 +59,12 @@ namespace Faro
         // Qué hay que hacer y con qué teclas, para releerlo en el menú de pausa. Vacío si no hay nada que contar.
         [[nodiscard]] virtual FString GetInstructions() const { return {}; }
         virtual void AnnounceSonar() = 0;
+        // Guardar y cargar la partida (15A). Dicen el resultado; devuelven si ha ido bien. El nivel de prueba no se guarda.
+        [[nodiscard]] virtual bool CanSaveGame() const { return false; }
+        virtual bool SaveGame();
+        virtual bool LoadGame() { return SaveGame(); }
+        // Desde un menú basta un clic: la primera vez dice lo que se pierde y la segunda carga. Con las teclas ya son dos toques.
+        void LoadGameFromMenu();
         // Lo último anunciado, para mostrarlo en la franja: quien no usa lector también tiene que enterarse.
         // Vacío si no ha habido nada.
         [[nodiscard]] const FString& GetLastMessage() const noexcept { return LastMessage; }
@@ -88,5 +94,6 @@ namespace Faro
         FGameAccessibilitySettings Accessibility;
         FAnnounceFunction AnnounceFunction;
         FString LastMessage;
+        double LoadAskedAt = -1.0e9; // segundos
     };
 }

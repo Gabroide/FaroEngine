@@ -134,7 +134,8 @@ namespace Faro::Renderer
         bool RenderToWindow(void* Window, const FUIDrawList& List, FColor Background);
         // Suelta todo lo ligado a la GPU. Obligatorio antes de redimensionar la swap chain o de perder el
         // dispositivo; el siguiente Render lo rehace.
-        void ReleaseTarget() noexcept;
+        // bSameDevice: solo va a cambiar la textura (otro tamaño), y lo caro de rehacer se conserva.
+        void ReleaseTarget(bool bSameDevice = false) noexcept;
 
     private:
         struct FImpl;

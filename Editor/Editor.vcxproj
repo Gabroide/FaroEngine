@@ -112,12 +112,15 @@
     <ClCompile Include="Private\EditorAnimation.cpp" />
     <ClCompile Include="Private\EditorEffects.cpp" />
     <ClCompile Include="Private\EditorSequencer.cpp" />
+    <ClCompile Include="Private\EditorProfiler.cpp" />
     <ClCompile Include="Private\EditorProject.cpp" />
     <ClCompile Include="Private\Dialogs\ProjectBrowserDialog.cpp" />
     <ClCompile Include="Private\Sequencer\SequenceTimeline.cpp" />
+    <ClCompile Include="Private\Profiling\ProfilerModel.cpp" />
     <ClCompile Include="Private\Sequencer\SequencePreview.cpp" />
     <ClCompile Include="Private\Dialogs\SequenceDialogs.cpp" />
     <ClCompile Include="Private\Panels\SequencerPanel.cpp" />
+    <ClCompile Include="Private\Panels\ProfilerPanel.cpp" />
     <ClCompile Include="Private\Effects\EffectModel.cpp" />
     <ClCompile Include="Private\Panels\EffectsPanel.cpp" />
     <ClCompile Include="Private\Graph\GraphCanvas.cpp" />
@@ -170,6 +173,7 @@
     <ClInclude Include="Private\Animation\AnimSession.h" />
     <ClInclude Include="Private\Effects\EffectModel.h" />
     <ClInclude Include="Private\Sequencer\SequenceTimeline.h" />
+    <ClInclude Include="Private\Profiling\ProfilerModel.h" />
     <ClInclude Include="Private\Sequencer\SequencePreview.h" />
     <ClInclude Include="Private\Dialogs\SequenceDialogs.h" />
     <ClInclude Include="Private\Dialogs\ProjectBrowserDialog.h" />

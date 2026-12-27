@@ -1,7 +1,10 @@
 // EngineLoop.cpp — implementación del bucle principal (ver EngineLoop.h).
 #include "EngineLoop.h"
 
+#include <optional>
+
 #include "PlatformTime.h"
+#include "Profiler.h"
 #include "Window.h"
 
 namespace Faro
@@ -25,6 +28,8 @@ namespace Faro
             return false;
         }
 
+        // Después de los mensajes de Windows (un menú abierto no es un fotograma lento) y sin la espera del final.
+        std::optional<FProfileFrameScope> Profile(std::in_place);
         const double Now = FPlatformTime::Seconds();
         if (!bStarted)
         {
@@ -57,6 +62,7 @@ namespace Faro
             FpsWindowFrames = 0;
         }
 
+        Profile.reset();
         FPlatformTime::SleepPrecise(bVisible ? Timer.GetTimeToWait(AfterFrame) : MinimizedSleepSeconds);
         return !bExitRequested;
     }

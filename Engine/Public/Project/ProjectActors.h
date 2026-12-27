@@ -79,6 +79,7 @@ namespace Faro
         static constexpr float ViewPitch = -8.0f;
 
         [[nodiscard]] int32 GetFacing() const noexcept { return Facing; } // 1, derecha; -1, izquierda
+        void SetFacing(int32 InFacing) noexcept { Facing = InFacing < 0 ? -1 : 1; } // al cargar una partida
         // Lado hacia el que no se anda porque hay un foso: 1, -1 o 0 si ninguno.
         void SetBlockedSide(int32 Side) noexcept { BlockedSide = Side; }
         // En el último fotograma se ha querido andar hacia ese lado.

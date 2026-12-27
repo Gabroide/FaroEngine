@@ -21,6 +21,7 @@
 #include <filesystem>
 
 #include "DemoScene.h"
+#include "GpuProfiler.h"
 #include "MeshScene.h"
 #include "OverlayRenderer.h"
 #include "ParticleRenderer.h"
@@ -111,6 +112,7 @@ namespace Faro::Renderer
         TArray<FParticleSprite> Particles;
         FUIRenderer UI;
         FUIDrawList UIList;
+        FGpuProfiler GpuProfiler;
         FString MeshError;
         // Intervalos entre fotogramas seguidos (solo tiene sentido mientras se dibuja sin parar).
         static constexpr uint32 FrameSampleCount = 60;

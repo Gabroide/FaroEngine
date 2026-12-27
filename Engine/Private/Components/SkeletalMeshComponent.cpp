@@ -1,6 +1,7 @@
 // SkeletalMeshComponent.cpp — ver SkeletalMeshComponent.h.
 #include "Components/SkeletalMeshComponent.h"
 
+#include "Profiler.h"
 #include <cmath>
 
 #include "Assets/SkeletalMeshLibrary.h"
@@ -291,6 +292,7 @@ namespace Faro
 
     void USkeletalMeshComponent::TickComponent(float DeltaSeconds)
     {
+        FARO_PROFILE_SCOPE(EProfileTrack::Animation);
         Super::TickComponent(DeltaSeconds);
         Advance(DeltaSeconds);
     }

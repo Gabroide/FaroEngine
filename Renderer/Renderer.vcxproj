@@ -51,6 +51,7 @@
     <ClInclude Include="Public\ShaderLibrary.h" />
     <ClInclude Include="Public\DemoScene.h" />
     <ClInclude Include="Public\SceneViewport.h" />
+    <ClInclude Include="Public\GpuProfiler.h" />
     <ClInclude Include="Public\TextureData.h" />
     <ClInclude Include="Public\MeshData.h" />
     <ClInclude Include="Public\Skeleton.h" />
@@ -81,6 +82,7 @@
     <ClCompile Include="Private\ShaderLibrary.cpp" />
     <ClCompile Include="Private\DemoScene.cpp" />
     <ClCompile Include="Private\SceneViewport.cpp" />
+    <ClCompile Include="Private\GpuProfiler.cpp" />
     <ClCompile Include="Private\TextureData.cpp" />
     <ClCompile Include="Private\MeshData.cpp" />
     <ClCompile Include="Private\MeshImport.cpp" />

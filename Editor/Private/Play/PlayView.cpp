@@ -144,6 +144,8 @@ namespace Faro::Editor
         };
         On("LeerEstado", [this] { Say(Session.DescribeStatus(), AccessibilityKit::EAnnounceCue::None, "Faro.Consulta"); });
         On("Sonar", [this] { Say(Session.DescribeSurroundings(), AccessibilityKit::EAnnounceCue::None, "Faro.Consulta"); });
+        On("GuardarPartida", [this] { Session.SaveGame(); });
+        On("CargarPartida", [this] { Session.LoadGame(); });
         On("AbrirMenu", [this] { SetPaused(!Session.IsPaused()); });
         return true;
     }

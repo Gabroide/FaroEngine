@@ -194,6 +194,13 @@ namespace Faro::AccessibilityKit
             case UIA_LocalizedControlTypePropertyId:
                 SetBstr(Value, FString::FromWide(LocalizedType));
                 break;
+            case UIA_IsKeyboardFocusablePropertyId:
+                // El anfitrión contesta que no para una clase de ventana que no conoce, y el lector no podría llevar el foco.
+                if ((GetWindowLongPtrW(Hwnd, GWL_STYLE) & WS_TABSTOP) != 0)
+                {
+                    SetBool(Value, IsWindowEnabled(Hwnd) != FALSE);
+                }
+                break;
             default:
                 break; // el anfitrión aporta el resto (foco, posición, padre)
             }
@@ -311,7 +318,8 @@ namespace Faro::AccessibilityKit
             {
                 return E_INVALIDARG;
             }
-            *Result = TRUE;
+            ISceneItemSource* const Items = GetSource();
+            *Result = Items == nullptr || Items->CanSelectManySceneItems();
             return S_OK;
         }
 

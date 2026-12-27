@@ -1,6 +1,7 @@
 // MeshScene.cpp — dibujo de una malla con materiales PBR y cámara en órbita (ver MeshScene.h).
 #include "MeshScene.h"
 
+#include "GpuProfiler.h"
 #include <algorithm>
 #include <iterator>
 
@@ -470,7 +471,7 @@ namespace Faro::Renderer
         Context->Draw(3, 0);
     }
 
-    void FMeshScene::Render(ID3D11DeviceContext* Context, const FRenderTarget& Target, const FSceneStyle& Style)
+    void FMeshScene::Render(ID3D11DeviceContext* Context, const FRenderTarget& Target, const FSceneStyle& Style, FGpuProfiler* Gpu)
     {
         FShaderProgram* Program = BaseMaterial.GetProgram();
         if (!IsValid() || Program == nullptr || !Program->IsValid() || Target.GetHeight() == 0)
@@ -512,6 +513,10 @@ namespace Faro::Renderer
         if (bShadows)
         {
             RenderShadow(Context, Items, ShadowMatrix);
+            if (Gpu != nullptr)
+            {
+                Gpu->Mark(Context, EProfileTrack::GpuShadows);
+            }
         }
         Target.Bind(Context);
 

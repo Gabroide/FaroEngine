@@ -90,6 +90,9 @@ namespace Faro::Editor
         void RegisterSequencerCommands();
         void BuildSequencerContextMenu();
         [[nodiscard]] bool IsSequencerActive() const;
+        // Panel Rendimiento (15A), en EditorProfiler.cpp.
+        void RegisterProfilerCommands();
+        void BuildProfilerContextMenu();
         void RegisterWidgetCommands();
         void BuildWidgetContextMenu();
         // El panel Interfaz, o Detalles mientras enseña un widget suyo.

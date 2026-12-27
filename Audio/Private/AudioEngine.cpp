@@ -3,6 +3,7 @@
 //   voz de cada sonido → [efecto binaural] → submezcla de su grupo → voz maestra → dispositivo
 #include "AudioEngine.h"
 
+#include "Profiler.h"
 #include <windows.h>
 
 // x3daudio.h arrastra DirectXMath, que pide <assert.h>; en Windows ese nombre encuentra nuestro Assert.h.
@@ -718,6 +719,7 @@ namespace Faro::Audio
 
     void FAudioEngine::Update(float DeltaSeconds)
     {
+        FARO_PROFILE_SCOPE(EProfileTrack::Audio);
         if (Device != nullptr && Device->bLost)
         {
             StopDevice();

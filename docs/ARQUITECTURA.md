@@ -753,3 +753,14 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Bibliotecas de Visual C++** copiadas junto al `.exe`, y no enlazadas de forma estática: habría que compilar todo el motor de otra manera. Se elige la versión más nueva, que es compatible con las anteriores.
 - **`/Saved`** de un juego empaquetado es `%LOCALAPPDATA%/Faro/<juego>`: su carpeta puede ser de solo lectura.
 - **Porcentaje de compilar**: MSBuild no lo da; se cuentan los proyectos que termina, de los diez que necesita el Runtime.
+
+### Perfilador, partidas y estabilidad (15A)
+- **CPU** (`Core/Public/Profiler.h`): `FARO_PROFILE_SCOPE(EProfileTrack::X)` suma tiempo exclusivo a un sistema; lo de dentro se descuenta de lo de fuera, así que las filas suman el fotograma. Solo mide el hilo del juego y apagado apenas cuesta: lo enciende el panel.
+- **GPU** (`Renderer/Public/GpuProfiler.h`): marcas de tiempo en un anillo de cinco fotogramas, leídas sin esperar. Preguntar y esperar pararía la GPU y falsearía lo que se mide.
+- **Panel**: `Editor/Private/Profiling/ProfilerModel` es puro (filas, orden, tramos y frases) y está también en Tests.
+- **`USaveGame`** (`Engine/Public/SaveGame/SaveGame.h`): un UObject reflejado por ranura, en JSON dentro de `/Partidas`. Se escribe aparte y se cambia al final. La clase la dice el archivo, así que solo se crea si deriva de la esperada. `UProjectSaveGame` es la de las plantillas; `FProjectGame` comprueba todo antes de tocar nada.
+- **Dónde**: empaquetado, `%LOCALAPPDATA%/Faro/<juego>/Partidas`; sin empaquetar, `<proyecto>/Saved/Partidas`. La partida dentro del editor usa otra ranura.
+- **Recolector durante la partida**: `FGarbageCollector::CollectPeriodically`, cada 30 segundos y antes de avanzar el mundo. Antes solo se recogía al cerrar, y lo destruido se acumulaba.
+- **`Runtime.exe --sesion <segundos>`** (`Runtime/Private/AutoSession`) juega solo con `--proyecto` o `--plantilla <ThirdPerson, AudioGame…>`: teclas al azar, menú, guardar y cargar, tamaño, minimizar y pérdida de la tarjeta gráfica (`--perdidas <n>`). Compara el segundo cuarto de la sesión con el último. Sale con 0 si todo va bien, 2 si algo crece o Direct3D avisa, y 3 si el juego se cuelga. Los avisos solo se ven en Debug.
+- **Identificadores al perder el dispositivo**: el controlador deja un evento por cada pareja de sombreadores usada en un dispositivo destruido. Pasa también en un programa mínimo sin el motor, y con WARP no; `--sesion` lo descuenta.
+- **Un solo contexto de Direct2D por dispositivo** (`FUIRenderer`): al cambiar de tamaño solo se cambia la textura de destino. Crear un destino nuevo cada vez dejaba un identificador de Windows sin devolver; lo descubrió una sesión de casi diez minutos.

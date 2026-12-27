@@ -29,6 +29,9 @@ namespace Faro
         [[nodiscard]] FString BuildStatusText(bool bLive = true) const override { return Game.BuildStatusText(bLive); }
         [[nodiscard]] FString GetInstructions() const override;
         void AnnounceSonar() override { Announce(Game.DescribeSurroundings(), ECue::None, "Faro.Consulta"); }
+        [[nodiscard]] bool CanSaveGame() const override { return true; }
+        bool SaveGame() override { return Game.SaveToSlot(); }
+        bool LoadGame() override { return Game.LoadFromSlot(); }
         [[nodiscard]] int32 GetBeaconCount() const override { return Game.GetGoalCount(); }
         [[nodiscard]] int32 GetVisitedBeaconCount() const override { return Game.GetReachedCount(); }
         void SetAccessibility(const FGameAccessibilitySettings& Settings) override;
@@ -42,6 +45,7 @@ namespace Faro
         [[nodiscard]] float GetGroundHalfExtent() const override;
         [[nodiscard]] bool IsFirstPerson() const override { return Game.GetView() == EGameView::FirstPerson; }
         [[nodiscard]] static FString DescribeDamagedPackage();
+        void MountSaves() const;
         bool OpenAssets(); // falso si faltan los cocinados de un juego empaquetado
         void SetLoaders();
 

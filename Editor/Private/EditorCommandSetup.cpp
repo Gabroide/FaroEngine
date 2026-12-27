@@ -41,7 +41,7 @@ namespace Faro::Editor
         constexpr FKeyChord Chord(uint16 Key, uint8 Modifiers = 0) { return FKeyChord{Key, Modifiers}; }
 
         // Nombre de contexto de cada panel (para atajos que solo valen en un panel).
-        constexpr const char* PanelContextNames[EditorPanelCount] = {"Viewport", "Outliner", "Details", "ContentBrowser", "OutputLog", "History", "Graph", "Widget", "Animation", "Effects", "Sequencer"};
+        constexpr const char* PanelContextNames[EditorPanelCount] = {"Viewport", "Outliner", "Details", "ContentBrowser", "OutputLog", "History", "Graph", "Widget", "Animation", "Effects", "Sequencer", "Performance"};
         constexpr const char* ZoneIdNames[DockZoneCount] = {"Izquierda", "Centro", "Derecha", "Abajo", "AbajoDerecha"};
     }
 
@@ -1425,6 +1425,7 @@ namespace Faro::Editor
                                                       "acciones que no se pueden cambiar de tecla, y enseña un informe."),
                              .DefaultChord = Chord(VK_F7, Ctrl),
                              .Execute = [this] { ValidateAccessibility(); }});
+        RegisterProfilerCommands();
 
         AddMenu(Root, "Ayuda", FARO_TEXT("Editor", "MenuAyuda", "A&yuda"));
         Add("Ayuda", {.Id = "Ayuda.Contextual",
@@ -1553,6 +1554,7 @@ namespace Faro::Editor
         BuildAnimationContextMenu();
         BuildEffectContextMenu();
         BuildSequencerContextMenu();
+        BuildProfilerContextMenu();
 
         // Menú contextual de Detalles (07A): actúa sobre la fila pulsada o con el foco.
         Commands.AddMenu("Details", FText());
