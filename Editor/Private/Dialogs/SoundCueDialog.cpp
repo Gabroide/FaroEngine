@@ -93,6 +93,8 @@ namespace Faro::Editor
 
                 // Un cuadro de solo lectura, no una etiqueta: se llega con Tab, se relee por partes y se desplaza.
                 Description = CreateReadOnlyText(IdDescription, FARO_TEXT("Editor", "CueDescripcionNombre", "Descripción del cue"));
+                // Lo que se anuncia y no se deduce mirando: por qué no se ha podido, o por qué no suena.
+                Status = CreateControl(L"Static", SS_LEFT | SS_NOPREFIX | SS_EDITCONTROL, 0, -1, FString());
                 Listen = CreateButton(IdListen, FARO_TEXT("Editor", "CueEscuchar", "&Escuchar o parar"));
                 OkButton = CreateButton(IDOK, FARO_TEXT("Editor", "TransformacionAceptar", "Aceptar"), true);
                 CancelButton = CreateButton(IDCANCEL, FARO_TEXT("Editor", "TransformacionCancelar", "Cancelar"));
@@ -127,10 +129,11 @@ namespace Faro::Editor
                 }
                 const int ButtonWidth = std::max(MeasureButton(OkButton), MeasureButton(CancelButton));
                 const int TreeWidth = std::max(Px(380.0f), LabelWidth + Gap + std::max(Px(180.0f), Line * 6));
-                const int Width = std::max(TreeWidth + Gap + SideWidth, MeasureButton(Listen) + ButtonWidth * 2 + Gap * 2);
+                // Si la pantalla no da para más, cede el árbol: se desplaza de lado y los botones quedan enteros.
+                const int Width = std::min(std::max(TreeWidth + Gap + SideWidth, MeasureButton(Listen) + ButtonWidth * 2 + Gap * 2), GetMaxClientWidth() - Margin * 2);
 
                 int Y = Margin;
-                MoveWindow(TreeLabel, Margin, Y, TreeWidth, Line, TRUE);
+                MoveWindow(TreeLabel, Margin, Y, Width, Line, TRUE);
                 Y += Line + Gap / 2;
                 const int TreeHeight = std::max(Px(200.0f), RowHeight * 5 + Gap * 4);
                 MoveWindow(Tree, Margin, Y, Width - Gap - SideWidth, TreeHeight, TRUE);
@@ -142,7 +145,7 @@ namespace Faro::Editor
                 }
                 Y += TreeHeight + Gap;
                 const int FieldX = Margin + LabelWidth + Gap;
-                const int FieldWidth = std::max(Px(180.0f), Line * 6); // que «Concatenar» quepa con texto grande
+                const int FieldWidth = std::min(std::max(Px(180.0f), Line * 6), Width - LabelWidth - Gap); // que «Concatenar» quepa con texto grande
                 const auto PlaceRow = [&](HWND Label, HWND Combo)
                 {
                     MoveWindow(Label, Margin, Y, LabelWidth, RowHeight, TRUE);
@@ -157,7 +160,13 @@ namespace Faro::Editor
                 PlaceRow(VolumeLabel, Volume);
                 MoveWindow(Description, Margin, Y, Width, Line * 3 + Px(8.0f), TRUE);
                 Y += Line * 3 + Px(8.0f) + Gap;
+                MoveWindow(Status, Margin, Y, Width, Line * 2, TRUE);
+                Y += Line * 2 + Gap;
                 MoveWindow(Listen, Margin, Y, MeasureButton(Listen), RowHeight, TRUE);
+                if (MeasureButton(Listen) + ButtonWidth * 2 + Gap * 2 > Width)
+                {
+                    Y += RowHeight + Gap; // a su propia fila
+                }
                 MoveWindow(OkButton, Margin + Width - ButtonWidth * 2 - Gap, Y, ButtonWidth, RowHeight, TRUE);
                 MoveWindow(CancelButton, Margin + Width - ButtonWidth, Y, ButtonWidth, RowHeight, TRUE);
                 return {Width + Margin * 2, Y + RowHeight + Margin};
@@ -203,6 +212,7 @@ namespace Faro::Editor
                 SendMessageW(Tree, WM_SETREDRAW, TRUE, 0);
                 bUpdating = false;
                 Selected = Wanted;
+                SetWindowTextW(Status, L"");
                 ShowSelected();
             }
 
@@ -277,6 +287,14 @@ namespace Faro::Editor
                 SetWindowTextW(Description, DescribeCue(Cue, Desc->GetSoundName).ToWide().c_str());
             }
 
+            // A la vista y dicho.
+            void Report(const FString& Text, bool bError, bool bLater = false)
+            {
+                SetWindowTextW(Status, Text.ToWide().c_str());
+                const auto Sign = bError ? AccessibilityKit::EAnnounceCue::Error : AccessibilityKit::EAnnounceCue::None;
+                bLater ? SayLater(Text, Sign) : Say(Text, Sign);
+            }
+
             // --- Órdenes ------------------------------------------------------------------------------
             // bLater: se viene de otro diálogo.
             void Add(FSoundCueNode Node, bool bLater = false)
@@ -291,7 +309,7 @@ namespace Faro::Editor
                                                     "Aquí no cabe otra pieza. Un grupo de tono solo admite una: elige otro grupo o cámbiale el tipo.")
                                               .ToString()
                                         : FormatText(FARO_TEXT("Editor", "CueNoAnadida", "No se ha añadido: {}"), Error);
-                    bLater ? SayLater(Text) : Say(Text, AccessibilityKit::EAnnounceCue::Error);
+                    Report(Text, true, bLater);
                     return;
                 }
                 Rebuild(*Path);
@@ -306,8 +324,7 @@ namespace Faro::Editor
                 const FString Name = DescribeCueNode(Current(), Desc->GetSoundName);
                 if (!RemoveCueNode(Cue, Selected))
                 {
-                    Say(FARO_TEXT("Editor", "CueRaiz", "El primer grupo no se puede quitar: contiene todo lo demás.").ToString(),
-                        AccessibilityKit::EAnnounceCue::Error);
+                    Report(FARO_TEXT("Editor", "CueRaiz", "El primer grupo no se puede quitar: contiene todo lo demás.").ToString(), true);
                     return;
                 }
                 // La que ocupa su sitio, la anterior o el grupo.
@@ -325,7 +342,7 @@ namespace Faro::Editor
                 FCuePath Path = Selected;
                 if (!MoveCueNode(Cue, Path, Delta))
                 {
-                    Say(FARO_TEXT("Editor", "CueNoMueve", "No se puede mover más en esa dirección.").ToString());
+                    Report(FARO_TEXT("Editor", "CueNoMueve", "No se puede mover más en esa dirección.").ToString(), false);
                     return;
                 }
                 Rebuild(Path);
@@ -343,8 +360,7 @@ namespace Faro::Editor
                 if (!ChangeCueNodeType(Cue, Selected, GroupTypes[Index]))
                 {
                     ShowSelected();
-                    Say(FARO_TEXT("Editor", "CueTonoUnaPieza", "Un grupo de tono solo admite una pieza, y este tiene varias.").ToString(),
-                        AccessibilityKit::EAnnounceCue::Error);
+                    Report(FARO_TEXT("Editor", "CueTonoUnaPieza", "Un grupo de tono solo admite una pieza, y este tiene varias.").ToString(), true);
                     return;
                 }
                 RefreshText();
@@ -355,13 +371,17 @@ namespace Faro::Editor
             {
                 if (const FString Text = Desc->Listen(Cue); !Text.IsEmpty())
                 {
-                    Say(Text);
+                    Report(Text, false);
                 }
             }
 
             void OnCommand(int Id, int Code) override
             {
                 const bool bChosen = Code == CBN_SELCHANGE;
+                if (bChosen || Id == IdAddSound || Id == IdAddGroup || Id == IdRemove || Id == IdUp || Id == IdDown || Id == IdChangeSound || Id == IdListen)
+                {
+                    SetWindowTextW(Status, L""); // era de lo anterior
+                }
                 switch (Id)
                 {
                 case IDOK:
@@ -499,6 +519,7 @@ namespace Faro::Editor
             HWND VolumeLabel = nullptr;
             HWND Volume = nullptr;
             HWND Description = nullptr;
+            HWND Status = nullptr;
             HWND Listen = nullptr;
             HWND OkButton = nullptr;
             HWND CancelButton = nullptr;

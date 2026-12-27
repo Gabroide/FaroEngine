@@ -232,6 +232,7 @@ namespace Faro::Editor
         // Desplaza lo justo para que se vea.
         void Reveal(const FGraphRect& Rect);
         void RevealSelection();
+        void RevealCursor(); // puede no estar elegido: tras borrar está en un vecino
         // Un hueco para un nodo nuevo cuando no se ha señalado ninguno.
         [[nodiscard]] FVector2 FindFreePosition() const;
 
@@ -305,6 +306,7 @@ namespace Faro::Editor
         bool Edit(const FString& Label, const std::function<bool()>& Change, bool bMerge = false);
         void PushStep(Scripting::FGraphDocument Before, uint64 BeforeState, const FString& Label);
         bool Step(TArray<FStep>& From, TArray<FStep>& To);
+        void SelectRestored(const Scripting::FGraphDocument& Before);
         // Quita de la selección lo que ya no existe.
         void SanitizeSelection();
         // Los nodos y comentarios que se mueven con la selección: un comentario lleva lo que tiene dentro.

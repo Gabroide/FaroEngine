@@ -31,6 +31,7 @@ namespace Faro
     class UButton;
     class UPanelWidget;
     class UProgressBar;
+    class UScrollBox;
     class UTextBlock;
     namespace Renderer
     {
@@ -48,6 +49,9 @@ namespace Faro
             std::function<void()> ResumeOnClose;
             std::function<bool()> IsPaused;
             std::function<void()> Quit;
+            // Los volúmenes del juego, para la página Sonido (ver FOptionsMenu::FCallbacks).
+            Audio::FAudioMixSettings* Mix = nullptr;
+            std::function<void(int32 Group)> OnMixChanged;
         };
 
         FMenuDemo() = default;
@@ -118,6 +122,7 @@ namespace Faro
         USubtitleBox* SubtitleBox = nullptr; // en la raíz por su cuenta
         UProgressBar* Beacons = nullptr;
         UTextBlock* Instructions = nullptr; // nulo si el juego no las tiene
+        UScrollBox* MessageArea = nullptr;
         UTextBlock* MessageText = nullptr;
         UButton* CancelButton = nullptr;
         UWidget* CaptureFocus = nullptr; // dónde estaba el foco al pedir la tecla

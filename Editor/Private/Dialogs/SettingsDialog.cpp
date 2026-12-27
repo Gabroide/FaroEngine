@@ -321,7 +321,7 @@ namespace Faro::Editor
                 const int Row = static_cast<int>(Header.idFrom) - IdFirstSpin;
                 if (Header.code == UDN_DELTAPOS && Row >= 0 && Row < static_cast<int>(Fields.size()))
                 {
-                    Step(Row, -reinterpret_cast<const NMUPDOWN&>(Header).iDelta);
+                    Step(Row, reinterpret_cast<const NMUPDOWN&>(Header).iDelta); // con este rango, la flecha de arriba da +1
                 }
             }
 

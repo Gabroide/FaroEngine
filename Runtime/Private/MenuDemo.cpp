@@ -105,6 +105,7 @@ namespace Faro
             CancelButton = nullptr;
             Instructions = nullptr;
             CaptureFocus = nullptr;
+            Elements.SetOverlay(nullptr);
             SubtitleBox->RemoveFromRoot();
             SubtitleBox = nullptr;
         }
@@ -118,6 +119,7 @@ namespace Faro
         Root = Canvas;
         SubtitleBox = NewObject<USubtitleBox>(nullptr, "SubtitulosDelJuego"); // aparte: se ven con el menú cerrado
         SubtitleBox->AddToRoot();
+        Elements.SetOverlay(SubtitleBox); // también para el lector y su línea braille; no se anuncian: ya se oyen
 
         auto* const Box = Canvas->Add<UVerticalBox>("Caja");
         Box->AccessibleName = FARO_TEXT("MenuDemo", "Titulo", "Menú de pausa");
@@ -212,7 +214,7 @@ namespace Faro
 
         OptionsButton = AddOption(std::type_identity<UButton>(), "AbrirOpciones");
         OptionsButton->Label = FARO_TEXT("MenuDemo", "Opciones", "Opciones");
-        OptionsButton->AccessibleDescription = FARO_TEXT("MenuDemo", "OpcionesAyuda", "Subtítulos, visión, juego, controles y narrador.");
+        OptionsButton->AccessibleDescription = FARO_TEXT("MenuDemo", "OpcionesAyuda", "Subtítulos, visión, juego, sonido, controles y narrador.");
         OptionsButton->OnClicked.Add(
             [this]
             {
@@ -226,9 +228,12 @@ namespace Faro
                                "Mando: cruceta o palanca izquierda, A para elegir, B para volver y palanca derecha para desplazar. "
                                "Ratón: clic, arrastrar y rueda. F7 o LB leen el menú. F6 cambia cuándo habla el narrador; Ctrl o LT lo callan. Las opciones se guardan solas.");
 
-        MessageText = Box->Add<UTextBlock>("Aviso");
+        // Con letra grande, un aviso largo no puede dejar sin sitio a las opciones: pasa a desplazarse (UpdateView).
+        MessageArea = Box->Add<UScrollBox>("ZonaAviso");
+        MessageArea->AccessibleName = FARO_TEXT("MenuDemo", "Aviso", "Aviso");
+        MessageText = MessageArea->Add<UTextBlock>("Aviso");
         MessageText->Slot.Padding = 8.0f;
-        MessageText->Visibility = EWidgetVisibility::Collapsed;
+        MessageArea->Visibility = EWidgetVisibility::Collapsed;
 
         // Fuera de la zona que se desplaza: quien solo usa el ratón tiene que verlo siempre.
         CancelButton = Box->Add<UButton>("CancelarTecla");
@@ -249,6 +254,8 @@ namespace Faro
                            SaveIn = SaveDelaySeconds;
                        },
                        .OnInputChanged = [this] { Input->Save(); },
+                       .Mix = Callbacks.Mix,
+                       .OnMixChanged = Callbacks.OnMixChanged,
                        .OnRemap = [this](const FRemapTarget& Target) { Input->StartCapture(Target); },
                        .OnResetControls = [this] { Input->ResetBindings(); },
                        .OnReset =
@@ -265,7 +272,7 @@ namespace Faro
                        {
                            PendingTitle = Title.ToString();
                            bFocusChanged = true;
-                           MessageText->Visibility = EWidgetVisibility::Collapsed; // hablaba de la página anterior
+                           MessageArea->Visibility = EWidgetVisibility::Collapsed; // hablaba de la página anterior
                        },
                        .OnClosed =
                            [this]
@@ -405,7 +412,7 @@ namespace Faro
             return;
         }
         bOpen = true;
-        MessageText->Visibility = EWidgetVisibility::Collapsed;
+        MessageArea->Visibility = EWidgetVisibility::Collapsed;
         ShowMainPage();
         RefreshValues();
         Navigator.SetRoot(Root);
@@ -473,7 +480,7 @@ namespace Faro
         if (bOpen)
         {
             MessageText->Text = FText::AsCultureInvariant(Message);
-            MessageText->Visibility = EWidgetVisibility::Visible;
+            MessageArea->Visibility = EWidgetVisibility::Visible;
         }
     }
 
@@ -573,17 +580,23 @@ namespace Faro
                                                          : FWidgetTheme(),
                                      Settings);
             const FWidgetContext Context{Theme, View.GetUIRenderer(), Size, Window->GetDpiScale() * Settings.InterfaceScale, System.TextScale};
+            POINT Corner = {}; // la vista empieza en la esquina de la ventana
+            ClientToScreen(static_cast<HWND>(Window->GetNativeHandle()), &Corner);
+            Elements.SetViewOrigin(FVector2(static_cast<float>(Corner.x), static_cast<float>(Corner.y)));
             PaintSubtitles(Context, List); // debajo del menú, que es lo que se está usando
             if (bOpen)
             {
                 RefreshValues();
                 Options.Refresh(System.bHighContrast);
-                POINT Corner = {}; // la vista empieza en la esquina de la ventana
-                ClientToScreen(static_cast<HWND>(Window->GetNativeHandle()), &Corner);
-                Elements.SetViewOrigin(FVector2(static_cast<float>(Corner.x), static_cast<float>(Corner.y)));
+                // Un tercio de la vista, como mucho. Lo que mide se sabe del fotograma anterior.
+                MessageArea->Slot.Fill = MessageArea->GetDesiredSize().Y > Size.Y / 3.0f ? 0.5f : 0.0f;
                 Navigator.Layout(Context);
                 Navigator.Paint(Context, List);
             }
+        }
+        else if (SubtitleBox != nullptr)
+        {
+            SubtitleBox->Lines.clear(); // si no, el lector seguiría encontrando el último
         }
         View.SetUI(std::move(List));
     }

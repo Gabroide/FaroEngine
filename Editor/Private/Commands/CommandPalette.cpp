@@ -108,8 +108,9 @@ namespace Faro::Editor
         {
             RECT Client = {};
             GetClientRect(State.Window, &Client);
-            const int Margin = State.Px(10.0f);
-            const int Gap = State.Px(4.0f);
+            const int Focus = Theme::GetDialogFocusMargin(State.Window); // hueco para el marco de foco
+            const int Margin = std::max(State.Px(10.0f), Focus + 1);
+            const int Gap = std::max(State.Px(4.0f), Focus + 1);
             const int Line = GetLineHeight(State);
             const int Width = Client.right - 2 * Margin;
             const int ButtonWidth = std::max(State.Px(110.0f), Line * 6);
@@ -166,10 +167,15 @@ namespace Faro::Editor
             std::string Text(DescribeCount(State.Results.size()).View());
             if (!State.Results.empty())
             {
+                // Lo mismo que se oiría al elegirla: así se sabe si está disponible antes de pulsar Intro.
+                std::string First(State.Registry->GetDisplayPath(State.Results.front()).View());
+                if (!State.Registry->IsEnabled(State.Results.front()))
+                {
+                    First += " ";
+                    First += FARO_TEXT("Editor", "PaletaNoDisponible", "(no disponible ahora)").ToString().View();
+                }
                 Text += " ";
-                Text += FormatText(FARO_TEXT("Editor", "PaletaPrimero", "Primero: {}."),
-                                   State.Registry->GetDisplayPath(State.Results.front()))
-                            .View();
+                Text += FormatText(FARO_TEXT("Editor", "PaletaPrimero", "Primero: {}."), FString(std::move(First))).View();
             }
             // Respuesta directa a lo que se escribe: esencial (se dice con cualquier verbosidad),
             // pero efímera, así que no se guarda en el historial.
@@ -224,6 +230,9 @@ namespace Faro::Editor
                 {
                     LayoutControls(*State);
                 }
+                return 0;
+            case WM_PAINT:
+                Theme::PaintDialogFocus(Window);
                 return 0;
             case WM_COMMAND:
             {
@@ -341,7 +350,7 @@ namespace Faro::Editor
         RECT OwnerRect = {};
         GetWindowRect(Owner, &OwnerRect);
         RECT Frame = {0, 0, State.Px(640.0f), State.Px(440.0f)};
-        const DWORD Style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
+        const DWORD Style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN;
         const DWORD ExStyle = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
         AdjustWindowRectExForDpi(&Frame, Style, FALSE, ExStyle, GetDpiForWindow(Owner));
         const int Width = Frame.right - Frame.left;
@@ -392,6 +401,7 @@ namespace Faro::Editor
         ShowWindow(State.Window, SW_SHOW);
         SetFocus(State.Edit);
 
+        HWND LastFocus = nullptr;
         MSG Message = {};
         bool bQuit = false;
         while (!State.bDone)
@@ -414,6 +424,7 @@ namespace Faro::Editor
                 TranslateMessage(&Message);
                 DispatchMessageW(&Message);
             }
+            Theme::UpdateDialogFocus(State.Window, LastFocus);
         }
 
         // El editor se reactiva antes de destruir la paleta: así Windows le devuelve la activación.

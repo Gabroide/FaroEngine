@@ -160,7 +160,33 @@ namespace Faro::Editor
         State = Target.State;
         LayoutState = 0;
         SanitizeSelection();
+        SelectRestored(To.back().Document);
         return true;
+    }
+
+    // Lo que vuelve al deshacer o rehacer queda elegido: es donde quien lo ha pedido quiere seguir.
+    void FGraphCanvas::SelectRestored(const FGraphDocument& Before)
+    {
+        std::vector<FGraphItem> Restored;
+        for (const FGraphNode& Node : Document.Graph.GetNodes())
+        {
+            if (Before.Graph.FindNode(Node.Id) == nullptr)
+            {
+                Restored.push_back({Node.Id, false});
+            }
+        }
+        for (const FGraphComment& Comment : Document.Comments)
+        {
+            if (std::ranges::find(Before.Comments, Comment.Id, &FGraphComment::Id) == Before.Comments.end())
+            {
+                Restored.push_back({Comment.Id, true});
+            }
+        }
+        for (size_t Index = 0; Index < Restored.size(); ++Index)
+        {
+            const FGraphItem& Item = Restored[Index];
+            Item.bComment ? SelectComment(Item.Id, Index > 0) : SelectNode(Item.Id, Index > 0);
+        }
     }
 
     int32 FGraphCanvas::AddNode(const FGraphCatalogEntry& Entry, const FVector2& Position, const FGraphPinEnd* From, FString* OutError)
@@ -270,6 +296,23 @@ namespace Faro::Editor
 
     int32 FGraphCanvas::DeleteSelection()
     {
+        // El cursor pasa al vecino: sin él, el foco del teclado y del lector se quedaría en ninguna parte.
+        const TArray<FGraphItem> Order = GetItemOrder();
+        std::optional<FGraphItem> Neighbour;
+        bool bPassed = false;
+        for (const FGraphItem& Item : Order)
+        {
+            const bool bDoomed = IsSelected(Item);
+            if (!bDoomed)
+            {
+                Neighbour = Item; // el anterior, si después no hay ninguno
+                if (bPassed)
+                {
+                    break;
+                }
+            }
+            bPassed = bPassed || bDoomed;
+        }
         int32 Count = 0;
         Edit(FARO_TEXT("Grafo", "Paso.Eliminar", "Eliminar").ToString(),
              [&]
@@ -286,6 +329,10 @@ namespace Faro::Editor
                  }
                  return Count > 0;
              });
+        if (Count > 0 && !Cursor)
+        {
+            Cursor = Neighbour;
+        }
         return Count;
     }
 
@@ -753,6 +800,26 @@ namespace Faro::Editor
         Adjust(Origin.Y, Visible.Y, Rect.Y, Rect.Bottom());
     }
 
+    void FGraphCanvas::RevealCursor()
+    {
+        const std::optional<FGraphItem> Item = GetCursor();
+        if (!Item)
+        {
+            return;
+        }
+        if (Item->bComment)
+        {
+            if (const auto* const Comment = FindComment(Item->Id))
+            {
+                Reveal(GetCommentRect(*Comment));
+            }
+        }
+        else if (const FGraphNodeLayout* const Node = FindLayout(Item->Id))
+        {
+            Reveal(Node->Rect);
+        }
+    }
+
     void FGraphCanvas::RevealSelection()
     {
         if (const FGraphNodeLayout* const Node = FindLayout(GetMainNode()))
@@ -905,7 +972,8 @@ namespace Faro::Editor
         const TArray<FGraphNodeLayout>& Nodes = GetLayout();
         FGraphHit Hit;
         // Con el zoom alejado los círculos de dos pines se solapan: gana el más cercano.
-        float Best = std::max(HitRadius / GetScale(), PinRadius);
+        const float Radius = HitRadius * std::max(1.0f, BaseScale); // con más PPP o letra mayor, el blanco crece igual
+        float Best = std::max(Radius / GetScale(), PinRadius);
         for (const FGraphNodeLayout& Node : Nodes)
         {
             for (const FGraphPinLayout& Pin : Node.Pins)
@@ -934,7 +1002,7 @@ namespace Faro::Editor
             for (const FGraphPinLayout& Pin : Node->Pins)
             {
                 // La fila entera, y no solo el recuadro: 24 píxeles de alto con el tamaño normal.
-                const FGraphRect Row{Pin.ValueRect.X, Pin.Center.Y - RowHeight * 0.5f, std::max(Pin.ValueRect.Width, HitRadius * 2.0f / GetScale()), RowHeight};
+                const FGraphRect Row{Pin.ValueRect.X, Pin.Center.Y - RowHeight * 0.5f, std::max(Pin.ValueRect.Width, Radius * 2.0f / GetScale()), RowHeight};
                 if (Pin.bEditable && Row.Contains(Point))
                 {
                     Hit.Kind = EGraphHit::Value;
@@ -948,7 +1016,7 @@ namespace Faro::Editor
             }
             return Hit;
         }
-        float BestWire = WireHitDistance / GetScale();
+        float BestWire = WireHitDistance * std::max(1.0f, BaseScale) / GetScale();
         for (const FGraphConnection& Connection : Document.Graph.GetConnections())
         {
             const FGraphPinLayout* const From = FindPinLayout({Connection.From, true});
@@ -978,9 +1046,9 @@ namespace Faro::Editor
         for (auto Comment = Document.Comments.rbegin(); Comment != Document.Comments.rend(); ++Comment)
         {
             const FGraphRect Rect = GetCommentRect(*Comment);
-            const float Corner = std::max(CommentCornerSize, HitRadius * 2.0f / GetScale());
+            const float Corner = std::max(CommentCornerSize, Radius * 2.0f / GetScale());
             const bool bCorner = FGraphRect{Rect.Right() - Corner, Rect.Bottom() - Corner, Corner, Corner}.Contains(Point);
-            const float Title = std::max(CommentTitleHeight, HitRadius * 2.0f / GetScale());
+            const float Title = std::max(CommentTitleHeight, Radius * 2.0f / GetScale());
             if (bCorner || FGraphRect{Rect.X, Rect.Y, Rect.Width, Title}.Contains(Point))
             {
                 Hit.Kind = bCorner ? EGraphHit::CommentCorner : EGraphHit::Comment;

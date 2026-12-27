@@ -78,6 +78,9 @@ namespace Faro::Editor
         virtual void OnCreate() = 0;
         // Inner: área útil del panel (sin el marco), en píxeles.
         virtual void OnLayout(const RECT& Inner) = 0;
+        // Con poca altura (zona inferior, letra grande) lo de abajo quedaría fuera de la vista. OnLayout dice aquí cuánto
+        // alto necesita y, si no lo hay, el panel se desplaza: vuelve a llamar con un área más alta, ya corrida. 0 = no aplica.
+        int NeededHeight = 0;
         // Mensajes propios (WM_COMMAND, WM_NOTIFY, WM_TIMER…). bHandled = true si se atendió.
         virtual LRESULT OnMessage(UINT Message, WPARAM WParam, LPARAM LParam, bool& bHandled);
         // Dibujo propio del panel, sobre el fondo y el marco (los controles hijos quedan encima).
@@ -100,6 +103,16 @@ namespace Faro::Editor
         HWND Hwnd = nullptr;
 
     private:
+        [[nodiscard]] RECT GetInnerArea() const;
+        void ScrollPanelTo(int Position);
+        void RevealControl(HWND Control);
+        void RevealFocus();
+        bool HandleScroll(UINT Message, WPARAM WParam);
+
+        int PanelScroll = 0;
+        int PanelScrollRange = 0;
+        bool bSettingScroll = false;
+        HWND RevealedFor = nullptr;
         std::unique_ptr<AccessibilityKit::FAccessibleWindowRoot> AccessibleRoot;
         HWND LastFocus = nullptr;
         bool bIsActive = false;

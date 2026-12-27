@@ -100,6 +100,23 @@ namespace Faro
         Announce(Describe());
     }
 
+    // El valor no se anuncia: ya lo dice el control del menú. Sí por qué no se oiría nada.
+    void FVolumeControl::OnChangedFromMenu(int32 Group)
+    {
+        FAudioEngine& Engine = FAudioEngine::Get();
+        Engine.SetMix(Mix);
+        if (Group >= 0)
+        {
+            Engine.PlayTone({.FrequencyHz = 523.25f, .DurationSeconds = 0.12f, .Gain = 0.4f}, Group == 0 ? EAudioGroup::Interface : AudioGroups[Group - 1]);
+            Selected = Group;
+            if (Group > 0 && Mix.GetMasterGain() <= 0.0f)
+            {
+                Announce(FARO_TEXT("Runtime", "VolumenGeneralCallado", "El volumen general está en silencio.").ToString());
+            }
+        }
+        SaveIn = SaveDelaySeconds;
+    }
+
     void FVolumeControl::Save()
     {
         SaveIn = 0.0;

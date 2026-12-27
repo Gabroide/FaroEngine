@@ -760,6 +760,7 @@ namespace Faro::Editor
                     // Los que se quitan siguen en el menú Cinemática y en el contextual.
                     Y = PlaceButtons(Left, Top, Width, ButtonHeight, true);
                 }
+                NeededHeight = Y - static_cast<int>(Inner.top) + 3 * Line;
                 MoveWindow(TimelineWindow, Left, Y, Width, std::max(3 * Line, static_cast<int>(Inner.bottom) - Y), TRUE); // nunca sin altura: seguiría recibiendo el foco
                 if (const HWND Focus = GetFocus(); Focus != nullptr && GetParent(Focus) == Hwnd && IsWindowVisible(Hwnd) && !IsWindowVisible(Focus))
                 {

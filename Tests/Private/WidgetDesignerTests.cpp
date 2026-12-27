@@ -161,6 +161,21 @@ FARO_TEST(WidgetDesigner, SameMenuWithKeyboardAndWithMouse)
     }
 }
 
+// Las asas crecen con la pantalla, pero en un widget pequeño el centro sigue moviéndolo.
+FARO_TEST(WidgetDesigner, SmallWidgetsCanStillBeMoved)
+{
+    FDesk Desk;
+    Desk.DropNew(UButton::StaticClass(), {300.0f, 300.0f});
+    Desk.Designer.SetPixelScale(4.0f);
+    const FWidgetRect Before = Desk.Rect("Boton");
+    FARO_EXPECT(Before.Height < 2.0f * Desk.Designer.GetHandlePixels());
+    Desk.Drag(Before.Center(), Before.Center() + FVector2(50.0f, 40.0f));
+    const FWidgetRect After = Desk.Rect("Boton");
+    FARO_EXPECT_NEAR(After.Width, Before.Width, 0.01f);
+    FARO_EXPECT_NEAR(After.Height, Before.Height, 0.01f);
+    FARO_EXPECT(After.X > Before.X && After.Y > Before.Y);
+}
+
 FARO_TEST(WidgetDesigner, UndoRestoresSelectionBindingsAndSavedState)
 {
     FDesk Desk;

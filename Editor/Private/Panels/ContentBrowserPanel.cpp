@@ -836,7 +836,14 @@ namespace Faro::Editor
                                                             PlaceName(), Text);
             }
 
+            // Una celda vacía sería para UIA un elemento sin nombre. La raya se ve, y los lectores no la dicen.
             [[nodiscard]] std::wstring CellText(const FContentItem& Item, int Column) const
+            {
+                const std::wstring Text = GetColumnText(Item, Column);
+                return Text.empty() ? L"—" : Text;
+            }
+
+            [[nodiscard]] std::wstring GetColumnText(const FContentItem& Item, int Column) const
             {
                 switch (Column)
                 {

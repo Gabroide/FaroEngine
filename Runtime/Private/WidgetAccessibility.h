@@ -31,6 +31,9 @@ namespace Faro
             Clip = InClip;
         }
 
+        // Un widget suelto que se ve aunque la pantalla esté cerrada: los subtítulos. Se lee, pero no recibe el foco.
+        void SetOverlay(UWidget* InOverlay) { Overlay = InOverlay; }
+
         [[nodiscard]] TArray<uint64> GetElementChildren(uint64 Parent) override;
         [[nodiscard]] uint64 GetElementParent(uint64 Id) override;
         bool GetElementInfo(uint64 Id, AccessibilityKit::FElementInfo& OutInfo) override;
@@ -61,6 +64,7 @@ namespace Faro
         void SetRect(const FWidgetRect& Full, const FWidgetRect& Visible, AccessibilityKit::FElementInfo& Out) const;
 
         FWidgetNavigator& Navigator;
+        TWeakObjectPtr<UWidget> Overlay;
         FVector2 Origin;
         float Scale = 1.0f;
         std::optional<FWidgetRect> Clip;

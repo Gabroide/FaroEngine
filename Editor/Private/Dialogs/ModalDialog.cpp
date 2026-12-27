@@ -201,6 +201,20 @@ namespace Faro::Editor
         RedrawWindow(Window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
     }
 
+    void FModalDialog::RevealWithFocus(HWND Control)
+    {
+        RECT Rect = {};
+        RECT Client = {};
+        GetWindowRect(Control, &Rect);
+        MapWindowPoints(nullptr, Window, reinterpret_cast<POINT*>(&Rect), 2);
+        GetClientRect(Window, &Client);
+        if (const int Hidden = static_cast<int>(Rect.bottom - Client.bottom) + GetMargin(); Hidden > 0)
+        {
+            ScrollTo(ScrollPosition + Hidden);
+        }
+        ScrollToFocus(); // si no caben los dos, gana el foco
+    }
+
     void FModalDialog::ScrollToFocus()
     {
         const HWND Focus = GetFocus();
@@ -388,6 +402,10 @@ namespace Faro::Editor
         LaterText = Text;
         SetTimer(Window, LaterTimer, LaterDelayMs, nullptr);
     }
+
+    void FModalDialog::ForgetLater() const { KillTimer(Window, LaterTimer); }
+
+    void FModalDialog::SetDescription(const FString& Text) const { Root->SetDescription(Text); }
 
     int FModalDialog::MeasureText(HWND Control) const
     {

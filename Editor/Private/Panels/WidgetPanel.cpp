@@ -278,6 +278,7 @@ namespace Faro::Editor
                     return false;
                 case WM_PAINT: PaintCanvas(); return true;
                 case WM_SIZE:
+                    Designer.SetPixelScale(Context.DpiScale);
                     Designer.SetViewSize({static_cast<float>(LOWORD(LParam)), static_cast<float>(HIWORD(LParam))});
                     Designer.Pan({}); // vuelve a ajustar los límites
                     InvalidateRect(CanvasWindow, nullptr, FALSE);
@@ -1521,7 +1522,7 @@ namespace Faro::Editor
                         {
                             for (const FVector2& Handle : {FVector2(Rect.Right(), Rect.Bottom()), FVector2(Rect.Right(), Rect.Center().Y), FVector2(Rect.Center().X, Rect.Bottom())})
                             {
-                                const FWidgetRect Square = FWidgetRect{Handle.X, Handle.Y, 0.0f, 0.0f}.Inflate(FWidgetDesigner::HandlePixels * 0.6f);
+                                const FWidgetRect Square = FWidgetRect{Handle.X, Handle.Y, 0.0f, 0.0f}.Inflate(Designer.GetHandlePixels() * 0.5f);
                                 List.FillRect(Square.Inflate(2.0f), Game.GetFocusOutlineColor());
                                 List.FillRect(Square, Game.Focus);
                             }
@@ -2315,6 +2316,7 @@ namespace Faro::Editor
                         Context.GraphAction(EGraphAction::TestStop);
                     }
                     FGraph Graph;
+                    LastTestError = FString();
                     if (!Data.Graph.IsValid())
                     {
                         GraphNote = FARO_TEXT("Editor", "DisPruebaSinGrafo", "No tiene grafo: sus eventos no harán nada.").ToString();
@@ -2454,8 +2456,13 @@ namespace Faro::Editor
                     }
                     for (const FGraphRuntimeError& Problem : Result.Errors)
                     {
-                        Append(FormatText(FARO_TEXT("Editor", "DisPruebaError", "Error en el grafo: {}"), Problem.Text));
-                        Cue = EAnnounceCue::Error;
+                        // Un fallo que se repite se dice una vez; todos quedan en el Output Log.
+                        if (Result.bFinished || Problem.Text != LastTestError)
+                        {
+                            Append(FormatText(FARO_TEXT("Editor", "DisPruebaError", "Error en el grafo: {}"), Problem.Text));
+                            Cue = EAnnounceCue::Error;
+                        }
+                        LastTestError = Problem.Text;
                     }
                 }
                 if (!Full.IsEmpty())
@@ -2673,6 +2680,7 @@ namespace Faro::Editor
             std::unique_ptr<FWidgetNavigator> Navigator; // mientras se prueba
             UWidget* TestRoot = nullptr;                 // en la raíz del recolector
             FGraphSession Session;
+            FString LastTestError;
             FWidgetTheme TestTheme;
             FString TestText;
             bool bStopTest = false;

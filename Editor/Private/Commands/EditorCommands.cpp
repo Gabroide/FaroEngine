@@ -712,6 +712,39 @@ namespace Faro::Editor
         }
     }
 
+    TArray<FString> FCommandRegistry::FindAccessibilityProblems() const
+    {
+        TArray<FString> Problems;
+        TArray<int32> Reachable;
+        TArray<FName> Visited;
+        CollectMenuOrder(FName(RootMenu), Reachable, Visited);
+        for (int32 Index = 0; Index < Num(); ++Index)
+        {
+            const FCommand& Command = Get(Index);
+            if (GetPlainName(Index).IsEmpty())
+            {
+                Problems.push_back(FString::Printf("{}: no tiene nombre.", Command.Id));
+            }
+            if (Command.Description.ToString().IsEmpty())
+            {
+                Problems.push_back(FString::Printf("{}: no tiene descripción.", Command.Id));
+            }
+            if (std::find(Reachable.begin(), Reachable.end(), Index) == Reachable.end())
+            {
+                Problems.push_back(FString::Printf("{}: no está en la barra de menús, así que no se llega con el ratón.", Command.Id));
+            }
+        }
+        for (const FShortcutConflict& Conflict : FindConflicts())
+        {
+            if (Get(Conflict.First).Context != Get(Conflict.Second).Context)
+            {
+                continue; // a propósito: en su panel, el atajo del panel manda sobre el global (FindByChord)
+            }
+            Problems.push_back(FString::Printf("{} y {}: comparten el atajo {}.", Get(Conflict.First).Id, Get(Conflict.Second).Id, Conflict.Chord.ToDisplayString()));
+        }
+        return Problems;
+    }
+
     FShortcutReport FCommandRegistry::ApplySettings(const FShortcutSettings& Settings)
     {
         FShortcutReport Report;

@@ -764,3 +764,10 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **`Runtime.exe --sesion <segundos>`** (`Runtime/Private/AutoSession`) juega solo con `--proyecto` o `--plantilla <ThirdPerson, AudioGame…>`: teclas al azar, menú, guardar y cargar, tamaño, minimizar y pérdida de la tarjeta gráfica (`--perdidas <n>`). Compara el segundo cuarto de la sesión con el último. Sale con 0 si todo va bien, 2 si algo crece o Direct3D avisa, y 3 si el juego se cuelga. Los avisos solo se ven en Debug.
 - **Identificadores al perder el dispositivo**: el controlador deja un evento por cada pareja de sombreadores usada en un dispositivo destruido. Pasa también en un programa mínimo sin el motor, y con WARP no; `--sesion` lo descuenta.
 - **Un solo contexto de Direct2D por dispositivo** (`FUIRenderer`): al cambiar de tamaño solo se cambia la textura de destino. Crear un destino nuevo cada vez dejaba un identificador de Windows sin devolver; lo descubrió una sesión de casi diez minutos.
+
+### Etapa 15B — Auditoría final
+- **Reglas que se comprueban solas**: las de las órdenes, en `FCommandRegistry::FindAccessibilityProblems` (puro; lo aplica `--exportar-atajos` al registro real); las del árbol UIA, en `tools/auditar_uia.ps1`, con la API COM nativa, porque la de .NET no reconoce los controles comunes. Trabaja con una copia del programa: no toca las preferencias del usuario.
+- **Dos contextos pueden usar el mismo atajo**: en su panel manda el del panel (`FindByChord`). Solo es un fallo dentro del mismo contexto.
+- **Desplazamiento de los paneles**: `FEditorPanel::NeededHeight`, que fija cada `OnLayout`; la base pone la barra, la rueda y seguir al foco. Rendimiento conserva el suyo.
+- **Subtítulos en UIA**: `FWidgetElementSource::SetOverlay`, un widget suelto que se lee pero no recibe el foco.
+- **Volúmenes en el menú del juego**: `FOptionsMenu::FCallbacks::Mix` es opcional; sin él no hay página Sonido.

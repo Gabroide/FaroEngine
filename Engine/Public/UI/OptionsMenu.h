@@ -14,6 +14,7 @@
 #include <functional>
 
 #include "Accessibility/GameAccessibilitySettings.h"
+#include "AudioMixer.h"
 #include "Input/InputRemapping.h"
 #include "UI/WidgetNavigation.h"
 
@@ -33,6 +34,7 @@ namespace Faro
         Subtitles,
         Vision,
         Game,
+        Sound, // solo si el juego presta sus volúmenes (FCallbacks::Mix)
         Controls,
         Narrator,
         Count,
@@ -51,6 +53,8 @@ namespace Faro
         {
             std::function<void()> OnChanged;      // cambió algo de FGameAccessibilitySettings
             std::function<void()> OnInputChanged; // cambió algo de FInputAccessibilityOptions
+            Audio::FAudioMixSettings* Mix = nullptr;      // tiene que vivir más que el menú
+            std::function<void(int32 Group)> OnMixChanged; // 0 = general; los demás, AudioGroups[Group - 1]; -1 = todos a la vez
             std::function<void(const FRemapTarget& Target)> OnRemap;
             std::function<void()> OnResetControls;
             std::function<void(bool bUndone)> OnReset; // todo menos las teclas ha vuelto a su valor de serie, o a como estaba antes
@@ -86,11 +90,12 @@ namespace Faro
         void BuildSubtitles(UPanelWidget& Out);
         void BuildVision(UPanelWidget& Out);
         void BuildGame(UPanelWidget& Out);
+        void BuildSound(UPanelWidget& Out);
         void BuildControls(UPanelWidget& Out);
         void BuildNarrator(UPanelWidget& Out);
         void ResetAll();
         void UndoReset();
-        void ReplaceAll(const FGameAccessibilitySettings& NewSettings, const FInputAccessibilityOptions& NewInput);
+        void ReplaceAll(const FGameAccessibilitySettings& NewSettings, const FInputAccessibilityOptions& NewInput, const Audio::FAudioMixSettings& NewMix);
         void NotifyChanged();
 
         // Controles que escriben en un ajuste. Mientras se refrescan no avisan: nadie ha elegido nada.
@@ -110,6 +115,7 @@ namespace Faro
         bool bRefreshing = false;
         FGameAccessibilitySettings SettingsBeforeReset;
         FInputAccessibilityOptions InputBeforeReset;
+        Audio::FAudioMixSettings MixBeforeReset;
         UButton* ResetButton = nullptr;
         UButton* UndoButton = nullptr; // solo tras restablecer, hasta salir de las opciones
 
@@ -135,6 +141,8 @@ namespace Faro
         UComboBox* AimAssist = nullptr;
         UComboBox* CameraMotion = nullptr;
         UCheckBox* MouseLook = nullptr;
+        USlider* Volumes[Audio::AudioGroupCount + 1] = {}; // el primero, el general
+        UCheckBox* Mutes[Audio::AudioGroupCount + 1] = {};
         UCheckBox* HoldToToggle = nullptr;
         USlider* RepeatDelay = nullptr;
         USlider* DoubleClickTime = nullptr;

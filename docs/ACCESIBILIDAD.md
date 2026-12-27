@@ -79,6 +79,8 @@ lector de pantalla y limitaciones conocidas.
 | W / E / R | Gizmo de mover / rotar / escalar (Editar > Transformar) | Editor, foco en el viewport |
 | L / G | Alternar ejes locales o del mundo / ajuste a rejilla (Editar > Transformar) | Editor, foco en el viewport |
 | N / Mayús+N | Seleccionar actor siguiente / anterior (Editar) | Editor, foco en el viewport |
+| Ctrl+Mayús+S | Selección múltiple con clics: cada clic añade o quita un actor, sin Ctrl (Editar) | Editor |
+| Flechas, Re Pág, Av Pág, Mayús+flechas, Inicio, I | Girar, acercar, alejar, desplazar, restablecer y describir la cámara (Juego > Cámara al simular) | Editor, mientras se simula |
 | Ctrl+A / Esc | Seleccionar todo / quitar la selección (Editar) | Editor, foco en el viewport |
 | Supr / Insertar | Eliminar la selección (pide confirmación si son varios) / crear actor con malla | Editor, foco en el viewport |
 | F | Encuadrar la selección (Actores) | Editor, foco en el viewport |
@@ -358,6 +360,7 @@ lector de pantalla y limitaciones conocidas.
 | Ir al punto elegido del historial | Intro (lo resuelve Windows) | Deshace o rehace de una vez hasta el cambio elegido en la lista del panel Historial. |
 | Seleccionar todo | Ctrl+A | Selecciona todos los actores del nivel. |
 | Quitar la selección | Esc | Deja el nivel sin ningún actor seleccionado. |
+| Selección múltiple con clics | Ctrl+Mayús+S | Mientras está activa, cada clic en el viewport o en el World Outliner añade o quita un actor, sin Ctrl y sin arrastrar. |
 | Seleccionar actor siguiente | N | Selecciona solo el siguiente actor del nivel (después del último vuelve al primero). |
 | Seleccionar actor anterior | Mayús+N | Selecciona solo el actor anterior del nivel. |
 | Eliminar | Supr | Elimina del nivel los actores seleccionados. |
@@ -564,12 +567,24 @@ lector de pantalla y limitaciones conocidas.
 | Pausar | F5 | Detiene el tiempo de la partida, o lo pone otra vez en marcha. |
 | Detener | Esc | Termina la partida y vuelve al nivel, que está como lo dejaste. |
 | Teclado para el juego o para el editor | Mayús+F1 | Devuelve el teclado y el ratón al editor sin parar la partida, o se los vuelve a dar al juego. |
+| Guardar la partida | sin atajo | Guarda por dónde va la partida de prueba. No cambia el nivel. |
+| Cargar la partida | sin atajo | Vuelve a la última partida de prueba guardada en este proyecto. |
 | Leer el estado | F7 | Dice cómo va la partida: dónde está el personaje y qué falta. Al simular, qué actores se han movido. |
 | Leer los alrededores | F8 | Dice qué hay alrededor del personaje. Al simular, a qué altura está cada actor. |
 | Centrar la vista | sin atajo | Pone la cámara del jugador recta, mirando hacia delante. |
 | Mirar con el ratón | sin atajo | Elige si mover el ratón gira la vista del jugador. También se puede girar con las flechas. |
-| Guardar la partida | sin atajo (G en el juego) | Guarda por dónde va la partida de prueba. No cambia el nivel. |
-| Cargar la partida | sin atajo (L, dos toques, en el juego) | Vuelve a la última partida de prueba guardada en este proyecto. |
+| Cámara al simular: Girar a la izquierda | Flecha izquierda | Mueve la cámara de Simular alrededor de la escena, hacia la izquierda. |
+| Cámara al simular: Girar a la derecha | Flecha derecha | Mueve la cámara de Simular alrededor de la escena, hacia la derecha. |
+| Cámara al simular: Mirar desde más arriba | Flecha arriba | Sube la cámara de Simular alrededor de la escena. |
+| Cámara al simular: Mirar desde más abajo | Flecha abajo | Baja la cámara de Simular alrededor de la escena. |
+| Cámara al simular: Acercar | Re Pág | Acerca la cámara de Simular. |
+| Cámara al simular: Alejar | Av Pág | Aleja la cámara de Simular. |
+| Cámara al simular: Desplazar a la izquierda | Mayús+Flecha izquierda | Desplaza la vista de Simular hacia la izquierda. |
+| Cámara al simular: Desplazar a la derecha | Mayús+Flecha derecha | Desplaza la vista de Simular hacia la derecha. |
+| Cámara al simular: Desplazar hacia arriba | Mayús+Flecha arriba | Desplaza la vista de Simular hacia arriba. |
+| Cámara al simular: Desplazar hacia abajo | Mayús+Flecha abajo | Desplaza la vista de Simular hacia abajo. |
+| Cámara al simular: Volver al principio | Inicio | Pone la cámara de Simular donde estaba al empezar. |
+| Cámara al simular: Dónde está la cámara | I | Dice la distancia, el rumbo y la altura de la cámara de Simular. |
 | Jugar el proyecto | Ctrl+Alt+F5 | Abre el juego en su propia ventana, con el nivel guardado. Si hay cambios sin guardar, pregunta antes. |
 | Empaquetar el juego | Ctrl+Alt+Mayús+F5 | Crea una carpeta con el juego terminado, que funciona en otro equipo sin instalar nada. Pide dónde dejarla y trabaja en segundo plano. |
 | Leer el progreso del empaquetado | Ctrl+Alt+Mayús+F7 | Dice qué se está haciendo y qué porcentaje lleva. |
@@ -829,6 +844,14 @@ lector de pantalla y limitaciones conocidas.
 |---|---|---|
 | Paleta de comandos | Ctrl+Mayús+P | Busca cualquier orden del editor por su nombre y la ejecuta. |
 | Comprobar la accesibilidad del proyecto | Ctrl+F7 | Busca en las interfaces y los controles guardados widgets sin nombre, textos con poco contraste y acciones que no se pueden cambiar de tecla, y enseña un informe. |
+| Rendimiento: Actualizar las medidas | F5 | Pone al día la tabla, la gráfica y el resumen, y lee el resumen. |
+| Rendimiento: Leer el resumen | Ctrl+I | Dice si se llega a 60 fotogramas por segundo y qué ocupa más, con las medidas que se están viendo. |
+| Rendimiento: Pausar las medidas | Ctrl+E | Deja de medir, para mirar con calma lo último, o vuelve a medir. |
+| Rendimiento: Empezar de cero | Mayús+F5 | Olvida lo medido hasta ahora. |
+| Rendimiento: Copiar el informe | Ctrl+Mayús+I | Copia el resumen y la tabla al portapapeles, como texto. |
+| Rendimiento: Tabla por sistema | sin atajo | Las filas, en el orden del fotograma: primero la CPU y luego la GPU. |
+| Rendimiento: Tabla por media | sin atajo | Las filas, de la que más tarda de media a la que menos. |
+| Rendimiento: Tabla por máximo | sin atajo | Las filas, de la que más ha llegado a tardar a la que menos: así se buscan los tirones. |
 
 ##### Ayuda
 
@@ -1441,7 +1464,26 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Guardar y cargar la partida** en los juegos: teclado, mando, menú de pausa y menú de la ventana. Siempre se dice el resultado, y si no se puede, por qué («Espera a tener los pies en el suelo»). Al cargar se dice dónde se está y qué toca. Cargar pide elegirlo dos veces seguidas, porque se pierde lo jugado. Un archivo dañado, de otro juego o de un nivel cambiado se explica con palabras y la partida sigue como estaba.
 - **`Runtime.exe --sesion`** (para quien desarrolla) no toma el foco ni suena, para no estorbar a un lector en marcha.
 
+### Etapa 15B — Auditoría final
+- **`docs/AUDITORIA.md`**: qué se comprueba solo, qué hay que probar a mano (NVDA, JAWS, Narrador, solo teclado, solo ratón, solo mando, vista y oído) y qué se ha encontrado y corregido.
+- **`tools\auditar_uia.ps1`** recorre con la API de los lectores los paneles y los diálogos del editor en marcha, y el Runtime, y señala lo que no tiene nombre, tipo o sitio en la pantalla. `Editor.exe --exportar-atajos` termina con código 2 si una orden no tiene nombre, descripción o menú, o si dos del mismo contexto comparten atajo.
+- **Viewport**: para el lector, el foco está en el actor elegido. Lo que se dice al elegir, mover o fallar se oye con cualquier verbosidad.
+- **Selección múltiple con clics (Ctrl+Mayús+S)**: cada clic añade o quita un actor, en el viewport y en el World Outliner, sin mantener ninguna tecla.
+- **Cámara al simular** (menú Juego): doce órdenes con su atajo, que solo valen mientras se simula.
+- **Separadores**: el botón derecho ofrece aumentar, reducir, máximo y mínimo.
+- **Diálogos**: todos los del editor llevan marco de foco. Casi todos comparten ya una misma base, con F1, desplazamiento si no caben y el error a la vista además de dicho; tienen ventana propia el selector de recursos (sin F1), el de cambiar un nombre y el visor de texto.
+- **Paneles con poca altura o letra grande**: Efectos, Secuenciador, Animación y Output Log se desplazan como ya hacía Rendimiento, y el control con el foco queda a la vista.
+- **Grafo e Interfaz**: al borrar, el cursor pasa a lo más cercano; al deshacer, vuelve a lo recuperado. Las asas de un widget crecen con la escala de la pantalla y se coge la más cercana.
+- **En el juego**: Opciones > Sonido, con el volumen y el silencio de cada grupo, también con el mando. Los subtítulos se pueden leer con el cursor de revisión o en braille aunque el menú esté cerrado; no se anuncian, porque lo que dicen ya se oye.
+- **Franja del Runtime**: primero los problemas y la partida. Los datos técnicos se quedan en la descripción para el lector.
+
 ## Limitaciones conocidas
+- Etapa 15B: **sin certificar**: falta la comprobación manual de `docs/AUDITORIA.md`, incluido FastPass. La auditoría UIA no abre los diálogos que necesitan un asset o un documento abierto.
+  Bajas de la revisión: la barra de estado del editor tiene una parte de ancho fijo; la paleta, el visor de texto y los demás diálogos no se recolocan al pasar a un monitor con otra escala; en la paleta y en el selector de recursos, las filas muy largas se cortan;
+  el selector de recursos no tiene F1; en el Sound Cue, Esc descarta sin preguntar; en los diálogos del grafo, un error corregido sigue en la ayuda del campo; Mayús+F10 en el lienzo del grafo no abre el menú junto al cursor; los elementos de los lienzos del grafo y de la interfaz no admiten Invoke;
+  el lienzo de la interfaz no dice si un widget está oculto o no disponible, ni avisa si cambia el número de problemas; varias órdenes del grafo y de la interfaz no tienen atajo; con valor 1 se lee «1 nodos»;
+  las claves del Secuenciador miden unos 21 píxeles y los conectores de Animación, unos 18 con el zoom al 75 %, por debajo de 24 (con el teclado o sus diálogos se llega igual); en alto contraste, el asa central del gizmo aún se describe como blanca;
+  el título de la ventana del Runtime cambia con cada acción; un subtítulo muy largo con letra enorme puede salirse; en el menú de ventana del Runtime se repite la letra P; «Salir del juego» no pide confirmación.
 - Etapa 15A: una sola partida guardada por juego, y guardar otra vez la sustituye sin preguntar. No se guarda lo que se haya empujado. El panel mide el editor y lo que se juega en él, no un juego en su propia ventana. No se ha probado con lectores.
   Bajas de la revisión: con el panel estrecho, un tramo de la gráfica mide menos de 24 px (con el teclado o el lector se llega igual); guardar y cargar desde el editor no tienen atajo.
 - Etapa 14C: no se ha probado con lectores ni en otro equipo. «Cancelar el empaquetado» no tiene atajo. Cerrar el editor cancela el empaquetado sin preguntar. Al responder que no se guarden los cambios, se empaqueta lo del disco sin recordarlo. Si alguien copia solo el `.exe`, sin su carpeta, se abre el nivel de prueba del motor.
@@ -1465,7 +1507,7 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - Etapa 12D: no se puede elegir la voz del narrador, ni la zona muerta de las palancas. Los nombres de las acciones se quedan en el idioma del arranque. El juego de muestra no tiene voces grabadas.
   El validador mira lo guardado en disco (y no avisa si hay cambios sin guardar) y no ve lo que se crea por código. No se ha probado con lectores ni con mando.
   Bajas de la revisión: en alto contraste, la página Subtítulos no explica por qué el fondo está desactivado; los botones de tecla no dicen que sirven para cambiarla; el tamaño de la interfaz no agranda la franja de estado;
-  los subtítulos no están en el árbol UIA (una línea braille no los puede consultar); quedan textos del remapeo sin `FText`; `--validar` sin ruta abre el editor. Restablecer las teclas no se puede deshacer.
+  quedan textos del remapeo sin `FText`; `--validar` sin ruta abre el editor. Restablecer las teclas no se puede deshacer.
 - Etapa 12C: el Runtime aún no carga interfaces diseñadas, y un grafo recibe eventos de la interfaz pero no puede cambiar sus widgets. La paleta solo se ordena por tipos, sin buscador. Con la vista reducida, el texto del lienzo es pequeño (Ctrl++ la amplía).
   Dónde caerá lo que se arrastra se ve, pero no se anuncia hasta soltar. Al añadir con el foco en el lienzo, el lector puede decir el widget dos veces. La prueba no simula el mando. Si Windows se apaga, no se pregunta por los cambios sin guardar. No se ha probado con lectores.
   Bajas de la revisión: desplazar la vista no se anuncia; con la prueba en marcha, Esc fuera del lienzo va al viewport y no la termina; al renombrar, Aceptar sin cambios da un error, y el mensaje de nombre ya usado
@@ -1477,10 +1519,6 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   «Opciones restablecidas» puede perderse en el narrador si el botón se pulsa desde un lector; no se avisa del desplazamiento; el menú sale como grupo y no como diálogo; el nodo de grafo no elige importancia;
   F6 en el editor recorre paneles y aquí cambia el narrador. Falta confirmar de oído con NVDA, JAWS, Narrador y el narrador integrado.
 - Etapa 12A: el menú no tiene sonidos propios.
-- Etapa 00: el editor aún no tiene menús, comandos, atajos ni anuncios propios. Su única
-  interacción es la de una ventana estándar de Windows.
-- Etapa 01A: sin interfaz ni atajos nuevos. El registro solo llega a la consola y a archivos; el
-  panel Output Log accesible (con anuncios) llegará con el editor.
 - Etapa 01B: sin interfaz ni atajos nuevos. Los nombres derivados del identificador están en
   inglés hasta que se traduzcan en las tablas (espacio de nombres = nombre de la clase).
 - Etapa 01C: sin interfaz ni atajos nuevos. Los mensajes de error de serialización aún son
@@ -1494,10 +1532,9 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   Los anuncios no tienen niveles de verbosidad (pendiente desde 02A). Letras por código virtual
   (carácter de la distribución), no por posición física: en AZERTY, WASD no queda en su sitio.
 - Etapa 03A: anclaje por zonas fijas: sin paneles flotantes ni arrastrar pestañas
-  (mover se hace con menú). Outliner y Details están vacíos (no hay mundo). Por MSAA el separador se
+  (mover se hace con menú). Por MSAA el separador se
   ve como "cliente" (su rol rico solo está en UIA) y su valor es un número en DIP sin unidad. Mover,
-  mostrar o restablecer anuncian el resultado además del foco nuevo (dos mensajes seguidos). Sin
-  niveles de verbosidad en los anuncios (pendiente desde 02A).
+  mostrar o restablecer anuncian el resultado además del foco nuevo (dos mensajes seguidos).
 - Etapa 03B: los atajos se cambian editando el JSON (sin interfaz de remapeo; se lee al iniciar). Las
   descripciones generadas por panel o zona no cambian de idioma en vivo. Esc fuera de los casos citados siempre lleva al viewport, también desde el filtro del
   Output Log. Atajos con contexto de panel: desde 04B solo los usa la cámara del viewport (contexto "Viewport").
@@ -1520,35 +1557,31 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - Etapa 05B: sin interfaz. El brazo de cámara no consulta el sistema por sí mismo (lo indica el anfitrión, que
   aún no lo hace: el editor y el Runtime no usan componentes). Las descripciones de las etiquetas cargadas de
   JSON no se traducen. La cámara ignora el alabeo (roll).
-- Etapa 05C: el nivel de prueba usa una sola malla (el faro) para todo. Sin colisión entre el personaje y las
-  balizas (llega en la etapa 09). Con solo ratón no se puede retroceder ni desplazarse de lado (se gira).
+- Etapa 05C: el nivel de prueba usa una sola malla (el faro) para todo. Con solo ratón no se puede retroceder ni desplazarse de lado (se gira).
   El ratón no se captura. F5, F7 y las órdenes del menú no
   son Comandos (el Runtime no tiene ese sistema). Muchos textos anteriores del Runtime y de la demo de entrada
   (franja, remapeo, pantalla completa, escala) siguen sin ser `FText`. Los anuncios no tienen niveles de
   verbosidad propios. Al agacharse, la altura de la cámara cambia de golpe. No se ha probado con lectores.
-- Etapa 06A: la edición precisa solo con teclado es de 06B (el teclado elige actor y modo, crea, elimina,
-  encuadra, desplaza y mira, pero no transforma ni vuela con W, A, S, D). Sin deshacer. Mover, Rotar y Escalar
+- Etapa 06A: con el teclado no se vuela con W, A, S, D. Mover, Rotar y Escalar
   se marcan como casillas, no como botones de opción. Las frases de recuento no distinguen singular y plural.
   Un gesto de ratón solo se cancela con Esc (no con el otro botón). Esc sin selección vuelve a anunciar «Nada
   seleccionado». El cursor es el mismo para las tres asas. La ayuda
   del viewport cita los atajos escritos a mano: no refleja los que cambie el usuario. No se ha probado con lectores.
 - Etapa 06B: la transformación exacta solo cambia el actor principal. Los grupos y duplicados viven en memoria
   (el nivel aún no se guarda). «Ajustar a superficie» usa las cajas de los actores, no la malla exacta. El ajuste
-  a rejilla no se aplica a los pasos del teclado (el paso es la rejilla del teclado). Sin deshacer. La vista
+  a rejilla no se aplica a los pasos del teclado (el paso es la rejilla del teclado). La vista
   trasera no tiene letra de acceso en el menú (todas las letras de su nombre están ya usadas). El
   diálogo de preferencias se titula «de accesibilidad» aunque ya incluye los pasos del viewport. No se ha
   probado con lectores.
 - Etapa 07A: con varios actores seleccionados solo se edita el principal (el panel lo dice).
   Cambiar el archivo de la malla se guarda en el actor, pero el viewport sigue dibujando la de muestra. Las listas solo
-  añaden y quitan por el final. Dos componentes pueden tener campos con el mismo nombre («Ubicación relativa X»): los
-  distingue la cabecera de su categoría, no el campo. Los controles de giro no reciben el foco (las flechas hacen lo
+  añaden y quitan por el final. Los controles de giro no reciben el foco (las flechas hacen lo
   mismo). Las categorías plegadas no se recuerdan al cerrar el editor. El editor aún no puede crear luces ni cámaras, así
   que el diálogo de color no es alcanzable todavía salvo por código. Los controles de giro exponen un valor 0 por UIA (el
   valor real está en su cuadro). Mantener una flecha en un límite repite el aviso y su sonido. El eco de las flechas y los
   recuentos se dicen también con verbosidad mínima. Los diálogos no se recolocan con `WM_DPICHANGED`. No se ha probado
   con lectores.
-- Etapa 07B: el historial vive en memoria, guarda 200 cambios y se vacía al cerrar el editor. El World Outliner aún no
-  edita nada, así que no aporta cambios. Dos ediciones seguidas del mismo campo dan dos líneas iguales (las distingue su
+- Etapa 07B: el historial vive en memoria, guarda 200 cambios y se vacía al cerrar el editor. Dos ediciones seguidas del mismo campo dan dos líneas iguales (las distingue su
   posición en la lista). Los nombres de los cambios no cambian de idioma en vivo. No se ha probado con lectores.
 - Etapa 07C: las carpetas, los nombres visibles y los enganches entre actores viven en memoria como el resto del nivel; el
   JSON de niveles aún no guarda los enganches entre actores ni las carpetas vacías. Elegir en el árbol un actor de un grupo
@@ -1557,7 +1590,7 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
   probado con lectores.
 - Etapa 08A: las importaciones largas bloquean la ventana, sin progreso ni cancelar. En el diálogo, un nombre de archivo muy
   largo puede cortar la introducción; a 200 % en una pantalla baja los botones podrían quedar fuera, y no se recoloca con
-  `WM_DPICHANGED`. «Reimportar automáticamente» no tiene atajo. El marco de foco grueso aún no está en los demás diálogos.
+  `WM_DPICHANGED`. «Reimportar automáticamente» no tiene atajo.
   Al arrancar, el aviso de assets sustituye al de atajos en la barra de estado (ambos quedan en el historial). El motivo
   técnico de una imagen ilegible sale siempre en inglés. Si falla el selector de archivos, no se anuncia nada. No se ha probado con lectores.
 - Etapa 08B: renombrar, mover y eliminar recursos no se deshacen con Ctrl+Z. El destino del arrastre solo está en la barra de estado, que
@@ -1579,8 +1612,8 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - Etapa 11C: los pines no son elementos UIA propios: se leen en la ayuda del nodo o con arriba y abajo; en el árbol (11D) sí tienen fila propia. Lo que hay bajo el ratón solo
   se escribe en la barra de estado. Con zoom por debajo del 100 % la letra es menor que la elegida (Ctrl+0 la devuelve). No se puede
   copiar ni duplicar nodos, cambiar el nombre de una variable ni darle valor inicial. Si Windows se apaga, no se pregunta por los cambios
-  sin guardar. Varias letras de acceso del menú contextual se repiten. Los botones de subir y bajar de un vector se
-  llaman los tres igual y son bajos (unos 13 píxeles). Al 25 % de zoom, los cables de ejecución y de datos casi no se distinguen por el grosor. El marco del pin no sigue el grosor de
+  sin guardar. Varias letras de acceso del menú contextual se repiten. Los botones de subir y bajar de un
+  valor son bajos (unos 13 píxeles); las flechas hacen lo mismo. Al 25 % de zoom, los cables de ejecución y de datos casi no se distinguen por el grosor. El marco del pin no sigue el grosor de
   foco de Preferencias. Un lector que guarde la ayuda de un nodo no recibe aviso si cambia sin moverse el foco. Clic derecho cancela un cable sin decirlo. Con un cable a medias,
   el atajo de una orden no disponible da un motivo genérico. Supr en la lista de problemas elimina el nodo elegido (se puede deshacer). No se ha probado con lectores.
 - Etapa 11D: los puntos de ruptura no se guardan con el grafo. Al lanzar un evento no se eligen sus datos: el otro actor es un visitante de prueba. Las variables solo se

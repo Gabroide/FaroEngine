@@ -391,8 +391,8 @@ namespace Faro::Editor
                     DrawNode(Canvas, Node, Marks.Faulty.contains(Node.Id), Pending, Thin, Selected);
                     DrawDebugMarks(Node.Rect, Marks.Breakpoints.contains(Node.Id), Marks.Paused == Node.Id, Thin);
                 }
-                // El cursor del teclado sobre algo sin elegir: marco discontinuo, separado del borde.
-                if (const std::optional<FGraphItem>& Cursor = Canvas.GetCursor(); bFocused && Cursor && !Canvas.IsSelected(*Cursor))
+                // El cursor del teclado sobre algo sin elegir, o elegido junto con otros: marco discontinuo, separado del borde.
+                if (const std::optional<FGraphItem>& Cursor = Canvas.GetCursor(); bFocused && Cursor && (!Canvas.IsSelected(*Cursor) || Canvas.GetSelectedNodes().size() + Canvas.GetSelectedComments().size() > 1))
                 {
                     const FGraphRect Rect = Canvas.GetItemRect(*Cursor);
                     const float Away = 6.0f / Canvas.GetScale();
@@ -2984,6 +2984,7 @@ namespace Faro::Editor
                 {
                     const FString What = Canvas.DescribeSelection();
                     Canvas.DeleteSelection();
+                    Canvas.RevealCursor();
                     Refresh();
                     AdoptRow();
                     Report(FormatText(FARO_TEXT("Editor", "GrafoEliminado", "Eliminado. {}"), What));
@@ -3014,6 +3015,7 @@ namespace Faro::Editor
                     }
                     const FString Label = bUndo ? Canvas.GetUndoLabel() : Canvas.GetRedoLabel();
                     bUndo ? Canvas.Undo() : Canvas.Redo();
+                    Canvas.RevealCursor();
                     Refresh();
                     AdoptRow();
                     Report(FormatText(bUndo ? FARO_TEXT("Editor", "GrafoDeshecho", "Deshecho: {}.") : FARO_TEXT("Editor", "GrafoRehecho", "Rehecho: {}."), Label));
@@ -3296,7 +3298,7 @@ namespace Faro::Editor
                 else if (Type == EGraphType::Color)
                 {
                     FLinearColor Color = std::get<FLinearColor>(Value.GetValue());
-                    bAccepted = RunColorDialog(GetOwner(), Title, Color, Context.Font, Context.DpiScale);
+                    bAccepted = RunColorDialog(GetOwner(), Title, Color, Context.Font);
                     Value = FValue(Color);
                 }
                 else

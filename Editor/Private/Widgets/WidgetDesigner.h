@@ -186,9 +186,13 @@ namespace Faro::Editor
         static constexpr float FineStep = 1.0f;
         static constexpr float SnapStep = 5.0f;
         static constexpr float MinSize = 8.0f;
-        static constexpr float HandlePixels = 10.0f;
+        static constexpr float HandlePixels = 12.0f; // a cada lado: 24 × 24 es el mínimo de WCAG 2.2
+        // Píxeles por unidad lógica del monitor: las asas crecen con él.
+        void SetPixelScale(float Scale) noexcept { PixelScale = std::max(Scale, 1.0f); }
+        [[nodiscard]] float GetHandlePixels() const noexcept { return HandlePixels * PixelScale; }
 
     private:
+        float PixelScale = 1.0f;
         struct FSnapshot
         {
             std::vector<uint8> Bytes;

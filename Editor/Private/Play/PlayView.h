@@ -89,7 +89,6 @@ namespace Faro::Editor
         static LRESULT CALLBACK ImageProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam);
         LRESULT HandleMessage(UINT Message, WPARAM WParam, LPARAM LParam);
         bool HandleCameraMouse(UINT Message, WPARAM WParam, LPARAM LParam);
-        [[nodiscard]] bool HandleCameraKey(UINT Key);
         void HandleRawInput(LPARAM LParam);
         [[nodiscard]] bool LoadControls(FString& OutError);
         void StartRenderer();

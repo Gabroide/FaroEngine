@@ -190,6 +190,9 @@ namespace Faro::Editor
 
         // Pares de comandos con el mismo atajo en contextos que se solapan.
         [[nodiscard]] TArray<FShortcutConflict> FindConflicts() const;
+        // Órdenes que alguien no podría encontrar o entender: sin nombre, sin descripción, fuera de los menús (solo con
+        // teclado) o con el atajo repetido. Una frase por problema (15B).
+        [[nodiscard]] TArray<FString> FindAccessibilityProblems() const;
         // Aplica un archivo de atajos sobre los predeterminados. Ids desconocidos, atajos que no
         // se entienden, reservados o de comandos nativos se ignoran con un aviso. Si quedan
         // conflictos, el atajo se quita del comando cuyo atajo cambió el usuario.

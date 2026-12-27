@@ -13,7 +13,8 @@
 // --validar admiten también el proyecto, al final.
 //
 // Faro-Editor.exe --exportar-atajos <archivo.md> no abre ventana: escribe la tabla de todas las
-// órdenes con su atajo (la de docs/ACCESIBILIDAD.md) generada desde el registro de comandos.
+// órdenes con su atajo (la de docs/ACCESIBILIDAD.md) generada desde el registro de comandos. Termina con código 2, y
+// dice cuáles, si alguna orden no tiene nombre, descripción o menú, o si dos comparten atajo.
 //
 // Faro-Editor.exe --cocinar <carpeta> tampoco: prepara los assets para el Runtime y termina con código
 // 0 si todo fue bien. El resultado se escribe en la salida estándar, si la hay, para usarlo en scripts.
@@ -116,6 +117,14 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
         std::ofstream Out(std::filesystem::path(Args[2]), std::ios::binary);
         Out.write(Table.View().data(), static_cast<std::streamsize>(Table.View().size()));
         ExitCode = Out.good() ? 0 : 1;
+        // Y una revisión de todas: así un script se entera de que una orden nueva no se puede encontrar (15B).
+        if (const TArray<FString> Problems = Exporter.FindCommandProblems(); !Problems.empty())
+        {
+            const FString Text = FString::Printf("{}\r\n", FString::Join(Problems, "\r\n"));
+            DWORD Written = 0;
+            WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), Text.View().data(), static_cast<DWORD>(Text.View().size()), &Written, nullptr);
+            ExitCode = 2;
+        }
         LocalFree(Args);
         FLog::RemoveSink(LogSink);
         if (SUCCEEDED(ComResult))

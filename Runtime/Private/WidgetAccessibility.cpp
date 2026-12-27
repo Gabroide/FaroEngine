@@ -1,6 +1,7 @@
 // WidgetAccessibility.cpp — ver WidgetAccessibility.h.
 #include "WidgetAccessibility.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 
@@ -62,7 +63,7 @@ namespace Faro
         {
             Top = Parent;
         }
-        if (Top != Navigator.GetRoot())
+        if (Top != Navigator.GetRoot() && Top != Overlay.Get())
         {
             return {}; // la pantalla está cerrada
         }
@@ -118,6 +119,10 @@ namespace Faro
             if (UWidget* const Root = Navigator.GetRoot())
             {
                 AddExposed(*Root, Result);
+            }
+            if (UWidget* const Loose = Overlay.Get())
+            {
+                AddExposed(*Loose, Result);
             }
             return Result;
         }
@@ -275,7 +280,14 @@ namespace Faro
         }
         const auto Find = [&](const auto& Self, uint64 Parent) -> uint64
         {
-            const TArray<uint64> Children = GetElementChildren(Parent);
+            TArray<uint64> Children = GetElementChildren(Parent);
+            if (UWidget* const Loose = Overlay.Get(); Loose != nullptr && Parent == 0)
+            {
+                // Los subtítulos se pintan debajo del menú: donde se pisan, gana el menú.
+                TArray<uint64> Under;
+                AddExposed(*Loose, Under);
+                std::rotate(Children.begin(), Children.end() - static_cast<std::ptrdiff_t>(Under.size()), Children.end());
+            }
             for (auto It = Children.rbegin(); It != Children.rend(); ++It) // el último se pinta encima
             {
                 const FTarget Target = Resolve(*It);

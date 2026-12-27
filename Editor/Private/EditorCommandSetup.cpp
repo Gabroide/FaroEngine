@@ -337,6 +337,15 @@ namespace Faro::Editor
                        .Context = ViewportEditContext,
                        .Execute = Edit(EViewportEditAction::SelectNone),
                        .CanExecute = CanEdit(EViewportEditAction::SelectNone)});
+        Add("Editar", {.Id = "Editar.SeleccionMultiple",
+                       .Label = FARO_TEXT("Editor", "MenuSeleccionMultiple", "Selección &múltiple con clics"),
+                       .Description = FARO_TEXT("Editor", "DescSeleccionMultiple",
+                                                "Mientras está activa, cada clic en el viewport o en el World Outliner añade o quita un actor, sin Ctrl y "
+                                                "sin arrastrar."),
+                       .DefaultChord = Chord('S', Ctrl | Shift),
+                       .Execute = Edit(EViewportEditAction::ToggleMultiSelect),
+                       .CanExecute = CanEdit(EViewportEditAction::ToggleMultiSelect),
+                       .IsChecked = EditChecked(EViewportEditAction::ToggleMultiSelect)});
         Add("Editar", {.Id = "Editar.ActorSiguiente",
                        .Label = FARO_TEXT("Editor", "MenuActorSiguiente", "Seleccionar actor si&guiente"),
                        .Description = FARO_TEXT("Editor", "DescActorSiguiente",
@@ -1475,6 +1484,7 @@ namespace Faro::Editor
         Commands.AddMenuSeparator("Viewport");
         Commands.AddMenuCommand("Viewport", "Editar.SeleccionarTodo");
         Commands.AddMenuCommand("Viewport", "Editar.Deseleccionar");
+        Commands.AddMenuCommand("Viewport", "Editar.SeleccionMultiple");
         Commands.AddMenuCommand("Viewport", "Editar.ActorSiguiente");
         Commands.AddMenuCommand("Viewport", "Editar.ActorAnterior");
         Commands.AddMenuCommand("Viewport", "Actores.Encuadrar");
@@ -1498,6 +1508,7 @@ namespace Faro::Editor
             Commands.AddMenuCommand("Outliner", Id);
         }
         Commands.AddMenuSeparator("Outliner");
+        Commands.AddMenuCommand("Outliner", "Editar.SeleccionMultiple");
         Commands.AddMenuCommand("Outliner", "Actores.Ocultar");
         Commands.AddMenuCommand("Outliner", "Actores.Bloquear");
         Commands.AddSubmenu("Outliner", "Actores.Colision");

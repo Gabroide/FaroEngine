@@ -397,6 +397,7 @@ namespace Faro::Editor
                 }
                 // A un lado, el árbol y el texto; al otro, la vista. En un panel estrecho, la vista va debajo.
                 const int Height = std::max(6 * Line, static_cast<int>(Inner.bottom) - Y); // nunca sin altura: seguirían recibiendo el foco
+                NeededHeight = Y - static_cast<int>(Inner.top) + 6 * Line;
                 const bool bWide = Width >= Px(480.0f) || Height < 14 * Line;
                 const int SideWidth = bWide ? Width / 2 : Width;
                 const int SideHeight = bWide ? Height : Height * 3 / 5;

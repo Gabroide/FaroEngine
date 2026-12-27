@@ -215,7 +215,7 @@ namespace
             SetBkMode(Dc, TRANSPARENT);
             SetTextColor(Dc, Foreground);
             RECT TextRect{Margin, Margin, Width - Margin, BandHeight - Margin - BarHeight};
-            DrawTextW(Dc, Text.c_str(), static_cast<int>(Text.size()), &TextRect, DT_LEFT | DT_TOP | DT_WORDBREAK | DT_NOPREFIX);
+            DrawTextW(Dc, Text.c_str(), static_cast<int>(Text.size()), &TextRect, DT_LEFT | DT_TOP | DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL); // sin media línea al final
 
             // Barra de actividad: un bloque que recorre el borde inferior. Además del color, tiene
             // forma y movimiento propios, y su estado ("quieta") también se dice en el texto.
@@ -261,7 +261,7 @@ namespace
         }
 
     public:
-        // Mismo texto en pantalla y en la descripción UIA: lo que se ve es lo que se oye.
+        // Lo que se ve es lo que se oye. La descripción UIA lleva además los datos técnicos, al final.
         // Lo más importante va primero, por si la ventana es tan pequeña que se recorta el final.
         // La descripción UIA no lleva los FPS: cambiarían cada segundo y el lector de pantalla
         // recibiría un cambio de descripción continuo sin información útil.
@@ -301,21 +301,25 @@ namespace
                                       : FString();
             const FString Notice = bIncludeFps && !NoticeText.IsEmpty() ? NoticeText + "\n" : FString();
             const FString Problem = !ProblemText.IsEmpty() ? ProblemText + "\n" : FString();
-            return Problem + Click + Notice + Menu + Volume + Last + FString::Printf(
-                "Faro Runtime ({})\n"
+            const FString Help = "Escape: menú del juego. F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar el juego y la animación. F6: cuándo habla el narrador integrado; Ctrl o LT lo callan. F7: leer el estado del personaje. F8: sonar. "
+                                 "F9: elegir un volumen; más y menos lo cambian; Ctrl+F9 lo silencia. "
+                                 "Alt+Espacio: menú de la ventana.";
+            const FString State = Problem + Click + Notice + Menu + Volume + Last + Scene + "\n" + Input.BuildStatusText() + "\n\n" + Help;
+            if (bIncludeFps)
+            {
+                // En pantalla, primero cómo va la partida. Con letra grande solo cabe el principio, y los datos técnicos
+                // lo ocupaban: la escala y el contraste están en el título de la ventana.
+                return State + "\n" + Fps;
+            }
+            return State + FString::Printf(
+                "\nFaro Runtime ({})\n"
                 "Sistema: {}\n"
-                "{}\n"
                 "Barra de actividad: {}.\n"
-                "Ventana: {} por {} píxeles, {} PPP ({} %){}.\n"
-                "{}\n"
-                "{}\n\n"
-                "Escape: menú del juego. F11 o Alt+Intro: pantalla completa. F5: pausar o reanudar el juego y la animación. F6: cuándo habla el narrador integrado; Ctrl o LT lo callan. F7: leer el estado del personaje. F8: sonar. "
-                "F9: elegir un volumen; más y menos lo cambian; Ctrl+F9 lo silencia. "
-                "Alt+Espacio: menú de la ventana.",
+                "Ventana: {} por {} píxeles, {} PPP ({} %){}.",
                 FARO_CONFIG_NAME, FSystemSettings::Describe(Settings),
-                Scene, bPaused ? "en pausa" : Settings.bReduceMotion ? "quieta (animaciones reducidas)" : "en movimiento", Window.GetClientWidth(),
+                bPaused ? "en pausa" : Settings.bReduceMotion ? "quieta (animaciones reducidas)" : "en movimiento", Window.GetClientWidth(),
                 Window.GetClientHeight(), Window.GetDpi(), static_cast<int32>(Window.GetDpiScale() * 100.0f + 0.5f),
-                Window.IsFullscreen() ? ", pantalla completa" : "", Fps, Input.BuildStatusText());
+                Window.IsFullscreen() ? ", pantalla completa" : "");
         }
 
     private:
@@ -920,6 +924,12 @@ int main()
             RefreshDescription();
         };
         MenuCallbacks.ResumeOnClose = [&bPausedBeforeMenu] { bPausedBeforeMenu = false; };
+        MenuCallbacks.Mix = &Volumes.GetMix();
+        MenuCallbacks.OnMixChanged = [&Volumes, &Panel](int32 Group)
+        {
+            Volumes.OnChangedFromMenu(Group);
+            Panel.SetVolumeText(Volumes.Describe()); // la franja no se queda con el de antes
+        };
         MenuCallbacks.IsPaused = [&Panel] { return Panel.IsPaused(); };
         MenuCallbacks.Quit = [MainHwnd] { PostMessageW(MainHwnd, WM_CLOSE, 0, 0); };
         Menu.Initialize(Window, Game, Input, Speech, std::move(MenuCallbacks));
@@ -936,6 +946,11 @@ int main()
     else
     {
         FARO_LOG(LogRuntime, Warning, "El nivel no está disponible (sin escena 3D, sin malla o sin poder leerlo): se muestra la escena de 04B.");
+        // Sin juego no hay menú que las lea, pero quien apagó el narrador no tiene que volver a oírlo por un nivel dañado.
+        FGameAccessibilitySettings PlayerSettings;
+        FString SettingsError;
+        LoadGameAccessibility(PlayerSettings, SettingsError);
+        Speech.GetNarrator().SetMode(static_cast<AccessibilityKit::ENarratorMode>(PlayerSettings.NarratorMode));
         if (ProjectGame != nullptr)
         {
             ProjectProblem = !ProjectGame->GetProblem().IsEmpty() ? ProjectGame->GetProblem()

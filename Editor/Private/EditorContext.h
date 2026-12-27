@@ -92,6 +92,7 @@ namespace Faro::Editor
         ModeScale,
         ToggleLocalSpace,
         ToggleSnap,
+        ToggleMultiSelect, // cada clic añade o quita, sin mantener Ctrl ni arrastrar un recuadro (15B)
         CreateActor,
         DeleteSelection,
         SelectAll,
@@ -545,6 +546,8 @@ namespace Faro::Editor
         // El mensaje en curso es la repetición de una tecla o de un botón mantenidos: los cambios
         // que provoque amplían el paso anterior del historial en vez de añadir otro.
         bool bInputRepeat = false;
+        // Selección múltiple con clics: en el viewport y en el World Outliner, un clic añade o quita (15B).
+        bool bMultiSelectClicks = false;
         // Las instala el panel Detalles, para las órdenes del menú Editar > Detalles.
         std::function<void(EDetailsAction Action)> DetailsAction;
         std::function<bool(EDetailsAction Action)> CanDetailsAction;

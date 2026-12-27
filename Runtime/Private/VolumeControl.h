@@ -28,6 +28,10 @@ namespace Faro
         // Guarda un momento después del último cambio: mantener + no escribe el archivo en cada paso.
         void Tick(double DeltaSeconds);
         void Shutdown();
+        // Para la página Sonido del menú: escribe en los volúmenes y avisa después del grupo que ha cambiado (0 = general, -1 = todos).
+        [[nodiscard]] Audio::FAudioMixSettings& GetMix() noexcept { return Mix; }
+        void OnChangedFromMenu(int32 Group);
+        [[nodiscard]] FString Describe() const; // el último elegido o cambiado
 
     private:
         void Select(int32 Delta);
@@ -35,7 +39,6 @@ namespace Faro
         void ToggleMute();
         void Apply();
         void Save();
-        [[nodiscard]] FString Describe() const;
 
         std::function<void(const FString&)> Announce;
         Audio::FAudioMixSettings Mix;

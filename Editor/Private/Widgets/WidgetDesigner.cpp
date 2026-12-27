@@ -1034,16 +1034,35 @@ namespace Faro::Editor
             return EDesignHandle::None;
         }
         const FWidgetRect Rect = ToScreen(GetDesignRect(*Widget));
-        const auto Near = [&](FVector2 Handle) { return FWidgetRect{Handle.X, Handle.Y, 0.0f, 0.0f}.Inflate(HandlePixels).Contains(Pixels); };
-        if (Near({Rect.Right(), Rect.Bottom()}))
+        // La más cercana de las que alcanza: en un control bajo, sus zonas se pisan y ninguna debe tapar a otra.
+        // Hacia dentro llegan como mucho a un tercio del widget: por pequeño que sea, el centro siempre lo mueve.
+        const float Reach = GetHandlePixels();
+        const float InsideX = std::min(Reach, Rect.Width / 3.0f);
+        const float InsideY = std::min(Reach, Rect.Height / 3.0f);
+        struct FHandleZone
         {
-            return EDesignHandle::Corner;
-        }
-        if (Near({Rect.Right(), Rect.Center().Y}))
+            FVector2 Point;
+            EDesignHandle Handle;
+            float InsideX;
+            float InsideY;
+        };
+        const FHandleZone Handles[] = {{{Rect.Right(), Rect.Bottom()}, EDesignHandle::Corner, InsideX, InsideY},
+                                       {{Rect.Right(), Rect.Center().Y}, EDesignHandle::Right, InsideX, Reach},
+                                       {{Rect.Center().X, Rect.Bottom()}, EDesignHandle::Bottom, Reach, InsideY}};
+        EDesignHandle Best = EDesignHandle::None;
+        float BestDistance = 0.0f;
+        for (const FHandleZone& Zone : Handles)
         {
-            return EDesignHandle::Right;
+            const float X = Pixels.X - Zone.Point.X;
+            const float Y = Pixels.Y - Zone.Point.Y;
+            const float Distance = std::abs(X) + std::abs(Y);
+            if (X >= -Zone.InsideX && X <= Reach && Y >= -Zone.InsideY && Y <= Reach && (Best == EDesignHandle::None || Distance < BestDistance))
+            {
+                Best = Zone.Handle;
+                BestDistance = Distance;
+            }
         }
-        return Near({Rect.Center().X, Rect.Bottom()}) ? EDesignHandle::Bottom : EDesignHandle::None;
+        return Best;
     }
 
     void FWidgetDesigner::MouseDown(FVector2 Pixels)

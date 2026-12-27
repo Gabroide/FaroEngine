@@ -200,6 +200,11 @@ namespace Faro
                              FARO_TEXT("Opciones", "VisionAyuda", "Tamaño de la interfaz, daltonismo y marco de foco.")));
         BuildGame(*AddPage(Parent, EOptionsPage::Game, "Juego", FARO_TEXT("Opciones", "Juego", "Juego"),
                            FARO_TEXT("Opciones", "JuegoAyuda", "Velocidad, ayuda de puntería y movimiento de la cámara.")));
+        if (Callbacks.Mix != nullptr)
+        {
+            BuildSound(*AddPage(Parent, EOptionsPage::Sound, "Sonido", FARO_TEXT("Opciones", "Sonido", "Sonido"),
+                                FARO_TEXT("Opciones", "SonidoAyuda", "Volumen general y de la música, los efectos, las voces, la interfaz y los avisos.")));
+        }
         BuildControls(*AddPage(Parent, EOptionsPage::Controls, "Controles", FARO_TEXT("Opciones", "Controles", "Controles"),
                                FARO_TEXT("Opciones", "ControlesAyuda", "Cambiar las teclas y los botones, y cómo se pulsan.")));
         BuildNarrator(*AddPage(Parent, EOptionsPage::Narrator, "Narrador", FARO_TEXT("Opciones", "Narrador", "Narrador"),
@@ -213,6 +218,10 @@ namespace Faro
         UndoButton->Visibility = EWidgetVisibility::Collapsed;
         for (UPanelWidget* const Box : Pages)
         {
+            if (Box == nullptr)
+            {
+                continue; // el juego no tiene esa página
+            }
             // El ratón también tiene que poder volver, y al final es donde se acaba de leer.
             AddButton(*Box, "Volver", FARO_TEXT("Opciones", "Volver", "Volver"), FText(), [this] { GoBack(); });
         }
@@ -300,6 +309,39 @@ namespace Faro
                              [this](bool bOn) { Settings->bMouseLook = bOn; NotifyChanged(); });
     }
 
+    // Con el mando no hay + y −: sin esta página, quien solo usa el mando no podría bajar la música que tapa las voces.
+    void FOptionsMenu::BuildSound(UPanelWidget& Out)
+    {
+        const auto Notify = [this](int32 Group)
+        {
+            if (Callbacks.OnMixChanged)
+            {
+                Callbacks.OnMixChanged(Group);
+            }
+        };
+        for (int32 Group = 0; Group <= Audio::AudioGroupCount; ++Group)
+        {
+            const FString Name = (Group == 0 ? FARO_TEXT("Opciones", "VolumenGeneral", "Volumen general")
+                                             : Audio::GetAudioGroupDisplayName(Audio::AudioGroups[Group - 1])).ToString();
+            Volumes[Group] = AddSlider(Out, FString::Printf("Volumen_{}", Group).ToStdString().c_str(), FText::AsCultureInvariant(Name), FText(), 0.0f, 100.0f, 5.0f,
+                                       FormatPercent,
+                                       [this, Notify, Group](float Value)
+                                       {
+                                           Audio::FAudioMixSettings& Mix = *Callbacks.Mix;
+                                           (Group == 0 ? Mix.MasterVolume : Mix.Volume(Audio::AudioGroups[Group - 1])) = static_cast<int32>(std::lround(Value));
+                                           Notify(Group);
+                                       });
+            Mutes[Group] = AddCheck(Out, FString::Printf("Silencio_{}", Group).ToStdString().c_str(),
+                                    FText::AsCultureInvariant(FormatText(FARO_TEXT("Opciones", "Silenciar", "Silenciar: {}"), Name)), FText(),
+                                    [this, Notify, Group](bool bOn)
+                                    {
+                                        Audio::FAudioMixSettings& Mix = *Callbacks.Mix;
+                                        (Group == 0 ? Mix.bMasterMuted : Mix.Muted(Audio::AudioGroups[Group - 1])) = bOn;
+                                        Notify(Group);
+                                    });
+        }
+    }
+
     void FOptionsMenu::BuildControls(UPanelWidget& Out)
     {
         const auto Notify = [this]
@@ -376,7 +418,7 @@ namespace Faro
 
     void FOptionsMenu::ShowPage(EOptionsPage NewPage)
     {
-        if (NewPage == EOptionsPage::Count || Pages[0] == nullptr)
+        if (NewPage == EOptionsPage::Count || Pages[static_cast<size_t>(NewPage)] == nullptr)
         {
             return;
         }
@@ -384,6 +426,10 @@ namespace Faro
         Page = NewPage;
         for (size_t Index = 0; Index < PageCount; ++Index)
         {
+            if (Pages[Index] == nullptr)
+            {
+                continue;
+            }
             Pages[Index]->Visibility = Index == static_cast<size_t>(NewPage) ? EWidgetVisibility::Visible : EWidgetVisibility::Collapsed;
         }
         if (Callbacks.OnPageShown)
@@ -455,8 +501,9 @@ namespace Faro
         {
             SettingsBeforeReset = *Settings;
             InputBeforeReset = Mapper->GetOptions();
+            MixBeforeReset = Callbacks.Mix != nullptr ? *Callbacks.Mix : Audio::FAudioMixSettings();
         }
-        ReplaceAll(FGameAccessibilitySettings(), FInputAccessibilityOptions());
+        ReplaceAll(FGameAccessibilitySettings(), FInputAccessibilityOptions(), Audio::FAudioMixSettings());
         UndoButton->Visibility = EWidgetVisibility::Visible;
         if (Callbacks.OnReset)
         {
@@ -466,7 +513,7 @@ namespace Faro
 
     void FOptionsMenu::UndoReset()
     {
-        ReplaceAll(SettingsBeforeReset, InputBeforeReset);
+        ReplaceAll(SettingsBeforeReset, InputBeforeReset, MixBeforeReset);
         Navigator->SetFocus(ResetButton); // este botón desaparece
         UndoButton->Visibility = EWidgetVisibility::Collapsed;
         if (Callbacks.OnReset)
@@ -475,7 +522,7 @@ namespace Faro
         }
     }
 
-    void FOptionsMenu::ReplaceAll(const FGameAccessibilitySettings& NewSettings, const FInputAccessibilityOptions& NewInput)
+    void FOptionsMenu::ReplaceAll(const FGameAccessibilitySettings& NewSettings, const FInputAccessibilityOptions& NewInput, const Audio::FAudioMixSettings& NewMix)
     {
         *Settings = NewSettings;
         Mapper->GetOptions() = NewInput;
@@ -483,6 +530,14 @@ namespace Faro
         if (Callbacks.OnInputChanged)
         {
             Callbacks.OnInputChanged();
+        }
+        if (Callbacks.Mix != nullptr)
+        {
+            *Callbacks.Mix = NewMix;
+            if (Callbacks.OnMixChanged)
+            {
+                Callbacks.OnMixChanged(-1);
+            }
         }
     }
 
@@ -507,6 +562,12 @@ namespace Faro
         AimAssist->SetSelectedIndex(FindLevel(AimAssistLevels, Settings->AimAssist));
         CameraMotion->SetSelectedIndex(static_cast<int32>(Settings->CameraMotion));
         MouseLook->SetChecked(Settings->bMouseLook);
+        for (int32 Group = 0; Callbacks.Mix != nullptr && Group <= Audio::AudioGroupCount; ++Group)
+        {
+            const Audio::FAudioMixSettings& Mix = *Callbacks.Mix; // también cambia con F9, + y −
+            Volumes[Group]->SetValue(static_cast<float>(Group == 0 ? Mix.MasterVolume : Mix.Volume(Audio::AudioGroups[Group - 1])));
+            Mutes[Group]->SetChecked(Group == 0 ? Mix.bMasterMuted : Mix.Muted(Audio::AudioGroups[Group - 1]));
+        }
         const FInputAccessibilityOptions& Input = Mapper->GetSettings().Accessibility;
         HoldToToggle->SetChecked(Input.bHoldToToggle);
         RepeatDelay->SetValue(Input.RepeatDelay);

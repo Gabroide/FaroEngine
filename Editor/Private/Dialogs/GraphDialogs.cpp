@@ -307,7 +307,11 @@ namespace Faro::Editor
                         Row.Spin = CreateControl(UPDOWN_CLASSW, UDS_ARROWKEYS | UDS_NOTHOUSANDS, 0, FirstSpinId + Index, FString());
                         SendMessageW(Row.Spin, UDM_SETBUDDY, reinterpret_cast<WPARAM>(Row.Field), 0);
                         SendMessageW(Row.Spin, UDM_SETRANGE32, static_cast<WPARAM>(-1000000), 1000000);
-                        AccessibilityKit::SetAccessibleName(Row.Spin, FARO_TEXT("Editor", "GrafoSubirBajar", "Subir o bajar el valor").ToString());
+                        // Con el nombre de su campo: en un vector hay tres.
+                        wchar_t LabelText[64] = {};
+                        GetWindowTextW(Row.Label, LabelText, 64);
+                        AccessibilityKit::SetAccessibleName(Row.Spin, FString::Printf("{}: {}", FARO_TEXT("Editor", "GrafoSubirBajar", "Subir o bajar el valor").ToString(),
+                                                                                      FString::FromWide(LabelText).Replace("&", "").Replace(":", "")));
                     }
                 }
                 AddFooter();

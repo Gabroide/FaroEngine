@@ -401,7 +401,8 @@ namespace Faro::Editor
     void FEditorMainWindow::CreateToolbar()
     {
         Toolbar = CreateWindowExW(0, TOOLBARCLASSNAMEW, nullptr,
-                                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBSTYLE_FLAT | TBSTYLE_LIST | TBSTYLE_TOOLTIPS | CCS_TOP,
+                                  // WRAPABLE: con letra grande o ventana estrecha, los botones pasan a otra fila en vez de quedar fuera.
+                                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBSTYLE_FLAT | TBSTYLE_LIST | TBSTYLE_TOOLTIPS | TBSTYLE_WRAPABLE | CCS_TOP,
                                   0, 0, 0, 0, Hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(ToolbarId)),
                                   GetModuleHandleW(nullptr), nullptr);
         SendMessageW(Toolbar, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
@@ -1586,6 +1587,11 @@ namespace Faro::Editor
             {
                 HWND Focus = GetFocus();
                 SavedFocus = (Focus != nullptr && IsChild(Hwnd, Focus)) ? Focus : SavedFocus;
+            }
+            else if (Toolbar != nullptr && StatusBar != nullptr && FSystemSettings::Get().Refresh())
+            {
+                // Windows no siempre avisa al cambiar el tamaño del texto: se relee al volver de Configuración.
+                ApplyPreferences();
             }
             break;
         case WM_SETFOCUS:

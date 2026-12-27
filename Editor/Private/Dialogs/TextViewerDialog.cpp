@@ -41,7 +41,8 @@ namespace Faro::Editor
             SelectObject(Dc, Old);
             ReleaseDC(State.Window, Dc);
 
-            const int Margin = State.Px(10.0f);
+            // Sitio para el marco de foco alrededor de cada control.
+            const int Margin = std::max(State.Px(10.0f), Theme::GetDialogFocusMargin(State.Window) + 1);
             const int ButtonHeight = static_cast<int>(Metrics.tmHeight) + State.Px(12.0f);
             const int ButtonWidth = std::max(State.Px(110.0f), static_cast<int>(Metrics.tmAveCharWidth) * 12);
             const int ButtonY = Client.bottom - Margin - ButtonHeight;
@@ -73,6 +74,9 @@ namespace Faro::Editor
                 {
                     LayoutControls(*State);
                 }
+                return 0;
+            case WM_PAINT:
+                Theme::PaintDialogFocus(Window);
                 return 0;
             case WM_COMMAND:
                 // Intro (IDOK vía IsDialogMessage), Esc (IDCANCEL) y el botón Cerrar.
@@ -139,7 +143,7 @@ namespace Faro::Editor
         Monitor.cbSize = sizeof(Monitor);
         GetMonitorInfoW(MonitorFromWindow(Owner, MONITOR_DEFAULTTONEAREST), &Monitor);
         const RECT& Work = Monitor.rcWork;
-        const DWORD Style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
+        const DWORD Style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN;
         const DWORD ExStyle = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
         RECT Frame = {0, 0, State.Px(720.0f), State.Px(520.0f)};
         AdjustWindowRectExForDpi(&Frame, Style, FALSE, ExStyle, GetDpiForWindow(Owner));
@@ -188,6 +192,7 @@ namespace Faro::Editor
         SetFocus(State.TextBox);
         SendMessageW(State.TextBox, EM_SETSEL, 0, 0); // cursor al principio, sin seleccionar todo
 
+        HWND LastFocus = nullptr;
         MSG Message = {};
         bool bQuit = false;
         while (!State.bDone)
@@ -205,6 +210,7 @@ namespace Faro::Editor
                 if (Message.wParam == VK_TAB)
                 {
                     SetFocus(State.CloseButton);
+                    Theme::UpdateDialogFocus(State.Window, LastFocus);
                     continue;
                 }
                 if (Message.wParam == VK_ESCAPE || Message.wParam == VK_RETURN)
@@ -218,6 +224,7 @@ namespace Faro::Editor
                 TranslateMessage(&Message);
                 DispatchMessageW(&Message);
             }
+            Theme::UpdateDialogFocus(State.Window, LastFocus);
         }
         EnableWindow(Owner, TRUE);
         DestroyWindow(State.Window);

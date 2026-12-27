@@ -14,5 +14,5 @@
 namespace Faro::Editor
 {
     // Modal. Subject: la propiedad que se edita. Devuelve false si se canceló (InOutColor intacto).
-    [[nodiscard]] bool RunColorDialog(HWND Owner, const FString& Subject, FLinearColor& InOutColor, HFONT Font, float DpiScale);
+    [[nodiscard]] bool RunColorDialog(HWND Owner, const FString& Subject, FLinearColor& InOutColor, HFONT Font);
 }

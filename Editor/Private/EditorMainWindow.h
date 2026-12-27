@@ -71,6 +71,8 @@ namespace Faro::Editor
         // Tabla Markdown de todas las órdenes con su atajo (Editor --exportar-atajos <ruta>):
         // así la tabla de docs/ACCESIBILIDAD.md sale del registro y no se desfasa.
         [[nodiscard]] FString ExportShortcutsMarkdown();
+        // Tras ExportShortcutsMarkdown, que es quien registra las órdenes.
+        [[nodiscard]] TArray<FString> FindCommandProblems() const { return Commands.FindAccessibilityProblems(); }
 
     private:
         // Creación.

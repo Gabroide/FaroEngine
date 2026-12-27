@@ -391,8 +391,15 @@ FARO_TEST(GraphCanvas, KeyboardSelectsAndResizesLikeTheMouse)
     FARO_EXPECT(Canvas.StepNode(1) && Canvas.StepNode(1) && !Canvas.StepNode(1) && Canvas.GetMainNode() == Last);
     Canvas.CancelGesture();
 
-    // Al borrar lo que hay en el cursor, el cursor no señala a algo que ya no existe.
-    FARO_EXPECT(Canvas.DeleteSelection() == 1 && !Canvas.GetCursor().has_value());
+    // Al borrar lo que hay en el cursor, pasa al vecino: el teclado y el lector no se quedan en ninguna parte.
+    FARO_EXPECT(Canvas.DeleteSelection() == 1 && !Canvas.HasSelection());
+    FARO_EXPECT(Canvas.GetCursor().has_value() && *Canvas.GetCursor() == (FGraphItem{Note, true}));
+    // Y al deshacer se vuelve a lo recuperado.
+    FARO_EXPECT(Canvas.Undo() && Canvas.GetSelectedNodes() == std::set<int32>{Last});
+    FARO_EXPECT(Canvas.GetCursor().has_value() && *Canvas.GetCursor() == (FGraphItem{Last, false}));
+    // Sin vecinos, el cursor no señala a algo que ya no existe.
+    Canvas.SelectAll();
+    FARO_EXPECT(Canvas.DeleteSelection() == 4 && !Canvas.GetCursor().has_value());
 }
 
 FARO_TEST(GraphCanvas, TextIsAppliedInOneStep)

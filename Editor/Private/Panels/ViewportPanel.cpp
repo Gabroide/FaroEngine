@@ -1559,7 +1559,7 @@ namespace Faro::Editor
                     return;
                 }
                 const TArray<AActor*> Before = EditorWorld.GetSelection().Get();
-                EditorWorld.ApplyClickWithGroups(PickAt(Pixel), bMouseControl);
+                EditorWorld.ApplyClickWithGroups(PickAt(Pixel), bMouseControl || Context.bMultiSelectClicks);
                 OnSelectionChanged(Before);
             }
 
@@ -1589,7 +1589,7 @@ namespace Faro::Editor
                     return;
                 }
                 const TArray<AActor*> Before = EditorWorld.GetSelection().Get();
-                EditorWorld.ApplyBoxWithGroups(Hits, bMouseControl);
+                EditorWorld.ApplyBoxWithGroups(Hits, bMouseControl || Context.bMultiSelectClicks);
                 OnSelectionChanged(Before);
             }
 
@@ -1604,8 +1604,12 @@ namespace Faro::Editor
                 }
                 TraversalActor = EditorWorld.GetSelection().GetPrimary(); // Tab sigue desde lo elegido con el ratón
                 UpdateDescription();
+                if (bFocusSpoken && EditorWorld.GetSelection().Num() == 1)
+                {
+                    return; // ya lo ha dicho el foco UIA
+                }
                 Context.Announce({.Text = DescribeSelection(),
-                                  .Importance = AccessibilityKit::EAnnounceImportance::Normal,
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Essential,
                                   .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
                                   .ActivityId = "Faro.Seleccion"});
             }
@@ -1815,6 +1819,8 @@ namespace Faro::Editor
                     return Gizmo.Space == EGizmoSpace::Local;
                 case EViewportEditAction::ToggleSnap:
                     return Gizmo.bSnap;
+                case EViewportEditAction::ToggleMultiSelect:
+                    return Context.bMultiSelectClicks;
                 default:
                     return false;
                 }
@@ -1864,6 +1870,7 @@ namespace Faro::Editor
                     return;
                 }
                 const TArray<FString> OverlapsBefore = PrimaryOverlaps();
+                bEditFailed = false;
                 FString Text;
                 switch (Action)
                 {
@@ -1889,8 +1896,7 @@ namespace Faro::Editor
                     const auto Describe = [](const AActor* Actor) {
                         return FString::Printf("{}. {}", NameWithState(*Actor), DescribeLocation(*Actor));
                     };
-                    AActor* Found = RunFindActorDialog(GetAncestor(Surface, GA_ROOT), EditorWorld.GetAllActors(), Describe, Context.Font,
-                                                       Context.DpiScale);
+                    AActor* Found = RunFindActorDialog(GetAncestor(Surface, GA_ROOT), EditorWorld.GetAllActors(), Describe, Context.Font);
                     SetFocus(Surface); // el diálogo devuelve el foco a la vista, donde se seguirá editando
                     if (Found == nullptr)
                     {
@@ -1914,6 +1920,7 @@ namespace Faro::Editor
                     const TArray<AActor*> Copies = EditorWorld.DuplicateActors(Selection.Get(), {Step, Step, 0.0f});
                     if (Copies.empty())
                     {
+                        bEditFailed = true;
                         Text = FARO_TEXT("Editor", "DuplicarFallo", "No se pudo duplicar; el motivo está en el registro.").ToString();
                         break;
                     }
@@ -2019,12 +2026,20 @@ namespace Faro::Editor
                     Gizmo.bSnap = !Gizmo.bSnap;
                     Text = DescribeGizmoState();
                     break;
+                case EViewportEditAction::ToggleMultiSelect:
+                    Context.bMultiSelectClicks = !Context.bMultiSelectClicks;
+                    Text = Context.bMultiSelectClicks
+                               ? FARO_TEXT("Editor", "MultipleSi", "Selección múltiple activada: cada clic añade o quita un actor.").ToString()
+                               : FARO_TEXT("Editor", "MultipleNo", "Selección múltiple desactivada.").ToString();
+                    Context.SetStatus(Text, false);
+                    break;
                 case EViewportEditAction::CreateActor:
                 {
                     const FScopedTransaction Transaction(&History, FString(), {});
                     AActor* Actor = EditorWorld.SpawnMeshActor(GetSpawnLocation());
                     if (Actor == nullptr)
                     {
+                        bEditFailed = true;
                         Text = FARO_TEXT("Editor", "ActorNoCreado", "No se pudo crear el actor; el motivo está en el registro.").ToString();
                         break;
                     }
@@ -2095,9 +2110,16 @@ namespace Faro::Editor
                 HoverAxis = EGizmoAxis::None;
                 bNeedsFrame = true;
                 UpdateDescription();
+                // Un fallo, y la respuesta a una tecla que elige actor, se dicen con cualquier verbosidad.
+                const bool bStep = Action == EViewportEditAction::SelectNext || Action == EViewportEditAction::SelectPrevious;
+                if (bStep && bFocusSpoken && EditorWorld.GetSelection().Num() == 1)
+                {
+                    return; // ya lo ha dicho el foco UIA
+                }
                 Context.Announce({.Text = Text,
-                                  .Importance = AccessibilityKit::EAnnounceImportance::Normal,
+                                  .Importance = bEditFailed || bStep ? AccessibilityKit::EAnnounceImportance::Essential : AccessibilityKit::EAnnounceImportance::Normal,
                                   .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                  .Cue = bEditFailed ? AccessibilityKit::EAnnounceCue::Error : AccessibilityKit::EAnnounceCue::None,
                                   .ActivityId = "Faro.Edicion"});
             }
 
@@ -2232,9 +2254,13 @@ namespace Faro::Editor
                 HoverAxis = EGizmoAxis::None;
                 bNeedsFrame = true;
                 UpdateDescription();
+                if (bFocusSpoken && EditorWorld.GetSelection().Num() == 1)
+                {
+                    return; // ya lo ha dicho el foco UIA
+                }
                 Context.Announce({.Text = FormatText(FARO_TEXT("Editor", "RecorridoPosicion", "{} ({} de {})"), DescribeSelection(), Next + 1,
                                                      Order.size()),
-                                  .Importance = AccessibilityKit::EAnnounceImportance::Normal,
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Essential,
                                   .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
                                   .ActivityId = "Faro.Seleccion"});
             }
@@ -2288,7 +2314,7 @@ namespace Faro::Editor
                 }
                 Text = AppendOverlapNote(Text, OverlapsBefore);
                 Context.Announce({.Text = Text,
-                                  .Importance = AccessibilityKit::EAnnounceImportance::Normal,
+                                  .Importance = AccessibilityKit::EAnnounceImportance::Essential, // responde a la tecla, como el eco de Detalles
                                   .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
                                   .ActivityId = "Faro.Edicion"});
             }
@@ -2322,7 +2348,7 @@ namespace Faro::Editor
                                             ? FormatText(FARO_TEXT("Editor", "TransformacionPrincipal", "{} (el principal; los otros {} no cambian)"), Name,
                                                          Selection.Num() - 1)
                                             : Name;
-                const bool bAccepted = RunTransformDialog(GetAncestor(Surface, GA_ROOT), Subject, Values, Context.Font, Context.DpiScale);
+                const bool bAccepted = RunTransformDialog(GetAncestor(Surface, GA_ROOT), Subject, Values, Context.Font);
                 SetFocus(Surface);
                 if (!bAccepted)
                 {
@@ -2380,6 +2406,7 @@ namespace Faro::Editor
                 SyncScene();
                 if (Added == nullptr)
                 {
+                    bEditFailed = true;
                     return FARO_TEXT("Editor", "ColisionFallo", "No se pudo añadir la colisión.").ToString();
                 }
                 FString Text = FormatText(FARO_TEXT("Editor", "ColisionAnadida", "Añadida a {}: {}."), Selection.GetPrimary()->GetActorLabel(),
@@ -2417,6 +2444,7 @@ namespace Faro::Editor
                 SyncScene();
                 if (Added == nullptr)
                 {
+                    bEditFailed = true;
                     return FARO_TEXT("Editor", "SonidoNoAnadido", "No se pudo añadir el sonido.").ToString();
                 }
                 const FString Text = FormatText(FARO_TEXT("Editor", "SonidoAnadido", "Añadido a {}: {}. Se ajusta en Detalles."),
@@ -2643,9 +2671,12 @@ namespace Faro::Editor
                                ? FARO_TEXT("Editor", "AsaEscalarTodo", "Asa central: escalar en los tres ejes (cubo blanco).").ToString()
                                : FARO_TEXT("Editor", "AsaMoverPantalla", "Asa central: mover en el plano de la pantalla (cuadrado blanco).").ToString();
                 }
+                // En alto contraste los ejes no llevan esos colores: decirlos confundiría a quien los busca.
+                const bool bContrast = FSystemSettings::Get().IsHighContrast();
                 static const FText AxisNames[3] = {FARO_TEXT("Editor", "EjeXRojo", "X (rojo)"), FARO_TEXT("Editor", "EjeYVerde", "Y (verde)"),
                                                    FARO_TEXT("Editor", "EjeZAzul", "Z (azul)")};
-                const FString Name = AxisNames[static_cast<int>(Axis) - static_cast<int>(EGizmoAxis::X)].ToString();
+                const int AxisIndex = static_cast<int>(Axis) - static_cast<int>(EGizmoAxis::X);
+                const FString Name = bContrast ? FString(std::string_view("XYZ").substr(static_cast<size_t>(AxisIndex), 1)) : AxisNames[AxisIndex].ToString();
                 switch (Mode)
                 {
                 case EGizmoMode::Translate:
@@ -2729,6 +2760,8 @@ namespace Faro::Editor
             // se usa sin buscarlo antes entre los actores vivos. Se olvida al recibir el foco: entrar
             // en la vista con Tab empieza por el primero.
             const AActor* TraversalActor = nullptr;
+            bool bFocusSpoken = false; // la última sincronización movió el foco UIA y hay un lector que lo dice
+            bool bEditFailed = false;  // la orden en curso no ha podido hacer nada
             FDelegateHandle GameReloadedHandle;
             // Solapes del principal al empezar un arrastre del gizmo (para decir solo los nuevos).
             TArray<FString> DragOverlapsBefore;
@@ -2956,6 +2989,7 @@ namespace Faro::Editor
             // por donde pasa todo cambio de la escena; si nada cambió, no hace nada.
             void SyncAccessibility()
             {
+                bFocusSpoken = false;
                 if (!SurfaceRoot)
                 {
                     return;
@@ -2972,9 +3006,11 @@ namespace Faro::Editor
                     SurfaceRoot->NotifyStructureChanged();
                 }
                 const TArray<AActor*> Selection = HasWorld() ? EditorWorld.GetSelection().Get() : TArray<AActor*>{};
+                bool bFocusChanged = false;
                 if (Selection != UiaSelection)
                 {
                     const AActor* OldPrimary = UiaSelection.empty() ? nullptr : UiaSelection.back();
+                    bFocusChanged = (Selection.empty() ? nullptr : Selection.back()) != OldPrimary;
                     UiaSelection = Selection;
                     SurfaceRoot->NotifySelectionChanged();
                     if (!Selection.empty() && Selection.back() != OldPrimary)
@@ -3007,6 +3043,9 @@ namespace Faro::Editor
                         SurfaceRoot->NotifyItemChanged(IdOf(Actor), bSelectionChanged, bMoved);
                     }
                 }
+                // Lo último: el lector ya sabe si está elegido. Falso si no escucha nadie o si ya no hay
+                // ninguno (entonces el lector vuelve a la vista): habla el anuncio.
+                bFocusSpoken = bFocusChanged && SurfaceRoot->NotifyFocusChanged();
             }
 
             [[nodiscard]] uint64 IdOf(const AActor* Actor)
@@ -3087,6 +3126,24 @@ namespace Faro::Editor
             {
                 const TArray<AActor*>& Actors = GetUiaActors();
                 return Index >= 0 && static_cast<size_t>(Index) < Actors.size() ? IdOf(Actors[static_cast<size_t>(Index)]) : 0;
+            }
+
+            // La vista acaba de recibir el foco: el lector va al actor elegido, si lo hay.
+            void NotifySurfaceFocused()
+            {
+                if (SurfaceRoot && GetFocusedSceneItem() != 0)
+                {
+                    SurfaceRoot->NotifyFocusChanged();
+                }
+            }
+
+            // El lector y su línea braille siguen al actor principal en vez de quedarse en la vista.
+            bool CanSceneItemsHaveFocus() override { return true; }
+            uint64 GetFocusedSceneItem() override
+            {
+                const AActor* const Primary = HasWorld() ? EditorWorld.GetSelection().GetPrimary() : nullptr;
+                const TArray<AActor*>& Actors = GetUiaActors();
+                return Primary != nullptr && std::find(Actors.begin(), Actors.end(), Primary) != Actors.end() ? IdOf(Primary) : 0;
             }
 
             int32 FindSceneItemIndex(uint64 ItemId) override
@@ -3522,6 +3579,7 @@ namespace Faro::Editor
                 return false;
             case WM_SETFOCUS:
                 Owner->TraversalActor = nullptr; // Tab al entrar empieza por el primero
+                Owner->NotifySurfaceFocused();
                 return false;
             case WM_KEYDOWN:
                 if (WParam == VK_ESCAPE && Owner->MouseOp != FViewportPanel::EMouseOp::None)

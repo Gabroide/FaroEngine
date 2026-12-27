@@ -761,6 +761,7 @@ namespace Faro::Editor
                     MoveWindow(Values, Left + Frame, Y + Line + Frame, std::max(0, Width - 2 * Frame), ListHeight, TRUE);
                     Y += Line + ListHeight + 2 * Frame + Px(4.0f);
                 }
+                NeededHeight = Y - static_cast<int>(Inner.top) + 3 * Line + (Problems.empty() ? 0 : 3 * Line + Px(6.0f) + 2 * Frame);
                 int Bottom = static_cast<int>(Inner.bottom);
                 if (!Problems.empty())
                 {

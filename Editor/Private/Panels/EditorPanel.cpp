@@ -5,6 +5,9 @@
 
 #include <commctrl.h>
 
+#include <algorithm>
+#include <utility>
+
 #include "AccessibleControls.h"
 #include "Preferences/EditorTheme.h"
 
@@ -117,6 +120,10 @@ namespace Faro::Editor
         if (bIsActive != bActive)
         {
             bIsActive = bActive;
+            if (!bActive)
+            {
+                RevealedFor = nullptr; // al volver se enseña otra vez, aunque sea el mismo control
+            }
             // Solo el marco cambia; RDW_FRAME no basta porque el marco se pinta en el cliente.
             InvalidateRect(Hwnd, nullptr, TRUE);
         }
@@ -132,6 +139,15 @@ namespace Faro::Editor
         if (Focused != Hwnd && Contains(Focused))
         {
             LastFocus = Focused;
+            // Los paneles también llaman al crearse, para elegir a dónde irá el foco: eso no es llegar.
+            if (GetFocus() == Focused && std::exchange(RevealedFor, Focused) != Focused) // solo al llegar: después, la rueda manda
+            {
+                // Con el botón del ratón pulsado, ya lo está viendo: moverlo haría fallar el clic.
+                if (GetKeyState(VK_LBUTTON) >= 0 && GetKeyState(VK_RBUTTON) >= 0)
+                {
+                    RevealControl(Focused);
+                }
+            }
         }
     }
 
@@ -158,9 +174,10 @@ namespace Faro::Editor
             },
             reinterpret_cast<LPARAM>(Context.Font));
         Relayout();
+        RevealFocus();
     }
 
-    void FEditorPanel::Relayout()
+    RECT FEditorPanel::GetInnerArea() const
     {
         RECT Client;
         GetClientRect(Hwnd, &Client);
@@ -176,7 +193,127 @@ namespace Faro::Editor
         {
             Inner.bottom = Inner.top;
         }
+        return Inner;
+    }
+
+    void FEditorPanel::Relayout()
+    {
+        if (bSettingScroll)
+        {
+            return; // poner o quitar la barra cambia el tamaño y vuelve a llamar
+        }
+        RECT Inner = GetInnerArea();
+        NeededHeight = 0;
         OnLayout(Inner);
+        const int Available = static_cast<int>(Inner.bottom - Inner.top);
+        if (NeededHeight <= Available && PanelScrollRange == 0)
+        {
+            return; // lo normal: cabe todo
+        }
+        // Unas pocas veces: con la barra queda menos ancho y pueden hacer falta más filas de botones.
+        int Height = std::max(Available, NeededHeight);
+        for (int Pass = 0; Pass < 4; ++Pass)
+        {
+            PanelScrollRange = Height - Available;
+            PanelScroll = std::clamp(PanelScroll, 0, PanelScrollRange);
+            SCROLLINFO Info = {};
+            Info.cbSize = sizeof(Info);
+            Info.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+            Info.nMax = std::max(0, Height - 1);
+            Info.nPage = static_cast<UINT>(Available);
+            Info.nPos = PanelScroll;
+            bSettingScroll = true;
+            SetScrollInfo(Hwnd, SB_VERT, &Info, TRUE);
+            bSettingScroll = false;
+            Inner = GetInnerArea();
+            Inner.top -= PanelScroll;
+            Inner.bottom = Inner.top + Height;
+            NeededHeight = 0;
+            OnLayout(Inner);
+            if (NeededHeight <= Height)
+            {
+                break;
+            }
+            Height = NeededHeight;
+        }
+        InvalidateRect(Hwnd, nullptr, TRUE);
+    }
+
+    void FEditorPanel::ScrollPanelTo(int Position)
+    {
+        const int Wanted = std::clamp(Position, 0, PanelScrollRange);
+        if (std::exchange(PanelScroll, Wanted) != Wanted)
+        {
+            Relayout();
+        }
+    }
+
+    // Tras cambiar de tamaño o de letra. Al desplazar no: la rueda no podría alejarse del foco.
+    void FEditorPanel::RevealFocus()
+    {
+        if (RevealedFor != nullptr && !bSettingScroll && GetFocus() == RevealedFor)
+        {
+            RevealControl(RevealedFor);
+        }
+    }
+
+    // El control con el foco, siempre a la vista entero, con su marco.
+    void FEditorPanel::RevealControl(HWND Control)
+    {
+        if (PanelScrollRange <= 0 || GetParent(Control) != Hwnd)
+        {
+            return;
+        }
+        RECT Rect = {};
+        RECT Client = {};
+        GetWindowRect(Control, &Rect);
+        MapWindowPoints(nullptr, Hwnd, reinterpret_cast<POINT*>(&Rect), 2);
+        GetClientRect(Hwnd, &Client);
+        const int Margin = 2 * Theme::GetFocusThickness(Hwnd) + Px(3.0f);
+        if (Rect.bottom + PanelScroll <= Client.bottom - Margin)
+        {
+            ScrollPanelTo(0); // cabe sin desplazar: así se ve también el texto de arriba, que no recibe el foco
+        }
+        else if (Rect.top < Margin || Rect.bottom - Rect.top > Client.bottom - 2 * Margin)
+        {
+            ScrollPanelTo(PanelScroll + static_cast<int>(Rect.top) - Margin);
+        }
+        else if (Rect.bottom > Client.bottom - Margin)
+        {
+            ScrollPanelTo(PanelScroll + static_cast<int>(Rect.bottom - Client.bottom) + Margin);
+        }
+    }
+
+    bool FEditorPanel::HandleScroll(UINT Message, WPARAM WParam)
+    {
+        if (PanelScrollRange <= 0)
+        {
+            return false;
+        }
+        if (Message == WM_MOUSEWHEEL)
+        {
+            ScrollPanelTo(PanelScroll - GET_WHEEL_DELTA_WPARAM(WParam) * 3 * GetLineHeight() / WHEEL_DELTA);
+            return true;
+        }
+        RECT Client = {};
+        GetClientRect(Hwnd, &Client);
+        SCROLLINFO Info = {};
+        Info.cbSize = sizeof(Info);
+        Info.fMask = SIF_TRACKPOS;
+        GetScrollInfo(Hwnd, SB_VERT, &Info);
+        switch (LOWORD(WParam))
+        {
+        case SB_LINEUP: ScrollPanelTo(PanelScroll - GetLineHeight()); break;
+        case SB_LINEDOWN: ScrollPanelTo(PanelScroll + GetLineHeight()); break;
+        case SB_PAGEUP: ScrollPanelTo(PanelScroll - static_cast<int>(Client.bottom)); break;
+        case SB_PAGEDOWN: ScrollPanelTo(PanelScroll + static_cast<int>(Client.bottom)); break;
+        case SB_TOP: ScrollPanelTo(0); break;
+        case SB_BOTTOM: ScrollPanelTo(PanelScrollRange); break;
+        case SB_THUMBTRACK:
+        case SB_THUMBPOSITION: ScrollPanelTo(Info.nTrackPos); break;
+        default: break;
+        }
+        return true;
     }
 
     int FEditorPanel::GetLineHeight() const
@@ -238,7 +375,15 @@ namespace Faro::Editor
         {
         case WM_SIZE:
             Relayout();
+            RevealFocus();
             return 0;
+        case WM_VSCROLL:
+        case WM_MOUSEWHEEL:
+            if (HandleScroll(Message, WParam))
+            {
+                return 0;
+            }
+            break;
         case WM_SETFOCUS:
             // El panel en sí no recibe teclas: pasa el foco a su contenido.
             FocusContent();

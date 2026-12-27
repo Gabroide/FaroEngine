@@ -36,6 +36,8 @@ namespace Faro::Editor
         virtual bool OnKey(HWND /*Control*/, UINT /*Key*/, bool /*bAlt*/, bool /*bRepeat*/) { return false; }
 
         void Close(bool bAccept);
+        // Descripción UIA del diálogo: lo que el lector dice detrás del título al abrirlo. Desde CreateControls.
+        void SetDescription(const FString& Text) const;
         HWND CreateControl(const wchar_t* ClassName, DWORD Style, DWORD ExStyle, int Id, const FString& Text) const;
         HWND CreateLabel(const FText& Text) const;
         // Texto de varias líneas que se puede recorrer con el teclado y releer, sin poder cambiarlo.
@@ -47,6 +49,8 @@ namespace Faro::Editor
         // Al volver de otro diálogo: el lector lee el foco que vuelve y taparía lo que se dijera a la vez.
         void SayLater(const FString& Text, AccessibilityKit::EAnnounceCue Cue = AccessibilityKit::EAnnounceCue::None);
 
+        void ForgetLater() const; // lo pendiente de decir ya no vale: hay algo más nuevo
+
         // Vuelve a colocarlo todo: algo ha cambiado de tamaño con el diálogo ya abierto.
         void Relayout();
         // Medidas, con la fuente del diálogo.
@@ -54,6 +58,8 @@ namespace Faro::Editor
         [[nodiscard]] int GetMaxClientHeight() const;
         // Otra letra con el diálogo abierto (la acaba de cambiar): la llevan los controles y se recoloca todo.
         void ChangeFont(HFONT NewFont);
+        // Un texto que hay que ver ahora (un error), sin perder de vista el control con el foco.
+        void RevealWithFocus(HWND Control);
         [[nodiscard]] int MeasureWrapped(HWND Control, int Width) const; // alto del texto partido en líneas de ese ancho
         [[nodiscard]] int MeasureText(HWND Control) const;
         [[nodiscard]] int MeasureButton(HWND Button) const { return std::max(Px(90.0f), MeasureText(Button) + Px(28.0f)); }

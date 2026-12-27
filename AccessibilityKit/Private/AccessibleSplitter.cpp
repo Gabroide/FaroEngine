@@ -621,6 +621,50 @@ namespace Faro::AccessibilityKit
             }
             break;
         }
+        case WM_CONTEXTMENU:
+        {
+            // Lo mismo que arrastrar, con clics sueltos: hay quien no puede mantener un botón pulsado (WCAG 2.5.7).
+            if (Provider == nullptr)
+            {
+                break;
+            }
+            double Min = 0.0;
+            double Max = 0.0;
+            double Large = 0.0;
+            Provider->get_Minimum(&Min);
+            Provider->get_Maximum(&Max);
+            Provider->get_LargeChange(&Large);
+            const float Current = GetValue();
+            const float Values[4] = {Current + static_cast<float>(Large), Current - static_cast<float>(Large), static_cast<float>(Max), static_cast<float>(Min)};
+            const FText Labels[4] = {
+                FARO_TEXT("Accesibilidad", "SeparadorMas", "&Aumentar el tamaño"),
+                FARO_TEXT("Accesibilidad", "SeparadorMenos", "&Reducir el tamaño"),
+                FARO_TEXT("Accesibilidad", "SeparadorMaximo", "Tamaño má&ximo"),
+                FARO_TEXT("Accesibilidad", "SeparadorMinimo", "Tamaño mí&nimo"),
+            };
+            POINT Screen = {GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam)};
+            if (LParam == -1)
+            {
+                // Con el teclado, en el centro de la franja.
+                RECT Rect = {};
+                GetWindowRect(Window, &Rect);
+                Screen = {(Rect.left + Rect.right) / 2, (Rect.top + Rect.bottom) / 2};
+            }
+            HMENU Menu = CreatePopupMenu();
+            for (UINT Index = 0; Index < 4; ++Index)
+            {
+                const bool bUp = Index % 2 == 0;
+                const bool bUseful = bUp ? Current < static_cast<float>(Max) : Current > static_cast<float>(Min);
+                AppendMenuW(Menu, MF_STRING | (bUseful ? 0u : static_cast<UINT>(MF_GRAYED)), Index + 1, Labels[Index].ToString().ToWide().c_str());
+            }
+            const int Chosen = TrackPopupMenu(Menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, Screen.x, Screen.y, 0, Window, nullptr);
+            DestroyMenu(Menu);
+            if (Chosen > 0 && Hwnd != nullptr)
+            {
+                RequestValue(Values[Chosen - 1]);
+            }
+            return 0;
+        }
         case WM_FARO_SPLITTER_SETVALUE:
             RequestValue(std::bit_cast<float>(static_cast<uint32>(LParam)));
             return 0;

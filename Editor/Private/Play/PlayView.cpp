@@ -505,7 +505,7 @@ namespace Faro::Editor
     // Las teclas que sirven con el foco en la vista.
     FText FPlayView::GetHint() const
     {
-        return Desc.Mode == EPlayMode::Simulate ? FARO_TEXT("Juego", "PistaSimular", "Las flechas giran la cámara. F7 dice qué se ha movido. Esc termina.")
+        return Desc.Mode == EPlayMode::Simulate ? FARO_TEXT("Juego", "PistaSimular", "Las flechas giran la cámara, con Mayús la desplazan, y Re Pág y Av Pág la acercan y alejan; con el ratón, Juego > Cámara al simular. F7 dice qué se ha movido. Esc termina.")
                : Session.HasControl()           ? FARO_TEXT("Juego", "PistaJuego", "Mayús+F1 devuelve el teclado al editor. Esc termina.")
                                                 : FARO_TEXT("Juego", "PistaEditor", "Intro o Mayús+F1 dan el teclado al juego. Esc termina.");
     }
@@ -608,22 +608,6 @@ namespace Faro::Editor
             }
         }
         Device.HandleMessage(WM_INPUT, 0, LParam);
-    }
-
-    bool FPlayView::HandleCameraKey(UINT Key)
-    {
-        const bool bShift = GetKeyState(VK_SHIFT) < 0;
-        switch (Key)
-        {
-        case VK_LEFT: return MoveCamera(bShift ? EViewportCameraAction::PanLeft : EViewportCameraAction::OrbitLeft);
-        case VK_RIGHT: return MoveCamera(bShift ? EViewportCameraAction::PanRight : EViewportCameraAction::OrbitRight);
-        case VK_UP: return MoveCamera(bShift ? EViewportCameraAction::PanUp : EViewportCameraAction::OrbitUp);
-        case VK_DOWN: return MoveCamera(bShift ? EViewportCameraAction::PanDown : EViewportCameraAction::OrbitDown);
-        case VK_PRIOR: return MoveCamera(EViewportCameraAction::ZoomIn);
-        case VK_NEXT: return MoveCamera(EViewportCameraAction::ZoomOut);
-        case VK_HOME: return MoveCamera(EViewportCameraAction::Reset);
-        default: return false;
-        }
     }
 
     bool FPlayView::HandleCameraMouse(UINT Message, WPARAM WParam, LPARAM LParam)
@@ -749,10 +733,6 @@ namespace Faro::Editor
             HandleRawInput(LParam);
             break; // Windows tiene que liberar los datos
         case WM_KEYDOWN:
-            if (Session.GetMode() == EPlayMode::Simulate ? HandleCameraKey(static_cast<UINT>(WParam)) : false)
-            {
-                return 0;
-            }
             if (WParam == VK_RETURN && !Session.HasControl() && Session.GetMode() == EPlayMode::Play && (LParam & (1 << 30)) == 0 && Desc.RunCommand)
             {
                 Desc.RunCommand("Juego.Control");

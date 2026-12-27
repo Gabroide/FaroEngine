@@ -413,6 +413,8 @@ namespace Faro::Editor
             void DestroyRows();
             void CreateRows();
             void CreateRow(int32 Index);
+            [[nodiscard]] FString GetAccessibleRowName(int32 Index) const;
+            void ShowChoice(int32 Index);
 
             // --- Valores -----------------------------------------------------------------------------
             void RefreshAll(bool bForce);
@@ -868,27 +870,56 @@ namespace Faro::Editor
             Theme::ApplyToWindowTree(Scroll);
         }
 
+        // Con dos componentes hay dos «Ubicación relativa X»: el lector, que no ve la cabecera, oye además de cuál es.
+        FString FDetailsPanel::GetAccessibleRowName(int32 Index) const
+        {
+            const TArray<FDetailsRow>& All = Model.GetRows();
+            const FDetailsRow& Row = All[static_cast<size_t>(Index)];
+            const bool bRepeated = std::any_of(All.begin(), All.end(), [&Row](const FDetailsRow& Other) { return &Other != &Row && Other.Name == Row.Name; });
+            return bRepeated ? FString::Printf("{}, {}", Row.Name, Model.GetCategories()[static_cast<size_t>(Row.Category)].Title) : Row.Name;
+        }
+
+        // Elige en la lista lo que vale la propiedad. Con valores distintos, una entrada de más lo dice: vacía parecería rota.
+        void FDetailsPanel::ShowChoice(int32 Index)
+        {
+            const FDetailsRow& Row = GetRow(Index);
+            const HWND Combo = GetUi(Index).Editor;
+            const auto ChoiceCount = static_cast<LRESULT>(Model.GetChoiceNames(Row).size());
+            const bool bHasExtra = SendMessageW(Combo, CB_GETCOUNT, 0, 0) > ChoiceCount;
+            const bool bMixed = Model.IsMixed(Row);
+            if (bMixed && !bHasExtra)
+            {
+                SendMessageW(Combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(Model.GetValueText(Row).ToWide().c_str()));
+            }
+            else if (!bMixed && bHasExtra)
+            {
+                SendMessageW(Combo, CB_DELETESTRING, static_cast<WPARAM>(ChoiceCount), 0);
+            }
+            SendMessageW(Combo, CB_SETCURSEL, bMixed ? static_cast<WPARAM>(ChoiceCount) : static_cast<WPARAM>(Model.GetChoice(Row)), 0);
+        }
+
         void FDetailsPanel::CreateRow(int32 Index)
         {
             const FDetailsRow& Row = GetRow(Index);
             FRowUi& Ui = GetUi(Index);
+            const FString Name = GetAccessibleRowName(Index);
             const int BaseId = IdRowBase + Index * IdsPerRow;
             const auto MakeButton = [&](int Part, const FText& Text, const FText& NamePattern) {
-                return CreateRowControl(L"BUTTON", WS_TABSTOP | BS_PUSHBUTTON, BaseId + Part, FormatText(NamePattern, Row.Name), Text.ToString());
+                return CreateRowControl(L"BUTTON", WS_TABSTOP | BS_PUSHBUTTON, BaseId + Part, FormatText(NamePattern, Name), Text.ToString());
             };
             if (Row.Editor == EDetailsEditor::Checkbox && !Row.bReadOnly)
             {
                 // El texto de la casilla ya es su etiqueta, y hacer clic en él también la cambia. Con varios
                 // actores tiene un tercer estado, "valores múltiples", al que el usuario no puede volver:
                 // por eso no es automática (BS_AUTO3STATE pasaría por él a cada tres pulsaciones).
-                Ui.Editor = CreateRowControl(L"BUTTON", WS_TABSTOP | (Row.Others.empty() ? BS_AUTOCHECKBOX : BS_3STATE), BaseId + PartEditor, Row.Name, Row.Name);
+                Ui.Editor = CreateRowControl(L"BUTTON", WS_TABSTOP | (Row.Others.empty() ? BS_AUTOCHECKBOX : BS_3STATE), BaseId + PartEditor, Name, Row.Name);
                 return;
             }
             Ui.Label = CreateRowControl(L"STATIC", SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE | SS_ENDELLIPSIS, -1, FString(), Row.Name);
             if (UsesTextBox(Row))
             {
                 Ui.Editor = CreateRowControl(L"EDIT", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL | (Row.bReadOnly ? ES_READONLY : 0), BaseId + PartEditor,
-                                             Row.Name, FString());
+                                             Name, FString());
             }
             if (Row.bReadOnly)
             {
@@ -898,16 +929,16 @@ namespace Faro::Editor
             {
             case EDetailsEditor::Number:
                 Ui.Spinner = CreateRowControl(UPDOWN_CLASSW, UDS_NOTHOUSANDS, BaseId + PartSpinner,
-                                              FormatText(FARO_TEXT("Editor", "DetCambiar", "Cambiar {}"), Row.Name), FString());
+                                              FormatText(FARO_TEXT("Editor", "DetCambiar", "Cambiar {}"), Name), FString());
                 // El control solo sirve para saber "arriba" o "abajo" (UDN_DELTAPOS): su posición no
                 // se usa, porque no admite decimales.
                 SendMessageW(Ui.Spinner, UDM_SETRANGE32, static_cast<WPARAM>(-SpinRange), SpinRange);
                 break;
             case EDetailsEditor::Choice:
-                Ui.Editor = CreateRowControl(L"COMBOBOX", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, BaseId + PartEditor, Row.Name, FString());
-                for (const FString& Name : Model.GetChoiceNames(Row))
+                Ui.Editor = CreateRowControl(L"COMBOBOX", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, BaseId + PartEditor, Name, FString());
+                for (const FString& Choice : Model.GetChoiceNames(Row))
                 {
-                    SendMessageW(Ui.Editor, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(Name.ToWide().c_str()));
+                    SendMessageW(Ui.Editor, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(Choice.ToWide().c_str()));
                 }
                 break;
             case EDetailsEditor::Color:
@@ -982,7 +1013,7 @@ namespace Faro::Editor
                     }
                     else if (Row.Editor == EDetailsEditor::Choice && SendMessageW(Ui.Editor, CB_GETDROPPEDSTATE, 0, 0) == 0)
                     {
-                        SendMessageW(Ui.Editor, CB_SETCURSEL, static_cast<WPARAM>(Model.GetChoice(Row)), 0);
+                        ShowChoice(Index);
                     }
                 }
                 if (Row.Editor == EDetailsEditor::Color)
@@ -992,7 +1023,7 @@ namespace Faro::Editor
                 if (Row.Editor == EDetailsEditor::List && Ui.Button != nullptr)
                 {
                     // Cuántos hay solo se ve en la etiqueta, que no recibe el foco.
-                    const FString NameAndCount = FString::Printf("{}, {}", Row.Name, Value);
+                    const FString NameAndCount = FString::Printf("{}, {}", GetAccessibleRowName(Index), Value);
                     AccessibilityKit::SetAccessibleName(
                         Ui.Button, FormatText(FARO_TEXT("Editor", "DetAnadirA", "Añadir elemento: {}"), NameAndCount));
                     AccessibilityKit::SetAccessibleName(
@@ -1126,7 +1157,7 @@ namespace Faro::Editor
             if (Row.Editor == EDetailsEditor::Color)
             {
                 FLinearColor Color = Model.GetColor(Row);
-                if (RunColorDialog(Owner, Row.Name, Color, Context.Font, Context.DpiScale))
+                if (RunColorDialog(Owner, Row.Name, Color, Context.Font))
                 {
                     ReportResult(Record(Row, [&] { return Model.SetColor(Row, Color); }), true);
                 }
@@ -1539,7 +1570,11 @@ namespace Faro::Editor
                 }
                 else if (Data.Editor == EDetailsEditor::Choice && (Code == CBN_SELCHANGE || Code == CBN_CLOSEUP))
                 {
-                    const auto Choice = static_cast<int32>(SendMessageW(GetUi(Row).Editor, CB_GETCURSEL, 0, 0));
+                    auto Choice = static_cast<int32>(SendMessageW(GetUi(Row).Editor, CB_GETCURSEL, 0, 0));
+                    if (Choice >= static_cast<int32>(Model.GetChoiceNames(Data).size()))
+                    {
+                        Choice = INDEX_NONE; // «Valores múltiples» no cambia nada
+                    }
                     if (Choice != Model.GetChoice(Data))
                     {
                         const FDetailsEditResult Result = Record(Data, [&] { return Model.SetChoice(Data, Choice); });
@@ -1548,6 +1583,10 @@ namespace Faro::Editor
                         {
                             RefreshRow(Row, true);
                         }
+                    }
+                    if (Code == CBN_CLOSEUP)
+                    {
+                        ShowChoice(Row); // desplegada no se tocó
                     }
                 }
                 else if (Part >= PartButton && Code == BN_CLICKED)

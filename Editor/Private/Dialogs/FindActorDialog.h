@@ -24,5 +24,5 @@ namespace Faro::Editor
     // Describe da el texto de cada actor en la lista (nombre primero, luego dónde está).
     // Devuelve el actor elegido o nulo si se canceló.
     [[nodiscard]] AActor* RunFindActorDialog(HWND Owner, const TArray<AActor*>& Actors, const std::function<FString(const AActor*)>& Describe,
-                                             HFONT Font, float DpiScale);
+                                             HFONT Font);
 }

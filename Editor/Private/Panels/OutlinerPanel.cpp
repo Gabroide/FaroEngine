@@ -76,6 +76,20 @@ namespace Faro::Editor
                 return INFINITE;
             }
 
+            // Arrastrando, el teclado solo cancela: con Tab o F6 el foco se iría y Esc ya no llegaría aquí.
+            bool HandleDragKey(UINT Key) override
+            {
+                if (!bDragging)
+                {
+                    return false;
+                }
+                if (Key == VK_ESCAPE)
+                {
+                    EndDrag(false);
+                }
+                return true;
+            }
+
             bool HandleEscape() override
             {
                 if (bDragging)
@@ -948,9 +962,11 @@ namespace Faro::Editor
                     }
                     break;
                 case WM_LBUTTONDOWN:
-                    if ((WParam & (MK_CONTROL | MK_SHIFT)) != 0)
+                    if ((WParam & (MK_CONTROL | MK_SHIFT)) != 0 || Panel->Context.bMultiSelectClicks)
                     {
-                        if (const int32 Index = Panel->HitTest(Point); Index != INDEX_NONE)
+                        // En el modo de clics, el botón de desplegar sigue desplegando.
+                        const UINT Where = (WParam & (MK_CONTROL | MK_SHIFT)) != 0 ? TVHT_ONITEM : TVHT_ONITEMLABEL | TVHT_ONITEMICON;
+                        if (const int32 Index = Panel->HitTest(Point, Where); Index != INDEX_NONE)
                         {
                             SetFocus(Window);
                             if ((WParam & MK_SHIFT) != 0)

@@ -131,6 +131,46 @@ namespace Faro::Editor
              .CanExecute = HasPlayer,
              .IsChecked = [this] { return PlayView != nullptr && PlayView->IsMouseLookEnabled(); },
              .DisabledText = NoPlayer});
+        // La cámara de Simular, también con clics sueltos: no todo el mundo puede arrastrar (15B).
+        Commands.AddMenu("Juego.Camara", FARO_TEXT("Juego", "MenuCamara", "Cámara al sim&ular"));
+        Commands.AddSubmenu("Juego", "Juego.Camara");
+        const auto IsSimulating = [this] { return PlayView != nullptr && PlayView->GetSession().GetMode() == EPlayMode::Simulate; };
+        struct FSimulateCamera
+        {
+            const char* Id;
+            FText Label;
+            FText Description;
+            FKeyChord Chord;
+            EViewportCameraAction Action;
+        };
+        const FSimulateCamera Cameras[] = {
+            {"Juego.CamaraGirarIzquierda", FARO_TEXT("Juego", "CamGirarIzquierda", "Girar a la &izquierda"), FARO_TEXT("Juego", "DescCamGirarIzquierda", "Mueve la cámara de Simular alrededor de la escena, hacia la izquierda."), {VK_LEFT}, EViewportCameraAction::OrbitLeft},
+            {"Juego.CamaraGirarDerecha", FARO_TEXT("Juego", "CamGirarDerecha", "Girar a la &derecha"), FARO_TEXT("Juego", "DescCamGirarDerecha", "Mueve la cámara de Simular alrededor de la escena, hacia la derecha."), {VK_RIGHT}, EViewportCameraAction::OrbitRight},
+            {"Juego.CamaraSubir", FARO_TEXT("Juego", "CamSubir", "Mirar desde más a&rriba"), FARO_TEXT("Juego", "DescCamSubir", "Sube la cámara de Simular alrededor de la escena."), {VK_UP}, EViewportCameraAction::OrbitUp},
+            {"Juego.CamaraBajar", FARO_TEXT("Juego", "CamBajar", "Mirar desde más a&bajo"), FARO_TEXT("Juego", "DescCamBajar", "Baja la cámara de Simular alrededor de la escena."), {VK_DOWN}, EViewportCameraAction::OrbitDown},
+            {"Juego.CamaraAcercar", FARO_TEXT("Juego", "CamAcercar", "&Acercar"), FARO_TEXT("Juego", "DescCamAcercar", "Acerca la cámara de Simular."), {VK_PRIOR}, EViewportCameraAction::ZoomIn},
+            {"Juego.CamaraAlejar", FARO_TEXT("Juego", "CamAlejar", "A&lejar"), FARO_TEXT("Juego", "DescCamAlejar", "Aleja la cámara de Simular."), {VK_NEXT}, EViewportCameraAction::ZoomOut},
+            {"Juego.CamaraDesplazarIzquierda", FARO_TEXT("Juego", "CamPanIzquierda", "Desplazar a la i&zquierda"), FARO_TEXT("Juego", "DescCamPanIzquierda", "Desplaza la vista de Simular hacia la izquierda."), {VK_LEFT, FKeyChord::Shift}, EViewportCameraAction::PanLeft},
+            {"Juego.CamaraDesplazarDerecha", FARO_TEXT("Juego", "CamPanDerecha", "Desplazar a la derec&ha"), FARO_TEXT("Juego", "DescCamPanDerecha", "Desplaza la vista de Simular hacia la derecha."), {VK_RIGHT, FKeyChord::Shift}, EViewportCameraAction::PanRight},
+            {"Juego.CamaraDesplazarArriba", FARO_TEXT("Juego", "CamPanArriba", "Desplazar hacia arr&iba"), FARO_TEXT("Juego", "DescCamPanArriba", "Desplaza la vista de Simular hacia arriba."), {VK_UP, FKeyChord::Shift}, EViewportCameraAction::PanUp},
+            {"Juego.CamaraDesplazarAbajo", FARO_TEXT("Juego", "CamPanAbajo", "Desplazar hacia aba&jo"), FARO_TEXT("Juego", "DescCamPanAbajo", "Desplaza la vista de Simular hacia abajo."), {VK_DOWN, FKeyChord::Shift}, EViewportCameraAction::PanDown},
+            {"Juego.CamaraRestablecer", FARO_TEXT("Juego", "CamRestablecer", "Volver al &principio"), FARO_TEXT("Juego", "DescCamRestablecer", "Pone la cámara de Simular donde estaba al empezar."), {VK_HOME}, EViewportCameraAction::Reset},
+            {"Juego.CamaraDescribir", FARO_TEXT("Juego", "CamDescribir", "Dónde es&tá la cámara"), FARO_TEXT("Juego", "DescCamDescribir", "Dice la distancia, el rumbo y la altura de la cámara de Simular."), {'I'}, EViewportCameraAction::Describe},
+        };
+        for (const FSimulateCamera& Entry : Cameras)
+        {
+            const FName Id(Entry.Id);
+            Commands.Register({.Id = Id,
+                               .Label = Entry.Label,
+                               .Description = Entry.Description,
+                               .DefaultChord = Entry.Chord,
+                               .Context = FName("Juego"),
+                               .bAllowRepeat = Entry.Action != EViewportCameraAction::Reset && Entry.Action != EViewportCameraAction::Describe,
+                               .Execute = [this, Action = Entry.Action] { PlayView->MoveCamera(Action); },
+                               .CanExecute = IsSimulating,
+                               .DisabledText = FARO_TEXT("Juego", "SoloSimular", "Solo se puede mientras se simula.")});
+            Commands.AddMenuCommand("Juego.Camara", Id);
+        }
     }
 
     bool FEditorMainWindow::IsPlayFocused() const

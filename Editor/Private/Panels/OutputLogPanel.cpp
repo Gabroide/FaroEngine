@@ -16,6 +16,7 @@
 
 #include "AccessibleControls.h"
 #include "Panels/EditorPanel.h"
+#include "Preferences/EditorTheme.h"
 
 namespace Faro::Editor
 {
@@ -27,6 +28,8 @@ namespace Faro::Editor
         constexpr int IdLogText = 503;
         constexpr UINT_PTR RefreshTimerId = 1;
         constexpr UINT RefreshIntervalMs = 250;
+        constexpr UINT_PTR CountTimerId = 2;
+        constexpr UINT CountDelayMs = 450; // como en la paleta: no pisar el eco de lo que se escribe
         constexpr int MaxTextLength = 2 * 1024 * 1024; // caracteres; por encima se reconstruye
         // Como mucho un anuncio de errores cada 3 s: una ráfaga de errores no debe interrumpir sin
         // parar al lector (se agrupan y se dice el total acumulado).
@@ -48,6 +51,7 @@ namespace Faro::Editor
                 if (Hwnd != nullptr)
                 {
                     KillTimer(Hwnd, RefreshTimerId);
+                    KillTimer(Hwnd, CountTimerId);
                 }
             }
 
@@ -110,45 +114,91 @@ namespace Faro::Editor
             void OnLayout(const RECT& Inner) override
             {
                 const int Line = GetLineHeight();
-                const int Gap = Px(6.0f);
-                const int Width = Inner.right - Inner.left;
-                int X = Inner.left;
-                const int Y = Inner.top;
-
-                auto TextWidth = [this](HWND Window)
+                const int Frame = Theme::GetFocusThickness(Hwnd);
+                const int Gap = 2 * Frame + Px(2.0f); // cabe el marco de foco de dos controles vecinos
+                const int Left = static_cast<int>(Inner.left) + Frame;
+                const int Width = std::max(0, static_cast<int>(Inner.right - Inner.left) - 2 * Frame);
+                HDC Dc = GetDC(Hwnd);
+                HGDIOBJ Old = SelectObject(Dc, Context.Font);
+                const auto Measure = [Dc](const std::wstring& Value)
+                {
+                    SIZE Size = {};
+                    GetTextExtentPoint32W(Dc, Value.c_str(), static_cast<int>(Value.size()), &Size);
+                    return static_cast<int>(Size.cx);
+                };
+                const auto MeasureWindow = [&Measure](HWND Window)
                 {
                     wchar_t Buffer[128] = {};
-                    GetWindowTextW(Window, Buffer, 128);
-                    HDC Dc = GetDC(Window);
-                    HGDIOBJ Old = SelectObject(Dc, Context.Font);
-                    SIZE Size = {};
-                    GetTextExtentPoint32W(Dc, Buffer, lstrlenW(Buffer), &Size);
-                    SelectObject(Dc, Old);
-                    ReleaseDC(Window, Dc);
-                    return static_cast<int>(Size.cx) + Px(4.0f);
+                    return Measure(std::wstring(Buffer, static_cast<size_t>(GetWindowTextW(Window, Buffer, 128))));
                 };
+                int ComboWidth = 0; // el del texto más largo, para que crezca con la letra
+                for (WPARAM Option = 0; Option < std::size(LevelOptions); ++Option)
+                {
+                    wchar_t Buffer[128] = {};
+                    SendMessageW(LevelCombo, CB_GETLBTEXT, Option, reinterpret_cast<LPARAM>(Buffer));
+                    ComboWidth = std::max(ComboWidth, Measure(Buffer));
+                }
+                const int FilterLabelWidth = MeasureWindow(FilterLabel) + Px(4.0f) + Frame;
+                const int LevelLabelWidth = MeasureWindow(LevelLabel) + Px(4.0f) + Frame;
+                const int ButtonWidth = std::min(MeasureWindow(ClearButton) + Px(24.0f), Width);
+                SelectObject(Dc, Old);
+                ReleaseDC(Hwnd, Dc);
+                ComboWidth += GetSystemMetricsForDpi(SM_CXVSCROLL, GetDpiForWindow(Hwnd)) + Px(16.0f);
 
-                // Fila de herramientas: etiqueta + filtro, etiqueta + nivel, botón.
-                const int FilterLabelWidth = TextWidth(FilterLabel);
-                const int LevelLabelWidth = TextWidth(LevelLabel);
-                const int ButtonWidth = TextWidth(ClearButton) + Px(20.0f);
-                const int ComboWidth = Px(170.0f);
-                const int FilterWidth = std::max(Px(80.0f), Width - FilterLabelWidth - LevelLabelWidth - ComboWidth -
-                                                                ButtonWidth - 4 * Gap);
-                MoveWindow(FilterLabel, X, Y, FilterLabelWidth, Line, TRUE);
-                X += FilterLabelWidth;
-                MoveWindow(FilterEdit, X, Y, FilterWidth, Line, TRUE);
-                X += FilterWidth + Gap;
+                // Filtro, nivel y botón: en una fila si caben y, si no, en las que hagan falta. Con letra grande no queda nada fuera.
+                const int LevelWidth = std::min(LevelLabelWidth + ComboWidth, Width);
+                const int MinFilter = std::min(FilterLabelWidth + Line * 5, Width);
+                const bool bOneRow = MinFilter + LevelWidth + ButtonWidth + 2 * Gap <= Width;
+                const bool bButtonBeside = bOneRow || LevelWidth + ButtonWidth + Gap <= Width;
+                const int FilterWidth = bOneRow ? Width - LevelWidth - ButtonWidth - 2 * Gap : Width;
+                int Y = static_cast<int>(Inner.top) + Frame;
+                MoveWindow(FilterLabel, Left, Y, FilterLabelWidth, Line, TRUE);
+                MoveWindow(FilterEdit, Left + FilterLabelWidth, Y, std::max(0, FilterWidth - FilterLabelWidth), Line, TRUE);
+                int X = Left;
+                if (bOneRow)
+                {
+                    X += FilterWidth + Gap;
+                }
+                else
+                {
+                    Y += Line + Gap;
+                }
                 MoveWindow(LevelLabel, X, Y, LevelLabelWidth, Line, TRUE);
-                X += LevelLabelWidth;
                 // La altura de un combo incluye la lista desplegada.
-                MoveWindow(LevelCombo, X, Y, ComboWidth, Line * 8, TRUE);
-                X += ComboWidth + Gap;
+                MoveWindow(LevelCombo, X + LevelLabelWidth, Y, std::max(0, LevelWidth - LevelLabelWidth), Line * 8, TRUE);
+                if (bButtonBeside)
+                {
+                    X += LevelWidth + Gap;
+                }
+                else
+                {
+                    X = Left;
+                    Y += Line + Gap;
+                }
                 MoveWindow(ClearButton, X, Y, ButtonWidth, Line, TRUE);
+                Y += Line + Gap;
 
-                MoveWindow(TextLabel, Inner.left, Y + Line + Gap, Width, Line, TRUE);
-                const int TextTop = Y + 2 * Line + Gap;
-                MoveWindow(Text, Inner.left, TextTop, Width, std::max(0, static_cast<int>(Inner.bottom) - TextTop), TRUE);
+                MoveWindow(TextLabel, Left, Y, Width, Line, TRUE);
+                Y += Line + Frame;
+                NeededHeight = Y - static_cast<int>(Inner.top) + 3 * Line + Frame;
+                MoveWindow(Text, Left, Y, Width, std::max(0, static_cast<int>(Inner.bottom) - Frame - Y), TRUE);
+                InvalidateRect(Hwnd, nullptr, TRUE);
+            }
+
+            // El marco de foco de las preferencias, alrededor del control que lo tiene.
+            void OnPaint(HDC Dc) override
+            {
+                HWND Focus = GetFocus();
+                if (Focus == nullptr || GetParent(Focus) != Hwnd)
+                {
+                    return;
+                }
+                RECT Rect = {};
+                GetWindowRect(Focus, &Rect);
+                MapWindowPoints(nullptr, Hwnd, reinterpret_cast<POINT*>(&Rect), 2);
+                const int Thickness = Theme::GetFocusThickness(Hwnd);
+                InflateRect(&Rect, Thickness, Thickness);
+                Theme::DrawFocusFrame(Dc, Rect, Thickness);
             }
 
             LRESULT OnMessage(UINT Message, WPARAM WParam, LPARAM, bool& bHandled) override
@@ -159,13 +209,31 @@ namespace Faro::Editor
                     Refresh();
                     bHandled = true;
                 }
+                else if (Message == WM_TIMER && WParam == CountTimerId)
+                {
+                    KillTimer(Hwnd, CountTimerId);
+                    Context.Announce({.Text = DescribeCount(),
+                                      .Importance = AccessibilityKit::EAnnounceImportance::Essential,
+                                      .Priority = AccessibilityKit::EAnnouncePriority::MostRecent,
+                                      .ActivityId = "Faro.Editor.RegistroFiltro"});
+                    bHandled = true;
+                }
                 else if (Message == WM_COMMAND)
                 {
                     const int Control = LOWORD(WParam);
                     const int Code = HIWORD(WParam);
+                    static_assert(EN_SETFOCUS != CBN_SETFOCUS);
+                    if ((Control == IdFilterEdit || Control == IdLogText) ? Code == EN_SETFOCUS || Code == EN_KILLFOCUS
+                        : Control == IdLevelCombo                         ? Code == CBN_SETFOCUS || Code == CBN_KILLFOCUS
+                        : Control == IdClearButton                        ? Code == BN_SETFOCUS || Code == BN_KILLFOCUS
+                                                                          : false)
+                    {
+                        InvalidateRect(Hwnd, nullptr, TRUE); // el marco de foco cambia de sitio
+                    }
                     if ((Control == IdFilterEdit && Code == EN_CHANGE) || (Control == IdLevelCombo && Code == CBN_SELCHANGE))
                     {
                         Rebuild();
+                        SetTimer(Hwnd, CountTimerId, CountDelayMs, nullptr); // empieza de nuevo con cada tecla
                         bHandled = true;
                     }
                     else if (Control == IdClearButton && Code == BN_CLICKED)
@@ -175,6 +243,8 @@ namespace Faro::Editor
                             Context.LogSink->Clear();
                         }
                         SetWindowTextW(Text, L"");
+                        VisibleCount = 0;
+                        ShowCount();
                         Context.Announce({.Text = FARO_TEXT("Editor", "LogLimpiado", "Registro limpiado.").ToString(),
                                           .Cue = AccessibilityKit::EAnnounceCue::Success});
                         bHandled = true;
@@ -230,6 +300,7 @@ namespace Faro::Editor
                 if (!PassesFilter(*Found))
                 {
                     SetWindowTextW(FilterEdit, L""); // EN_CHANGE rehace el texto
+                    KillTimer(Hwnd, CountTimerId);   // aquí lo que importa es el mensaje, no cuántos hay
                     bOutFilterCleared = true;
                 }
                 std::wstring Line = FormatRecord(*Found);
@@ -252,10 +323,24 @@ namespace Faro::Editor
                 return FString(FLog::FormatForReading(Record)).ToWide() + L"\r\n";
             }
 
+            [[nodiscard]] FString DescribeCount() const
+            {
+                return VisibleCount == 0   ? FARO_TEXT("Editor", "LogNinguno", "Ningún mensaje coincide.").ToString()
+                       : VisibleCount == 1 ? FARO_TEXT("Editor", "LogUno", "1 mensaje.").ToString()
+                                           : FormatText(FARO_TEXT("Editor", "LogVarios", "{} mensajes."), VisibleCount);
+            }
+
+            // Cuántos se ven, en la etiqueta del texto.
+            void ShowCount()
+            {
+                SetWindowTextW(TextLabel, FString::Printf("{}: {}", FARO_TEXT("Editor", "LogTexto", "Mensajes del registro").ToString(), DescribeCount()).ToWide().c_str());
+            }
+
             // Vuelve a escribir todo (al cambiar el filtro).
             void Rebuild()
             {
                 ReadFilter();
+                VisibleCount = 0;
                 std::wstring All;
                 if (Context.LogSink != nullptr)
                 {
@@ -265,11 +350,13 @@ namespace Faro::Editor
                         if (PassesFilter(Record))
                         {
                             All += FormatRecord(Record);
+                            ++VisibleCount;
                         }
                     }
                     LastRevision = Context.LogSink->GetRevision();
                 }
                 SetWindowTextW(Text, All.c_str());
+                ShowCount();
                 // Tras reconstruir, el cursor al final: lo más reciente es lo relevante.
                 const int Length = GetWindowTextLengthW(Text);
                 SendMessageW(Text, EM_SETSEL, Length, Length);
@@ -297,6 +384,7 @@ namespace Faro::Editor
                     if (PassesFilter(Record))
                     {
                         Added += FormatRecord(Record);
+                        ++VisibleCount;
                         // Solo cuentan los errores que el usuario verá con su filtro actual.
                         // Los de compilar los anuncia, con más detalle, quien compila (11A).
                         if (Record.Verbosity <= ELogVerbosity::Error && Record.CategoryName != "LogCompilador")
@@ -308,6 +396,7 @@ namespace Faro::Editor
                 if (!Added.empty())
                 {
                     Append(Added);
+                    ShowCount();
                 }
                 // Un error nuevo es un cambio relevante aunque el panel no tenga el foco.
                 PendingErrors += NewErrors;
@@ -386,6 +475,7 @@ namespace Faro::Editor
             ELogVerbosity MinimumVerbosity = ELogVerbosity::Log;
             uint64 LastRevision = 0;
             uint64 LastSequence = 0;
+            int32 VisibleCount = 0; // mensajes que pasan el filtro
             int32 PendingErrors = 0;
             ULONGLONG LastAnnounceTime = 0;
         };
