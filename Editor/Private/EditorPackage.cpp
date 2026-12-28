@@ -25,7 +25,13 @@ namespace Faro::Editor
             return;
         }
         const std::filesystem::path Folder = AskForFolder(Hwnd, FARO_TEXT("Empaquetar", "Elegir", "Carpeta donde dejar el juego empaquetado").ToString());
-        if (Folder.empty() || !PackageJob.Start(Project, Folder, FPaths::FindEngineContentDir().parent_path()))
+        if (Folder.empty() || PackageJob.IsRunning())
+        {
+            return;
+        }
+        // Antes de compilar: así se puede cancelar y arreglarlo sin esperar. Al terminar se repite, con los demás avisos.
+        const TArray<FString> Accessibility = FindPackageAccessibilityErrors(Project);
+        if (!PackageJob.Start(Project, Folder, FPaths::FindEngineContentDir().parent_path(), Accessibility))
         {
             return;
         }
@@ -37,9 +43,13 @@ namespace Faro::Editor
             Text = FString::Printf("{} {}", Text,
                                    FARO_TEXT("Empaquetar", "SinCodigo", "Aviso: el código C++ del juego no se incluye, porque el juego empaquetado todavía no lo carga.").ToString());
         }
+        if (!Accessibility.empty())
+        {
+            Text = FString::Printf("{} {}", Text, Accessibility.front());
+        }
         NotifyWhenReady({.Text = Text,
                          .Importance = AccessibilityKit::EAnnounceImportance::Essential,
-                         .Cue = GameProject.empty() ? AccessibilityKit::EAnnounceCue::None : AccessibilityKit::EAnnounceCue::Warning,
+                         .Cue = GameProject.empty() && Accessibility.empty() ? AccessibilityKit::EAnnounceCue::None : AccessibilityKit::EAnnounceCue::Warning,
                          .ActivityId = "Faro.Empaquetar"});
     }
 

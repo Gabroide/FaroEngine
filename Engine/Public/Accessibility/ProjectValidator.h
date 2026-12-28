@@ -3,11 +3,13 @@
 //   Interfaces: controles sin nombre para el lector, textos que no se dirán, y letra con poco contraste o sin fondo.
 //   Controles:  acciones que no se pueden cambiar de tecla, a medias o que faltan en el teclado, el ratón o el mando,
 //               y teclas que chocan o que ya son de otro.
+//   Niveles:    metas sin nombre o que no se oyen, sonidos sin subtítulo y obstáculos que se anunciarían con un nombre técnico.
 //
 // No sustituye a probar el juego con un lector de pantalla: encuentra los fallos que se pueden encontrar solos, que son
 // los que más se repiten. Cada problema dice dónde está, qué pasa y cómo se arregla.
 //
-// Lo usan la orden Herramientas > Comprobar accesibilidad del editor y Editor.exe --validar, para los scripts.
+// Lo usan la orden Herramientas > Comprobar accesibilidad del editor, el empaquetado y Editor.exe --validar, para los scripts.
+// Crea objetos: solo desde el hilo principal.
 #pragma once
 
 #include <filesystem>
@@ -18,6 +20,8 @@
 namespace Faro
 {
     class FAssetRegistry;
+    class UWorld;
+    struct FProjectFile;
 
     struct FValidationIssue
     {
@@ -32,6 +36,7 @@ namespace Faro
         TArray<FValidationIssue> Issues;
         TArray<FString> Exceptions; // lo que el proyecto da por bueno, con su motivo
         int32 InterfaceCount = 0;
+        int32 LevelCount = 0;
         int32 WidgetCount = 0;
         int32 ActionCount = 0;
 
@@ -52,6 +57,9 @@ namespace Faro
     // Root y todo lo que contiene, también lo oculto: se enseñará en algún momento.
     void ValidateWidgets(const UWidget& Root, const FString& Where, FValidationReport& Out);
     void ValidateInputConfig(const FInputConfig& Config, FValidationReport& Out);
-    // Todas las interfaces registradas y el archivo de controles. Mira lo guardado en disco.
-    [[nodiscard]] FValidationReport ValidateProject(const FAssetRegistry& Registry, const std::filesystem::path& InputConfigFile);
+    // Un nivel cargado, sin jugarlo. bStartLevel: es el primero del juego, y por tanto el que tiene que explicar qué hacer.
+    void ValidateLevel(const UWorld& World, const FString& Where, bool bStartLevel, FValidationReport& Out);
+    // Todas las interfaces registradas, el archivo de controles y, si se da el proyecto, sus niveles. Mira lo guardado en disco.
+    [[nodiscard]] FValidationReport ValidateProject(const FAssetRegistry& Registry, const std::filesystem::path& InputConfigFile,
+                                                    const FProjectFile* Project = nullptr);
 }

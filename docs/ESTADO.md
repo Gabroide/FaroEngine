@@ -3,7 +3,7 @@
 > Fuente de verdad entre sesiones; se actualiza al cerrar cada etapa. Máx. 150 líneas (resumir las antiguas).
 
 ## Etapa actual
-**15B**: código y documentos terminados; **falta la comprobación manual** de `docs/AUDITORIA.md` (FastPass sin errores y lectores). Hasta entonces, sin certificar. Es la última etapa.
+**15B**: código y documentos terminados; **falta la comprobación manual** de `docs/AUDITORIA.md` (FastPass sin errores y lectores). Hasta entonces, sin certificar. Después queda la **15C** (documentación y juego de ejemplo). Añadido tras la 15B: el validador revisa los niveles y se pasa al empaquetar. 604 pruebas.
 
 ## Etapas completadas
 - **00–05C** — Solución, Core, Plataforma, editor Win32 (paneles, Comandos/atajos/paleta, anuncios, Preferencias), Renderer D3D11 y framework (UObject+GC, mundo, actores, GameMode).  **06A–08B** — Viewport (ratón, teclado, UIA, descripciones), Detalles, deshacer con Historial (Ctrl+6), World Outliner, assets con GUID (Ctrl+Mayús+O/U/J), Content Browser y cocinado. Revisión a11y.

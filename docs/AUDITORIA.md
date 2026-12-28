@@ -9,7 +9,7 @@ Cómo usarla: marca `[x]` lo que salga como se espera. Si algo falla, no lo marq
 ## 1. Lo que se comprueba solo
 | Qué | Cómo | Resultado |
 |---|---|---|
-| Pruebas unitarias, con las de `AccessibilityAuditTests.cpp` | `tools\test.cmd` | 598, sin fallos |
+| Pruebas unitarias, con las de `AccessibilityAuditTests.cpp` | `tools\test.cmd` | 604, sin fallos |
 | Todas las órdenes tienen nombre, descripción y menú, y no se pisan los atajos de un mismo contexto | `Editor.exe --exportar-atajos <archivo.md>` (código 2 si hay fallos) | Sin fallos |
 | Todo lo que recibe el foco tiene nombre, tipo y sitio, y no hay hermanos que suenen igual: editor | `powershell -File tools\auditar_uia.ps1` | 12 paneles y 12 diálogos, sin fallos |
 | Lo mismo, Runtime (con el menú cerrado) | `powershell -File tools\auditar_uia.ps1 -Programa Runtime` | Sin fallos |

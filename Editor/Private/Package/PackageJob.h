@@ -37,8 +37,9 @@ namespace Faro::Editor
         FPackageJob(const FPackageJob&) = delete;
         FPackageJob& operator=(const FPackageJob&) = delete;
 
-        // EngineRoot: la carpeta de FaroEngine.sln. Falso si ya hay uno en marcha.
-        bool Start(const FProjectFile& Project, const std::filesystem::path& Destination, const std::filesystem::path& EngineRoot);
+        // EngineRoot: la carpeta de FaroEngine.sln. Warnings: lo que ya se sabe del proyecto; sale delante en los avisos del
+        // resultado. Falso si ya hay uno en marcha.
+        bool Start(const FProjectFile& Project, const std::filesystem::path& Destination, const std::filesystem::path& EngineRoot, TArray<FString> Warnings = {});
         [[nodiscard]] bool IsRunning() const noexcept { return bBusy; }
         void Cancel();
         [[nodiscard]] FPackageState GetState() const;
@@ -49,6 +50,7 @@ namespace Faro::Editor
         [[nodiscard]] std::optional<FPackageJobResult> OnBuilt(const Scripting::FGameBuildResult& Build);
 
         FPackageRequest Request;
+        TArray<FString> Warnings;
         std::filesystem::path EngineRoot;
         Scripting::FGameModuleBuilder Builder;
         std::thread Worker;
@@ -58,6 +60,11 @@ namespace Faro::Editor
         FPackageState State;
         std::optional<FPackageJobResult> Result;
     };
+
+    // Los errores de accesibilidad del proyecto guardado: primero un resumen y luego uno por línea. Vacío si no hay errores;
+    // los avisos solo se cuentan. No impide empaquetar: hay quien empaqueta para probar algo a medias. Desde el hilo principal,
+    // porque carga los niveles y las interfaces.
+    [[nodiscard]] TArray<FString> FindPackageAccessibilityErrors(const FProjectFile& Project);
 
     // Las DLL que hay que repartir: las de la versión más nueva. Vacía si Visual Studio no las tiene.
     [[nodiscard]] std::filesystem::path FindRuntimeLibraries(const std::filesystem::path& VisualStudio);

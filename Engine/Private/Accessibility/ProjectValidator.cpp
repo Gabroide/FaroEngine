@@ -5,7 +5,15 @@
 #include <cmath>
 
 #include "Assets/AssetRegistry.h"
+#include "Components/AudioComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "FileSystem/VirtualFileSystem.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/World.h"
 #include "Input/InputRemapping.h"
+#include "Json/Json.h"
+#include "Project/ProjectActors.h"
+#include "Project/ProjectFile.h"
 #include "UI/ControlWidgets.h"
 #include "UI/PanelWidgets.h"
 #include "UI/WidgetAsset.h"
@@ -96,7 +104,7 @@ namespace Faro
     FString FValidationReport::Summarize() const
     {
         const FString Checked =
-            FormatText(FARO_TEXT("Validador", "Mirado", "Interfaces: {}. Widgets: {}. Acciones: {}."), InterfaceCount, WidgetCount, ActionCount);
+            FormatText(FARO_TEXT("Validador", "Mirado", "Interfaces: {}. Widgets: {}. Acciones: {}. Niveles: {}."), InterfaceCount, WidgetCount, ActionCount, LevelCount);
         const FString Found = Issues.empty() ? FARO_TEXT("Validador", "TodoBien", "No se ha encontrado ningún problema.").ToString()
                                              : FormatText(FARO_TEXT("Validador", "Encontrado", "Errores: {}. Avisos: {}."), GetErrorCount(), GetWarningCount());
         return FString::Printf("{} {}", Found, Checked);
@@ -345,9 +353,143 @@ namespace Faro
         }
     }
 
+    // --- Niveles --------------------------------------------------------------------------------
+
+    void ValidateLevel(const UWorld& World, const FString& Where, bool bStartLevel, FValidationReport& Out)
+    {
+        ++Out.LevelCount;
+        const auto Report = [&Out](bool bError, const FString& Place, const FString& Problem, const FText& Fix)
+        { Out.Issues.push_back({.bError = bError, .Where = Place, .Problem = Problem, .Fix = Fix.ToString()}); };
+        const auto InLevel = [&Where](const AActor& Actor) { return FString::Printf("{}, {}", Where, Actor.GetActorLabel()); };
+
+        // Igual que FProjectGame: mandan las primeras reglas y el primer inicio, y las metas van por su número.
+        const ALevelRules* Rules = nullptr;
+        const APlayerStart* Start = nullptr;
+        TArray<const AGoalPoint*> Goals;
+        TArray<FString> Unnamed;
+        for (const AActor* const Actor : World.GetAllActors())
+        {
+            const auto* const FoundRules = Cast<const ALevelRules>(Actor);
+            const auto* const FoundStart = Cast<const APlayerStart>(Actor);
+            Rules = Rules == nullptr ? FoundRules : Rules;
+            Start = Start == nullptr ? FoundStart : Start;
+            if (const auto* const Goal = Cast<const AGoalPoint>(Actor))
+            {
+                Goals.push_back(Goal); // lo suyo se mira después, en orden
+                continue;
+            }
+            bool bBlocks = false;
+            for (const UActorComponent* const Component : Actor->GetComponents())
+            {
+                if (const auto* const Body = Cast<const UPrimitiveComponent>(Component))
+                {
+                    bBlocks = bBlocks || Body->CollisionProfile == Physics::ECollisionProfile::BlockAll ||
+                              Body->CollisionProfile == Physics::ECollisionProfile::BlockAllDynamic ||
+                              Body->CollisionProfile == Physics::ECollisionProfile::PhysicsActor;
+                }
+                const auto* const Sound = Cast<const UAudioComponent>(Component);
+                if (Sound == nullptr)
+                {
+                    continue;
+                }
+                const auto* const Beacon = Cast<const UAudioBeaconComponent>(Component);
+                if (Beacon != nullptr && Beacon->BeaconName.IsEmpty())
+                {
+                    Report(false, InLevel(*Actor), FARO_TEXT("Validador", "BalizaAnonima", "La baliza sonora no tiene nombre: no se puede decir qué señala.").ToString(),
+                           FARO_TEXT("Validador", "BalizaAnonimaArreglo", "Escribe BeaconName en Detalles, por ejemplo «Salida»."));
+                }
+                // La música no informa de nada que haya que leer. Una baliza suena aunque no tenga sonido elegido.
+                if (Sound->SubtitleText.IsEmpty() && Sound->Group != Audio::EAudioGroup::Music && (Beacon != nullptr || !Sound->SoundPath.IsEmpty()))
+                {
+                    const bool bVoice = Sound->Group == Audio::EAudioGroup::Voice || !Sound->bSubtitleIsSound;
+                    Report(bVoice, InLevel(*Actor),
+                           bVoice ? FARO_TEXT("Validador", "VozSinSubtitulo", "La voz no tiene subtítulo: quien no oye se pierde lo que dice.").ToString()
+                                  : FARO_TEXT("Validador", "SonidoSinSubtitulo", "El sonido no tiene subtítulo: si informa de algo, quien no oye no se entera.").ToString(),
+                           FARO_TEXT("Validador", "SubtituloArreglo", "Escribe lo que se oye en SubtitleText, en Detalles."));
+                }
+            }
+            if (bBlocks && Actor->ActorLabel.IsEmpty())
+            {
+                Unnamed.push_back(Actor->GetActorLabel());
+            }
+        }
+        std::ranges::stable_sort(Goals, {}, [](const AGoalPoint* Goal) { return Goal->Order; });
+
+        if (bStartLevel && Goals.empty())
+        {
+            Report(false, Where, FARO_TEXT("Validador", "SinMetas", "El nivel no tiene ninguna baliza de meta: sin ver, no hay forma de saber adónde ir.").ToString(),
+                   FARO_TEXT("Validador", "SinMetasArreglo", "Añade una baliza de meta en cada sitio al que haya que llegar."));
+        }
+        if (bStartLevel && (Rules == nullptr || Rules->IntroText.IsEmpty()))
+        {
+            Report(false, Where, FARO_TEXT("Validador", "SinIntro", "Al empezar no se dice qué hay que hacer ni con qué teclas.").ToString(),
+                   FARO_TEXT("Validador", "SinIntroArreglo", "Escribe IntroText en las reglas del nivel."));
+        }
+        if (Rules != nullptr && Rules->View == EGameView::SideScroller && !Rules->bGroundPlane && !Rules->bStopAtEdges)
+        {
+            Report(false, InLevel(*Rules), FARO_TEXT("Validador", "FososSinParada", "Andar tira al jugador por los fosos: sin verlos, es fácil caer una y otra vez.").ToString(),
+                   FARO_TEXT("Validador", "FososSinParadaArreglo", "Activa bStopAtEdges en las reglas del nivel."));
+        }
+        if (!Unnamed.empty())
+        {
+            // Un solo aviso por nivel: con uno por objeto no se vería nada más. Los primeros bastan para encontrarlos.
+            constexpr size_t MaxShown = 5;
+            const size_t Shown = std::min(Unnamed.size(), MaxShown);
+            FString Names = FString::Join(TArray<FString>(Unnamed.begin(), Unnamed.begin() + static_cast<std::ptrdiff_t>(Shown)), ", ");
+            Names = Shown < Unnamed.size() ? FString::Printf("{}...", Names) : Names;
+            Report(false, Where,
+                   FormatText(FARO_TEXT("Validador", "ObstaculosSinNombre", "Objetos con los que se choca y que no tienen nombre: {}. Al chocar se dirá su nombre técnico: {}."),
+                              Unnamed.size(), Names),
+                   FARO_TEXT("Validador", "ObstaculosSinNombreArreglo", "Cámbiales el nombre en el World Outliner por lo que son: «pared», «mesa»."));
+        }
+
+        const AActor* Previous = Start;
+        for (size_t Index = 0; Index < Goals.size(); ++Index)
+        {
+            const AGoalPoint& Goal = *Goals[Index];
+            const UAudioBeaconComponent& Beacon = *Goal.GetBeacon();
+            const FString Here = InLevel(Goal);
+            if (Goal.ActorLabel.IsEmpty())
+            {
+                Report(true, Here, FARO_TEXT("Validador", "MetaSinNombre", "La meta no tiene nombre: se dirá el técnico, que no significa nada para quien juega.").ToString(),
+                       FARO_TEXT("Validador", "MetaSinNombreArreglo", "Cámbiale el nombre en el World Outliner, por ejemplo «salida»."));
+            }
+            else if (std::any_of(Goals.begin(), Goals.begin() + static_cast<std::ptrdiff_t>(Index),
+                                 [&Goal](const AGoalPoint* Other) { return Other->ActorLabel == Goal.ActorLabel; }))
+            {
+                Report(false, Here, FARO_TEXT("Validador", "MetaRepetida", "Otra meta se llama igual: de oído no se distinguen.").ToString(),
+                       FARO_TEXT("Validador", "MetaRepetidaArreglo", "Da a cada meta un nombre distinto en el World Outliner."));
+            }
+            if (Beacon.Volume <= 0.0f)
+            {
+                Report(true, Here, FARO_TEXT("Validador", "MetaMuda", "La meta no se oye: su volumen es 0.").ToString(),
+                       FARO_TEXT("Validador", "MetaMudaArreglo", "Sube Volume en el sonido de la meta."));
+            }
+            else if (!Beacon.bSpatial)
+            {
+                Report(true, Here, FARO_TEXT("Validador", "MetaSinSitio", "La meta suena igual en todas partes: de oído no se sabe hacia dónde ir.").ToString(),
+                       FARO_TEXT("Validador", "MetaSinSitioArreglo", "Activa bSpatial en el sonido de la meta."));
+            }
+            else if (Previous != nullptr &&
+                     FVector3::Distance(Previous->GetActorLocation(), Beacon.GetComponentLocation()) > Beacon.InnerRadius + Beacon.FalloffDistance)
+            {
+                // Aviso y no error: F7 sigue diciendo dónde está.
+                Report(false, Here,
+                       FormatText(FARO_TEXT("Validador", "MetaLejos", "La meta no se oye desde donde se empieza a buscarla: {}."), Previous->GetActorLabel()),
+                       FARO_TEXT("Validador", "MetaLejosArreglo", "Sube FalloffDistance en el sonido de la meta, o pon otra meta por el camino."));
+            }
+            if (Beacon.SubtitleText.IsEmpty())
+            {
+                Report(false, Here, FARO_TEXT("Validador", "SonidoSinSubtitulo", "El sonido no tiene subtítulo: si informa de algo, quien no oye no se entera.").ToString(),
+                       FARO_TEXT("Validador", "SubtituloArreglo", "Escribe lo que se oye en SubtitleText, en Detalles."));
+            }
+            Previous = &Goal;
+        }
+    }
+
     // --- Proyecto -------------------------------------------------------------------------------
 
-    FValidationReport ValidateProject(const FAssetRegistry& Registry, const std::filesystem::path& InputConfigFile)
+    FValidationReport ValidateProject(const FAssetRegistry& Registry, const std::filesystem::path& InputConfigFile, const FProjectFile* Project)
     {
         FValidationReport Report;
         const auto AddUnreadable = [&Report](const FString& Where, const FString& Error)
@@ -382,6 +524,30 @@ namespace Faro
         else
         {
             AddUnreadable(FARO_TEXT("Validador", "DondeControles", "Controles").ToString(), Error);
+        }
+        if (Project == nullptr)
+        {
+            return Report;
+        }
+        FVirtualFileSystem Files; // uno propio: así da igual qué proyecto esté abierto
+        Project->Mount(Files);
+        for (const FString& Path : FindProjectLevels(*Project))
+        {
+            const FString Where = FormatText(FARO_TEXT("Validador", "DondeNivel", "Nivel {}"), Path);
+            FString Text;
+            FString Problem = FormatText(FARO_TEXT("Validador", "NivelIlegible", "No se puede leer {}."), Path);
+            FJsonValue Level;
+            UWorld* const World = UWorld::CreateWorld("MundoDelValidador"); // no juega: solo se mira
+            if (Files.ReadTextFile(Path.View(), Text) && FJsonValue::Parse(Text.View(), Level, &Problem) &&
+                World->LoadLevelFromJson(*World->GetPersistentLevel(), Level, &Problem))
+            {
+                ValidateLevel(*World, Where, Path.EqualsIgnoreCase(Project->StartLevel.View()), Report);
+            }
+            else
+            {
+                AddUnreadable(Where, Problem);
+            }
+            World->DestroyWorld();
         }
         return Report;
     }

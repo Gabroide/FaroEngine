@@ -81,18 +81,18 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
         ProjectArg = Args[ArgCount - 1];
     }
     const bool bCommandLine = Args != nullptr && ArgCount >= 3 && (lstrcmpiW(Args[1], L"--cocinar") == 0 || lstrcmpiW(Args[1], L"--validar") == 0 || lstrcmpiW(Args[1], L"--empaquetar") == 0);
+    FProjectFile CommandProject;
     if (bCommandLine)
     {
         // Sin proyecto, el contenido de ejemplo del motor.
-        FProjectFile Project;
         FString Problem;
         if (ProjectArg.empty())
         {
             FileSystem.Mount("/Game", FPaths::FindEngineContentDir() / L"Game");
         }
-        else if (LoadProject(ProjectArg, Project, Problem))
+        else if (LoadProject(ProjectArg, CommandProject, Problem))
         {
-            Project.Mount(FileSystem);
+            CommandProject.Mount(FileSystem);
         }
         else
         {
@@ -177,7 +177,8 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
         {
             Editor::FPackageJob Job;
             Editor::FPackageProgressAnnouncer Progress;
-            Job.Start(Project, std::filesystem::absolute(Args[2], Ignored), FPaths::FindEngineContentDir().parent_path());
+            Job.Start(Project, std::filesystem::absolute(Args[2], Ignored), FPaths::FindEngineContentDir().parent_path(),
+                      Editor::FindPackageAccessibilityErrors(Project));
             std::optional<Editor::FPackageJobResult> Result;
             while (!Result)
             {
@@ -211,7 +212,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int Sho
     {
         FAssetRegistry Registry(FileSystem);
         std::vector<FString> Messages = Registry.Scan(); // un archivo que no se lee tampoco se ha comprobado
-        const FValidationReport Report = ValidateProject(Registry, GetInputConfigFile());
+        const FValidationReport Report = ValidateProject(Registry, GetInputConfigFile(), ProjectArg.empty() ? nullptr : &CommandProject);
         const FString Text = Report.ToText();
         std::ofstream Out(std::filesystem::path(Args[2]), std::ios::binary);
         Out.write(Text.View().data(), static_cast<std::streamsize>(Text.View().size()));

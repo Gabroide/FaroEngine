@@ -1430,8 +1430,8 @@ namespace Faro::Editor
         Add("Herramientas", {.Id = "Herramientas.Validar",
                              .Label = FARO_TEXT("Editor", "MenuValidar", "Comprobar la &accesibilidad del proyecto"),
                              .Description = FARO_TEXT("Editor", "DescValidar",
-                                                      "Busca en las interfaces y los controles guardados widgets sin nombre, textos con poco contraste y "
-                                                      "acciones que no se pueden cambiar de tecla, y enseña un informe."),
+                                                      "Busca en las interfaces, los controles y los niveles guardados widgets sin nombre, textos con poco contraste, "
+                                                      "acciones que no se pueden cambiar de tecla, metas que no se oyen y sonidos sin subtítulo, y enseña un informe."),
                              .DefaultChord = Chord(VK_F7, Ctrl),
                              .Execute = [this] { ValidateAccessibility(); }});
         RegisterProfilerCommands();
@@ -1827,7 +1827,7 @@ namespace Faro::Editor
 
     void FEditorMainWindow::ValidateAccessibility()
     {
-        const FValidationReport Report = ValidateProject(Assets, GetInputConfigFile());
+        const FValidationReport Report = ValidateProject(Assets, GetInputConfigFile(), Project.File.empty() ? nullptr : &Project);
         CollectGarbage(); // las interfaces leídas ya no hacen falta
         const FString Summary = Report.Summarize();
         FARO_LOG(LogEditor, Log, "{}", Summary);

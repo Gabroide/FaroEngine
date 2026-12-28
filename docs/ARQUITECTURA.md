@@ -692,7 +692,7 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Remapeo** (`FInputRemapSession`, puro): una tecla ocupada se intercambia, porque rechazarla obliga a buscar una libre y duplicarla deja una acción muda. Los menús y el juego no compiten. La pantalla decide qué clics cuentan (`Filter`), porque la sesión no sabe de geometría.
 - **Teclas de menú fijas** detrás de las del jugador (`ApplyInterfaceBindings`): ningún remapeo deja un dispositivo sin elegir ni volver.
 - **Subtítulos**: `ShowSubtitle` solo conoce un enganche, como `AnnounceToPlayer`. La dirección se calcula al dibujar, no al llegar: el jugador gira mientras se leen. No se anuncian al lector: la voz ya se oye.
-- **Validador** (`ProjectValidator`, en Engine): sin interfaz, para que lo usen igual el editor, los scripts y las pruebas. Un fondo translúcido se mide en el peor caso, porque detrás puede haber cualquier cosa. Error = deja fuera a alguien; aviso = hay que mirarlo.
+- **Validador** (`ProjectValidator`, en Engine): sin interfaz, para que lo usen igual el editor, los scripts y las pruebas. Un fondo translúcido se mide en el peor caso, porque detrás puede haber cualquier cosa. Error = deja fuera a alguien; aviso = hay que mirarlo. Los niveles se cargan en un mundo propio que no juega. Como crea objetos, va siempre en el hilo principal: por eso el empaquetado lo pasa antes de empezar (`FindPackageAccessibilityErrors`) y no en el suyo.
 
 ### Etapa 13A — Animación: mallas con esqueleto
 - **Datos sin GPU** (`Skeleton.h`, `AnimationClip.h`, `SkeletalMesh.h`, en Renderer): poses de transformaciones locales, mezcla hueso a hueso con Slerp y paleta `InverseBind · Global`. La geometría es una `FMeshData` con la lista `Skin`, así que `FStaticMesh` y los materiales sirven tal cual.

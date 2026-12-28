@@ -4,6 +4,11 @@
 #include <algorithm>
 #include <vector>
 
+#include "Accessibility/ProjectValidator.h"
+#include "Assets/AssetRegistry.h"
+#include "FileSystem/VirtualFileSystem.h"
+#include "Object/GarbageCollector.h"
+
 namespace Faro::Editor
 {
     namespace
@@ -23,7 +28,7 @@ namespace Faro::Editor
         }
     }
 
-    bool FPackageJob::Start(const FProjectFile& Project, const std::filesystem::path& Destination, const std::filesystem::path& InEngineRoot)
+    bool FPackageJob::Start(const FProjectFile& Project, const std::filesystem::path& Destination, const std::filesystem::path& InEngineRoot, TArray<FString> InWarnings)
     {
         if (bBusy)
         {
@@ -34,6 +39,7 @@ namespace Faro::Editor
             Worker.join();
         }
         EngineRoot = InEngineRoot;
+        Warnings = std::move(InWarnings);
         Request = {};
         Request.Project = Project;
         Request.Destination = Destination;
@@ -134,11 +140,37 @@ namespace Faro::Editor
                                                    return !bCancel;
                                                });
                 Done.Error = Done.Package.Error;
+                Done.Package.Warnings.insert(Done.Package.Warnings.begin(), Warnings.begin(), Warnings.end());
                 Done.bCancelled = !Done.bSuccess && Done.Error.IsEmpty();
                 std::scoped_lock Lock(Mutex);
                 Result = std::move(Done);
             });
         return std::nullopt;
+    }
+
+    TArray<FString> FindPackageAccessibilityErrors(const FProjectFile& Project)
+    {
+        FVirtualFileSystem Files;
+        Project.Mount(Files);
+        FAssetRegistry Registry(Files);
+        [[maybe_unused]] const auto Unreadable = Registry.Scan(); // de lo que no se lee ya avisa PackageProject
+        TArray<FString> Lines;
+        const FValidationReport Report = ValidateProject(Registry, GetInputConfigFile(), &Project);
+        CollectGarbage(); // los niveles y las interfaces leídos ya no hacen falta
+        for (const FValidationIssue& Issue : Report.Issues)
+        {
+            if (Issue.bError)
+            {
+                Lines.push_back(FString::Printf("{}: {} {}", Issue.Where, Issue.Problem, Issue.Fix));
+            }
+        }
+        if (!Lines.empty())
+        {
+            Lines.insert(Lines.begin(), FormatText(FARO_TEXT("Empaquetar", "Accesibilidad",
+                                                             "El juego tiene errores de accesibilidad: {}. Ctrl+F7 abre el informe, con cómo arreglarlos."),
+                                                   Lines.size()));
+        }
+        return Lines;
     }
 
     std::filesystem::path FindRuntimeLibraries(const std::filesystem::path& VisualStudio)

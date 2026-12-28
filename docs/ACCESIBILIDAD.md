@@ -843,7 +843,7 @@ lector de pantalla y limitaciones conocidas.
 | Orden | Atajo | Descripción |
 |---|---|---|
 | Paleta de comandos | Ctrl+Mayús+P | Busca cualquier orden del editor por su nombre y la ejecuta. |
-| Comprobar la accesibilidad del proyecto | Ctrl+F7 | Busca en las interfaces y los controles guardados widgets sin nombre, textos con poco contraste y acciones que no se pueden cambiar de tecla, y enseña un informe. |
+| Comprobar la accesibilidad del proyecto | Ctrl+F7 | Busca en las interfaces, los controles y los niveles guardados widgets sin nombre, textos con poco contraste, acciones que no se pueden cambiar de tecla, metas que no se oyen y sonidos sin subtítulo, y enseña un informe. |
 | Rendimiento: Actualizar las medidas | F5 | Pone al día la tabla, la gráfica y el resumen, y lee el resumen. |
 | Rendimiento: Leer el resumen | Ctrl+I | Dice si se llega a 60 fotogramas por segundo y qué ocupa más, con las medidas que se están viendo. |
 | Rendimiento: Pausar las medidas | Ctrl+E | Deja de medir, para mirar con calma lo último, o vuelve a medir. |
@@ -1380,6 +1380,8 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 - **Visión y juego**: corrección de daltonismo, tamaño de la interfaz, marco de foco, velocidad (30–100 %), ayuda de puntería y movimiento de cámara (por defecto, lo que diga Windows).
 - **Validador** (Ctrl+F7, o `Editor.exe --validar <informe.md>`, que devuelve 1 si hay errores): widgets sin nombre, textos marcados como adorno, contraste menor de 4,5:1 (3:1 en letra grande), y acciones sin remapeo, sin teclado,
   ratón o mando, con direcciones que faltan o con teclas reservadas. Cada problema dice dónde, qué y cómo se arregla. Una excepción hay que justificarla en `Content/Config/Controles.json`, y sale en el informe.
+  También revisa los niveles (ampliado tras la 15B). Son errores: una meta sin nombre, muda o que suena igual en todas partes, y una voz sin subtítulo. Son avisos: metas que se llaman igual o no se oyen desde la anterior,
+  un nivel inicial sin metas o sin instrucciones, otros sonidos sin subtítulo, balizas sin nombre, obstáculos sin nombre y fosos sin parada en la vista de lado.
 - **Colores propios** en textos y paneles: con alto contraste se usan los de Windows.
 
 ### Etapa 13A — Animación: mallas con esqueleto
@@ -1449,6 +1451,7 @@ Etapa sin interfaz: no añade controles, atajos ni anuncios. Lo que sí afecta a
 ### Etapa 14C — Empaquetado
 - **Empaquetar el juego (Ctrl+Alt+Mayús+F5)**, en el menú Juego y en la paleta. La carpeta se elige con el diálogo de Windows y el editor sigue respondiendo mientras trabaja.
 - **Progreso**: se dice al cambiar de fase y cada 10 %. Con verbosidad mínima calla. Ctrl+Alt+Mayús+F7 lo dice cuando se quiera, y la barra de estado lo enseña.
+- **Accesibilidad del juego**: al empezar se pasa el validador. Si hay errores, se dice cuántos antes de compilar y otra vez al terminar, y la lista queda en el registro. No impide empaquetar. Los avisos solo salen en Ctrl+F7.
 - **Los errores dicen qué pasa y qué hacer**. Lo que se puede saber antes de compilar se dice al momento. Si el motor no compila, F8 recorre los errores.
 - **`LEEME.html`**: una página con idioma, encabezados, listas y una tabla de controles por contexto (acción, teclado, ratón y mando) con cabeceras de fila y columna. No fija colores, así que respeta el tema y el alto contraste, y ninguna celda está vacía.
 - **El juego empaquetado** se abre sin ventana de consola: lo primero que dice el lector es el nombre del juego. Si faltan archivos, el motivo está en la ventana y en F7. Un clic en la franja de texto de abajo abre el menú de la ventana, también a pantalla completa, donde antes no había salida con solo el ratón; Alt+Espacio también funciona ahí.
