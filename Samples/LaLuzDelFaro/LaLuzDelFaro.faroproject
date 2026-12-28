@@ -1,0 +1,12 @@
+{
+    "$Type": "FProjectFile",
+    "Version": 1,
+    "Name": "La luz del faro",
+    "Description": "Se acerca una tormenta y el faro está apagado. Reúne el aceite, las cerillas y la llave, y enciéndelo antes de que llegue el último barco.",
+    "GameVersion": "1.0",
+    "Template": "ThirdPerson",
+    "StartLevel": "/Game/Niveles/Principal.json",
+    "WindowWidth": 1280,
+    "WindowHeight": 720,
+    "bStartFullscreen": false
+}

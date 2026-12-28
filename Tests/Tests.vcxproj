@@ -70,6 +70,8 @@
     <ClCompile Include="Private\StabilityTests.cpp" />
     <ClCompile Include="Private\LevelSequenceTests.cpp" />
     <ClCompile Include="Private\ProjectTests.cpp" />
+    <ClCompile Include="Private\SampleGameTests.cpp" />
+    <ClCompile Include="Private\DocsTests.cpp" />
     <ClCompile Include="Private\GraphTreeTests.cpp" />
     <ClCompile Include="Private\GraphTextTests.cpp" />
     <ClCompile Include="Private\WidgetDesignerTests.cpp" />

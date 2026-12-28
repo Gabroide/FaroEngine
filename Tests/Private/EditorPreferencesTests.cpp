@@ -109,8 +109,8 @@ FARO_TEST(EditorPreferences, TablaDeAtajosDesdeElRegistro)
 
     FARO_EXPECT(Registry.GetTopMenuName(0) == FString("Archivo"));
     const FString Markdown = Registry.DescribeShortcuts(EShortcutListFormat::Markdown);
-    FARO_EXPECT(Markdown.Contains("#### Archivo"));
-    FARO_EXPECT(Markdown.Contains("#### Ayuda"));
+    FARO_EXPECT(Markdown.Contains("## Archivo"));
+    FARO_EXPECT(Markdown.Contains("## Ayuda"));
     FARO_EXPECT(Markdown.Contains("| Guardar | Ctrl+S | Guarda \\| el nivel. |")); // la barra no rompe la tabla
     const FString Plain = Registry.DescribeShortcuts(EShortcutListFormat::PlainText);
     FARO_EXPECT(Plain.Contains("  Guardar: Ctrl+S. Guarda | el nivel."));

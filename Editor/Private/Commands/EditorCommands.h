@@ -130,7 +130,7 @@ namespace Faro::Editor
     enum class EShortcutListFormat : uint8
     {
         PlainText, // ayuda del editor (Ayuda > Atajos): una línea por orden, fácil de leer con flechas
-        Markdown,  // tabla de docs/ACCESIBILIDAD.md (Editor --exportar-atajos)
+        Markdown,  // tabla de docs/ATAJOS.md (Editor --exportar-atajos)
     };
 
     struct FShortcutConflict

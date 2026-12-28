@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "FileSystem/VirtualFileSystem.h"
@@ -54,18 +55,25 @@ namespace Faro::Tests
         explicit FPlay(EProjectTemplate Template)
         {
             FJsonValue Level;
-            FString Error;
             const FTempFolder Folder(L"FaroPartidaPrueba");
             FVirtualFileSystem& Files = FVirtualFileSystem::Get();
             Files.Mount("/PartidaPrueba", Folder.Path);
-            bStarted = LoadInputConfig(GetInputConfigFile(), Config, Error) && BuildTemplateLevel(Template, Level) &&
-                       Files.WriteTextFile("/PartidaPrueba/Nivel.json", Level.ToString(true).View());
-            if (bStarted)
+            if (BuildTemplateLevel(Template, Level) && Files.WriteTextFile("/PartidaPrueba/Nivel.json", Level.ToString(true).View()))
             {
-                Config.Apply(Mapper, Contexts);
-                bStarted = Game.Start("/PartidaPrueba/Nivel.json", Mapper, [this](const FString& Text, EGameCue, const char*) { Messages.push_back(Text); }, Error);
+                Begin("/PartidaPrueba/Nivel.json");
             }
             Files.Unmount("/PartidaPrueba");
+        }
+        // Un nivel guardado, por ejemplo el de un proyecto ya montado (15C).
+        explicit FPlay(std::string_view LevelPath) { Begin(LevelPath); }
+        void Begin(std::string_view LevelPath)
+        {
+            FString Error;
+            if (LoadInputConfig(GetInputConfigFile(), Config, Error))
+            {
+                Config.Apply(Mapper, Contexts);
+                bStarted = Game.Start(LevelPath, Mapper, [this](const FString& Text, EGameCue, const char*) { Messages.push_back(Text); }, Error);
+            }
         }
         void Step()
         {

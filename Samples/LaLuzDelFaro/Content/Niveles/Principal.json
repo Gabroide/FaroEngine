@@ -1,0 +1,2836 @@
+{
+    "$Type": "FaroLevel",
+    "Version": 1,
+    "Name": "Persistente",
+    "Actors": [
+        {
+            "Class": "ALevelRules",
+            "Name": "Reglas",
+            "Properties": {
+                "Location": [
+                    0,
+                    0,
+                    0
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    0
+                ],
+                "Scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "bCanEverTick": false,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "reglas del nivel",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false,
+                "View": "ThirdPerson",
+                "bGroundPlane": true,
+                "WalkableHalfExtent": 0,
+                "FallHeight": -500,
+                "bStopAtEdges": true,
+                "IntroText": "Se acerca una tormenta y el faro está apagado. Busca, por este orden, el bidón de aceite, las cerillas, la llave y la lámpara del faro. Lo que toca es lo que pita: gira hasta tenerlo delante y avanza. Avanza con W, el botón izquierdo del ratón o la palanca izquierda, y gira con las flechas, el ratón o la palanca derecha. F7 o LB dicen dónde está lo que buscas, y F8 o cruceta arriba, qué hay alrededor; con el ratón, en el menú de la ventana. El menú del juego, con Escape o Start, repite las instrucciones. Al empezar tienes el mar a la espalda; la campana suena al otro lado de la isla y el fuego, en la casa.",
+                "WinText": "Enciendes la lámpara y la luz barre el mar. El último barco ya ve la costa. ¡Está a salvo!"
+            }
+        },
+        {
+            "Class": "APlayerStart",
+            "Name": "InicioJugador",
+            "Properties": {
+                "Location": [
+                    -900,
+                    0,
+                    0
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    0
+                ],
+                "Scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "bCanEverTick": false,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "inicio del jugador",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false,
+                "PlayerStartTag": "None"
+            }
+        },
+        {
+            "Class": "AActor",
+            "Name": "BarandillaMuelle",
+            "Properties": {
+                "Location": [
+                    -1210,
+                    0,
+                    50
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.19999998807907104,
+                    24.399999618530273,
+                    1
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "barandilla del muelle",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        -1210,
+                        0,
+                        50
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.19999998807907104,
+                        24.399999618530273,
+                        1
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Madera.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "RocasCampana",
+            "Properties": {
+                "Location": [
+                    1210,
+                    0,
+                    75
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.19999998807907104,
+                    24.399999618530273,
+                    1.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "rocas de la campana",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        1210,
+                        0,
+                        75
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.19999998807907104,
+                        24.399999618530273,
+                        1.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Roca.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "RocasIzquierda",
+            "Properties": {
+                "Location": [
+                    0,
+                    -1210,
+                    75
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    24,
+                    0.19999998807907104,
+                    1.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "rocas de la orilla izquierda",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        -1210,
+                        75
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        24,
+                        0.19999998807907104,
+                        1.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Roca.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "RocasDerecha",
+            "Properties": {
+                "Location": [
+                    0,
+                    1210,
+                    75
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    24,
+                    0.19999998807907104,
+                    1.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "rocas de la orilla derecha",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        1210,
+                        75
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        24,
+                        0.19999998807907104,
+                        1.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Roca.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "CobertizoFondo",
+            "Properties": {
+                "Location": [
+                    150,
+                    -700,
+                    125
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.19999998807907104,
+                    5.199999809265137,
+                    2.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "fondo del cobertizo",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        150,
+                        -700,
+                        125
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.19999998807907104,
+                        5.199999809265137,
+                        2.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Madera.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "CobertizoIzquierda",
+            "Properties": {
+                "Location": [
+                    -100,
+                    -950,
+                    125
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    4.799999713897705,
+                    0.19999998807907104,
+                    2.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "pared del cobertizo",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        -100,
+                        -950,
+                        125
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        4.799999713897705,
+                        0.19999998807907104,
+                        2.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Madera.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "CobertizoDerecha",
+            "Properties": {
+                "Location": [
+                    -100,
+                    -450,
+                    125
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    4.799999713897705,
+                    0.19999998807907104,
+                    2.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "pared del cobertizo",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        -100,
+                        -450,
+                        125
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        4.799999713897705,
+                        0.19999998807907104,
+                        2.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Madera.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "CasaPuertaIzquierda",
+            "Properties": {
+                "Location": [
+                    0,
+                    400,
+                    125
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.19999998807907104,
+                    2,
+                    2.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "pared junto a la puerta de la casa",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        400,
+                        125
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.19999998807907104,
+                        2,
+                        2.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Cal.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "CasaPuertaDerecha",
+            "Properties": {
+                "Location": [
+                    0,
+                    800,
+                    125
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.19999998807907104,
+                    2,
+                    2.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "pared junto a la puerta de la casa",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        800,
+                        125
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.19999998807907104,
+                        2,
+                        2.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Cal.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "CasaIzquierda",
+            "Properties": {
+                "Location": [
+                    300,
+                    300,
+                    125
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    5.799999713897705,
+                    0.19999998807907104,
+                    2.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "pared de la casa",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        300,
+                        300,
+                        125
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        5.799999713897705,
+                        0.19999998807907104,
+                        2.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Cal.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "CasaDerecha",
+            "Properties": {
+                "Location": [
+                    300,
+                    900,
+                    125
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    5.799999713897705,
+                    0.19999998807907104,
+                    2.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "pared de la casa",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        300,
+                        900,
+                        125
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        5.799999713897705,
+                        0.19999998807907104,
+                        2.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Cal.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "CasaFondo",
+            "Properties": {
+                "Location": [
+                    600,
+                    600,
+                    125
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.19999998807907104,
+                    6.199999809265137,
+                    2.5
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "pared de la casa",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        600,
+                        600,
+                        125
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.19999998807907104,
+                        6.199999809265137,
+                        2.5
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Cal.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "Mesa",
+            "Properties": {
+                "Location": [
+                    250,
+                    390,
+                    45
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    1.5,
+                    0.7999999523162842,
+                    0.8999999761581421
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "mesa",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        250,
+                        390,
+                        45
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        1.5,
+                        0.7999999523162842,
+                        0.8999999761581421
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Madera.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "Chimenea",
+            "Properties": {
+                "Location": [
+                    550,
+                    780,
+                    150
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.7999999523162842,
+                    1.5999999046325684,
+                    3
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "chimenea",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        550,
+                        780,
+                        150
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.7999999523162842,
+                        1.5999999046325684,
+                        3
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Ladrillo.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "Peldano_1",
+            "Properties": {
+                "Location": [
+                    595,
+                    -900,
+                    10
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.29999998211860657,
+                    2,
+                    0.19999998807907104
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "escalera del mirador",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        595,
+                        -900,
+                        10
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.29999998211860657,
+                        2,
+                        0.19999998807907104
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Roca.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "Peldano_2",
+            "Properties": {
+                "Location": [
+                    625,
+                    -900,
+                    20
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.29999998211860657,
+                    2,
+                    0.3999999761581421
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "escalera del mirador",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        625,
+                        -900,
+                        20
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.29999998211860657,
+                        2,
+                        0.3999999761581421
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Roca.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "Peldano_3",
+            "Properties": {
+                "Location": [
+                    655,
+                    -900,
+                    30
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.29999998211860657,
+                    2,
+                    0.5999999642372131
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "escalera del mirador",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        655,
+                        -900,
+                        30
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.29999998211860657,
+                        2,
+                        0.5999999642372131
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Roca.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "Peldano_4",
+            "Properties": {
+                "Location": [
+                    685,
+                    -900,
+                    40
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    0.29999998211860657,
+                    2,
+                    0.7999999523162842
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "escalera del mirador",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        685,
+                        -900,
+                        40
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        0.29999998211860657,
+                        2,
+                        0.7999999523162842
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Roca.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "Mirador",
+            "Properties": {
+                "Location": [
+                    900,
+                    -900,
+                    50
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    4,
+                    4,
+                    1
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "mirador",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        900,
+                        -900,
+                        50
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        4,
+                        4,
+                        1
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Roca.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "RampaFaro",
+            "Properties": {
+                "Location": [
+                    664.2999877929688,
+                    100,
+                    45.29999923706055
+                ],
+                "Rotation": [
+                    19.9999942779541,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    2.923999786376953,
+                    2,
+                    0.09999999403953552
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "rampa del faro",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        664.2999877929688,
+                        100,
+                        45.29999923706055
+                    ],
+                    "RelativeRotation": [
+                        19.9999942779541,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        2.923999786376953,
+                        2,
+                        0.09999999403953552
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Roca.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "TerrazaFaro",
+            "Properties": {
+                "Location": [
+                    1000,
+                    100,
+                    50
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    4,
+                    3,
+                    1
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "terraza del faro",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        1000,
+                        100,
+                        50
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        4,
+                        3,
+                        1
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Roca.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        50,
+                        50,
+                        50
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "TorreFaro",
+            "Properties": {
+                "Location": [
+                    1000,
+                    420,
+                    0
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "torre del faro",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        1000,
+                        420,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Faro.gltf",
+                    "bCastShadow": true
+                },
+                "Colision": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        475
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "BodyType": "Static",
+                    "MassInKg": 0,
+                    "bEnableGravity": true,
+                    "Friction": 0.6000000238418579,
+                    "Restitution": 0,
+                    "LinearDamping": 0.009999999776482582,
+                    "AngularDamping": 0.05000000074505806,
+                    "CollisionProfile": "BlockAll",
+                    "BoxExtent": [
+                        140,
+                        140,
+                        475
+                    ]
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Colision": {
+                    "Class": "UBoxComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AActor",
+            "Name": "Olas",
+            "Properties": {
+                "Location": [
+                    -1180,
+                    0,
+                    100
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "olas del muelle",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Sonido": {
+                    "bCanEverTick": true,
+                    "TickGroup": "PostUpdateWork",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        -1180,
+                        0,
+                        100
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "SoundPath": "/Game/Sonidos/Olas.fasset",
+                    "bAutoPlay": true,
+                    "bLoop": true,
+                    "Volume": 0.3499999940395355,
+                    "Pitch": 1,
+                    "Group": "Effects",
+                    "Priority": 30,
+                    "SubtitleSpeaker": "",
+                    "SubtitleText": "olas contra el muelle",
+                    "bSubtitleIsSound": true,
+                    "bSpatial": true,
+                    "InnerRadius": 200,
+                    "FalloffDistance": 1800,
+                    "Attenuation": "Natural",
+                    "OcclusionStrength": 0.5
+                }
+            },
+            "Hierarchy": {
+                "Sonido": {
+                    "Class": "UAudioComponent"
+                }
+            },
+            "Root": "Sonido"
+        },
+        {
+            "Class": "AActor",
+            "Name": "Fuego",
+            "Properties": {
+                "Location": [
+                    490,
+                    780,
+                    20
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "fuego de la chimenea",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Sonido": {
+                    "bCanEverTick": true,
+                    "TickGroup": "PostUpdateWork",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        490,
+                        780,
+                        20
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "SoundPath": "/Game/Sonidos/Fuego.fasset",
+                    "bAutoPlay": true,
+                    "bLoop": true,
+                    "Volume": 0.5,
+                    "Pitch": 1,
+                    "Group": "Effects",
+                    "Priority": 30,
+                    "SubtitleSpeaker": "",
+                    "SubtitleText": "crepita el fuego",
+                    "bSubtitleIsSound": true,
+                    "bSpatial": true,
+                    "InnerRadius": 200,
+                    "FalloffDistance": 900,
+                    "Attenuation": "Natural",
+                    "OcclusionStrength": 0.5
+                },
+                "Efecto": {
+                    "bCanEverTick": true,
+                    "TickGroup": "PostPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "ParticleSystemPath": "/Game/Efectos/Hoguera.fasset"
+                }
+            },
+            "Hierarchy": {
+                "Sonido": {
+                    "Class": "UAudioComponent"
+                },
+                "Efecto": {
+                    "Class": "UParticleSystemComponent",
+                    "Parent": "Sonido"
+                }
+            },
+            "Root": "Sonido"
+        },
+        {
+            "Class": "AActor",
+            "Name": "Campana",
+            "Properties": {
+                "Location": [
+                    1180,
+                    -350,
+                    150
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "bCanEverTick": true,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "campana de las rocas",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false
+            },
+            "Components": {
+                "Sonido": {
+                    "bCanEverTick": true,
+                    "TickGroup": "PostUpdateWork",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        1180,
+                        -350,
+                        150
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "SoundPath": "/Game/Sonidos/Campana.fasset",
+                    "bAutoPlay": true,
+                    "bLoop": true,
+                    "Volume": 0.30000001192092896,
+                    "Pitch": 1,
+                    "Group": "Effects",
+                    "Priority": 30,
+                    "SubtitleSpeaker": "",
+                    "SubtitleText": "campana lejana",
+                    "bSubtitleIsSound": true,
+                    "bSpatial": true,
+                    "InnerRadius": 200,
+                    "FalloffDistance": 1800,
+                    "Attenuation": "Natural",
+                    "OcclusionStrength": 0.5
+                }
+            },
+            "Hierarchy": {
+                "Sonido": {
+                    "Class": "UAudioComponent"
+                }
+            },
+            "Root": "Sonido"
+        },
+        {
+            "Class": "AGoalPoint",
+            "Name": "Baliza_1",
+            "Properties": {
+                "Location": [
+                    0,
+                    -700,
+                    0
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "bCanEverTick": false,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "bidón de aceite",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false,
+                "Order": 1,
+                "ReachRadius": 150
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        -700,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Bidon.gltf",
+                    "bCastShadow": true
+                },
+                "Sonido": {
+                    "bCanEverTick": true,
+                    "TickGroup": "PostUpdateWork",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        150
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "SoundPath": "",
+                    "bAutoPlay": false,
+                    "bLoop": false,
+                    "Volume": 1,
+                    "Pitch": 1,
+                    "Group": "Accessibility",
+                    "Priority": 90,
+                    "SubtitleSpeaker": "",
+                    "SubtitleText": "pitido del bidón",
+                    "bSubtitleIsSound": true,
+                    "bSpatial": true,
+                    "InnerRadius": 100,
+                    "FalloffDistance": 4000,
+                    "Attenuation": "Natural",
+                    "OcclusionStrength": 0.5,
+                    "BeaconName": "",
+                    "Interval": 2,
+                    "bFasterWhenNear": true,
+                    "ToneFrequency": 880
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Sonido": {
+                    "Class": "UAudioBeaconComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AGoalPoint",
+            "Name": "Baliza_2",
+            "Properties": {
+                "Location": [
+                    350,
+                    600,
+                    0
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "bCanEverTick": false,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "cerillas",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false,
+                "Order": 2,
+                "ReachRadius": 150
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        350,
+                        600,
+                        0
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Cerillas.gltf",
+                    "bCastShadow": true
+                },
+                "Sonido": {
+                    "bCanEverTick": true,
+                    "TickGroup": "PostUpdateWork",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        150
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "SoundPath": "",
+                    "bAutoPlay": false,
+                    "bLoop": false,
+                    "Volume": 1,
+                    "Pitch": 1,
+                    "Group": "Accessibility",
+                    "Priority": 90,
+                    "SubtitleSpeaker": "",
+                    "SubtitleText": "pitido de las cerillas",
+                    "bSubtitleIsSound": true,
+                    "bSpatial": true,
+                    "InnerRadius": 100,
+                    "FalloffDistance": 4000,
+                    "Attenuation": "Natural",
+                    "OcclusionStrength": 0.5,
+                    "BeaconName": "",
+                    "Interval": 2,
+                    "bFasterWhenNear": true,
+                    "ToneFrequency": 659.260009765625
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Sonido": {
+                    "Class": "UAudioBeaconComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AGoalPoint",
+            "Name": "Baliza_3",
+            "Properties": {
+                "Location": [
+                    900,
+                    -900,
+                    100
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "bCanEverTick": false,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "llave del faro",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false,
+                "Order": 3,
+                "ReachRadius": 150
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        900,
+                        -900,
+                        100
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Llave.gltf",
+                    "bCastShadow": true
+                },
+                "Sonido": {
+                    "bCanEverTick": true,
+                    "TickGroup": "PostUpdateWork",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        150
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "SoundPath": "",
+                    "bAutoPlay": false,
+                    "bLoop": false,
+                    "Volume": 1,
+                    "Pitch": 1,
+                    "Group": "Accessibility",
+                    "Priority": 90,
+                    "SubtitleSpeaker": "",
+                    "SubtitleText": "pitido de la llave",
+                    "bSubtitleIsSound": true,
+                    "bSpatial": true,
+                    "InnerRadius": 100,
+                    "FalloffDistance": 4000,
+                    "Attenuation": "Natural",
+                    "OcclusionStrength": 0.5,
+                    "BeaconName": "",
+                    "Interval": 2,
+                    "bFasterWhenNear": true,
+                    "ToneFrequency": 554.3699951171875
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Sonido": {
+                    "Class": "UAudioBeaconComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        },
+        {
+            "Class": "AGoalPoint",
+            "Name": "Baliza_4",
+            "Properties": {
+                "Location": [
+                    1000,
+                    100,
+                    100
+                ],
+                "Rotation": [
+                    0,
+                    0,
+                    -0
+                ],
+                "Scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "bCanEverTick": false,
+                "TickGroup": "DuringPhysics",
+                "ActorLabel": "lámpara del faro",
+                "FolderPath": "",
+                "bHiddenInEditor": false,
+                "bLockedInEditor": false,
+                "Order": 4,
+                "ReachRadius": 150
+            },
+            "Components": {
+                "Malla": {
+                    "bCanEverTick": false,
+                    "TickGroup": "DuringPhysics",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        1000,
+                        100,
+                        100
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        -0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "MeshPath": "/Game/Mallas/Lampara.gltf",
+                    "bCastShadow": true
+                },
+                "Sonido": {
+                    "bCanEverTick": true,
+                    "TickGroup": "PostUpdateWork",
+                    "bAutoActivate": true,
+                    "RelativeLocation": [
+                        0,
+                        0,
+                        150
+                    ],
+                    "RelativeRotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "RelativeScale3D": [
+                        1,
+                        1,
+                        1
+                    ],
+                    "bVisible": true,
+                    "SoundPath": "",
+                    "bAutoPlay": false,
+                    "bLoop": false,
+                    "Volume": 1,
+                    "Pitch": 1,
+                    "Group": "Accessibility",
+                    "Priority": 90,
+                    "SubtitleSpeaker": "",
+                    "SubtitleText": "pitido de la lámpara",
+                    "bSubtitleIsSound": true,
+                    "bSpatial": true,
+                    "InnerRadius": 100,
+                    "FalloffDistance": 4000,
+                    "Attenuation": "Natural",
+                    "OcclusionStrength": 0.5,
+                    "BeaconName": "",
+                    "Interval": 2,
+                    "bFasterWhenNear": true,
+                    "ToneFrequency": 440
+                }
+            },
+            "Hierarchy": {
+                "Malla": {
+                    "Class": "UStaticMeshComponent"
+                },
+                "Sonido": {
+                    "Class": "UAudioBeaconComponent",
+                    "Parent": "Malla"
+                }
+            },
+            "Root": "Malla"
+        }
+    ]
+}

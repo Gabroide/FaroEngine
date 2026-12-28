@@ -598,7 +598,7 @@ namespace Faro::Editor
                 }
                 if (bMarkdown)
                 {
-                    Out += "#### " + Cell(Group) + "\n\n| Orden | Atajo | Descripción |\n|---|---|---|\n";
+                    Out += "## " + Cell(Group) + "\n\n| Orden | Atajo | Descripción |\n|---|---|---|\n";
                 }
                 else
                 {

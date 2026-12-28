@@ -1,0 +1,34 @@
+{
+    "Version": 1,
+    "Id": "cd1113be-688e-4161-a541-357c856bf755",
+    "Type": "ParticleSystem",
+    "Sources": [],
+    "SubObject": "",
+    "ImportSettings": {
+        "UnitScale": 100,
+        "RecomputeNormals": false,
+        "ImportMaterials": true,
+        "GenerateMipmaps": true,
+        "ForceMono": false
+    },
+    "Dependencies": [],
+    "PayloadHash": "429b397188221f63",
+    "Payload": [
+        "eyJWZXJzaW9uIjoxLCJFbWl0dGVycyI6W3siTmFtZSI6IkxsYW1hcyIsImJFbmFibGVkIjp0cnVlLCJTcGF3biI6eyJSYXRlIjo0NSwiQnVyc3RDb3VudCI6",
+        "MCwiQnVyc3RJbnRlcnZhbCI6MSwiU2hhcGUiOiJEaXNjIiwiUmFkaXVzIjoxNiwiTWluTGlmZXRpbWUiOjAuNjAwMDAwMDIzODQxODU3OSwiTWF4TGlmZXRp",
+        "bWUiOjEuMTAwMDAwMDIzODQxODU4LCJNYXhQYXJ0aWNsZXMiOjIwMH0sIlZlbG9jaXR5Ijp7IkRpcmVjdGlvbiI6WzAsMCwxXSwiQ29uZUFuZ2xlIjoxMiwi",
+        "TWluU3BlZWQiOjYwLCJNYXhTcGVlZCI6MTEwLCJHcmF2aXR5IjotNjAsIkRyYWciOjB9LCJDb2xvciI6eyJTdGFydENvbG9yIjpbMSwwLjYzMDc1NzMzMTg0",
+        "ODE0NDUsMC4xMTY5NzA2OTU1NTUyMTAxMSwxXSwiTWlkZGxlQ29sb3IiOlsxLDAuMTYyMDI5NDMwMjcwMTk1LDAuMDA1MTgxNTE2OTg2MzQwMjg0LDFdLCJF",
+        "bmRDb2xvciI6WzAuNDM0MTUzNzA1ODM1MzQyNCwwLjAwOTEzNDA1Njk3NzkyNzY4NSwwLjAwMjQyODIxNTkyODM3NTcyMSwxXSwiT3BhY2l0eSI6MC41NTAw",
+        "MDAwMTE5MjA5MjksIkZhZGVJbiI6MC4yMDAwMDAwMDI5ODAyMzIyNCwiRmFkZU91dCI6MC42MDAwMDAwMjM4NDE4NTc5LCJCbGVuZCI6IkFkZGl0aXZlIn0s",
+        "IlNpemUiOnsiU3RhcnRTaXplIjozNCwiRW5kU2l6ZSI6OCwiVmFyaWF0aW9uIjowLjIwMDAwMDAwMjk4MDIzMjI0LCJUcmFpbCI6MH19LHsiTmFtZSI6Ikh1",
+        "bW8iLCJiRW5hYmxlZCI6dHJ1ZSwiU3Bhd24iOnsiUmF0ZSI6NiwiQnVyc3RDb3VudCI6MCwiQnVyc3RJbnRlcnZhbCI6MSwiU2hhcGUiOiJEaXNjIiwiUmFk",
+        "aXVzIjoxMCwiTWluTGlmZXRpbWUiOjEuNzk5OTk5OTUyMzE2Mjg0MiwiTWF4TGlmZXRpbWUiOjIuNTk5OTk5OTA0NjMyNTY4NCwiTWF4UGFydGljbGVzIjoy",
+        "MDB9LCJWZWxvY2l0eSI6eyJEaXJlY3Rpb24iOlswLDAsMV0sIkNvbmVBbmdsZSI6MTAsIk1pblNwZWVkIjo3MCwiTWF4U3BlZWQiOjk1LCJHcmF2aXR5Ijow",
+        "LCJEcmFnIjowfSwiQ29sb3IiOnsiU3RhcnRDb2xvciI6WzAuMDgwMjE5ODI3NTkyMzcyOSwwLjA4MDIxOTgyNzU5MjM3MjksMC4wODAyMTk4Mjc1OTIzNzI5",
+        "LDFdLCJNaWRkbGVDb2xvciI6WzAuMTYyMDI5NDMwMjcwMTk1LDAuMTYyMDI5NDMwMjcwMTk1LDAuMTYyMDI5NDMwMjcwMTk1LDFdLCJFbmRDb2xvciI6WzAu",
+        "Mjc4ODk0MzM1MDMxNTA5NCwwLjI3ODg5NDMzNTAzMTUwOTQsMC4yNzg4OTQzMzUwMzE1MDk0LDFdLCJPcGFjaXR5IjowLjIxOTk5OTk5ODgwNzkwNzEsIkZh",
+        "ZGVJbiI6MC40MDAwMDAwMDU5NjA0NjQ1LCJGYWRlT3V0IjowLjUsIkJsZW5kIjoiTm9ybWFsIn0sIlNpemUiOnsiU3RhcnRTaXplIjoyNCwiRW5kU2l6ZSI6",
+        "NzAsIlZhcmlhdGlvbiI6MC4yMDAwMDAwMDI5ODAyMzIyNCwiVHJhaWwiOjB9fV19"
+    ]
+}

@@ -2,14 +2,14 @@
 
 **Estado: pendiente de la comprobación manual. El editor y el Runtime no están certificados todavía.**
 El código está revisado y lo que se puede medir solo está medido (sección 1). Nada se ha probado aún con NVDA, JAWS ni
-Narrador, y FastPass no se ha pasado: es lo que piden las secciones 2 a 9.
+Narrador, y FastPass no se ha pasado: es lo que piden las secciones 2 a 10.
 
-Cómo usarla: marca `[x]` lo que salga como se espera. Si algo falla, no lo marques y apúntalo en la sección 10.
+Cómo usarla: marca `[x]` lo que salga como se espera. Si algo falla, no lo marques y apúntalo en la sección 11.
 
 ## 1. Lo que se comprueba solo
 | Qué | Cómo | Resultado |
 |---|---|---|
-| Pruebas unitarias, con las de `AccessibilityAuditTests.cpp` | `tools\test.cmd` | 604, sin fallos |
+| Pruebas unitarias, con las de `AccessibilityAuditTests.cpp` | `tools\test.cmd` | 613, sin fallos |
 | Todas las órdenes tienen nombre, descripción y menú, y no se pisan los atajos de un mismo contexto | `Editor.exe --exportar-atajos <archivo.md>` (código 2 si hay fallos) | Sin fallos |
 | Todo lo que recibe el foco tiene nombre, tipo y sitio, y no hay hermanos que suenen igual: editor | `powershell -File tools\auditar_uia.ps1` | 12 paneles y 12 diálogos, sin fallos |
 | Lo mismo, Runtime (con el menú cerrado) | `powershell -File tools\auditar_uia.ps1 -Programa Runtime` | Sin fallos |
@@ -93,7 +93,12 @@ Hazla entera con NVDA y repítela con JAWS y con Narrador.
 ## 9. Otros equipos
 - [ ] Un juego empaquetado, en un equipo sin Visual Studio: menú, narrador y opciones.
 
-## 10. Hallazgos
+## 10. Documentación y juego de ejemplo (criterio de aceptación de la 15C)
+- [ ] El [tutorial](TUTORIAL.md) entero, de abrir el editor a empaquetar, solo con teclado y lector, sin más ayuda que los documentos.
+- [ ] «La luz del faro» (`Samples/LaLuzDelFaro`), hasta el final sin mirar la pantalla, con auriculares.
+- [ ] El mismo juego, hasta el final sin sonido, con los subtítulos activados en Opciones.
+
+## 11. Hallazgos
 Seis revisiones del código, módulo a módulo (ninguna Alta, unas veinticinco Medias), y una séptima sobre lo corregido, que
 encontró una Alta y cuatro Medias en los propios arreglos. Las Altas y Medias están corregidas; esos últimos arreglos no han tenido otra revisión.
 

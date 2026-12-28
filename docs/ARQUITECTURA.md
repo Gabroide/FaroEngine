@@ -771,3 +771,9 @@ Core ← Tests (y el resto según lo que se pruebe)
 - **Desplazamiento de los paneles**: `FEditorPanel::NeededHeight`, que fija cada `OnLayout`; la base pone la barra, la rueda y seguir al foco. Rendimiento conserva el suyo.
 - **Subtítulos en UIA**: `FWidgetElementSource::SetOverlay`, un widget suelto que se lee pero no recibe el foco.
 - **Volúmenes en el menú del juego**: `FOptionsMenu::FCallbacks::Mix` es opcional; sin él no hay página Sonido.
+
+### Etapa 15C — Documentación y juego de ejemplo
+- **Lo que se puede copiar del código se genera o se comprueba**: `tools/generar_docs.py` escribe `ATAJOS.md` (con `--exportar-atajos`) y el índice de `API.md` (con
+  la primera frase de cada cabecera); las pruebas `Docs.*` miran que estén al día, que los enlaces existan y que los ejemplos de grafos y de C++ funcionen.
+- **El ejemplo usa solo piezas del motor**, sin C++ ni grafos propios: el Runtime no los carga todavía y el juego tiene que poder empaquetarse.
+- **Sin API de C**: lo único con enlace C es `FaroGameModuleInfo`. Las clases se comparten en C++ y exigen la misma configuración.

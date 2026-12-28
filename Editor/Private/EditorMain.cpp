@@ -13,7 +13,7 @@
 // --validar admiten también el proyecto, al final.
 //
 // Faro-Editor.exe --exportar-atajos <archivo.md> no abre ventana: escribe la tabla de todas las
-// órdenes con su atajo (la de docs/ACCESIBILIDAD.md) generada desde el registro de comandos. Termina con código 2, y
+// órdenes con su atajo (la de docs/ATAJOS.md) generada desde el registro de comandos. Termina con código 2, y
 // dice cuáles, si alguna orden no tiene nombre, descripción o menú, o si dos comparten atajo.
 //
 // Faro-Editor.exe --cocinar <carpeta> tampoco: prepara los assets para el Runtime y termina con código

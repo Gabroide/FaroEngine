@@ -69,7 +69,7 @@ namespace Faro::Editor
         LRESULT HandleMessage(UINT Message, WPARAM WParam, LPARAM LParam);
 
         // Tabla Markdown de todas las órdenes con su atajo (Editor --exportar-atajos <ruta>):
-        // así la tabla de docs/ACCESIBILIDAD.md sale del registro y no se desfasa.
+        // así la tabla de docs/ATAJOS.md sale del registro y no se desfasa.
         [[nodiscard]] FString ExportShortcutsMarkdown();
         // Tras ExportShortcutsMarkdown, que es quien registra las órdenes.
         [[nodiscard]] TArray<FString> FindCommandProblems() const { return Commands.FindAccessibilityProblems(); }
